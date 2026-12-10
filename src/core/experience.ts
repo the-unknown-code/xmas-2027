@@ -964,7 +964,8 @@ export class Experience {
   /** the line on the glass so far (from the mouse trail): is it an ∞? Then the sign fogs up on the glass, a flash, and the scene */
   drawnOnGlass(stroke: readonly { x: number; y: number; t: number }[]) {
     if (this.nesT >= 0 || this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.phase !== 'idle') { this.infinity.info = `not looking: ${this.phase !== 'idle' ? 'phase ' + this.phase : 'a scene change is under way'}`; return }
-    if (this.infinity.feed(stroke, this.globeCircle(), performance.now() / 1000)) this.neverendingNow()
+    const circle = this.globeCircle()
+    if (circle && this.infinity.feed(stroke, circle, performance.now() / 1000)) this.neverendingNow()
   }
   neverendingNow() {
     if (this.changing) return // (in its own scene too: the sign is breathed on the glass again, and the flash)
@@ -2089,6 +2090,7 @@ export class Experience {
   /** is this point of the window (in pixels) on the globe — its glass or its base? */
   /** the glass on screen: its middle and radius, in CSS pixels */
   globeCircle() {
+    if (!this.globe) return null // (still loading: the pointer can move before the globe is built)
     const g = this.globe.group.position
     const c = this.tmpV.copy(g).project(this.camera)
     const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
@@ -2097,6 +2099,7 @@ export class Experience {
     return { x: (c.x * 0.5 + 0.5) * innerWidth, y: (0.5 - c.y * 0.5) * innerHeight, r: rim * innerHeight }
   }
   overGlobe(clientX: number, clientY: number) {
+    if (!this.globe) return false // (still loading)
     const g = this.globe.group.position
     const c = this.tmpV.copy(g).project(this.camera)
     const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
