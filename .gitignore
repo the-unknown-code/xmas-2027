@@ -26,3 +26,6 @@ certs/
 
 # local HTTPS keys (never deploy)
 *.pem
+
+# files set aside for deletion
+_to_delete

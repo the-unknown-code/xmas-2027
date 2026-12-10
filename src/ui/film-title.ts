@@ -109,10 +109,45 @@ export class FilmTitle {
   /** the lettering, drawn once, by hand as it were: Didot, each letter set a little imperfectly — leaning a touch,
    *  a hair high or low, a shade big or small — widely spaced, both lines the same size (fitted to the longer) */
   show(text: string) {
+    // (painted ahead, while the browser was idle, if it could be: painting it here — every letter three times, soft
+    // edged, on a big canvas — stopped the picture just as the film's scene came)
+    const C = FILM_TITLE
+    const ready = this.painted.get(this.key(text)) ?? this.paint(text)
+    const m = this.canvas.getContext('2d')!
+    m.setTransform(1, 0, 0, 1, 0, 0)
+    m.globalCompositeOperation = 'copy'
+    m.drawImage(ready, 0, 0)
+    m.globalCompositeOperation = 'source-over'
+    this.tex.needsUpdate = true
+    this.t = 0
+    this.on.value = 1
+    this.rough.value = C.rough
+  }
+
+  /** titles painted ahead, by their text and the look they were painted with */
+  private painted = new Map<string, HTMLCanvasElement>()
+  private key(text: string) { return text + JSON.stringify(FILM_TITLE) }
+  /** paint every film's title ahead, one at a time while the browser is idle, so none costs a frame when it comes */
+  warm() {
+    const todo = [...new Set(Object.values(FILM_TITLES))]
+    const next = () => {
+      const t = todo.shift()
+      if (t === undefined) return
+      if (!this.painted.has(this.key(t))) this.paint(t)
+      const idle = (window as any).requestIdleCallback as ((f: () => void, o?: object) => void) | undefined
+      idle ? idle(next, { timeout: 2000 }) : setTimeout(next, 200)
+    }
+    next()
+  }
+
+  private paint(text: string) {
+    const cv = document.createElement('canvas')
+    cv.width = CW; cv.height = CH
+    this.painted.set(this.key(text), cv)
     const lines = text.toUpperCase().split('/')
     const C = FILM_TITLE, W = CW, H = CH, SP = C.spacing, k = C.rough, r = Math.random
     const font = (px: number) => `500 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
-    const m = this.canvas.getContext('2d')!
+    const m = cv.getContext('2d')!
     // one size for every line: the largest at which the longest line fits and the lines fit the height
     let px = lines.length > 1 ? 190 : 250
     m.font = font(px)
@@ -163,10 +198,7 @@ export class FilmTitle {
     }
     if (C.corners && all.length) this.corners(m, all, px)
     m.globalCompositeOperation = 'source-over'
-    this.tex.needsUpdate = true
-    this.t = 0
-    this.on.value = 1
-    this.rough.value = C.rough
+    return cv
   }
 
   /** elegant corners framing the lettering, drawn into the same picture so they soak in and burn like the letters: at

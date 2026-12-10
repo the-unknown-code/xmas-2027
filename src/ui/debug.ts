@@ -89,6 +89,7 @@ function restore(gui: GUI, saved: any) {
 
 /** Tuning panel. `visible: false` builds it hidden, only to apply saved settings. */
 export function initDebug(xp: Experience, visible = true) {
+  ;(window as any).__xp = xp // (debug aid: the experience, readable from the console)
   const ph = xp.physics
   const snow = xp.snow
   const gui = new GUI({ title: 'Snow globe debug', width: 416 })
@@ -151,6 +152,7 @@ export function initDebug(xp: Experience, visible = true) {
   fp.add(perf, 'resolution').name('resolution scale').listen().disable()
   fp.add(perf, 'tier').name('quality tier').listen().disable()
   fp.add(xp, 'adaptive').name('adaptive resolution')
+  fp.add(xp, 'degrade').name('stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)').listen().disable()
   setInterval(() => {
     perf.fps = Math.round(xp.fps)
     perf.resolution = `${Math.round(xp.scale * 100)}% · pixel ratio ${xp.renderer.getPixelRatio().toFixed(2)}`

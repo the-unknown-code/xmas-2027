@@ -29,6 +29,7 @@ try {
   preloader.set(0.6, 'Scenes')
   await xp.warmAll() // (the secret scenes built and compiled while the preloader holds the screen)
   await preloader.done()
+  xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
 } catch (err) {
   console.error(err)
   ;(window as any).__initError = String((err as Error)?.stack || err) // (readable when debugging)

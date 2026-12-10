@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, color, float, hash, min, mix, sin, smoothstep, step, time, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeByMaterial } from '../render/merge-by-material'
 import { GLOBE, groundHeight } from '../core/dims'
 import { glow, toon } from '../render/materials'
 import { barbedTrunkGeometry, raggedPineGeometry, starMesh } from './props'
@@ -141,6 +142,13 @@ function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
   const m = new THREE.Matrix4()
   keep.forEach((p, i) => dot.setMatrixAt(i, m.makeTranslation(p[0], p[1], p[2])))
   g.add(dot)
+  // fewer draws: every pane of glass into one mesh (keeping where each is along the house, for the shadows), and the
+  // rest of the house — brick, trim, slate, shutters, hedges, gate, trees — one mesh for each material
+  const panes = g.children.filter((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.attributes.lane) as THREE.Mesh[]
+  const glassGeo = mergeGeometries(panes.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix) }))!
+  for (const m of panes) { g.remove(m); m.geometry.dispose() }
+  mergeByMaterial(g)
+  g.add(new THREE.Mesh(glassGeo, glass))
   return g
 }
 

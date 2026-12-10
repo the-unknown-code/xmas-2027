@@ -126,6 +126,8 @@ export class MoodController {
   private layers = uniform(0)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private baked: any = null
+  /** repaint the backdrop every this many frames (1 = every frame): raised by the experience when the device struggles */
+  backdropEvery = QUALITY.backdropEvery
   /** the backdrop as it was before a swap, and the swap's progress (0 … 1, done at 1: one uniform, as the backdrop's shaders are near their limit of them) */
   private prevRT: THREE.RenderTarget | null = null
   private swap = uniform(1)
@@ -1353,7 +1355,7 @@ export class MoodController {
     const [bw, bh] = QUALITY.backdropSize
     const painted = paintBackdrop(vec2(uv().x, uv().y.oneMinus()))
     const baked: any = rtt((vec4 as any)(painted, treesOut), bw, bh) // colour, and in the fourth channel how near a tree is there (0 = none)
-    baked.autoUpdate = QUALITY.backdropEvery <= 1
+    baked.autoUpdate = false // (repainted from update(): every frame, or every few on a device that is struggling)
     this.baked = baked
     // A new backdrop spreads in exactly as the page opens (render/post.ts, the ink): a pool opens behind the globe
     // with a hard black rim that advances in fingers — long ones with finer ones on them — roughened by small blots,
@@ -1705,7 +1707,7 @@ export class MoodController {
     this.apply(1 - Math.exp(-dt * 3))
     // the backdrop barely moves: on slower devices it is repainted every few frames only
     // (and on every frame while the sleigh is crossing, so it does not stutter)
-    if (this.baked && QUALITY.backdropEvery > 1 && (this.frame++ % QUALITY.backdropEvery === 0 || this.sleighT >= 0)) this.baked.textureNeedsUpdate = true
+    if (this.baked && (this.backdropEvery <= 1 || this.frame++ % this.backdropEvery === 0 || this.sleighT >= 0 || this.swap.value < 1)) this.baked.textureNeedsUpdate = true
   }
 
   private lerpC(u: { value: THREE.Color }, hex: string, k: number) {

@@ -1073,7 +1073,7 @@ export class Experience {
     // real studio HDRI for reflections and lighting; procedural softboxes if it fails to load
     let env: THREE.Texture
     try {
-      const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdr/christmas_photo_studio_01_1k.hdr`)
+      const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdr/christmas_photo_studio_01_512.hdr`)
       hdr.mapping = THREE.EquirectangularReflectionMapping
       const pmrem = new THREE.PMREMGenerator(this.renderer)
       env = pmrem.fromEquirectangular(hdr).texture
@@ -2034,6 +2034,13 @@ export class Experience {
    * any device is to draw fewer pixels when frames take too long. Steps are small and need to be
    * sustained (so one hitch does nothing), and it climbs back slowly to avoid flip-flopping.
    */
+  /** how far below full quality a struggling device has been taken, past the lowest resolution (0 none … 2) */
+  degrade = 0
+  private setDegrade(d: number) {
+    this.degrade = d
+    this.sky.backdropEvery = Math.max(QUALITY.backdropEvery, [1, 2, 3][d])
+    this.snow.object.count = Math.round(this.snow.count * (d >= 2 ? 0.6 : 1))
+  }
   private adapt(frameTime: number) {
     if (frameTime <= 0 || frameTime > 0.5) return // tab was in the background
     this.frameAvg += (frameTime - this.frameAvg) * 0.05
@@ -2042,6 +2049,10 @@ export class Experience {
     this.slowFor = this.fps < 48 ? this.slowFor + frameTime : 0
     this.fastFor = this.fps > 57 ? this.fastFor + frameTime : 0
     let next = this.scale
+    // (past the lowest resolution, the next steps down: the backdrop repainted every other frame, then every third
+    // with fewer flakes drawn; on the way back up those come back first, then the resolution)
+    if (this.slowFor > 1.2 && this.scale <= QUALITY.minScale && this.degrade < 2) { this.setDegrade(this.degrade + 1); this.slowFor = 0; return }
+    if (this.fastFor > 2.5 && this.degrade > 0) { this.setDegrade(this.degrade - 1); this.fastFor = 0; return }
     if (this.slowFor > 1.2 && this.scale > QUALITY.minScale) next = Math.max(QUALITY.minScale, this.scale - 0.1)
     else if (this.fastFor > 2.5 && this.scale < 1) next = Math.min(1, this.scale + 0.1)
     if (next !== this.scale) {
