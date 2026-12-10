@@ -20,9 +20,14 @@ export class Preloader {
     this.root.append(this.count)
     document.body.append(this.root)
     // (the count runs smoothly toward where loading has got to, never backwards)
+    const t0 = performance.now()
     const tick = () => {
-      this.shown += (this.target - this.shown) * 0.12
-      if (this.target - this.shown < 0.002) this.shown = this.target
+      // (it never stands still: while the files come in all at once — slowly, on a first visit — the count keeps
+      // creeping on, toward 90 at most, so the page never looks stuck; real progress overtakes it)
+      const creep = 0.9 * (1 - Math.exp(-(performance.now() - t0) / 14000))
+      const goal = Math.max(this.target, creep)
+      this.shown += (goal - this.shown) * 0.12
+      if (goal - this.shown < 0.002) this.shown = goal
       this.count.textContent = String(Math.floor(this.shown * 100))
       this.raf = requestAnimationFrame(tick)
     }

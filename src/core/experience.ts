@@ -249,8 +249,12 @@ export class Experience {
   /** while the preloader is up: the scenes are warmed at once, one after another, without waiting for the browser to be idle */
   private preloading = false
   /** warm every secret scene now (the preloader holds the screen meanwhile); resolves when all are ready */
-  warmAll() {
+  /** warm the secret scenes while the preloader holds the screen — but never hold it more than `maxWait` seconds: on a
+   *  first visit (or a private window) no shader is cached yet and warming every scene can take long; what is not
+   *  warmed by then goes on warming in the background, while the experience is already open */
+  warmAll(maxWait = 5) {
     this.preloading = true
+    const until = performance.now() + maxWait * 1000
     this.warm.waitUntil = 0
     const total = this.warm.queue.length + (this.warm.cur ? 1 : 0) + this.warmed.size
     const names: Record<string, string> = { emerald: 'Oz', polar: 'The Polar Express', wonka: 'Willy Wonka' }
@@ -259,7 +263,7 @@ export class Experience {
         const left = this.warm.queue.length + (this.warm.cur ? 1 : 0)
         const now = this.warm.cur?.id ?? this.warm.queue[0]
         this.onProgress?.(0.6 + 0.4 * (1 - left / Math.max(1, total)), now ? names[now] ?? '' : '')
-        if (!left) { this.preloading = false; resolve() } else setTimeout(check, 100)
+        if (!left || performance.now() > until) { this.preloading = false; resolve() } else setTimeout(check, 100)
       }
       check()
     })
