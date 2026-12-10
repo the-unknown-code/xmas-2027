@@ -1,0 +1,79 @@
+@import './tokens.css';
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--sf-bg); color: var(--sf-fg); }
+body { font: var(--sf-text-sm)/1.4 var(--sf-font-display); -webkit-font-smoothing: antialiased; }
+#webgl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: grab; }
+#webgl:active { cursor: grabbing; }
+button, input, textarea { font: inherit; color: inherit; }
+
+/* mono label style shared across UI */
+.corner, .label, .section, .btn, .eyebrow, .meta, .toast {
+  font-family: var(--sf-font-mono); font-size: var(--sf-text-xs);
+  letter-spacing: var(--sf-tracking); text-transform: uppercase;
+}
+
+/* ---------- chrome ---------- */
+.corner { position: fixed; z-index: 2; display: flex; gap: 8px; transition: opacity var(--sf-dur) var(--sf-ease); }
+.corner--tl { top: var(--sf-space); left: var(--sf-space); }
+.corner--tr { top: var(--sf-space); right: var(--sf-space); }
+.corner--bl { bottom: var(--sf-space); left: var(--sf-space); flex-direction: column; gap: 4px; pointer-events: none; }
+.corner--br { bottom: var(--sf-space); right: var(--sf-space); }
+
+.brand { display: flex; gap: 10px; align-items: baseline; color: var(--sf-fg); text-decoration: none; }
+.brand__name { font-family: var(--sf-font-display); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; }
+.brand__tag, .dim { color: var(--sf-fg-dim); }
+.readout { display: flex; flex-direction: column; gap: 2px; }
+.hint { color: var(--sf-fg-dim); margin-top: 8px; }
+.hint.is-pulse { color: var(--sf-fg); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+.btn {
+  appearance: none; background: transparent; border: 1px solid var(--sf-line); border-radius: var(--sf-radius);
+  padding: 9px 12px; cursor: pointer; white-space: nowrap;
+  transition: background var(--sf-dur) var(--sf-ease), border-color var(--sf-dur) var(--sf-ease), color var(--sf-dur) var(--sf-ease);
+  backdrop-filter: blur(8px);
+}
+.btn:hover { border-color: var(--sf-fg); }
+.btn:focus-visible { outline: 1px solid var(--sf-fg); outline-offset: 2px; }
+.btn--solid { background: var(--sf-fg); color: var(--sf-bg); border-color: var(--sf-fg); }
+.btn--solid:hover { background: transparent; color: var(--sf-fg); }
+.btn--ghost { border-color: transparent; }
+@media (max-width: 600px) { .corner--br .btn--ghost { display: none; } .corner--br .btn { padding: 8px 10px; } }
+
+/* ---------- overlays ---------- */
+.gate, .card { position: fixed; z-index: 4; opacity: 0; pointer-events: none; transition: opacity var(--sf-dur) var(--sf-ease), transform var(--sf-dur) var(--sf-ease); }
+.gate {
+  inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;
+  background: rgb(5 5 7 / 0.88); backdrop-filter: blur(10px); padding: var(--sf-space);
+}
+.gate h1 { font-weight: 500; font-size: var(--sf-text-lg); letter-spacing: -0.02em; line-height: 1.05; max-width: 14ch; }
+.gate .btn { margin-top: 12px; }
+.eyebrow, .meta { color: var(--sf-fg-dim); }
+.card {
+  left: 50%; bottom: calc(var(--sf-space) * 4.5); width: min(420px, calc(100vw - var(--sf-space) * 2));
+  transform: translate(-50%, 16px); background: var(--sf-surface); backdrop-filter: blur(18px);
+  border: 1px solid var(--sf-line); padding: 20px; display: flex; flex-direction: column; gap: 10px;
+}
+.card__msg { font-size: 22px; line-height: 1.25; letter-spacing: -0.01em; white-space: pre-wrap; }
+.card__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.gate.is-open, .card.is-open { opacity: 1; pointer-events: auto; }
+.card.is-open { transform: translate(-50%, 0); }
+.toast {
+  position: fixed; z-index: 5; top: var(--sf-space); left: 50%; transform: translate(-50%, -8px);
+  background: var(--sf-fg); color: var(--sf-bg); padding: 8px 12px; opacity: 0; pointer-events: none;
+  transition: opacity 300ms var(--sf-ease), transform 300ms var(--sf-ease);
+}
+.toast.is-open { opacity: 1; transform: translate(-50%, 0); }
+
+.fallback { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation: none !important; }
+}
+
+/* the pointer is always the plain arrow — never a hand */
+html, body, body * { cursor: default !important; }
+
+/* (the debug panel's "Hide UI around the globe") */
+body.hide-ui .ui, body.hide-ui .orn-debug, body.hide-ui .nes-hud { display: none !important; }

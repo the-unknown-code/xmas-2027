@@ -1,0 +1,60 @@
+/**
+ * One place that decides how heavy the rendering is. Phones and tablets get the "low" tier;
+ * add ?quality=low or ?quality=high to the address to force one (handy for testing on a desktop).
+ */
+export interface Quality {
+  tier: 'low' | 'high'
+  /** cap on the device pixel ratio */
+  maxPixelRatio: number
+  /** lower the resolution automatically when the frame rate drops */
+  adaptive: boolean
+  /** snow pieces inside the globe (WebGPU / WebGL2 fallback) */
+  snowCount: [gpu: number, gl: number]
+  /** physics steps per frame for the snow */
+  snowSubsteps: number
+  /** pieces drifting outside the globe */
+  outsideCount: number
+  /** fog veil in front of the globe */
+  frontVeil: boolean
+  /** paint relief, depth of field, star glints, bloom */
+  extras: boolean
+  /** the backdrop is drawn once into a texture of this size and reused */
+  backdropSize: [w: number, h: number]
+  /** repaint the backdrop every Nth frame (it barely moves) */
+  backdropEvery: number
+  /** smooth edges by multisampling the scene: keeps the small snow pieces separate and crisp */
+  antialias: boolean
+  /**
+   * smooth edges with one screen pass (FXAA) instead. Cheaper, but it treats every small snow piece
+   * as a jagged edge and smears neighbours into one another, so it is off by default.
+   */
+  fxaa: boolean
+  /** lowest the resolution may be scaled to when the frame rate drops (fraction of maxPixelRatio) */
+  minScale: number
+}
+
+const LOW: Quality = {
+  tier: 'low', maxPixelRatio: 1, adaptive: false, snowCount: [24_000, 14_000], snowSubsteps: 1, outsideCount: 700,
+  frontVeil: false, extras: false, backdropSize: [640, 640], backdropEvery: 3, antialias: false, fxaa: false, minScale: 0.6,
+}
+const HIGH: Quality = {
+  tier: 'high', maxPixelRatio: 1.5, adaptive: false, snowCount: [90_000, 36_000], snowSubsteps: 2, outsideCount: 2400,
+  frontVeil: true, extras: true, backdropSize: [960, 600], backdropEvery: 1, antialias: true, fxaa: false, minScale: 0.7,
+}
+
+function detect(): Quality {
+  const forced = new URLSearchParams(location.search).get('quality')
+  if (forced === 'low') return LOW
+  if (forced === 'high') return HIGH
+  const coarse = matchMedia('(pointer: coarse)').matches
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory
+  return coarse || (memory !== undefined && memory <= 4) ? LOW : HIGH
+}
+
+export const QUALITY = detect()
+// (testing: any number in it can be set from the address, e.g. ?backdropEvery=2&maxPixelRatio=1&outsideCount=800)
+{
+  const q = new URLSearchParams(location.search), Q = QUALITY as unknown as Record<string, unknown>
+  for (const [k, v] of q) if (typeof Q[k] === 'number' && !isNaN(+v)) Q[k] = +v
+  for (const [k, v] of q) if (Array.isArray(Q[k])) Q[k] = v.split(/[x,]/).map(Number) // (?backdropSize=960x600)
+}

@@ -1,0 +1,194 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import * as THREE from 'three/webgpu'
+import {
+  mx_noise_float, normalize, positionView, reflect, screenUV, float, mix, normalView, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, instanceIndex, sin,
+} from 'three/tsl'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ktx } from '../../assets/ktx'
+import { starMesh } from '../props'
+import { type Rand, reflectFrom, tinMaterial } from '../shared'
+
+/**
+ * The conductor's cap that drops onto the top of the globe in the Polar Express scene: a peaked
+ * railway cap — the crown of dark cloth flaring a little to its flat top, a braided band, a glossy
+ * visor, and a metal badge on the front that reads CONDUCTOR. (A plain conductor's cap: no name on it.)
+ */
+export function conductorCap() {
+  const g = new THREE.Group()
+  const cloth = new THREE.MeshBasicNodeMaterial()
+  {
+    const n = normalView, v = normalize(positionView)
+    const rim = float(1).sub(n.dot(v.negate()).abs()).pow(2)
+    const weave = mx_noise_float(positionLocal.mul(140)).mul(0.5).add(0.5)
+    cloth.colorNode = vec3(0.02).add(vec3(0.09).mul(rim)).mul(weave.mul(0.3).add(0.85))
+    cloth.side = THREE.DoubleSide
+    cloth.fog = false
+  }
+  const R = 0.27, Rt = 0.3, Hc = 0.19
+  // the crown, its flat top and the soft roll at its edge
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(Rt, R, Hc, 64, 1, true).translate(0, Hc / 2, 0), cloth))
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(Rt, 64).rotateX(-Math.PI / 2).translate(0, Hc, 0), cloth))
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(Rt - 0.008, 0.014, 10, 64).rotateX(Math.PI / 2).translate(0, Hc - 0.004, 0), cloth))
+  // the braided band round its foot
+  const braid = new THREE.MeshBasicNodeMaterial()
+  {
+    const ang = positionLocal.x.div(R)
+    const ridges = ang.mul(90).add(positionLocal.y.mul(260)).sin().mul(0.5).add(0.5)
+    const n = normalView, v = normalize(positionView)
+    const facing = n.dot(v.negate()).abs()
+    braid.colorNode = vec3(0.05).add(vec3(0.16).mul(ridges.pow(2)).mul(facing))
+    braid.fog = false
+  }
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, 0.065, 64, 1, true).translate(0, 0.034, 0), braid))
+  // the visor: a stiff, glossy peak, curving down in front
+  const visorGeo = new THREE.CylinderGeometry(R + 0.17, R + 0.004, 0.06, 48, 1, true, -1.05, 2.1)
+  visorGeo.translate(0, -0.02, 0.0)
+  const vp = visorGeo.attributes.position
+  for (let i = 0; i < vp.count; i++) {
+    const x = vp.getX(i), z = vp.getZ(i)
+    const out = Math.max(0, Math.hypot(x, z) - R) / 0.17
+    vp.setY(i, vp.getY(i) - out * out * 0.03)
+  }
+  visorGeo.computeVertexNormals()
+  const visor = new THREE.Mesh(visorGeo, tinMaterial(0.82))
+  visor.material.side = THREE.DoubleSide
+  g.add(visor)
+  // the lettering: raised gold "CONDUCTOR" across the front of the crown — bare letters, no plate.
+  // Polished metal (grey here, like everything), embossed: the top edge of each stroke catches the light
+  {
+    const c = document.createElement('canvas')
+    c.width = 1024; c.height = 192
+    const x = c.getContext('2d')!
+    x.fillStyle = '#fff'
+    x.font = 'bold 150px Georgia, "Times New Roman", serif'
+    x.textAlign = 'center'; x.textBaseline = 'middle'
+    x.fillText('CONDUCTOR', 512, 104, 990)
+    const tex = new THREE.CanvasTexture(c)
+    tex.colorSpace = THREE.NoColorSpace
+    tex.anisotropy = 4
+    const lerpR = (f: number) => R + (Rt - R) * f // (the crown's radius that far up: it flares)
+    const metal = tinMaterial(0)
+    const at = uv(), d = vec2(0, 1 / 192 * 3)
+    const m = (texture as any)(tex, at).a
+    // (the emboss: lighter where the letter's edge faces up, darker where it faces down)
+    const slope = (texture as any)(tex, at.add(d)).a.sub((texture as any)(tex, at.sub(d)).a)
+    metal.colorNode = (metal.colorNode as any).mul(1.35).add(0.12).add(slope.mul(0.45))
+    metal.opacityNode = m
+    metal.alphaTest = 0.5
+    const badge = new THREE.Mesh(new THREE.CylinderGeometry(lerpR(0.6 + 0.085 / 2 / Hc) + 0.005, lerpR(0.6 - 0.085 / 2 / Hc) + 0.005, 0.085, 48, 1, true, -0.62, 1.24), metal)
+    badge.position.y = Hc * 0.6
+    g.add(badge)
+  }
+  return g
+}
+
+/** the golden ticket's foil: how much it mirrors, how strong its holographic sheen, its highlights, and the tiny relief of its embossing */
+export const FOIL = { reflect: uniform(0.4), holo: uniform(0.3), shine: uniform(1.0), relief: uniform(0.35) }
+
+/**
+ * A gold-foil ticket, in black and white: the printed ticket itself (polar-ticket.png — its two
+ * faces, in grey) with a foil laid over it. The bright, gilded parts mirror the picture round the
+ * globe and carry a holographic sheen — fine bands of light that slide across as the angle changes —
+ * and a faint relief taken from the print itself lets the embossing catch the light. `half`: which
+ * face (0 = back, the lower half of the picture; 1 = front, the upper half).
+ */
+export function foilMaterial(tex: THREE.Texture, half: number) {
+  const m = new THREE.MeshBasicNodeMaterial()
+  const t = vec2(uv().x, uv().y.mul(0.5).add(half * 0.5)), e = 1 / 1024 // (the picture holds the front in its upper half, the back in its lower)
+  const lum = (o: any) => (texture as any)(tex, t.add(o)).r
+  const c = (texture as any)(tex, t)
+  const dx = lum(vec2(e, 0)).sub(lum(vec2(-e, 0))), dy = lum(vec2(0, e)).sub(lum(vec2(0, -e)))
+  const n = normalize(normalView.add(vec3(dx.negate(), dy.negate(), 0).mul(FOIL.relief)))
+  const v = normalize(positionView)
+  const r = reflect(v, n)
+  const env = reflectFrom ? (reflectFrom(screenUV.add(vec2(r.x, r.y.negate()).mul(0.5)).clamp(0.002, 0.998)) as any) : vec3(0.5)
+  const foil = smoothstep(0.32, 0.75, c.r) // (the gilded parts: the bright of the print)
+  // the holographic sheen: thin bands of light that run across the foil and slide with the view
+  const ph = r.x.mul(9).add(r.y.mul(5)).add(uv().x.mul(26)).add(uv().y.mul(11))
+  const bands = ph.sin().mul(0.5).add(0.5).pow(6).add(ph.mul(2.7).add(1.3).sin().mul(0.5).add(0.5).pow(10).mul(0.6))
+  const K = normalize(vec3(-0.5, 0.65, 0.6)), Lb = normalize(vec3(0.2, 0.4, -1))
+  const spec = r.dot(K).max(0).pow(40).mul(1.3).add(r.dot(Lb).max(0).pow(70).mul(1.8)).mul(FOIL.shine)
+  const fres = float(0.75).add(float(0.25).mul(n.dot(v.negate()).max(0).oneMinus().pow(4)))
+  const base = vec3(smoothstep(0.12, 0.88, c.r).mul(1.2)) // (the print, its contrast lifted: gold on gold reads faint in grey)
+  const mirror = env.mul(1.4).mul(c.r.mul(0.6).add(0.5))
+  const col = mix(base, mirror, foil.mul(FOIL.reflect)).add(vec3(bands.mul(foil).mul(FOIL.holo).mul(0.5))).add(vec3(spec).mul(foil))
+  m.colorNode = col.mul(fres)
+  m.opacityNode = c.a
+  m.alphaTest = 0.5
+  m.fog = false
+  return m
+}
+
+/**
+ * The Polar Express secret: the golden ticket standing in the snow, turning slowly to and fro — its
+ * front ("Round trip") one side, its back (the engine) the other — in black and white foil.
+ */
+export function polar(_r: Rand) {
+  const g = new THREE.Group()
+  const tex = ktx('polar-ticket')
+  const Wt = 1.3, Ht = Wt * (353 / 958)
+  const ticket = new THREE.Group()
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht), foilMaterial(tex, 1))
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht), foilMaterial(tex, 0))
+  back.rotation.y = Math.PI
+  ticket.add(front, back)
+  // floating in the water, in the middle of the globe
+  ticket.position.set(0, 0.05, 0)
+  g.add(ticket)
+  // it drifts: turning slowly to and fro so the foil catches the light, bobbing and tipping a little
+  const t0 = performance.now()
+  front.onBeforeRender = () => {
+    const t = (performance.now() - t0) / 1000
+    ticket.rotation.y = Math.sin(t * 0.45) * 0.6
+    ticket.rotation.z = Math.sin(t * 0.31) * 0.06
+    ticket.rotation.x = Math.sin(t * 0.37 + 1) * 0.12
+    ticket.position.y = 0.05 + Math.sin(t * 0.6) * 0.05
+  }
+  g.add(festoons())
+  return g
+}
+
+/** debug: the Polar Express scene's festoons of lights under the top of the glass */
+export const FESTOON = { swags: 6, bulbs: 11, ring: 0.64, height: 0.6, sag: 0.15, star: 0.07 }
+
+/**
+ * Festoons, as strung across the station in the film: strings of small lamps looped from point to
+ * point round the top of the glass, each loop sagging between them, and a star at every point
+ * where two meet. The wire is dark, the lamps bright (each twinkling a little, out of step), the stars lit.
+ */
+export function festoons() {
+  const F = FESTOON, g = new THREE.Group()
+  const at = (a: number, y: number) => new THREE.Vector3(Math.sin(a) * F.ring, y, Math.cos(a) * F.ring)
+  const wires: THREE.BufferGeometry[] = []
+  const bulbsAt: THREE.Vector3[] = []
+  for (let i = 0; i < F.swags; i++) {
+    const a0 = (i / F.swags) * Math.PI * 2, a1 = ((i + 1) / F.swags) * Math.PI * 2
+    const pts: THREE.Vector3[] = []
+    for (let k = 0; k <= 16; k++) {
+      const t = k / 16
+      // (the loop hangs a little inward as it sags, as a real one would, away from the glass)
+      const a = a0 + (a1 - a0) * t, dip = 4 * t * (1 - t)
+      const r = F.ring * (1 - 0.12 * dip)
+      pts.push(new THREE.Vector3(Math.sin(a) * r, F.height - F.sag * dip, Math.cos(a) * r))
+    }
+    const curve = new THREE.CatmullRomCurve3(pts)
+    wires.push(new THREE.TubeGeometry(curve, 40, 0.0035, 4, false))
+    for (let b = 1; b < F.bulbs; b++) bulbsAt.push(curve.getPointAt(b / F.bulbs))
+    // the star where this loop meets the next
+    const star = starMesh(F.star)
+    star.position.copy(at(a0, F.height + 0.01))
+    star.rotation.y = a0 // (facing outward, flat to the glass)
+    g.add(star)
+  }
+  const wire = new THREE.Mesh(mergeGeometries(wires), new THREE.MeshBasicNodeMaterial({ color: 0x151515 }))
+  g.add(wire)
+  for (const w of wires) w.dispose()
+  const lamp = new THREE.MeshBasicNodeMaterial()
+  lamp.colorNode = vec3(1.7).mul(sin(time.mul(2.2).add(float(instanceIndex).mul(2.39))).mul(0.18).add(0.82))
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 8, 6), lamp, bulbsAt.length)
+  const m = new THREE.Matrix4()
+  bulbsAt.forEach((p, i) => bulbs.setMatrixAt(i, m.makeTranslation(p.x, p.y - 0.008, p.z)))
+  bulbs.instanceMatrix.needsUpdate = true
+  g.add(bulbs)
+  return g
+}

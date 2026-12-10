@@ -1,0 +1,441 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import * as THREE from 'three/webgpu'
+import { attribute, color, float, hash, min, mix, sin, smoothstep, step, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { GLOBE, groundHeight } from '../core/dims'
+import { glow, toon } from '../render/materials'
+import { barbedTrunkGeometry, raggedPineGeometry, starMesh } from './props'
+import { BattleMap } from './films/battle-map'
+import { type Rand, MAT, GEO, mesh, spot, ring, behindMiddle, fogSheet } from './shared'
+
+/** Gable house with snow-covered roof and glowing windows. */
+/** the house scene: how big the house is in the globe, how far back it stands, and how many lights it wears */
+export const HOUSE = { size: 1.95, back: -0.08, lights: 1 }
+
+/**
+ * A big red-brick Georgian house on a winter night, all its windows lit and every one of them outlined in little
+ * warm lights, as are the eaves, the doorway and the clipped hedge along the front: two storeys, five bays, dark
+ * shutters, a white cornice, a low hipped roof with two dormers and a chimney at each end, a fanlit front door under a
+ * small pediment. Built at a unit-ish size and scaled into the globe. The lights are one instanced mesh.
+ */
+function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
+  const g = new THREE.Group()
+  // a pane of window glass, its picture coordinates baked for the shadows behind it: across, where it is along the whole
+  // house (0 its left end … 1 its right); up, within the window (0 … 1); and which floor it is on (its lane)
+  const pane = (cx: number, cy: number, z: number, w: number, h: number, lane: number) => {
+    const geo = new THREE.BoxGeometry(w, h, 0.004)
+    const pos = geo.attributes.position, uvA = geo.attributes.uv
+    for (let i = 0; i < pos.count; i++) uvA.setXY(i, (cx + pos.getX(i)) / (2 * HOUSE_HALF) + 0.5, pos.getY(i) / h + 0.5)
+    geo.setAttribute('lane', new THREE.Float32BufferAttribute(new Array(pos.count).fill(lane), 1))
+    const m = new THREE.Mesh(geo, glass)
+    m.position.set(cx, cy, z)
+    return m
+  }
+  const W = 0.62, H = 0.27, D = 0.24, F = D / 2 + 0.002 // (front face)
+  const brick = toon('#7a3428', { ao: true }), trim = toon('#e8e2d6', { ao: true }), shutter = toon('#1d1f1c', { ao: true })
+  const slate = toon('#2a2a2e', { snow: 0.95, snowMode: 'up' })
+  g.add(mesh(GEO.box, brick, [W, H, D], [0, H / 2, 0]))
+  // the white band between the storeys and the cornice under the roof
+  g.add(mesh(GEO.box, trim, [W + 0.008, 0.008, D + 0.008], [0, H * 0.52, 0]))
+  g.add(mesh(GEO.box, trim, [W + 0.03, 0.016, D + 0.03], [0, H + 0.008, 0]))
+  // a low hipped roof: a trapezoid seen from the front, run back the depth of the house
+  const rh = 0.11
+  const prof = new THREE.Shape([new THREE.Vector2(-W / 2 - 0.02, 0), new THREE.Vector2(W / 2 + 0.02, 0), new THREE.Vector2(W / 2 - 0.12, rh), new THREE.Vector2(-W / 2 + 0.12, rh)])
+  const roofGeo = new THREE.ExtrudeGeometry(prof, { depth: D + 0.04, bevelEnabled: false })
+  roofGeo.translate(0, H + 0.016, -(D + 0.04) / 2)
+  g.add(new THREE.Mesh(roofGeo, slate))
+  // two dormers, each a lit window under its own little gable
+  for (const x of [-0.12, 0.12]) {
+    g.add(mesh(GEO.box, trim, [0.06, 0.06, 0.06], [x, H + 0.06, D / 2 - 0.03]))
+    g.add(pane(x, H + 0.058, D / 2 + 0.001, 0.032, 0.036, 2))
+    const gab = new THREE.Shape([new THREE.Vector2(-0.038, 0), new THREE.Vector2(0.038, 0), new THREE.Vector2(0, 0.034)])
+    const gg = new THREE.ExtrudeGeometry(gab, { depth: 0.07, bevelEnabled: false })
+    gg.translate(x, H + 0.09, D / 2 - 0.066)
+    g.add(new THREE.Mesh(gg, slate))
+  }
+  // a chimney at each end
+  for (const x of [-W / 2 + 0.06, W / 2 - 0.06]) g.add(mesh(GEO.box, brick, [0.05, 0.12, 0.06], [x, H + 0.1, 0]))
+  // the windows: five bays up, four down and the door in the middle; each lit, with shutters either side
+  const lights: [number, number, number][] = []
+  const outline = (cx: number, cy: number, w: number, h: number, step = 0.011) => {
+    const nx = Math.max(2, Math.round(w / step)), ny = Math.max(2, Math.round(h / step))
+    for (let i = 0; i <= nx; i++) { lights.push([cx - w / 2 + (w * i) / nx, cy + h / 2, F + 0.006]); lights.push([cx - w / 2 + (w * i) / nx, cy - h / 2, F + 0.006]) }
+    for (let j = 1; j < ny; j++) { lights.push([cx - w / 2, cy - h / 2 + (h * j) / ny, F + 0.006]); lights.push([cx + w / 2, cy - h / 2 + (h * j) / ny, F + 0.006]) }
+  }
+  const bays = [-0.24, -0.12, 0, 0.12, 0.24]
+  for (const [row, y] of [[1, H * 0.76], [0, H * 0.27]] as const) for (const x of bays) {
+    if (row === 0 && x === 0) continue
+    const ww = 0.05, wh = row ? 0.062 : 0.07
+    g.add(pane(x, y, F, ww, wh, row))
+    g.add(mesh(GEO.box, trim, [0.004, wh, 0.005], [x, y, F + 0.001])) // (the glazing bar)
+    for (const s of [-1, 1]) g.add(mesh(GEO.box, shutter, [0.018, wh, 0.006], [x + s * (ww / 2 + 0.012), y, F + 0.002]))
+    outline(x, y, ww + 0.008, wh + 0.008)
+  }
+  // the front door: a fanlight over it, a small white pediment on two columns, a step
+  const dy = 0.05
+  g.add(mesh(GEO.box, toon('#141414', { ao: true }), [0.05, 0.1, 0.006], [0, dy, F]))
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(0.025, 16, 0, Math.PI), MAT.window)
+  fan.position.set(0, dy + 0.05, F + 0.002)
+  g.add(fan)
+  for (const s of [-1, 1]) g.add(mesh(GEO.cyl, trim, [0.006, 0.12, 0.006], [s * 0.042, 0.06, F + 0.03]))
+  const ped = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.058, 0), new THREE.Vector2(0.058, 0), new THREE.Vector2(0, 0.03)]), { depth: 0.04, bevelEnabled: false })
+  ped.translate(0, 0.122, F)
+  g.add(new THREE.Mesh(ped, trim))
+  g.add(mesh(GEO.box, trim, [0.12, 0.012, 0.06], [0, 0.006, F + 0.03]))
+  for (let i = 0; i <= 12; i++) { const a = Math.PI * (i / 12); lights.push([Math.cos(a) * 0.05, dy + 0.05 + Math.sin(a) * 0.05, F + 0.006]) } // (round the door's arch)
+  // lights along the eaves
+  for (let i = 0; i <= 52; i++) lights.push([-W / 2 - 0.012 + ((W + 0.024) * i) / 52, H + 0.004, D / 2 + 0.018])
+  // a clipped hedge along the front, either side of the door, lights strewn over it
+  const hedge = toon('#16221a', { snow: 0.7, snowMode: 'up', ao: true })
+  for (const s of [-1, 1]) {
+    g.add(mesh(GEO.box, hedge, [0.21, 0.045, 0.035], [s * 0.18, 0.022, F + 0.04]))
+    for (let i = 0; i < 26; i++) lights.push([s * 0.18 + (r() - 0.5) * 0.2, 0.01 + r() * 0.04, F + 0.058 + r() * 0.002])
+  }
+  // a lower wing to each side, set back a little: two storeys, a wide window on each, its own cornice and low roof
+  const WW = 0.2, WH = 0.21, WD = 0.2, wz = -0.02, WF = wz + WD / 2 + 0.002
+  for (const s of [-1, 1]) {
+    const cx = s * (W / 2 + WW / 2 - 0.004)
+    g.add(mesh(GEO.box, brick, [WW, WH, WD], [cx, WH / 2, wz]))
+    g.add(mesh(GEO.box, trim, [WW + 0.02, 0.014, WD + 0.02], [cx, WH + 0.007, wz]))
+    const wp = new THREE.Shape([new THREE.Vector2(-WW / 2 - 0.01, 0), new THREE.Vector2(WW / 2 + 0.01, 0), new THREE.Vector2(WW / 2 - 0.05, 0.07), new THREE.Vector2(-WW / 2 + 0.05, 0.07)])
+    const wr = new THREE.ExtrudeGeometry(wp, { depth: WD + 0.02, bevelEnabled: false })
+    wr.translate(cx, WH + 0.014, wz - (WD + 0.02) / 2)
+    g.add(new THREE.Mesh(wr, slate))
+    for (const y of [WH * 0.72, WH * 0.27]) {
+      const ww = 0.11, wh = 0.056
+      g.add(pane(cx, y, WF, ww, wh, y > WH / 2 ? 1 : 0))
+      for (const k of [-1, 0, 1]) g.add(mesh(GEO.box, trim, [0.003, wh, 0.005], [cx + k * ww / 4, y, WF + 0.001]))
+      for (let i = 0; i <= 14; i++) { lights.push([cx - ww / 2 - 0.004 + ((ww + 0.008) * i) / 14, y + wh / 2 + 0.004, WF + 0.006]); lights.push([cx - ww / 2 - 0.004 + ((ww + 0.008) * i) / 14, y - wh / 2 - 0.004, WF + 0.006]) }
+      for (let j = 1; j < 6; j++) for (const e of [-1, 1]) lights.push([cx + e * (ww / 2 + 0.004), y - wh / 2 + (wh * j) / 6, WF + 0.006])
+    }
+    for (let i = 0; i <= 18; i++) lights.push([cx - WW / 2 - 0.01 + ((WW + 0.02) * i) / 18, WH + 0.002, wz + WD / 2 + 0.014]) // (its eave)
+    // a hedge along its front too
+    g.add(mesh(GEO.box, hedge, [WW - 0.02, 0.04, 0.03], [cx, 0.02, WF + 0.035]))
+    for (let i = 0; i < 16; i++) lights.push([cx + (r() - 0.5) * (WW - 0.03), 0.01 + r() * 0.035, WF + 0.052])
+  }
+  // the small gate before the door: two brick piers with a lamp on each, a low wall running off from either, the path between
+  const GZ = F + 0.13
+  for (const s of [-1, 1]) {
+    g.add(mesh(GEO.box, brick, [0.034, 0.06, 0.034], [s * 0.06, 0.03, GZ]))
+    g.add(mesh(GEO.box, trim, [0.04, 0.006, 0.04], [s * 0.06, 0.063, GZ]))
+    g.add(mesh(GEO.cyl, shutter, [0.003, 0.03, 0.003], [s * 0.06, 0.081, GZ]))
+    g.add(mesh(GEO.sphere, glow('#ffd9a0', 4), [0.009, 0.011, 0.009], [s * 0.06, 0.1, GZ]))
+    g.add(mesh(GEO.box, brick, [0.09, 0.03, 0.02], [s * 0.12, 0.015, GZ - 0.004]))
+  }
+  g.add(mesh(GEO.box, trim, [0.085, 0.003, 0.13], [0, 0.0015, F + 0.07])) // (the path, swept)
+  // two tall bare trees in front, to the right of the door, as on a winter street
+  const bark = toon('#1a1714', { snow: 0.4, snowMode: 'up', ao: true })
+  for (const [tx, th] of [[0.13, 0.6], [0.4, 0.56]] as const) {
+    const tz = F + 0.09
+    g.add(mesh(GEO.cyl, bark, [0.011, th, 0.011], [tx, th / 2, tz]))
+    for (let b = 0; b < 4; b++) { // (a few branches, reaching up and out near the top)
+      const br = mesh(GEO.cyl, bark, [0.0045, 0.12 + r() * 0.06, 0.0045], [tx, th * (0.62 + b * 0.09), tz])
+      br.rotation.z = (b % 2 ? 1 : -1) * (0.5 + r() * 0.35); br.rotation.y = r() * Math.PI
+      br.translateY(0.05)
+      g.add(br)
+    }
+  }
+  // the lights: one instanced mesh of little warm points
+  const keep = lights.filter(() => r() < HOUSE.lights)
+  const dot = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0055, 6, 4), glow('#ffcf7a', 4), keep.length)
+  const m = new THREE.Matrix4()
+  keep.forEach((p, i) => dot.setMatrixAt(i, m.makeTranslation(p[0], p[1], p[2])))
+  g.add(dot)
+  return g
+}
+
+/** half the house's width, wings and all (the windows' coordinates run across it) */
+const HOUSE_HALF = 0.51
+/** how many window-heights wide the whole house is (to keep the figures in proportion as they cross it) */
+const HOUSE_IN_WINDOWS = 15.7
+/** how many people go along each floor at once, spaced out in time */
+const SLOTS = 3
+
+/** Home Alone: people passing behind the lit windows, in shadow, left to right — how often someone comes along each
+ *  floor (a second), how dark the shadows are, and how brisk they all are (speeds every step up) */
+export const HOME_SHADOWS = { often: uniform(0.11), dark: uniform(0.95), wild: uniform(1) }
+let shadowGlass: THREE.Material | null = null
+/**
+ * The lit window glass with someone passing behind it. Along each floor, now and then, one figure crosses the whole house
+ * from left to right, showing in each window as it goes by: someone walking, someone running (leaning in, arms going),
+ * a man in a hat with a gun held out before him, a burglar creeping along bent double on tiptoe, or one skipping. Which,
+ * and when, is drawn at random for each crossing. Each figure is a head, a body, arms and legs — distances, so the edges
+ * stay soft like a shadow on a blind. One material for every window: the panes carry where they are along the house.
+ */
+function shadowWindows() {
+  if (shadowGlass) return shadowGlass
+  const m = new THREE.MeshBasicNodeMaterial()
+  const lane = attribute('lane', 'float')
+  const u = uv().x, v = uv().y
+  // a capsule (an arm, a leg): how far from the segment a → b, less its thickness
+  const seg = (q: any, a: any, b: any, r: number) => {
+    const pa = q.sub(a), ba = b.sub(a)
+    const h = pa.dot(ba).div(ba.dot(ba)).clamp(0, 1)
+    return pa.sub(ba.mul(h)).length().sub(r)
+  }
+  const box = (q: any, c: [number, number], hw: number, hh: number) => vec2(q.x.sub(c[0]).abs().sub(hw), q.y.sub(c[1]).abs().sub(hh)).max(0).length()
+  // one of the passers-by on this floor (several go along each floor at once, spaced out in time): how much shadow it
+  // casts here
+  const passer = (slot: number) => {
+    const turn = time.mul(HOME_SHADOWS.often).add(lane.mul(0.37)).add(slot / SLOTS)
+    const n = turn.floor(), f = turn.fract()
+    const kind = hash(n.mul(7.31).add(lane.mul(3.17)).add(slot * 11.3)).mul(5).floor()
+    const k = [0, 1, 2, 3, 4].map((i) => step(float(i - 0.5), kind).mul(step(kind, float(i + 0.5))))
+    const pace = k[0].mul(1).add(k[1].mul(1.6)).add(k[2].mul(0.9)).add(k[3].mul(0.7)).add(k[4].mul(1.25)) // (a run crosses fastest)
+    const along = f.mul(pace).mul(1.4).clamp(0, 1) // (then gone, until the next comes along)
+    const figX = along.mul(1.16).sub(0.08)
+    const gone = step(0.999, along).oneMinus().mul(step(0.0001, along))
+    const g = time.mul(HOME_SHADOWS.wild).mul(pace).add(slot * 1.7)
+    // a figure facing right (where it goes): how far it leans in, how high it is lifted, where each hand is (from its
+    // shoulder), how far its feet are apart
+    const figure = (lean: any, lift: any, handF: any, handB: any, stride: any) => {
+      const y = v.sub(float(lift))
+      const q = vec2(u.sub(figX).mul(HOUSE_IN_WINDOWS).sub(y.sub(0.2).mul(float(lean))), y)
+      const head = vec2(q.x, q.y.sub(0.7)).length().sub(0.1)
+      const body = vec2(q.x.abs().sub(0.07), q.y.sub(0.38).abs().sub(0.15)).max(0).length().sub(0.045)
+      const sh = vec2(0, 0.5), hip = vec2(0, 0.22)
+      const arms = min(seg(q, sh, sh.add(handF), 0.035), seg(q, sh, sh.add(handB), 0.035))
+      const st = float(stride)
+      const legs = min(seg(q, hip, hip.add(vec2(st, -0.34)), 0.04), seg(q, hip, hip.add(vec2(st.negate(), -0.34)), 0.04))
+      return { q, d: min(min(head, body), min(arms, legs)) }
+    }
+    // walking
+    const sw = sin(g.mul(8))
+    const d0 = figure(0, sin(g.mul(16)).abs().mul(0.02), vec2(sw.mul(0.12), -0.24), vec2(sw.mul(-0.12), -0.24), sw.mul(0.1)).d
+    // running: leaning in, arms pumping, long strides
+    const rs = sin(g.mul(7))
+    const d1 = figure(0.35, sin(g.mul(14)).abs().mul(0.05), vec2(rs.mul(0.18).add(0.06), -0.14), vec2(rs.mul(-0.18).add(0.06), -0.14), rs.mul(0.2)).d
+    // the man with the gun: a hat, one arm held straight out before him with the gun in his fist
+    const gs = sin(g.mul(7))
+    const gun = figure(0, gs.abs().mul(0.015), vec2(0.3, 0.02), vec2(gs.mul(-0.1), -0.24), gs.mul(0.09))
+    const hat = min(box(gun.q, [0, 0.79], 0.15, 0.012), box(gun.q, [0, 0.85], 0.085, 0.05))
+    const pistol = min(box(gun.q, [0.34, 0.54], 0.06, 0.018), box(gun.q, [0.3, 0.49], 0.016, 0.04))
+    const d2 = min(gun.d, min(hat, pistol))
+    // the burglar: bent double, creeping on tiptoe, hands up before him
+    const cs = sin(g.mul(5))
+    const d3 = figure(0.6, sin(g.mul(10)).abs().mul(0.02).sub(0.12), vec2(0.16, 0.06), vec2(0.12, 0.1), cs.mul(0.12)).d
+    // skipping: up and down, arms flung up
+    const hs = sin(g.mul(6))
+    const d4 = figure(0.1, hs.abs().mul(0.14), vec2(0.12, 0.24), vec2(-0.08, 0.22), hs.mul(0.12)).d
+    const d = d0.mul(k[0]).add(d1.mul(k[1])).add(d2.mul(k[2])).add(d3.mul(k[3])).add(d4.mul(k[4]))
+    return smoothstep(0.03, -0.01, d).mul(gone)
+  }
+  let shadow: any = passer(0)
+  for (let i = 1; i < SLOTS; i++) shadow = shadow.max(passer(i))
+  shadow = shadow.mul(HOME_SHADOWS.dark)
+  m.colorNode = mix(color('#ffbf5e').mul(3.2), color('#ffbf5e').mul(0.08), shadow) // (the light is bright: a shadow has to be near black to read)
+  shadowGlass = m
+  return m
+}
+
+/** the Home Alone scene: the same house, people's shadows going past its windows, the battle plan behind */
+export function homeAlone(r: Rand) {
+  const g = houseScene(r, shadowWindows())
+  g.add(new BattleMap().mesh) // (and the child's battle plan pinned inside the back of the glass)
+  return g
+}
+
+export function cabin(r: Rand) {
+  return houseScene(r)
+}
+
+function houseScene(r: Rand, glass?: THREE.Material) {
+  const g = new THREE.Group()
+  const hh = georgianHouse(r, glass)
+  hh.position.set(0, groundHeight(0, HOUSE.back) - 0.02, HOUSE.back)
+  // as big as asked, but never past the glass: shrunk until every corner of it (wings, trees and all) is inside
+  const box = new THREE.Box3().setFromObject(hh)
+  const inside = (k: number) => {
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+      const p = new THREE.Vector3(x, y, z).sub(hh.position).multiplyScalar(k).add(hh.position)
+      if (p.length() > GLOBE.innerRadius * 0.95) return false
+    }
+    return true
+  }
+  let k = HOUSE.size
+  while (k > 0.3 && !inside(k)) k *= 0.97
+  hh.scale.setScalar(k)
+  // the house goes on down into the snow: where the ground falls away toward the glass its sides still meet it
+  // (added after the fit: under the snow it never reaches the glass)
+  hh.add(mesh(GEO.box, toon('#3a1a14', { snow: 0.6, snowMode: 'up', ao: true }), [1.04, 0.3, 0.26], [0, -0.15, -0.01]))
+  g.add(hh)
+  const light = new THREE.PointLight('#ffb35c', 1.6, 1.4, 2)
+  light.position.set(0, groundHeight(0, 0) + 0.2, 0.4)
+  g.add(light)
+  return g
+}
+
+export function snowman(r: Rand) {
+  const g = new THREE.Group()
+  const y0 = groundHeight(0, 0)
+  const body = new THREE.Group()
+  // three balls of packed snow, each a little squashed under the one above and a little lumpy, sitting into each other
+  const sizes = [0.3, 0.22, 0.155]
+  const at: number[] = []
+  let y = y0 - 0.06
+  sizes.forEach((s, i) => {
+    y += i === 0 ? s * 0.9 : sizes[i - 1] * 0.78 + s * 0.82
+    at.push(y)
+    const ball = mesh(GEO.sphere, MAT.snow, s, [0, y, 0])
+    ball.scale.set(s * (1 + (r() - 0.5) * 0.06), s * (0.92 - i * 0.02), s * (1 + (r() - 0.5) * 0.06))
+    ball.rotation.y = r() * 6
+    body.add(ball)
+  })
+  const [, mid, head] = at, [, sm, sh] = sizes
+  // coal buttons down the middle ball, on its curve
+  for (const a of [0.55, 0.25, -0.05]) body.add(mesh(GEO.sphere, MAT.coal, 0.019, [0, mid + Math.sin(a) * sm * 0.9, Math.cos(a) * sm * 0.97]))
+  // the face: coal eyes, a carrot nose, a smile of coal pieces
+  for (const sd of [-1, 1]) body.add(mesh(GEO.sphere, MAT.coal, 0.017, [sd * sh * 0.34, head + sh * 0.28, sh * 0.9]))
+  const nose = mesh(GEO.cone, MAT.carrot, [0.024, 0.15, 0.024], [0, head + sh * 0.05, sh + 0.06])
+  nose.rotation.set(Math.PI / 2 - 0.12, 0, 0.08)
+  body.add(nose)
+  for (let k = 0; k < 7; k++) {
+    const a = -0.55 + (k / 6) * 1.1, sy = -0.22 - 0.12 * Math.cos(a * 2.6)
+    body.add(mesh(GEO.sphere, MAT.coal, 0.011, [Math.sin(a) * sh * 0.72, head + sh * sy, Math.cos(a) * sh * 0.72 + sh * 0.2]))
+  }
+  // twig arms out of the middle ball, each with a forked hand
+  const twig = toon('#2a1f17', { ao: true })
+  for (const sd of [-1, 1]) {
+    const arm = new THREE.Group()
+    arm.position.set(sd * sm * 0.85, mid + sm * 0.25, 0)
+    arm.rotation.set(0, 0, -sd * (Math.PI / 2 - 0.5 - r() * 0.2)) // (pointing out and a little up, away from the body)
+    const bone = (len: number, rad: number, x: number, y: number, rz: number) => {
+      const c = mesh(GEO.cyl, twig, [rad, len, rad], [x, y + len / 2, 0])
+      const p = new THREE.Group(); p.position.set(x, y, 0); p.rotation.z = rz
+      c.position.set(0, len / 2, 0); p.add(c); arm.add(p)
+    }
+    bone(0.32, 0.017, 0, 0, 0)
+    bone(0.09, 0.01, 0, 0.29, 0.5); bone(0.08, 0.01, 0, 0.29, -0.45); bone(0.07, 0.009, 0, 0.18, sd * 0.6)
+    body.add(arm)
+  }
+  // a knitted scarf round the neck, its two ends hanging down the front, fringed
+  const scarfMat = toon('#c8141c', { ao: true })
+  const neck = (mid + head) / 2 + 0.01
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(sh * 0.92, 0.034, 12, 40), scarfMat)
+  scarf.rotation.x = Math.PI / 2
+  scarf.scale.set(1, 1, 1.25)
+  scarf.position.y = neck
+  body.add(scarf)
+  for (const [x, len, tilt] of [[0.05, 0.2, 0.12], [0.1, 0.16, 0.3]] as const) {
+    const tail = mesh(GEO.box, scarfMat, [0.055, len, 0.022], [x, neck - len / 2, sh * 0.98])
+    tail.rotation.set(-0.18, 0, tilt)
+    body.add(tail)
+    for (let f = 0; f < 4; f++) body.add(mesh(GEO.box, scarfMat, [0.008, 0.03, 0.008], [x - 0.02 + f * 0.013 + Math.sin(tilt) * len * 0.5, neck - len - 0.01, sh * 1.02]))
+  }
+  // a top hat, set at a tilt, a band round it
+  const hat = new THREE.Group()
+  hat.position.set(0.01, head + sh * 0.88, 0)
+  hat.rotation.set(-0.08, 0, -0.16)
+  hat.add(mesh(GEO.cyl, MAT.coal, [0.19, 0.014, 0.19], [0, 0, 0]))
+  hat.add(mesh(GEO.cyl, MAT.coal, [0.12, 0.16, 0.12], [0, 0.085, 0]))
+  hat.add(mesh(GEO.cyl, scarfMat, [0.122, 0.032, 0.122], [0, 0.028, 0]))
+  body.add(hat)
+  body.rotation.y = (r() - 0.5) * 0.4
+  g.add(body)
+  ring(g, r, 7, 0.62, [0.12, 0.2])
+  return g
+}
+
+/**
+ * Silhouette forest, composed like the reference painting: a tall ragged pine in the middle with a
+ * white star, and tall barbed dead trunks standing all round it — tallest beside and behind it,
+ * low in front so the tree itself is never hidden.
+ */
+export function woods(r: Rand) {
+  const g = new THREE.Group()
+  const dark = toon('#000000')
+  const y0 = groundHeight(0, 0)
+
+  const treeH = 1.22
+  const hero = new THREE.Mesh(raggedPineGeometry(r), new THREE.MeshBasicNodeMaterial({ color: '#000000', side: THREE.DoubleSide }))
+  hero.scale.setScalar(treeH)
+  hero.position.set(0, y0 - 0.02, -0.12)
+  hero.rotation.y = r() * 6.28
+  g.add(hero)
+  const star = starMesh(0.06)
+  star.material = glow('#ffffff', 7)
+  star.position.set(0, y0 + treeH + 0.03, -0.12)
+  g.add(star)
+
+  // Depth, the way Limbo builds it: what is near is black, what is far is grey. The tone of every
+  // trunk is worked out from where it really is in the globe as seen from here — how far behind
+  // the middle of the glass — so when the globe is turned, a trunk darkens as it comes round to the
+  // front and pales as it goes round to the back.
+  const trunkMat = new THREE.MeshBasicNodeMaterial()
+  trunkMat.colorNode = (vec3 as any)(smoothstep(-0.15, 1.0, behindMiddle()).pow(1.4).mul(0.3))
+  trunkMat.fog = false
+
+  // Nothing may poke out through the glass: a trunk standing at (x, z) can only be as tall as the
+  // globe is high above that spot (less a little for its lean and its barbs).
+  const fits = (x: number, z: number, foot: number, want: number) =>
+    Math.max(0.06, Math.min(want, Math.sqrt(Math.max(0, 0.9 ** 2 - x * x - z * z)) - foot - 0.03))
+
+  // Young pines all round the tree — each one a Christmas tree, tiered and pointed. Tallest nearest it,
+  // shorter toward the glass; and across the front, where they would stand between the viewer and
+  // the tree, only low ones. (Four shapes, each drawn as one instanced mesh.)
+  const N = 34
+  const kinds = [0, 1, 2, 3].map(() => raggedPineGeometry(r, 8))
+  const at: THREE.Matrix4[][] = kinds.map(() => [])
+  const mt = new THREE.Matrix4(), qt = new THREE.Quaternion(), et = new THREE.Euler()
+  for (let i = 0; i < N; i++) {
+    const a = ((i + r() * 0.7) / N) * Math.PI * 2 // angle round the tree; 0 = straight in front
+    const facing = Math.cos(a) // 1 in front … −1 behind
+    const d = 0.24 + r() ** 0.8 * (GLOBE.groundRadius * 0.97 - 0.24) // out to the very edge of the floor, by the glass
+    const x = Math.sin(a) * d
+    const z = -0.12 * (1 - d / GLOBE.groundRadius) + Math.cos(a) * d
+    const open = THREE.MathUtils.smoothstep(facing, 0.25, 0.8) // how much it would be in the way
+    const want = (1.16 - (d - 0.24) * 0.9) * (0.82 + r() * 0.3) * (1 - open * 0.8)
+    const foot = groundHeight(x, z) - 0.03
+    const h = fits(x, z, foot, want * 0.72) // (lower than the tree in the middle, which must stand out)
+    qt.setFromEuler(et.set((r() - 0.5) * 0.06, r() * 6.28, -Math.sin(a) * (0.01 + r() * 0.03))) // leaning a touch outward
+    // (as wide as it is tall allows: a Christmas tree's proportions at every height)
+    at[i % kinds.length].push(mt.clone().compose(new THREE.Vector3(x, foot, z), qt, new THREE.Vector3(h * 0.85, h, h * 0.85)))
+  }
+  kinds.forEach((geo, k) => {
+    const im = new THREE.InstancedMesh(geo, trunkMat, at[k].length)
+    at[k].forEach((m, i) => im.setMatrixAt(i, m))
+    im.instanceMatrix.needsUpdate = true
+    g.add(im)
+  })
+
+  // low grass along the mound (one merged mesh)
+  const blades: THREE.BufferGeometry[] = []
+  const m4 = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const e = new THREE.Euler()
+  for (let i = 0; i < 160; i++) {
+    const p = spot(r, GLOBE.groundRadius * 0.85, 0.12)
+    const h = 0.03 + r() * r() * 0.07
+    const blade = new THREE.ConeGeometry(0.003 + r() * 0.002, h, 3, 1)
+    blade.translate(0, h / 2, 0)
+    q.setFromEuler(e.set((r() - 0.5) * 0.7, r() * 6.28, (r() - 0.5) * 0.7))
+    blade.applyMatrix4(m4.compose(new THREE.Vector3(p.x, p.y - 0.01, p.z), q, new THREE.Vector3(1, 1, 1)))
+    blades.push(blade)
+  }
+  g.add(new THREE.Mesh(mergeGeometries(blades)!, dark))
+  blades.forEach((b) => b.dispose())
+
+  // More rows of thinner trunks toward one side of the floor, with a sheet of fog hanging between
+  // the rows. Because the rows really are at different depths, they slide against each other
+  // whenever the globe turns or tilts.
+  const rows: { z: number; n: number; thin: number; tall: number }[] = [
+    { z: -0.38, n: 6, thin: 0.85, tall: 1.0 },
+    { z: -0.56, n: 7, thin: 0.7, tall: 0.95 },
+    { z: -0.72, n: 7, thin: 0.55, tall: 0.85 },
+  ]
+  for (const row of rows) {
+    const half = Math.sqrt(Math.max(0.05, GLOBE.groundRadius ** 2 - row.z ** 2)) * 0.95 // (the row ends where the snow floor does)
+    for (let i = 0; i < row.n; i++) {
+      const x = ((i + 0.5) / row.n - 0.5) * 2 * half + (r() - 0.5) * 0.09
+      const z = row.z + (r() - 0.5) * 0.06
+      const t = new THREE.Mesh(barbedTrunkGeometry(r), trunkMat)
+      t.scale.set(row.thin, fits(x, z, GLOBE.groundY - 0.03, row.tall * (0.75 + r() * 0.45)), row.thin)
+      t.position.set(x, GLOBE.groundY - 0.03, z)
+      t.rotation.set(0, r() * 6.28, (r() - 0.5) * 0.12)
+      g.add(t)
+    }
+  }
+  for (const [z, amount, seed] of [[-0.27, 0.2, 1], [-0.47, 0.24, 2], [-0.64, 0.28, 3]] as const) g.add(fogSheet(z, amount, seed))
+
+  return g
+}

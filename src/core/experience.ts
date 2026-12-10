@@ -1,0 +1,2130 @@
+import { FallingSword, SWORD } from '../scenes/films/falling-sword'
+import { StoneSpires } from '../scenes/films/stone-spires'
+import { FeatherFan, FEATHERS } from '../scenes/films/feather-fan'
+import { PaintCans } from '../scenes/films/paint-cans'
+import { PearlCirclet } from '../scenes/films/pearl-circlet'
+import { BrickRoad } from '../scenes/films/brick-road'
+import { Nutcracker } from '../scenes/films/nutcracker'
+import { GiftDrop } from '../scenes/films/gift-drop'
+import { EmeraldDrop } from '../scenes/films/emerald-drop'
+import { FilmTitle, FILM_TITLES } from '../ui/film-title'
+import { Sound } from '../audio/sound'
+import { WonkaCue, WONKA_CUE, voiceUrl } from '../ui/wonka-cue'
+import { InfinityGesture, FogSymbol } from '../ui/infinity'
+import * as THREE from 'three/webgpu'
+import { ktx, preloadTextures } from '../assets/ktx'
+import { Fn, If, float, floor, hash, mix, positionWorld, smoothstep, step, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { texNoise } from '../render/noise'
+import { Post, frameTexture } from '../render/post'
+import { Baubles } from '../physics/baubles'
+import { Spectre } from '../render/spectre'
+import { SECRET_SCENES, randomize, type GlobeConfig, type SceneId } from './config'
+import { Bubbles } from '../render/bubbles'
+import { GLOBE } from './dims'
+import { QUALITY } from './quality'
+import { Globe } from '../render/globe'
+import { ROCKET, buildScene, disposeScene, freightScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
+import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
+import { ShakeInput } from '../physics/shake'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { LIGHT, studioEnvironment } from '../render/materials'
+import { MoodController } from '../backdrop/mood'
+import { World } from '../render/world'
+import { Snow } from '../render/snow'
+import { ease } from './util'
+
+type Phase = 'idle' | 'rising' | 'settling'
+const WORLD_KEYS: (keyof GlobeConfig)[] = ['scene', 'seed']
+
+const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
+
+/** numeric test switch from the address, e.g. ?radius=2&dof=0 (undefined when absent) */
+const flag = (name: string) => {
+  const v = new URLSearchParams(location.search).get(name)
+  return v === null ? undefined : Number(v)
+}
+
+// iPhones and iPads use WebGL2: that path is known to work there, while Safari's WebGPU (which the
+// page only gets over HTTPS) showed a black screen. ?webgpu forces WebGPU to test it, ?webgl forces
+// the fallback anywhere.
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const QUERY = new URLSearchParams(location.search)
+const PIVOT = new THREE.Vector3(0, -1.12, 0) // the globe turns about the foot of its base
+const TURNED = new THREE.Vector3()
+const FORCE_WEBGL = QUERY.has('webgl') || (IOS && !QUERY.has('webgpu'))
+
+/** the idle scene: seconds for the smoke to fill the glass, and for it to clear */
+const SEANCE = { rise: 5, clear: 2.6 }
+/** the white smoke that fills the globe while the NeverEnding ∞ is written: how full (0 none … 1 as the idle smoke) */
+export const NES_SMOKE = { fill: 1 }
+
+/** a phone or tablet (its own motion can shake the globe); a computer's window being moved is not that */
+const TOUCH = matchMedia('(pointer: coarse)').matches
+
+export class Experience {
+  readonly renderer: THREE.WebGPURenderer
+  readonly shake: ShakeInput
+  readonly physics = new GlobePhysics()
+  /** the NeverEnding sword, falling beside the globe */
+  sword!: FallingSword
+  /** the NeverEnding stone spires either side of the globe, and the light falling on it from above */
+  spires!: StoneSpires
+  /** Home Alone: the desk fan beside the globe and the feathers that come down */
+  feathers!: FeatherFan
+  /** Home Alone: the two paint cans on ropes, let go by shaking the window */
+  cans!: PaintCans
+  private airPush = { x: 0, z: 0 }
+  private cansWarm = false
+  /** the pearl circlet the globe wears in the NeverEnding scene */
+  circlet!: PearlCirclet
+  /** the Tin Man's floor of real bricks */
+  bricks!: BrickRoad
+  /** the Polar Express scene's nutcracker and falling gifts, on the floor beside the globe */
+  nutcracker!: Nutcracker
+  gifts!: GiftDrop
+  /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
+  emeralds!: EmeraldDrop
+  /** the film's title, struck in the first time its scene is found */
+  readonly filmTitle = new FilmTitle()
+  private foundWait = 0
+  private filmOwed: string | null = null
+  private filmSceneWas = ''
+  private rocketStruckWas = false
+  /** show this scene's film title now (debug), found before or not */
+  filmTitleNow() { const t = FILM_TITLES[this.cfg.scene]; if (t) this.filmTitle.show(t) }
+  isWebGPU = false
+  snowCount = 0
+
+  /** Fired when config changes (shake, panel) and when a swap completes. */
+  onChange: (cfg: GlobeConfig) => void = () => {}
+  onSettled: () => void = () => {}
+
+  readonly scene = new THREE.Scene()
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100)
+  post!: Post
+  globe!: Globe
+  world!: World
+  snow!: Snow
+  readonly bubbles = new Bubbles()
+  sky!: MoodController
+  private current: THREE.Group | null = null
+
+  private cfg: GlobeConfig
+  private pending: GlobeConfig | null = null
+  private phase: Phase = 'idle'
+  private storm = 0
+  private hold = 0
+  private cooldown = 0
+  /** A hard shake swaps the scene. Off by default; turn on in ?debug or with ?swap. */
+  swapOnShake = new URLSearchParams(location.search).has('swap')
+  swapThreshold = 1.3
+  private intro = 0
+  private swayQ = new THREE.Quaternion()
+  private spinQ = new THREE.Quaternion()
+  private spinTo = 0
+  /** the scene the globe was last turned to face front for */
+  private spinScene = ''
+  private spinNow = 0
+  /** how far the globe turns per pixel of sideways scroll, in radians */
+  spinPerPixel = 0.0016
+  /** how quickly it eases round to where the scroll left it (higher = snappier) */
+  spinEase = 1.8
+  private yAxis = new THREE.Vector3(0, 1, 0)
+  private shadow!: THREE.Mesh
+  private shadowAmt = uniform(1)
+  private thud = 0
+  /** all the sound (sound.ts) */
+  readonly sound = new Sound()
+  // Easter egg: spin the globe sideways long enough and a tornado rises in it, and carries the
+  // globe to the Emerald City (and, the next time, back again). Oz is the only place in colour.
+  /** how long the globe must keep turning fast (s), and how fast is fast (turns a second): the tornado comes from the
+   *  globe's own turning, however it was turned — not from counting scroll events, which come at every rate */
+  twistAfter = 2
+  twistSpeed = 0.6
+  /** how long it has been turning fast without a break (s), and how long it has been slow (a moment's grace, s) */
+  private spinFastFor = 0
+  private spinSlowFor = 0
+  private spinDir = 0
+  /** how fast the globe turns now (turns a second), for the debug readout */
+  get spinTurns() { return this.physics.spinRate / (Math.PI * 2) }
+  get spinFastSecs() { return this.spinFastFor }
+  twistSettle = 2.6 // (s the tornado takes to die down after the scene change)
+  private scrollHand = 0
+  private scrollSign = 0
+  private scrollLast = 0
+  private scrollFalling = 0
+  private lastWheel = 0
+  private twistT = -1
+  private twistSwapped = false
+  private twistDir = 1
+  private twistNow = 0
+  private twistHush = 0
+  private twistWheel = 0
+  /** the globe's own fall once the tornado lets it go: height and speed, tilt and its swing, spin left in it */
+  private gFall = { on: false, h: 0, v: 0, tilt: 0, tv: 0, spin: 0 }
+  twistGravity = 7 // (how hard the globe and balls come down)
+  twistBounce = 0.3 // (how much of its speed the globe keeps when it hits the floor)
+  private twistQuiet = false
+  private twistPush = new THREE.Vector2()
+  private twistTilt = new THREE.Quaternion()
+  private twistAxis = new THREE.Vector3()
+  private beforeOz: SceneId = 'woods'
+  /** the next scene, built (and its shaders compiled) while the tornado whirls — so the swap costs nothing */
+  private prepared: { id: SceneId; seed: number; group: THREE.Group } | null = null
+  private preparedReady: Promise<unknown> = Promise.resolve()
+  private hatReady: Promise<unknown> = Promise.resolve()
+  private prepare(id: SceneId) {
+    // (the films' scenes do not change with the seed: one made before a shake is as good after it — so a warmed one
+    // is always taken, never built again at the trigger, which would stop everything for a moment)
+    const seedless = SECRET_SCENES.includes(id)
+    if (this.prepared?.id === id && (seedless || this.prepared.seed === this.cfg.seed)) { this.prepared.seed = this.cfg.seed; return }
+    if (this.prepared) disposeScene(this.prepared.group)
+    // a scene warmed up ahead (built, compiled and drawn once, out of sight): taken as it is, so nothing stops now
+    const warm = this.warmed.get(id)
+    if (warm && (seedless || warm.seed === this.cfg.seed)) {
+      this.warmed.delete(id)
+      this.prepared = { id, seed: this.cfg.seed, group: warm.group }
+      this.preparedReady = Promise.resolve()
+      // (when the scene is left, it goes back on the shelf as it is: see applyAll)
+      return
+    }
+    const group = buildScene(id, this.cfg.seed)
+    this.prepared = { id, seed: this.cfg.seed, group }
+    this.preparedReady = this.renderer.compileAsync(group, this.camera, this.scene).catch(() => {})
+  }
+  /** the witch's hat on top of the globe while in Oz: made (and compiled) with the scene; how far it has dropped on (0 … 1) */
+  private ozHat: THREE.Group | null = null
+  /** the conductor's cap on top of the globe in the Polar Express scene, and how far it has dropped on */
+  private capHat: THREE.Group | null = null
+  private topHat: THREE.Group | null = null
+  private topK = 0
+  /** Willy Wonka's top hat: how big, on the globe */
+  wonkaHatSize = 1
+  /** where Willy Wonka's top hat sits: how far round from the top of the glass toward the side (degrees, + right),
+   *  how much more it tips over (degrees), how it is turned (degrees), and tipped back (degrees) */
+  wonkaHatSide = 14
+  wonkaHatTilt = 6
+  wonkaHatTurn = 20
+  wonkaHatBack = 4
+  private capK = 0
+  /** the conductor's cap: how big, on the globe */
+  hatSize = 1.3
+  /** the witch's hat: how big, on the globe */
+  witchSize = 1.105
+  /** where the witch's hat sits: round from the top of the glass toward the side (degrees, + right), tipped over more,
+   *  turned, tipped back (degrees) */
+  witchHatSide = -12
+  witchHatTilt = 6
+  witchHatTurn = 34
+  witchHatBack = 4.6
+  private hatK = 0
+  private prepareOz() {
+    if (!this.ozHat) {
+      this.ozHat = witchHat()
+      this.ozHat.visible = false
+      this.globe.group.add(this.ozHat)
+      this.capHat = conductorCap()
+      this.capHat.visible = false
+      this.globe.group.add(this.capHat)
+      this.topHat = wonkaHat()
+      this.topHat.visible = false
+      this.globe.group.add(this.topHat)
+      void this.renderer.compileAsync(this.topHat, this.camera, this.scene).catch(() => {})
+      void this.renderer.compileAsync(this.capHat, this.camera, this.scene).catch(() => {})
+      this.hatReady = this.renderer.compileAsync(this.ozHat, this.camera, this.scene).catch(() => {})
+    }
+  }
+  /**
+   * Warming up. A shader is built the first time something is drawn, and building it stops the
+   * frame (for a moment on a good GPU, much longer on a slow one). So a few seconds after the page
+   * opens — still part of loading — Oz (the Tin Man, the hat) and the blizzard that carries the
+   * globe there are each drawn for a couple of frames, too small or too faint to see. When the
+   * tornado comes, everything it needs is ready, and nothing stops.
+   */
+  // (in steps, so no single frame carries it all: build the scene when the browser is idle, let the shaders
+  // compile off the frame, and only then draw it tiny for the last pipeline bits)
+  /** loading progress (0 … 1, and what is loading), for the preloader */
+  onProgress?: (k: number, what: string) => void
+  /** while the preloader is up: the scenes are warmed at once, one after another, without waiting for the browser to be idle */
+  private preloading = false
+  /** warm every secret scene now (the preloader holds the screen meanwhile); resolves when all are ready */
+  warmAll() {
+    this.preloading = true
+    this.warm.waitUntil = 0
+    const total = this.warm.queue.length + (this.warm.cur ? 1 : 0) + this.warmed.size
+    const names: Record<string, string> = { emerald: 'Oz', polar: 'The Polar Express', wonka: 'Willy Wonka' }
+    return new Promise<void>((resolve) => {
+      const check = () => {
+        const left = this.warm.queue.length + (this.warm.cur ? 1 : 0)
+        const now = this.warm.cur?.id ?? this.warm.queue[0]
+        this.onProgress?.(0.6 + 0.4 * (1 - left / Math.max(1, total)), now ? names[now] ?? '' : '')
+        if (!left) { this.preloading = false; resolve() } else setTimeout(check, 100)
+      }
+      check()
+    })
+  }
+  // The secret scenes (Oz, the Polar Express, Willy Wonka) are warmed one after another: each built when the
+  // browser is idle, its shaders compiled off the frame, then drawn tiny for a few frames, and kept — ready — until
+  // its trigger takes it. Oz's hat and the blizzard's white-out are warmed with the first.
+  private warm = { queue: ['emerald', 'polar', 'wonka', 'neverending', 'homealone'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
+  private warmed = new Map<SceneId, { seed: number; group: THREE.Group }>()
+  /** is what is in the globe the scene itself (not the studio's mark or a film's title card)? */
+  private currentIsScene = false
+  private warmUp(dt: number) {
+    const w = this.warm
+    void dt
+    if (!w.cur) {
+      if (!w.queue.length || (!this.preloading && (this.elapsed < w.waitUntil || this.phase !== 'idle')) || this.twistT >= 0 || this.polarBusy || this.wonkaT >= 0) return
+      const id = w.queue.shift()!
+      if (this.warmed.has(id) || this.cfg.scene === id) { w.waitUntil = this.elapsed + 1; return }
+      const cur = { id, seed: this.cfg.seed, group: new THREE.Group(), ready: false, frames: -1, hidden: [] as THREE.Object3D[] }
+      w.cur = cur
+      const go = () => {
+        if (!w.hats) this.prepareOz()
+        setTimeout(() => {
+          cur.group = buildScene(id, cur.seed)
+          // (what a scene hides at first — a ticket that comes later, say — is shown for the warming too, or its
+          // shader would only be built when it first appears)
+          cur.group.traverse((o) => { if (!o.visible) { o.visible = true; cur.hidden.push(o) } })
+          Promise.all([this.renderer.compileAsync(cur.group, this.camera, this.scene).catch(() => {}), this.hatReady]).then(() => { cur.ready = true })
+        }, 0)
+      }
+      const idle = (window as any).requestIdleCallback as ((f: () => void, o?: object) => void) | undefined
+      idle && !this.preloading ? idle(go, { timeout: 1500 }) : setTimeout(go, 0)
+      return
+    }
+    const cur = w.cur
+    if (!cur.ready) return
+    if (cur.frames < 0) {
+      w.holder.scale.setScalar(1e-4)
+      w.holder.add(cur.group)
+      this.globe.contents.add(w.holder)
+      if (!w.hats) { for (const h of [this.ozHat, this.capHat, this.topHat]) if (h) { h.visible = true; h.scale.setScalar(1e-4) } }
+      cur.frames = 0
+    }
+    cur.frames++
+    this.baubles.peek(true) // (the balls, gobstoppers and their shadows too, in the frame as it is drawn now)
+    if (!w.hats) { this.globe.setStorm(0.002); this.snow.storm.value = 0.002 } // (the blizzard's white-out too: at a strength no one can see)
+    if (cur.frames >= 3) {
+      this.globe.contents.remove(w.holder)
+      w.holder.remove(cur.group)
+      for (const o of cur.hidden) o.visible = false
+      this.baubles.peek(false)
+      if (!w.hats) {
+        for (const h of [this.ozHat, this.capHat, this.topHat]) if (h) { h.visible = false; h.scale.setScalar(1) }
+        this.globe.setStorm(0)
+        this.snow.storm.value = 0
+        w.hats = true
+      }
+      // (kept for its trigger; if the seed has changed since, it is no use)
+      if (cur.seed === this.cfg.seed || SECRET_SCENES.includes(cur.id)) this.warmed.set(cur.id, { seed: cur.seed, group: cur.group })
+      else disposeScene(cur.group)
+      w.cur = null
+      w.waitUntil = this.elapsed + 2 // (the next one a little later: no two in a row)
+    }
+  }
+  /** where the tornado goes: Oz, or back from it */
+  private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' ? 'emerald' : this.beforeOz }
+  private startTwist(dir: number) {
+    this.twistT = 0
+    this.twistSwapped = false
+    this.twistDir = dir
+    this.prepare(this.twistTarget)
+    this.prepareOz()
+  }
+  /** debug: raise the tornado now */
+  tornadoNow() { if (!this.changing) this.startTwist(1) }
+  private twistStep(dt: number) {
+    if (this.twistT < 0) {
+      // only the globe turning fast — `twistSpeed` turns a second or more — for `twistAfter` seconds on end raises it
+      // (a fifth of a second slower in between is forgiven; any longer and it starts over)
+      const rate = this.physics.spinRate / (Math.PI * 2) // (turns a second, either way)
+      if (Math.abs(rate) >= this.twistSpeed) { this.spinFastFor += dt; this.spinSlowFor = 0; this.spinDir = Math.sign(rate) }
+      else if ((this.spinSlowFor += dt) > 0.2) this.spinFastFor = 0
+      if (this.spinFastFor >= this.twistAfter && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
+        this.startTwist(-this.spinDir || 1)
+        this.spinFastFor = 0
+      }
+    }
+    let tw = 0
+    if (this.twistT >= 0) {
+      // the snow outside rises into a tornado round the globe for two seconds; then everything goes
+      // white — and out of the white: the Tin Man in the globe, the Emerald City far behind, and the
+      // witch's hat dropping onto the glass (or, from Oz, back to where it all began)
+      const t = (this.twistT += dt)
+      // The wind that is blowing bends into a turn and keeps on bending — slow at first, then faster
+      // and faster, never a pause: the snow is carried round from wherever it is, the dashes drawn
+      // out longer as it speeds, the picture shaking harder and going pale; at its height, white.
+      // (it gathers for two seconds, then blows at its height for two more before the white)
+      // It keeps blowing through the white into the new scene for half a second; then it lets go —
+      // nothing stops: the balls fly on with the speed they had, the snow keeps wheeling round as it
+      // dies, the globe still turning — and everything comes down, fast.
+      const END = 4.6, falling = t >= END // (it lets go while the picture is still white: things are already coming down as it clears)
+      tw = Math.pow(Math.min(1, t / 2), 1.7) * (falling ? 1 - ease((t - END) / this.twistSettle) : 1)
+      this.world.twistHold = 0
+      // (once it lets go the storm comes down — fast at first, easing into the ordinary fall — and its extra snow thins slowly)
+      this.world.twistDrop = falling ? 3.5 * (1 - ease((t - END) / this.twistSettle)) : 0
+      this.world.twistUp.value = falling ? -1 : 1
+      this.world.twistLinger = falling ? 1 - ease((t - END) / (this.twistSettle * 1.6)) : 0
+      this.world.twistMix.value = falling ? 1 - ease((t - END) / this.twistSettle) : 1
+      // The let-go, as an animator would time it: as the white clears, the globe and the balls are still up
+      // there, drifting a touch higher as the wind under them dies (the hang); then gravity takes them —
+      // the globe drops, hits the floor, bounces once, rocks on its base and settles; the balls rain down.
+      const DROP = END + 0.6, dropping = t >= DROP
+      this.baubles.hang = false
+      this.baubles.heavy = dropping ? this.twistGravity / 2.5 : 1
+      this.twistHush = 0
+      const gf = this.gFall
+      if (!dropping) {
+        const k0 = Math.pow(Math.min(1, t / 2), 1.7), k = k0 * k0 * (3 - 2 * k0)
+        const hang = falling ? ease((t - END) / 0.6) : 0
+        gf.on = true; gf.h = 0.35 * k + 0.06 * hang; gf.v = 0; gf.tilt = 0.22 * k; gf.tv = 0; gf.spin = 2.5 * k * (1 - 0.4 * hang)
+      } else {
+        gf.v -= this.twistGravity * dt
+        gf.h += gf.v * dt
+        if (gf.h <= 0 && gf.v < 0) {
+          const hit = -gf.v
+          gf.h = 0
+          gf.v = hit > 0.35 ? hit * this.twistBounce : 0
+          if (hit > 0.35) {
+            this.thud = Math.max(this.thud, Math.min(1, hit * 0.45))
+            this.sound.knock(Math.min(1, hit * 0.4))
+            gf.tv += hit * 0.9 // (the knock sets it rocking)
+          }
+        }
+        // the tilt swings back through upright and rocks out on a damped spring; the spin bleeds away
+        gf.tv += (-70 * gf.tilt - 3.2 * gf.tv) * dt
+        gf.tilt += gf.tv * dt
+        gf.spin *= Math.exp(-dt * 1.4)
+      }
+      this.twistQuiet = dropping // (the balls are let go: no more pull, only what they carry and the fall)
+      this.post.blind.value = Math.max(0.3 * ease((t - 3.3) / 0.7), ease((t - 4) / 0.2)) * (1 - ease((t - 4.45) / 0.6))
+      const quake = Math.pow(Math.min(1, Math.max(0, (t - 1) / 2.5)), 2) * (1 - ease((t - 4.2) / 0.3)) * 7
+      this.canvas.style.transform = quake > 0.05 ? `translate(${(Math.random() - 0.5) * quake}px, ${(Math.random() - 0.5) * quake}px)` : ''
+      if (!this.twistSwapped && t > 4.25) {
+        this.twistSwapped = true
+        const to = this.twistTarget
+        if (to === 'emerald') this.beforeOz = this.cfg.scene
+        const next = { ...this.cfg, scene: to }
+        this.applyAll(next)
+        this.cfg = next
+        this.onChange(this.config)
+        this.sky.ozCity.value = to === 'emerald' ? 1 : 0
+        this.world.windSign.value = this.twistDir < 0 ? -1 : 1 // (from here on the snow blows the way the tornado turned)
+      }
+      if (t > Math.max(7, END + this.twistSettle * 1.6 + 0.2)) { this.world.twistMix.value = 1; this.world.twistUp.value = 1; this.world.twistLinger = 0; this.world.resetTwist(); this.twistT = -1; this.post.blind.value = 0; this.world.twistHold = this.world.twistDrop = 0; this.world.still.value = 0; this.baubles.heavy = 1; this.twistQuiet = false; this.gFall.on = false }
+    }
+    this.world.twister.value = tw
+    this.baubles.twister = this.twistQuiet ? 0 : tw
+    this.gifts.twister = this.emeralds.twister = this.feathers.twister = this.baubles.twister
+    this.feathers.twistDir = this.twistDir
+    this.gifts.heavy = this.emeralds.heavy = this.baubles.heavy
+    // the hanging ornaments in the backdrop shake on their ropes as it blows
+    if (tw > 0.01) this.sky.jolt(this.twistPush.set(Math.sin(this.elapsed * 13) * 9 * tw, Math.sin(this.elapsed * 17 + 1) * 7 * tw), dt)
+    this.baubles.twistDir = this.twistDir
+    this.gifts.twistDir = this.emeralds.twistDir = this.twistDir
+    this.world.twistDir.value = this.twistDir
+    this.snow.twister.value = 0 // (the snow inside the globe is left as it is)
+    this.twistNow = tw
+    // in Wonka's scene the Oompa-Loompas are whirled round the globe by it too
+    OOMPA_TWIST.k += ((this.cfg.scene === 'wonka' ? Math.min(1, tw * 1.5) : 0) - OOMPA_TWIST.k) * Math.min(1, dt * 4)
+    OOMPA_TWIST.dir = this.twistDir < 0 ? -1 : 1
+    // the witch's hat: once Oz appears out of the snow it drops onto the top of the globe, bounces
+    // and settles, tipped a little; leaving Oz, it is whisked up and away
+    if (this.ozHat) {
+      const want = this.cfg.scene === 'emerald' && !this.logoMode && !this.titleMode && (this.twistT < 0 || this.twistT > 6.4) // (once the globe has landed and stopped bouncing)
+      this.hatK = Math.min(1, Math.max(0, this.hatK + (want ? dt / 1.1 : -dt / 0.5)))
+      const h = this.ozHat, k = this.hatK
+      h.visible = k > 0
+      // falling, then two small bounces (an ease-out bounce)
+      const b = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375 }
+      const land = want ? b(k) : k
+      // (sat a little round toward one side of the glass, on its curve, and leaning with it)
+      const d = Math.PI / 180, side = this.witchHatSide * d, R = GLOBE.radius - 0.03
+      h.position.set(Math.sin(side) * R, Math.cos(side) * R + (1 - land) * 1.8, -0.02)
+      const squash = want ? 1 - 0.12 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (k - 0.36) / 0.2)) * Math.PI)) : 1
+      h.scale.set(1 + (1 - squash) * 0.6, squash, 1 + (1 - squash) * 0.6).multiplyScalar(this.witchSize)
+      h.rotation.set(-this.witchHatBack * d, this.witchHatTurn * d, -side - this.witchHatTilt * d + (1 - land) * 0.6)
+    }
+    // the conductor's cap: dropped on the same way once the Polar Express has arrived (after the white)
+    if (this.capHat) {
+      const want = this.cfg.scene === 'polar' && !this.logoMode && !this.titleMode && (this.polarT < 0 || this.polarT > this.polarEnd)
+      this.capK = Math.min(1, Math.max(0, this.capK + (want ? dt / 1.1 : -dt / 0.5)))
+      const h = this.capHat, k = this.capK
+      h.visible = k > 0
+      const b = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375 }
+      const land = want ? b(k) : k
+      h.position.set(0, GLOBE.radius - 0.06 + (1 - land) * 1.8, 0)
+      const squash = want ? 1 - 0.12 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (k - 0.36) / 0.2)) * Math.PI)) : 1
+      h.scale.set(1 + (1 - squash) * 0.6, squash, 1 + (1 - squash) * 0.6).multiplyScalar(this.hatSize)
+      h.rotation.set(-0.12, 0.28, -0.08 + (1 - land) * 0.5) // (worn a touch back and to one side)
+    }
+    // Willy Wonka's top hat: dropped on the same way once his scene is there (after the white)
+    if (this.topHat) {
+      const want = this.cfg.scene === 'wonka' && !this.logoMode && !this.titleMode && this.wonkaT < 0
+      this.topK = Math.min(1, Math.max(0, this.topK + (want ? dt / 1.1 : -dt / 0.5)))
+      const h = this.topHat, k = this.topK
+      h.visible = k > 0
+      const b = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375 }
+      const land = want ? b(k) : k
+      // (sat a little round toward one side of the glass, on its curve, and leaning with it)
+      const d = Math.PI / 180, side = this.wonkaHatSide * d, R = GLOBE.radius - 0.05
+      h.position.set(Math.sin(side) * R, Math.cos(side) * R + (1 - land) * 1.8, 0)
+      const squash = want ? 1 - 0.12 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (k - 0.36) / 0.2)) * Math.PI)) : 1
+      h.scale.set(1 + (1 - squash) * 0.6, squash, 1 + (1 - squash) * 0.6).multiplyScalar(this.wonkaHatSize)
+      h.rotation.set(-this.wonkaHatBack * d, this.wonkaHatTurn * d, -side - this.wonkaHatTilt * d + (1 - land) * 0.5) // (worn at a jaunty tilt)
+    }
+    if (this.twistT < 0) this.sky.ozCity.value = this.cfg.scene === 'emerald' ? 1 : 0
+    // Wonka's land: lollipops for trees, and his factory far off (it changes under the white, at once)
+    {
+      // the films drawn from sprite sheets (Willy Wonka, Oz, the Polar Express): a new backdrop each time one appears, or the set changes
+      const set = this.cfg.scene === 'wonka' ? 'wonka' : this.cfg.scene === 'emerald' ? 'oz' : this.cfg.scene === 'polar' ? 'polar' : this.cfg.scene === 'rocket' && this.sky.struckFor >= 0.3 ? 'melies' : this.cfg.scene === 'neverending' ? 'neverending' : null
+      const want = set && !this.logoMode ? 1 : 0
+      if (set && want && (!this.sky.wonkaLand.value || this.sky.spriteSet !== set)) this.sky.spriteShuffle(set)
+      this.sky.wonkaLand.value = want
+    }
+  }
+  readonly baubles!: Baubles
+  /** the smoke that comes when the globe is left alone */
+  readonly spectre!: Spectre
+  /** seconds without any input before it comes (it then stays until something is pressed) */
+  /** (debug) keep the moon out whatever the window is doing */
+  moonAlways = false
+  /** taking aim at the moon: the pointer is held on it; how far the hold has gone (0 … 1); and how long a full hold is (seconds) */
+  private aiming = false
+  private aim = 0
+  private blink = 0
+  aimTime = 2.6
+  private rocketAt = new THREE.Vector3()
+  private trembling = false
+  private burn = 0
+  /** the launch: seconds since it left its ramp (−1 = it has not), and whether the rocket has gone through the glass */
+  private launchT = -1
+  /** the blizzard outside while the moon is held and the rocket shakes: it eases to these, and back if the hold is let go */
+  readonly moonStorm = { wind: 2.5, gust: 0, fall: 1.35, swirl: 1.33, streak: 1.09, veils: 0.49 }
+  private calm: Record<string, number> | null = null
+  stormCurve = 4
+  /** the hold on the moon: how strongly the mist behind it lights (and the moon darkens), and how much the whole picture's light surges with it */
+  holdGlow = 0.5
+  holdSurge = 0.6
+  private lit = 0
+  private gone = false
+  private pierced = false
+  private rumble = 0
+  private glint!: THREE.Mesh
+  private glintGlow = uniform(0)
+  private glintT = -1
+  /** how fast the rocket's engine blows (globe radii a second) */
+  enginePower = 9
+  idleWait = 30
+  private idle = 0
+  /** −1 = not happening; otherwise seconds into it */
+  private seanceT = -1
+  private seanceOut = -1 // seconds into its leaving, once it has been told to go
+  /** debug: keep the smoke on screen whatever is pressed */
+  seanceLock = false
+  private stir = (ev: Event) => {
+    this.idle = 0
+    if (this.seanceLock || (ev.target as HTMLElement | null)?.closest?.('.lil-gui')) return // (working the debug panel does not send it away)
+    // it is there: a press, a key, a scroll sends it away (moving the pointer does not)
+    if (ev.type !== 'pointermove' && this.seanceT > SEANCE.rise && this.seanceOut < 0) this.seanceOut = 0
+  }
+  /** start it now (the debug button) */
+  playSeance() {
+    if (this.seanceT >= 0) return
+    if (!SECRET_SCENES.includes(this.cfg.scene)) this.seanceVisits++ // (Scrooge: the third visit brings the ghosts — counted only in an ordinary scene: a secret one is not left by it)
+    this.seanceT = 0
+    this.seanceOut = -1
+  }
+
+  // ---- eyes in the fog ----
+  /** seconds between one pair of eyes and the next: at least, and at most */
+  eyesEvery: [number, number] = [10, 20]
+  /** how long the many eyes stay once the pair has been caught */
+  eyesStay = 9
+  private eyeWait = 8
+  private eyeT = -1 // seconds the pair has been open, or −1
+  private caughtT = -1 // seconds since it was caught, or −1
+  /** open a pair of eyes now, in one of the backdrop's trees (also the debug button) */
+  async showEyes() {
+    // a tree to one side of the globe, above the ground, on the screen
+    const half = innerWidth / innerHeight / 2
+    const spots = (await this.sky.treeSpots(this.renderer)).filter((s) => Math.abs(s.x) > 0.5 && Math.abs(s.x) < half - 0.04 && s.y > -0.05 && s.y < 0.4)
+    if (!spots.length) return
+    // any row of trees, far or near, is as likely as another (not: whichever row covers most of the picture)
+    const rows = [...new Set(spots.map((s) => Math.round(s.near * 20)))]
+    const row = rows[Math.floor(Math.random() * rows.length)]
+    const inRow = spots.filter((s) => Math.round(s.near * 20) === row)
+    const pick = inRow[Math.floor(Math.random() * inRow.length)]
+    this.post.eyeAt.value.set(pick.x, pick.y, 0)
+    this.post.eyeNear.value = pick.near
+    this.eyeT = 0
+  }
+  /** a click on the owl, when it is out on its limb: the eyes in the dark, all at once */
+  private pressOwl = (e: PointerEvent) => {
+    if (this.caughtT >= 0 || this.overGlobe(e.clientX, e.clientY)) return
+    void this.sky.owlAt(this.renderer, e.clientX, e.clientY).then((hit) => { if (hit && this.caughtT < 0) this.catchEyes() })
+  }
+  /** the pair has been caught (or: debug) */
+  catchEyes() {
+    this.eyeT = -1
+    this.post.eyeAt.value.z = 0
+    this.caughtT = 0
+    this.seanceT = this.seanceOut = -1 // (the idle smoke, if it is up, gives way at once: the black smoke takes the globe)
+    this.idle = 0
+  }
+  /** a press on the moon (while the rocket stands ready) takes aim; it lasts until the pointer is let go */
+  private onMoon(x: number, y: number, mouse: boolean) {
+    const moon = this.sky.moonAt.value
+    const mx = (0.5 + moon.x / (innerWidth / innerHeight)) * innerWidth, my = (1 - moon.y) * innerHeight
+    return Math.hypot(x - mx, y - my) <= moon.z * innerHeight * (mouse ? 1.1 : 1.35) && !this.overGlobe(x, y)
+  }
+  /** where the mouse last was (hover on the moon) */
+  private mouseAt = { x: -1, y: -1 }
+  private moonHovered = false
+  private pressMoon = (ev: PointerEvent) => {
+    if (!this.rocketReady || this.launchT >= 0) return
+    if (!this.onMoon(ev.clientX, ev.clientY, ev.pointerType === 'mouse')) return
+    this.aiming = true
+  }
+  /** the rocket itself stands in the globe (not the title card, not the studio's mark, not mid-change) and the moon is out: only then can aim be taken */
+  private get rocketReady() {
+    return this.config.scene === 'rocket' && !this.titleMode && !this.logoMode && this.phase === 'idle' && this.sky.moonOut.value > 0.7
+  }
+  private releaseMoon = () => {
+    this.aiming = false
+  }
+  private pressEyes = (ev: PointerEvent) => {
+    if (this.eyeT < 0 || this.post.eyeAt.value.z < 0.15) return
+    const x = (ev.clientX / innerWidth - 0.5) * (innerWidth / innerHeight)
+    const y = 0.5 - ev.clientY / innerHeight
+    const reach = ev.pointerType === 'mouse' ? 0.035 : 0.06 // a finger is allowed to be less exact
+    if (Math.hypot(x - this.post.eyeAt.value.x, y - this.post.eyeAt.value.y) < reach) this.catchEyes()
+  }
+  private eyes(dt: number) {
+    const at = this.post.eyeAt.value
+    if (this.eyeT >= 0) {
+      // one second: open quickly, stare, close
+      this.eyeT += dt
+      at.z = Math.min(1, this.eyeT / 0.12) * Math.min(1, Math.max(0, (1 - this.eyeT) / 0.15))
+      if (this.eyeT >= 1) {
+        this.eyeT = -1
+        at.z = 0
+      }
+    } else if (this.caughtT < 0) {
+      this.eyeWait -= dt
+      if (this.eyeWait <= 0) {
+        this.eyeWait = this.eyesEvery[0] + Math.random() * (this.eyesEvery[1] - this.eyesEvery[0])
+        void this.showEyes()
+      }
+    }
+    let dark = 0
+    if (this.caughtT >= 0) {
+      this.caughtT += dt
+      const t = this.caughtT
+      dark = Math.min(1, t / 0.5) * Math.min(1, Math.max(0, (this.eyesStay - t) / 1.5))
+      if (t >= this.eyesStay) this.caughtT = -1
+    }
+    this.post.dusk.value = dark
+    this.post.eyesMany.value = dark
+  }
+
+  /** while the ∞ is written on the glass, the globe fills with white smoke, as the idle smoke fills it: rising all the
+   *  while it is drawn and held, full under the flash, clearing as the white fades in the new scene (NES_SMOKE.fill: how full) */
+  private nesSmoke() {
+    if (this.nesT < 0 || NES_SMOKE.fill <= 0) return 0
+    const t = this.nesT, F = this.fogSign.length
+    const up = 1 - (1 - Math.min(1, t / Math.max(0.1, F))) ** 1.35
+    const away = t > F + 0.35 ? Math.min(1, (t - F - 0.35) / 1.1) : 0
+    if (this.spectre) { this.spectre.lit.value = 1; this.spectre.burst = 0 }
+    return up * (1 - away) * NES_SMOKE.fill
+  }
+
+  private seance(dt: number) {
+    const sp = this.spectre
+    if (this.seanceT < 0) {
+      this.idle += dt
+      if (this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
+    } else {
+      this.seanceT += dt
+      // Scrooge: on its third visit, once the smoke has filled the glass, the scene behind it changes
+      if (this.seanceVisits >= this.scroogeVisits && this.seanceT > SEANCE.rise && !SECRET_SCENES.includes(this.cfg.scene) && this.polarT < 0 && this.phase === 'idle' && this.twistT < 0) {
+        this.seanceVisits = 0
+        this.swapNow('scrooge')
+      }
+      let out = 0
+      if (this.seanceOut >= 0) {
+        this.seanceOut += dt
+        out = ease(this.seanceOut / SEANCE.clear)
+        if (out >= 1) {
+          this.seanceT = this.seanceOut = -1
+          this.idle = 0
+        }
+      }
+      const on = this.seanceT >= 0
+      const burstOut = 1 - (1 - Math.min(1, this.seanceT / SEANCE.rise)) ** 1.35 // steady, easing a little as it reaches the glass
+      sp.smoke.value = on ? burstOut * (1 - out) : 0
+      // It is never dark: the light is there from the first instant — and brightest then, a flash
+      // at the heart of the globe that settles as the smoke spreads.
+      sp.lit.value = on ? 1 : 0
+      sp.burst = on ? 1.1 * Math.exp(-this.seanceT / 1.4) : 0
+    }
+    // When the eyes in the fog have been caught, the globe has its own answer: black smoke swells
+    // in it, with two white eyes.
+    if (this.caughtT >= 0 && this.seanceT < 0) {
+      const t = this.caughtT
+      sp.smoke.value = Math.min(1, t / 2.2) ** 0.8 * Math.min(1, Math.max(0, (this.eyesStay - t) / 1.6))
+      sp.lit.value = 1
+      sp.burst = 0
+      sp.night.value = 1
+      sp.dim.value = 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)) // (the same floor as the dimming itself)
+    } else {
+      if (this.seanceT < 0) sp.smoke.value = this.nesSmoke()
+      sp.night.value = 0
+    }
+    // while the smoke fills the glass there is nothing else in it: the scene, the snow and the
+    // bubbles are put away (the smoke hides the moment they go and the moment they come back)
+    const clear = sp.smoke.value < 0.85 || sp.amount.value < 0.999 // (unless the smoke leaves gaps: then they are what shows through)
+    this.globe.contents.visible = clear
+    this.snow.object.visible = clear
+    this.bubbles.object.visible = clear
+    sp.update(this.camera, dt, this.anaglyph)
+  }
+  /**
+   * Random places on the screen for ink to start from: two or three, apart from each other and
+   * away from the very edges. Always three entries (with two, one is repeated). Also says how far
+   * the farthest bit of screen is from its nearest spot, in screen heights.
+   */
+  private inkSpots(): { spots: [number, number][]; far: number } {
+    const asp = innerWidth / innerHeight
+    const gap = (a: number[], b: number[]) => Math.hypot((a[0] - b[0]) * asp, a[1] - b[1])
+    const n = Math.random() < 0.5 ? 2 : 3
+    const spots: [number, number][] = []
+    for (let tries = 0; spots.length < n && tries < 200; tries++) {
+      const s: [number, number] = [0.1 + Math.random() * 0.8, 0.1 + Math.random() * 0.8]
+      if (spots.every((o) => gap(o, s) > 0.45) || tries > 150) spots.push(s)
+    }
+    while (spots.length < 3) spots.push(spots[0])
+    let far = 0
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) far = Math.max(far, Math.min(...spots.map((o) => gap(o, [i / 12, j / 12]))))
+    return { spots, far }
+  }
+  private get logoTex() { return ktx('sf-logo') }
+  private logoMode = false
+  private titleMode = false
+  /** the title card, made ahead of time (see prepareTitle) so that showing it costs nothing */
+  private titleCard: THREE.Group | null = null
+  private titleWarm = false
+  private titleIn = uniform(0)
+  private shaken = false
+  /** how hard the picture is shaken when the capsule strikes (0 = not) */
+  impactShake = 1
+  private flashed = false
+  /** the film dirt everywhere else (the debug panel sets these), and in Méliès' scene, where it runs as on a projected print */
+  dirtBase = { dirt: 0.6, smudge: 0.35, size: 1 }
+  dirtMelies = { dirt: 0.45, smudge: 0.45, size: 0.73 }
+  private dirtK = 0
+  /** the floor the globe stands on as the moon's, cratered (0 = snow … 1 = all craters): in Méliès' scene */
+  readonly moonFloor = uniform(0)
+  /** the craters on it: how many to a unit of floor (big, small), how deep the bowls, how pale the rims */
+  /** the floor the globe stands on as a road of bricks (0 = snow … 1 = the road): in the Tin Man (Oz) scene */
+  readonly brickFloor = uniform(0)
+  readonly craters = { big: uniform(0.8), small: uniform(2.6), depth: uniform(0.6), rim: uniform(0.15), empty: uniform(0.35), glow: uniform(0.25), lift: uniform(0.12) }
+  private buildTitleCard() {
+    return (this.titleCard = titleCardScene(this.titleTex, frameTexture(), { card: this.post.card, title: this.titleIn, tone: this.post.cardTone, weave: this.post.cardWeave, stroke: this.post.cardStroke, strokeTone: this.post.cardStrokeTone, size: this.post.cardSize }))
+  }
+  /**
+   * Called while the shot at the moon is on its way: the title card is built, its shaders are
+   * compiled and its pictures sent to the graphics card now, in the background — so that the moment
+   * the capsule strikes, nothing has to be made and the picture does not stall.
+   */
+  private prepareTitle() {
+    if (!this.titleCard) {
+      this.buildTitleCard()
+      this.titleWarm = false
+      this.renderer.compileAsync(this.titleCard!, this.camera, this.scene).catch(() => {})
+    }
+    if (!this.titleWarm) {
+      const pics = [this.titleTex, frameTexture()]
+      if (pics.every((t) => (t.image as HTMLImageElement | undefined)?.complete)) {
+        for (const t of pics) this.renderer.initTexture(t)
+        this.titleWarm = true
+      }
+    }
+  }
+  private get titleTex() { return ktx('voyage-title') }
+  /** how long the film frame takes to be drawn in (seconds) */
+  frameTime = 1.6
+  /** how long the title takes to arrive (it starts together with the frames) (seconds) */
+  titleTime = 2.5
+  private dramaT = -1
+  /** camera lunge toward the globe, 1 → 0 */
+  private punch = 0
+  private rebuild = false
+  private anaglyph = false
+  /** strength of the 3-D effect (distance between the two eyes; 1 = normal) */
+  depth3d = 1
+  /** where the two views meet, in globe radii from the globe's centre: that depth sits on the screen (negative = nearer the viewer) */
+  meet3d = 0
+  /** how far back the backdrop sits: 0 = on the screen, 1 = as far as it can go */
+  far3d = 0.9
+
+  /** red/cyan 3-D picture on or off; returns the new state */
+  toggleAnaglyph() {
+    this.anaglyph = !this.anaglyph
+    this.post.setAnaglyph(this.anaglyph)
+    // 3-D draws the scene twice and may have pushed the resolution down: start again from full
+    this.scale = 1
+    this.slowFor = this.fastFor = 0
+    this.resize()
+    if (!this.anaglyph) this.sky.eyeShift.value = 0
+    return this.anaglyph
+  }
+  private tmpV = new THREE.Vector3()
+  private xAxis = new THREE.Vector3(1, 0, 0)
+  private clock = new THREE.Timer()
+  private elapsed = 0
+  paused = false
+
+  constructor(private canvas: HTMLCanvasElement, cfg: GlobeConfig) {
+    this.cfg = { ...cfg }
+    this.renderer = new THREE.WebGPURenderer({
+      canvas,
+      antialias: QUALITY.antialias,
+      trackTimestamp: new URLSearchParams(location.search).has('gputime'), // (testing: GPU time per frame)
+      forceWebGL: FORCE_WEBGL,
+    })
+    this.renderer.setPixelRatio(this.basePixelRatio())
+    this.renderer.toneMapping = THREE.NeutralToneMapping
+    this.renderer.toneMappingExposure = 0.92
+    this.shake = new ShakeInput(canvas, this.physics, () => this.unitsPerPixel())
+  }
+
+  // ---- the secret scenes (empty globes for now: only how they are found) ----
+  /** Polar Express: the globe brought down onto the floor this many times, each within `polarWindow` s of the first */
+  polarHits = 3
+  polarWindow = 5
+  /** how hard the ground shakes as the train passes (globe rattle, balls on the floor hop) */
+  trainShake = 1
+  private trainShakeK = 0
+  /** how straight down a knock must be: sideways speed at most this × the downward speed */
+  polarStraight = 0.5
+  /** how high (globe radii) it must have been lifted since the last knock */
+  polarLift = 0.08
+  private polarTimes: number[] = []
+  /** Home Alone: away from the tab at least this long (s), and on coming back the scene has changed */
+  homeAway = 2
+  private hiddenAt = -1
+  private homePending = false
+  /** Scrooge: the idle smoke's visit that brings him (the third) */
+  scroogeVisits = 3
+  private seanceVisits = 0
+  private polarHit(hit: number) {
+    const ph = this.physics, now = this.elapsed
+    const lift = ph.peakSinceLand, side = ph.landedSide
+    ph.peakSinceLand = 0
+    if (hit < 0.12) return // (a real knock on the floor, not a settle)
+    // only a clean knock counts: brought straight down (little sideways speed) after being lifted
+    // clearly off the floor, and not a bounce of the last one. Anything else — a shake — starts over.
+    const last = this.polarTimes[this.polarTimes.length - 1] ?? -1e9
+    if (side > hit * 1.2 * this.polarStraight || lift < this.polarLift) { this.polarTimes = []; return }
+    if (now - last < 0.25) return
+    this.polarTimes = this.polarTimes.filter((t) => now - t < this.polarWindow)
+    this.polarTimes.push(now)
+    if (this.polarTimes.length >= this.polarHits && this.cfg.scene !== 'polar' && this.phase === 'idle' && this.twistT < 0 && this.polarT < 0 && this.wonkaT < 0) {
+      this.polarTimes = []
+      this.polarT = 0
+      this.prepare('polar') // (built and compiled while the fog rolls in, so the swap costs nothing)
+      this.prepareOz() // (and the hats, the conductor's cap among them)
+    }
+  }
+  /**
+   * The Polar Express arriving: dry-ice fog rolls in over the floor from both sides; far off behind
+   * the trees a night train runs across, windows lit, smoke streaming back; its headlight swings round
+   * toward us and blazes — white — and out of the white, the engine itself stands in the globe. The
+   * fog lingers, then thins away.
+   */
+  private polarT = -1
+  /** the Polar Express is arriving (up to just after the swap): no other trigger may start meanwhile */
+  private get polarBusy() { return this.polarT >= 0 && this.polarT < this.polarEnd }
+  /** debug: start it now */
+  // ---- Willy Wonka: the three chiming ornaments, low, middle, high, played well three times over ----
+  /** how many times the three notes must be played in order */
+  wonkaRounds = 3
+  private wonkaSeq = 0
+  private wonkaDone = 0
+  private wonkaCue: WonkaCue | null = null
+  private wonkaT = -1
+  private gobsOut = false
+  /** the Christmas balls have rained down (it happens once) */
+  private ballsFell = false
+  private wonkaNote(c: number) {
+    // (no hurry: only the order counts, however long between the notes)
+    if (c === this.wonkaSeq) this.wonkaSeq++
+    else { this.wonkaDone = 0; this.wonkaSeq = c === 0 ? 1 : 0 } // (a wrong note: start again — from it, if it is the first)
+    if (this.wonkaSeq < 3) return
+    this.wonkaSeq = 0
+    // the first rounds, outside his scene: a line of the film comes up, in a burst of dust (and is spoken, if its clip is there)
+    if (this.wonkaDone + 1 < this.wonkaRounds && this.cfg.scene !== 'wonka') {
+      const line = WONKA_CUE.lines[this.wonkaDone]
+      if (line) {
+        ;(this.wonkaCue ??= new WonkaCue()).show(line)
+        this.sound.wonkaChord()
+        this.sound.voice(voiceUrl(this.wonkaDone + 1), 0.35)
+      }
+    }
+    if (++this.wonkaDone >= this.wonkaRounds && this.wonkaT < 0 && this.cfg.scene !== 'wonka' && this.phase === 'idle' && !this.changing) {
+      this.wonkaDone = 0
+      this.wonkaT = 0
+      this.wonkaSwapped = false
+      this.prepare('wonka') // (built while the white comes up)
+      this.prepareOz()
+    }
+  }
+  /** debug: where the Willy Wonka sequence stands — the next chime wanted (0 … 2) and the rounds played */
+  wonkaProgress() { return { next: this.wonkaSeq, done: this.wonkaDone, rounds: this.wonkaRounds } }
+  /** debug: one of the trigger's captions */
+  wonkaCuePreview(i: number) { (this.wonkaCue ??= new WonkaCue()).show(WONKA_CUE.lines[i]); this.sound.wonkaChord(); this.sound.voice(voiceUrl(i + 1), 0.35) }
+  /** debug: Méliès' moon (the rocket scene) now */
+  meliesNow() { if (this.cfg.scene !== 'rocket') { this.logoMode = this.titleMode = false; this.swapNow('rocket') } }
+  /** debug: the Tin Man's scene (Oz) now, without the tornado */
+  ozNow() {
+    if (this.cfg.scene === 'emerald' || this.changing) return // (never over another scene's change: they would swap back and forth)
+    this.prepareOz(); this.prepare('emerald')
+    Promise.all([this.preparedReady, this.hatReady]).then(() => { if (this.changing) return; this.logoMode = this.titleMode = false; this.swapNow('emerald') })
+  }
+  /** debug: Wonka now */
+  private wonkaSwapped = false
+  /** some scene change under way (a flash, the tornado, the train): no other may start over it */
+  /** leaving a film by shaking it: time since the flash began (−1 = not), how long the white takes to come up, and to clear (s) */
+  private filmExitT = -1
+  /** the window shaken side to side: in Home Alone the paint cans are let go (true if they were) */
+  dropCans() { return this.cans.group.visible && this.cans.drop() }
+  /** debug: Home Alone now (as if the tab had been left from the House) */
+  homeAloneNow() { if (this.cfg.scene !== 'homealone') this.homePending = true }
+  /** debug: shake out of the film now */
+  filmExitNow() {
+    if (!(SECRET_SCENES.includes(this.cfg.scene) || this.titleMode) || this.filmExitT >= 0) return
+    this.filmExitT = 0
+    // (a film's sequence still running ends here, or it would pull its scene back: the Polar Express runs on for a while after its change)
+    if (this.polarT >= 0) { this.polarT = -1; this.world.steamT.value = -1; this.sky.trainOn.value = this.sky.trainGlow.value = 0; this.trainShakeK = 0 }
+  }
+  filmExitIn = 0.08
+  filmExitOut = 0.7
+  /** a scene brought in under a white flash (Home Alone): time since the flash began (−1 = not), and which */
+  private flashToT = -1
+  private flashTo: SceneId | null = null
+  private flashToStep(dt: number) {
+    if (this.flashToT < 0) return
+    const t0 = this.flashToT, t = (this.flashToT += dt), IN = Math.max(0.01, this.filmExitIn), OUT = Math.max(0.05, this.filmExitOut)
+    this.post.blind.value = t < IN ? t / IN : Math.max(0, 1 - (t - IN) / OUT)
+    if (t0 < IN && t >= IN && this.flashTo) { this.logoMode = this.titleMode = false; this.swapNow(this.flashTo); this.snow.scatter() }
+    if (t >= IN + OUT) { this.flashToT = -1; this.flashTo = null; this.post.blind.value = 0 }
+  }
+  private filmExitStep(dt: number) {
+    if (this.filmExitT < 0) return
+    const t0 = this.filmExitT
+    const t = (this.filmExitT += dt), IN = Math.max(0.01, this.filmExitIn), OUT = Math.max(0.05, this.filmExitOut)
+    this.post.blind.value = t < IN ? t / IN : Math.max(0, 1 - (t - IN) / OUT)
+    if (t0 < IN && t >= IN) { // (at the white's height: an ordinary scene, a new backdrop, all at once)
+      const next = randomize(this.cfg)
+      this.applyAll(next, true)
+      this.cfg = next
+      this.onChange(this.config)
+      this.sky.seed.value = Math.random() * 100 // (a new backdrop too, at once: the white hides the change)
+      this.filmTitle.hide(); this.filmOwed = null // (and the film's title goes with it)
+      this.snow.scatter()
+      this.cooldown = Math.max(this.cooldown, 2)
+    }
+    if (t >= IN + OUT) { this.filmExitT = -1; this.post.blind.value = 0 }
+  }
+  get changing() { return this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.nesT >= 0 }
+  wonkaNow() { if (this.wonkaT < 0 && this.twistT < 0 && !this.polarBusy && this.nesT < 0 && this.cfg.scene !== 'wonka') { this.wonkaT = 0; this.wonkaSwapped = false; this.prepare('wonka'); this.prepareOz() } }
+  private wonkaStep(dt: number) {
+    if (this.wonkaT < 0) return
+    const t = (this.wonkaT += dt)
+    // a white flash, and under it the scene changes
+    this.post.blind.value = Math.min(1, t / 0.25) * (1 - ease((t - 0.6) / 0.8))
+    if (t > 0.35 && !this.wonkaSwapped) {
+      this.wonkaSwapped = true // (once: whatever comes after is not undone)
+      this.logoMode = this.titleMode = false
+      this.swapNow('wonka')
+      // …and a shower of Everlasting Gobstoppers onto the floor round the globe
+      this.baubles.scatterGobs(this.camera, this.globe.group.position)
+      this.gobsOut = true
+    }
+    if (t > 1.5) { this.wonkaT = -1; this.post.blind.value = 0 }
+  }
+  /** The NeverEnding Story: an ∞ drawn on the glass with the pointer — found in the line left on it */
+  private infinity = new InfinityGesture()
+  private nesT = -1
+  /** the button is held and the hand is drawing on the glass (loops), not shaking it */
+  private signDrawing = false
+  /** the line on the glass so far (from the mouse trail): is it an ∞? Then the sign fogs up on the glass, a flash, and the scene */
+  drawnOnGlass(stroke: readonly { x: number; y: number; t: number }[]) {
+    if (this.nesT >= 0 || this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.phase !== 'idle') { this.infinity.info = `not looking: ${this.phase !== 'idle' ? 'phase ' + this.phase : 'a scene change is under way'}`; return }
+    if (this.infinity.feed(stroke, this.globeCircle(), performance.now() / 1000)) this.neverendingNow()
+  }
+  neverendingNow() {
+    if (this.changing) return // (in its own scene too: the sign is breathed on the glass again, and the flash)
+    this.nesT = 0
+    if (this.cfg.scene !== 'neverending') this.prepare('neverending') // (built while the sign fogs up)
+    this.fogSign.show()
+  }
+  /** the sign written on the glass, drawn over it (bent over its curve) */
+  private fogSign = (() => { const f = new FogSymbol(() => this.globeCircle()); f.project = (u, v) => this.glassPoint(u, v); f.onWrite = (speed, pan) => this.sound.smear(speed, pan); return f })() // (the fingers write with the pointer's sound on the glass)
+  /** a point on the outside of the glass, `u` round and `v` up from the middle we look at (radians): where it shows, and how squarely it faces us */
+  private glassPoint(u: number, v: number) {
+    const C = this.globe.group.position, cam = this.camera.position, d = this.tmpV.subVectors(cam, C)
+    const az = Math.atan2(d.x, d.z), el = Math.atan2(d.y, Math.hypot(d.x, d.z))
+    const lat = el + v, lon = az + u / Math.max(0.3, Math.cos(el))
+    const R = 1.005
+    const px = C.x + R * Math.cos(lat) * Math.sin(lon), py = C.y + R * Math.sin(lat), pz = C.z + R * Math.cos(lat) * Math.cos(lon)
+    const nx = px - C.x, ny = py - C.y, nz = pz - C.z, vx = cam.x - px, vy = cam.y - py, vz = cam.z - pz
+    const f = (nx * vx + ny * vy + nz * vz) / (Math.hypot(nx, ny, nz) * Math.hypot(vx, vy, vz))
+    const s = this.tmpV.set(px, py, pz).project(this.camera)
+    return { x: (s.x * 0.5 + 0.5) * innerWidth, y: (0.5 - s.y * 0.5) * innerHeight, f: Math.max(0, f) }
+  }
+  /** debug: play the sign on the glass again, alone (no flash, no change of scene) */
+  fogReplay() { if (this.nesT < 0) this.fogSign.show() }
+  private nesStep(dt: number) {
+    if (this.nesT < 0) return
+    const t = (this.nesT += dt), F = this.fogSign.length // (the sign written and held: then the flash)
+    if (t > F) {
+      this.fogSign.hide()
+      this.post.blind.value = Math.min(1, (t - F) / 0.25) * (1 - ease((t - F - 0.6) / 0.8))
+      if (t > F + 0.35 && this.cfg.scene !== 'neverending' && this.twistT < 0 && this.wonkaT < 0) { this.logoMode = this.titleMode = false; this.swapNow('neverending') }
+    }
+    if (t > F + 1.5) { this.nesT = -1; this.post.blind.value = 0 }
+  }
+  polarNow() { if (this.polarT < 0 && this.twistT < 0 && this.wonkaT < 0 && this.cfg.scene !== 'polar') { this.polarT = 0; this.prepare('polar'); this.prepareOz() } }
+  /** how fast the far train runs (backdrop widths per second) */
+  trainSpeed = 1.1
+  /** seconds from the polar trigger to the scene change (the train comes, runs by and the white takes it in this time) */
+  polarSwap = 2.5
+  private get polarEnd() { return this.polarSwap + 1.5 }
+  private polarStep(dt: number) {
+    if (this.polarT < 0) return
+    const SWAP = 6.7 // (the sequence as composed; played faster so it reaches its scene change at polarSwap)
+    // its own clock: run up to the change at SWAP / polarSwap pace, then on in real seconds
+    const k = SWAP / Math.max(0.2, this.polarSwap), clock = (s: number) => (s < this.polarSwap ? s * k : SWAP + (s - this.polarSwap))
+    const r0 = this.polarT, r = (this.polarT += dt), t0 = clock(r0), t = clock(r), w = this.world, sky = this.sky
+    const at = (s: number) => t0 < s && t >= s // (once, as the moment passes)
+    // its sounds: the whistle far off as it comes and again as it goes, the steam let out at the reveal, then the bell
+    if (at(1.4)) this.sound.farWhistle(0.8, 2.4)
+    if (at(4.6)) this.sound.farWhistle(1, 1.4)
+    if (at(SWAP - 0.2)) this.sound.steamHiss(1)
+    if (at(SWAP + 1.2)) this.sound.bell(3, 0.8)
+    // (the steam only once the engine is there: it bursts out from round it under the white)
+    w.steamT.value = t > SWAP - 0.2 ? t - (SWAP - 0.2) : -1
+    const running = t > 0.8 && t < SWAP
+    sky.trainOn.value = running ? ease((t - 0.8) / 0.5) : 0
+    sky.trainX.value = -0.9 + Math.max(0, t - 0.8) * this.trainSpeed // (left to right, as in its picture: nose first)
+    sky.trainGlow.value = running ? ease((t - 5.4) / 1.2) : 0
+    // the ground trembles as it goes by: up as it comes, gone as the white takes it
+    this.trainShakeK = running ? ease((t - 0.8) / 1.5) * (1 - ease((t - (SWAP - 0.8)) / 0.6)) * this.trainShake : 0
+    this.post.blind.value = ease((t - 6.25) / 0.4) * (1 - ease((t - 6.9) / 0.8))
+    if (t > SWAP && this.cfg.scene !== 'polar') this.swapNow('polar')
+    if (r > 20 || (t > SWAP + 1.5 && this.cfg.scene !== 'polar')) { // (done — or cut short: another scene has taken over)
+      this.polarT = -1
+      w.steamT.value = -1
+      sky.trainOn.value = sky.trainGlow.value = 0
+      this.post.blind.value = 0
+      this.trainShakeK = 0
+    }
+  }
+  /** straight to a scene, no blizzard (it changes unseen: under the smoke, or while the tab was away) */
+  /** debug: build the scene in the globe again (after changing how it is built) */
+  rebuildScene() {
+    if (!this.current || this.logoMode || this.titleMode) return
+    this.globe.contents.remove(this.current)
+    disposeScene(this.current)
+    this.current = buildScene(this.cfg.scene, this.cfg.seed)
+    this.globe.contents.add(this.current)
+  }
+  private swapNow(scene: SceneId) {
+    const next = { ...this.cfg, scene }
+    this.applyAll(next, true)
+    this.cfg = next
+    this.onChange(this.config)
+  }
+
+  async init() {
+    // Home Alone: leaving — another tab (the page is hidden) or another window or app (the page loses
+    // focus) — and coming back after `homeAway` s. If something is under way just then (a scene change,
+    // a tornado) the change waits for it to finish.
+    const left = () => { if (this.hiddenAt < 0) this.hiddenAt = performance.now() }
+    const back = () => {
+      if (this.hiddenAt < 0 || document.hidden) return
+      const away = (performance.now() - this.hiddenAt) / 1000
+      this.hiddenAt = -1
+      if (away >= this.homeAway && this.cfg.scene === 'cabin' && !this.logoMode && !this.titleMode) this.homePending = true // (only from the house: leave it alone a moment and you are Home Alone)
+    }
+    document.addEventListener('visibilitychange', () => (document.hidden ? left() : back()))
+    addEventListener('blur', left)
+    addEventListener('focus', back)
+    await this.renderer.init()
+    this.onProgress?.(0.05, 'Starting')
+    await preloadTextures(this.renderer, (d, n) => this.onProgress?.(0.05 + 0.45 * (d / n), 'Pictures')) // (every picture, as KTX2, before anything is built with it)
+    this.onProgress?.(0.5, 'Studio light')
+    this.isWebGPU = (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true
+
+    // real studio HDRI for reflections and lighting; procedural softboxes if it fails to load
+    let env: THREE.Texture
+    try {
+      const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdr/christmas_photo_studio_01_1k.hdr`)
+      hdr.mapping = THREE.EquirectangularReflectionMapping
+      const pmrem = new THREE.PMREMGenerator(this.renderer)
+      env = pmrem.fromEquirectangular(hdr).texture
+      pmrem.dispose()
+      hdr.dispose()
+    } catch (err) {
+      console.warn('HDRI not loaded, using procedural studio', err)
+      env = studioEnvironment(this.renderer)
+    }
+    this.scene.environment = env
+    this.scene.environmentIntensity = 1
+
+    this.sky = new MoodController(this.scene)
+    this.sky.onClink = (s, pan, i) => this.sound.farClink(s, pan, i)
+    // (sound may start only once the visitor has done something)
+    for (const ev of ['pointerdown', 'keydown', 'touchstart'] as const) addEventListener(ev, () => this.sound.unlock(), { passive: true, capture: true })
+    this.globe = new Globe(env, this.sky.interior as unknown as ReturnType<typeof vec3>, this.sky.backdropAt)
+    setReflections(this.sky.backdropAt) // (what polished metal in a scene shows: the picture around it)
+    ;(this as { spectre: Spectre }).spectre = new Spectre(this.globe.group, this.sky.eyeMid, this.sky.eyeRight)
+    for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) addEventListener(ev, this.stir, { passive: true })
+    addEventListener('pointerdown', this.pressEyes)
+    addEventListener('pointerdown', this.pressOwl)
+    addEventListener('pointerdown', this.pressMoon)
+    for (const ev of ['pointerup', 'pointercancel', 'blur'] as const) addEventListener(ev, this.releaseMoon)
+    ;(this as { baubles: Baubles }).baubles = new Baubles(this.scene, { grime: this.globe.grime, gain: this.globe.strokeGain })
+    // the NeverEnding sword: falls beside the globe onto the floor when that scene comes
+    this.sword = new FallingSword()
+    this.sword.group.visible = false
+    this.sword.onFall = (secs) => this.sound.swordFall(secs, SWORD.x / 2)
+    this.sword.onStrike = (hard) => this.sound.swordStrike(hard, SWORD.x / 2)
+    this.scene.add(this.sword.group)
+    this.spires = new StoneSpires()
+    this.spires.group.visible = false
+    this.scene.add(this.spires.group)
+    this.feathers = new FeatherFan()
+    this.feathers.group.visible = false
+    this.scene.add(this.feathers.group)
+    this.cans = new PaintCans()
+    this.cans.group.visible = false
+    this.cans.onHit = (hard, side) => {
+      // the globe is knocked aside, away from the can that hit it, and stirred; a clang
+      this.physics.vel.x += -side * hard * 0.7
+      if (hard > 0.4) this.physics.shake(0.25 * hard)
+      this.sound.swordStrike(Math.min(1, hard), side * 0.6)
+    }
+    this.scene.add(this.cans.group)
+    this.bricks = new BrickRoad()
+    this.bricks.mesh.visible = false
+    this.scene.add(this.bricks.mesh)
+    this.circlet = new PearlCirclet()
+    this.circlet.group.visible = false
+    this.globe.group.add(this.circlet.group)
+    this.nutcracker = new Nutcracker()
+    this.gifts = new GiftDrop()
+    this.gifts.onLand = (hard, pan) => this.sound.giftThud(hard, pan)
+    this.emeralds = new EmeraldDrop()
+    this.emeralds.onLand = (hard, pan) => this.sound.gemClink(hard, pan)
+    for (const o of [this.nutcracker.group, this.gifts.group, this.emeralds.group]) { o.visible = false; this.scene.add(o) }
+    this.baubles.onClink = (s, size, pan, on, key, size2) => this.sound.clink(s, size, pan, on, key, size2)
+    // the glint the rocket vanishes in: a four-pointed star of light, facing the camera
+    {
+      const m = new THREE.MeshBasicNodeMaterial()
+      const q = uv().sub(0.5).abs()
+      const rays = q.x.mul(-70).exp().mul(q.y.mul(-7).exp()).max(q.y.mul(-70).exp().mul(q.x.mul(-7).exp()))
+      const star = rays.add(q.length().mul(-26).exp().mul(1.6)).mul(this.glintGlow)
+      m.colorNode = vec3(star.mul(2.2))
+      m.opacityNode = star.min(1)
+      m.transparent = true
+      m.depthWrite = false
+      m.depthTest = false
+      m.blending = THREE.AdditiveBlending
+      m.fog = false
+      this.glint = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m)
+      this.glint.visible = false
+      this.glint.renderOrder = 3
+      this.scene.add(this.glint)
+    }
+    this.world = new World()
+    this.scene.add(this.world.group)
+    this.snow = new Snow(this.renderer, this.isWebGPU)
+    this.snowCount = this.snow.count
+    this.globe.group.add(this.snow.object)
+    this.globe.group.add(this.bubbles.object)
+    this.scene.add(this.globe.group)
+
+    {
+      // The ground the globe stands on: a real floor at the foot of the base, so the two always
+      // meet however the window is shaped. It is painted like the reference — pale snow lit from
+      // behind on both sides, low drifts, dark under the globe and falling to black in the
+      // foreground — and it dissolves into the painted backdrop in the distance.
+      const mat = new THREE.MeshBasicNodeMaterial({ transparent: true })
+      const x = positionWorld.x
+      const z = positionWorld.z
+      const drifts = texNoise(vec3(x.mul(0.55), z.mul(1.3), 3.0)).mul(0.5).add(0.5) // long low mounds
+      const crust = texNoise(vec3(x.mul(3.1), z.mul(6.5), 7.0)).mul(0.5).add(0.5) // fine wind-combed texture
+      const clear = smoothstep(0.75, 1.9, vec2(x.mul(0.8), z.sub(0.25)).length()) // dark around the base
+      const behind = smoothstep(3.2, -0.6, z) // the light comes from behind: the foreground is dark
+      const sides = smoothstep(9.0, 2.5, x.abs())
+      const lit = clear.mul(behind).mul(sides)
+      const snow = vec3(LIGHT.flake as unknown as THREE.Node<'vec3'>)
+      const floorCol = snow.mul(lit.mul(smoothstep(0.25, 0.8, drifts).mul(0.6).add(0.1)).mul(crust.mul(0.3).add(0.85)).add(0.004))
+      // Méliès' moon: the floor becomes the moon's, pocked with craters. Each is a real shape — a bowl
+      // sunk in the ground with a raised rim that falls away outside — and is lit as one: the slope of
+      // the ground there is worked out and turned to the light (behind, a little to the left), so the
+      // near wall of a bowl is in shadow, the far wall and the rim catch the light. Each crater keeps
+      // to its own cell, rim and all, so none ever runs into another; the small ones only where no
+      // big one is. (Worked out only while it is shown.)
+      const C = this.craters
+      // one crater in its cell of the floor: returns its slope (x, z) and how far it reaches (in radii)
+      const crater = (p: any, scale: any, seed: number) => {
+        const q = p.mul(scale), cell: any = floor(q)
+        const h = (k: number) => hash(cell.x.mul(17.13 + k).add(cell.y.mul(113.7 - k * 3)).add(seed * 31 + k * 7))
+        const r = h(3).mul(0.11).add(0.15) // (radius, in cells: rim and all it stays inside the cell)
+        const room = float(0.5).sub(r.mul(1.55)) // (how far its centre may wander and still keep inside)
+        const rel = q.sub(cell.add(0.5).add(vec2(h(1), h(2)).sub(0.5).mul(2).mul(room)))
+        const sD = rel.length().div(r) // distance from its centre, in radii
+        const on = step(C.empty, h(4)) // (some cells hold none)
+        const w = 0.22
+        const ring = sD.sub(1).div(w)
+        // the profile (heights in radii): a bowl inside, a rim round it falling away outside
+        const dh = mix(sD.mul(2).mul(C.depth), float(0), step(1, sD)).add(ring.mul(-2 / w).mul(ring.mul(ring).negate().exp()).mul(C.rim))
+        const dir = rel.div(rel.length().max(1e-4))
+        return { slope: dir.mul(dh).mul(on).mul(smoothstep(1.6, 1.4, sD)), reach: mix(float(9), sD, on) }
+      }
+      const moonCol = Fn(() => {
+        const p = vec2(x, z)
+        const big = crater(p, C.big, 1)
+        const small = crater(p, C.small, 7)
+        const slope = big.slope.add(small.slope.mul(step(1.6, big.reach))) // (small ones only clear of the big)
+        const n = vec3(slope.x.negate(), 1, slope.y.negate()).normalize()
+        const L = vec3(-0.35, 0.55, -0.75).normalize()
+        const shade = n.dot(L).div(L.y).clamp(0.08, 2.6) // (1 = as flat ground is lit)
+        // the lit walls catch light even in the dark foreground; the moon's ground a touch paler than snow
+        return floorCol.add(snow.mul(C.lift)).mul(shade).add(snow.mul(shade.sub(1).max(0).mul(C.glow)))
+      })
+      // The Tin Man's scene: the floor under the brick road (BrickRoad) is its mortar: dark, a little grainy.
+      const brickCol = Fn(() => floorCol.mul(0.35).mul(texNoise(vec3(x.mul(14), z.mul(14), 11.0)).mul(0.2).add(0.9)))
+      mat.colorNode = Fn(() => {
+        const col = vec3(floorCol).toVar()
+        If(this.moonFloor.greaterThan(0.001), () => {
+          col.assign(mix(col, moonCol(), this.moonFloor))
+        })
+        If(this.brickFloor.greaterThan(0.001), () => {
+          col.assign(mix(col, brickCol(), this.brickFloor))
+        })
+        return col
+      })()
+      mat.opacityNode = smoothstep(-6.0, -3.2, z).mul(smoothstep(13.0, 8.0, x.abs()))
+      mat.fog = false
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), mat)
+      ground.rotation.x = -Math.PI / 2
+      ground.position.set(0, -1.126, -0.5)
+      ground.renderOrder = -3
+      this.scene.add(ground)
+    }
+    {
+      // soft black disc lying on the ground under the base
+      const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+      const d = uv().sub(0.5).length().mul(2)
+      mat.colorNode = vec3(0)
+      mat.opacityNode = smoothstep(1.0, 0.42, d).pow(1.5).mul(0.92).mul(this.shadowAmt)
+      mat.fog = false
+      this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1.9, 48), mat)
+      this.shadow.rotation.x = -Math.PI / 2
+      this.shadow.position.y = -1.125
+      this.shadow.renderOrder = -2
+      this.scene.add(this.shadow)
+    }
+
+    // The globe is only handled where it is: pressing or scrolling anywhere else does nothing
+    this.shake.canGrab = (ev) => this.overGlobe(ev.clientX, ev.clientY)
+    // Drawing on the glass with the button held is not shaking it: a drag that turns smoothly, round and round
+    // (loops, as an ∞ is drawn), rather than jerking back and forth, holds the globe still and brings no new world
+    {
+      let last: { x: number; y: number } | null = null, dir = NaN, turn = 0
+      addEventListener('pointerdown', (e) => { last = { x: e.clientX, y: e.clientY }; dir = NaN; turn = 0; this.signDrawing = false; this.shake.frozen = false }, { capture: true })
+      addEventListener('pointermove', (e) => {
+        if (!e.buttons || !last) return
+        const dx = e.clientX - last.x, dy = e.clientY - last.y
+        if (Math.hypot(dx, dy) < 4) return
+        last = { x: e.clientX, y: e.clientY }
+        const a = Math.atan2(dy, dx)
+        if (!Number.isNaN(dir)) {
+          let d = a - dir
+          d = Math.atan2(Math.sin(d), Math.cos(d))
+          if (Math.abs(d) < 0.9) turn += Math.abs(d) // (a smooth bend counts; a jerk back the other way does not)
+        }
+        dir = a
+        if (turn > 3.5 && !this.signDrawing) {
+          this.signDrawing = true
+          this.shake.frozen = true
+          this.physics.target.set(0, 0, 0) // (the globe goes back to rest under the drawing hand)
+        }
+      }, { capture: true, passive: true })
+      const up = () => { last = null; this.shake.frozen = false; setTimeout(() => { this.signDrawing = false }, 300) }
+      addEventListener('pointerup', up, { capture: true })
+      addEventListener('pointercancel', up, { capture: true })
+    }
+
+    // Scrolling sideways (two fingers on a trackpad, or shift + wheel) turns the globe round
+    addEventListener('wheel', (ev) => {
+      if ((ev.target as HTMLElement).closest?.('.panel, .lil-gui, input, textarea')) return
+      // (any sideways push the other way breaks the run — even one that is mostly vertical or off the globe)
+      const sx = Math.sign(ev.deltaX)
+      if (sx !== 0 && sx !== this.scrollSign) { this.scrollHand = 0; this.scrollSign = sx; this.scrollFalling = 0; this.scrollLast = 0 }
+      if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY)) return
+      if (!this.overGlobe(ev.clientX, ev.clientY)) return
+      ev.preventDefault() // or the browser takes a sideways swipe as "go back"
+      // Only scrolling by hand counts, all one way: the time between events is added up, except while
+      // the trackpad is coasting after the fingers lift (a run of events each a little smaller than the
+      // last) — that is left out, not held against it. Turning the other way, or stopping, starts over.
+      const dxNow = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX, now = performance.now(), sign = Math.sign(dxNow), size = Math.abs(dxNow)
+      if (now - this.lastWheel > 400 || sign !== this.scrollSign || this.scrollHand === 0) { this.scrollHand = 0; this.scrollSign = sign; this.scrollFalling = 0; this.scrollHand = 1e-3 }
+      else {
+        this.scrollFalling = size < this.scrollLast * 0.97 ? this.scrollFalling + 1 : 0
+        if (this.scrollFalling < 4) this.scrollHand += now - this.lastWheel
+      }
+      this.scrollLast = size
+      this.lastWheel = now
+      const px = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX
+      this.spinTo -= THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel
+    }, { passive: false })
+
+    // Easter egg: typing a letter of the studio's name lights that letter on its face of the base
+    let typed = ''
+    addEventListener('keydown', (ev) => {
+      if (ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey) return
+      if ((ev.target as HTMLElement).closest?.('input, textarea, select')) return
+      if (ev.key.length !== 1) return
+      // Easter egg: "hohoho" sends a sleigh across the sky behind the trees
+      typed = (typed + ev.key.toLowerCase()).slice(-6)
+      if (typed === 'hohoho') {
+        typed = ''
+        this.sky.rideSleigh()
+      }
+      const at = this.globe.lightLetter(ev.key.toLowerCase())
+      if (at === null) return
+      this.sound.tap()
+      // turn the whole globe, the short way round, until that face looks at the viewer
+      const TAU = Math.PI * 2
+      const d = ((((-at - this.spinTo) % TAU) + TAU + Math.PI) % TAU) - Math.PI
+      this.spinTo += d
+      // the whole word is on the base: the studio's mark appears, at once
+      if (this.globe.wordDone && !this.logoMode && this.dramaT < 0) {
+        this.dramaT = 0
+        this.sky.rideSleigh() // and a sleigh crosses the sky behind the trees
+      }
+    })
+
+    // Easter egg: the ornaments hanging in the backdrop are pull-cords. Drag one down far enough and
+    // Christmas balls rain onto the floor; let go and it springs back.
+    {
+      const slack = (ev: PointerEvent) => (ev.pointerType === 'mouse' ? 0.012 : 0.035)
+      let ball = -1
+      let fromY = 0
+      let fired = false
+      let pullK = 0
+      this.shake.onTap = (ev) => {
+        // a Christmas ball on the floor can be picked up and dragged about
+        if (this.feathers.tap(ev.clientX, ev.clientY, this.camera)) return true // (the Home Alone fan: on, or off)
+        if (this.baubles.grab(ev.clientX, ev.clientY, this.camera) || this.gifts.grab(ev.clientX, ev.clientY, this.camera) || this.emeralds.grab(ev.clientX, ev.clientY, this.camera)) {
+          this.canvas.style.cursor = 'grabbing'
+          return true
+        }
+        // every ornament can be pulled: one rains the balls down, three chime
+        ball = this.sky.ballAt(ev.clientX, ev.clientY, slack(ev))
+        if (ball < 0) return false
+        fromY = ev.clientY
+        fired = false
+        this.canvas.style.cursor = 'grabbing'
+        return true
+      }
+      let lastX = NaN
+      addEventListener('pointermove', (ev) => {
+        if (ev.pointerType === 'mouse') { this.mouseAt.x = ev.clientX; this.mouseAt.y = ev.clientY }
+        // brushing a thread or an ornament sets it swinging
+        if (!Number.isNaN(lastX) && ball < 0) this.sky.brushBalls(lastX, ev.clientX, ev.clientY)
+        this.baubles.point(ev.clientX, ev.clientY, this.camera)
+        if (this.baubles.holding || this.gifts.holding || this.emeralds.holding) {
+          this.baubles.dragTo(ev.clientX, ev.clientY, this.camera)
+          this.gifts.dragTo(ev.clientX, ev.clientY, this.camera)
+          this.emeralds.dragTo(ev.clientX, ev.clientY, this.camera)
+          return
+        }
+        lastX = ev.clientX
+        if (ball < 0) {
+          if (ev.pointerType === 'mouse') {
+            const hot = this.sky.ballAt(ev.clientX, ev.clientY) >= 0 || this.overGlobe(ev.clientX, ev.clientY) || !!this.baubles.over(ev.clientX, ev.clientY, this.camera)
+            this.canvas.style.cursor = this.physics.holding ? 'grabbing' : hot ? 'grab' : ''
+          }
+          return
+        }
+        const pulled = this.sky.pullBall(ball, ev.clientY - fromY)
+        pullK = pulled
+        this.sound.stretch(pulled, this.sky.panOf(ball)) // (the elastic creaks as it stretches)
+        if (pulled > 0.62 && !fired) {
+          fired = true
+          // the secret is found: Christmas balls rain down onto the floor, and stay
+          if (this.sky.isSecret(ball)) { if (!this.ballsFell) { this.ballsFell = true; this.baubles.scatter(this.camera, this.globe.group.position); this.sky.retire(ball) } } // (once only: after the shower, that ornament does nothing more)
+          else if (this.sky.isMoonCord(ball)) this.sky.moonWanted = true // (the moon drops into the sky, and stays)
+          else {
+            // a chime: its note — and played in the right order, low, middle, high, three times over, Wonka
+            const c = this.sky.chimeOf(ball)
+            if (c >= 0) { this.sound.chime(c, this.sky.panOf(ball)); this.wonkaNote(c) }
+          }
+        }
+      })
+      const drop = () => {
+        if (this.baubles.holding || this.gifts.holding || this.emeralds.holding) {
+          this.baubles.release()
+          this.gifts.release()
+          this.emeralds.release()
+          this.canvas.style.cursor = ''
+        }
+        if (ball < 0) return
+        this.sound.stretchEnd()
+        if (pullK > 0.04 && (this.sky.isSecret(ball) || this.sky.isMoonCord(ball))) this.sound.boing(pullK, this.sky.panOf(ball), this.sky.isRetiring(ball)) // (the snap — only the balls' and the moon's: the note ornaments let their note ring)
+        pullK = 0
+        ball = -1
+        this.sky.releaseBall()
+        this.canvas.style.cursor = ''
+      }
+      addEventListener('pointerup', drop)
+      addEventListener('pointercancel', drop)
+    }
+
+    this.post = new Post(this.renderer, this.scene, this.camera, {
+      extras: QUALITY.extras,
+      treeAt: (uv) => this.sky.treeAt(uv),
+      dof: flag('dof') === 1,
+      bloom: flag('bloom') === 1,
+    })
+    // the film titles are laid over the finished picture by the post (its last step)
+    this.post.setOverlay((n) => this.filmTitle.composite(n))
+
+    this.applyAll(this.cfg, true)
+    this.snow.scatter()
+
+    addEventListener('resize', this.resize)
+    this.resize()
+    // every shader of the opening scene (the glass's above all) is built
+    // off the main thread first, while the preloader is up; built on the first frame instead, it stalls everything
+    this.onProgress?.(0.5, 'Shaders')
+    // (and those of the things that show only in their scenes — the sword, the circlet, the nutcracker, the gifts —
+    // so their first appearance does not stall either)
+    const extras = [this.sword.group, this.spires.group, this.feathers.group, this.cans.group, this.circlet.group, this.nutcracker.group, this.gifts.group, this.emeralds.group]
+    for (const o of extras) o.visible = true
+    await this.renderer.compileAsync(this.scene, this.camera).catch(() => {})
+    for (const o of extras) o.visible = false
+    this.renderer.setAnimationLoop(this.tick)
+  }
+
+  get config() {
+    return { ...this.cfg }
+  }
+
+  /** Changing scene/seed goes through the blizzard; everything else applies live. */
+  set(patch: Partial<GlobeConfig>) {
+    const next = { ...this.cfg, ...patch }
+    if (WORLD_KEYS.some((k) => patch[k] !== undefined && patch[k] !== this.cfg[k])) {
+      this.transitionTo(next)
+    } else {
+      this.applyAll(next)
+      this.cfg = next
+      this.onChange(this.config)
+    }
+  }
+
+  /** debug: put the studio's mark in the globe now, without typing the word */
+  showLogo() {
+    this.rebuild = true
+    this.applyAll(this.cfg)
+  }
+
+  shakeNow(strength = 1) {
+    this.shake.flick(strength)
+  }
+
+  playIntro() {
+    this.inkIn = 0.0001
+    const ink = this.inkSpots()
+    ;[this.post.inkAt, this.post.inkAt2, this.post.inkAt3].forEach((at, i) => at.value.set(...ink.spots[i]))
+    this.post.inkFar.value = ink.far
+    this.post.setInk(true)
+  }
+
+  get busy() {
+    return this.phase !== 'idle'
+  }
+
+  /** PNG of the current frame with a branded frame around it. */
+  async snapshot(): Promise<Blob | null> {
+    this.post.render()
+    const src = await new Promise<Blob | null>((res) => this.canvas.toBlob(res, 'image/png'))
+    if (!src) return null
+    const img = await createImageBitmap(src)
+    const c = document.createElement('canvas')
+    c.width = img.width
+    c.height = img.height
+    const ctx = c.getContext('2d')!
+    ctx.drawImage(img, 0, 0)
+    const pad = Math.round(c.height * 0.03)
+    const fs = Math.round(c.height * 0.016)
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+    ctx.font = `500 ${fs}px ui-monospace, Menlo, monospace`
+    ctx.textBaseline = 'top'
+    ctx.fillText('STUDIO FREIGHT', pad, pad)
+    ctx.textAlign = 'right'
+    ctx.fillText('XMAS 2027', c.width - pad, pad)
+    if (this.cfg.from) {
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'bottom'
+      ctx.fillText(`FROM ${this.cfg.from.toUpperCase()}`, pad, c.height - pad)
+    }
+    return new Promise((res) => c.toBlob(res, 'image/png'))
+  }
+
+  // ---------------------------------------------------------------
+
+  private transitionTo(next: GlobeConfig) {
+    if (this.phase === 'settling' && this.hold <= 0) return // mid-reveal: ignore
+    this.pending = next
+    if (this.phase === 'idle') this.phase = 'rising'
+    navigator.vibrate?.(30)
+  }
+
+  /** the scene made ahead of time, if it is the one wanted now */
+  private takePrepared(c: GlobeConfig) {
+    const p = this.prepared
+    if (!p || p.id !== c.scene || (p.seed !== c.seed && !SECRET_SCENES.includes(p.id))) return null
+    this.prepared = null
+    return p.group
+  }
+  private applyAll(c: GlobeConfig, instant = false) {
+    const prev = this.current ? this.cfg : null
+    const changed = !prev || prev.scene !== c.scene || prev.seed !== c.seed || !this.current
+    if (changed) this.logoMode = this.titleMode = false // a scene was chosen: the studio's mark (or the film's title) gives way to it
+    if (changed || this.rebuild) {
+      if (this.current) {
+        this.globe.contents.remove(this.current)
+        // a secret scene left behind is kept, ready, for the next time its trigger comes (building it again
+        // would stop a frame); every other scene is let go
+        const was = prev?.scene, secret = was === 'emerald' || was === 'polar' || was === 'wonka' || was === 'neverending' || was === 'homealone'
+        if (secret && this.currentIsScene && !this.rebuild && prev && !this.warmed.has(was!)) {
+          this.warmed.set(was!, { seed: prev.seed, group: this.current })
+          const qi = this.warm.queue.indexOf(was!)
+          if (qi >= 0) this.warm.queue.splice(qi, 1)
+        } else disposeScene(this.current)
+        if (this.current === this.titleCard) this.titleCard = null
+      }
+      if (this.rebuild && !this.titleMode) this.logoMode = true
+      this.rebuild = false
+      this.current = this.titleMode
+        ? this.titleCard ?? this.buildTitleCard()
+        : this.logoMode ? freightScene(this.logoTex) : this.takePrepared(c) ?? buildScene(c.scene, c.seed)
+      this.currentIsScene = !this.titleMode && !this.logoMode
+      this.globe.contents.add(this.current)
+    }
+    this.sky.set(c.sky, instant)
+    this.snow.setLook(c.snow)
+    this.snow.density.value = c.density
+    this.physics.setLiquid(LIQUID_GLYCERIN[c.liquid] ?? 50)
+    this.globe.setGlass(c.glass)
+    this.globe.setBase(c.base)
+    this.globe.setEngraving(c.engraving)
+  }
+
+  private tick = () => {
+    this.clock.update()
+    const raw = this.clock.getDelta()
+    const dt = Math.min(raw, 1 / 30)
+    if (this.paused) return
+    this.adapt(raw)
+    this.elapsed += dt
+    const ph = this.physics
+    this.shake.windowMotion(dt)
+    this.sky.jolt(this.shake.windowPush, dt)
+    this.baubles.jolt(ph.deviceAcc, dt)
+    // The launch. It is aimed by hand: press on the moon and hold. While the hold lasts, the globe
+    // turns until the rocket on its ramp faces the moon, its engine lights and it shakes harder and harder (the
+    // globe and the liquid with it). Let go early and all of it dies back. Held to the end, it
+    // goes — along that line, faster and faster, full size — and the glass does not stop it: where
+    // its nose touches, a star of light opens, and the rocket passes into it, nose first, each
+    // part of it gone the moment it crosses. Then it is on its way to the moon (see sky.shootMoon).
+    {
+      const ready = this.rocketReady
+      if (!ready) {
+        this.aiming = false
+        this.aim = 0
+        this.launchT = -1
+        this.gone = this.pierced = false
+        this.rumble = 0
+      }
+      const flying = this.launchT >= 0
+      if (!flying) {
+        this.aim = THREE.MathUtils.clamp(this.aim + (this.aiming ? dt / Math.max(0.2, this.aimTime) : -dt * 1.4), 0, 1)
+        if (this.aim >= 1) this.launchT = 0
+      } else this.launchT += dt
+      const a = this.aim
+      const tf = Math.max(0, this.launchT)
+      {
+        const w = this.world as any, keys = Object.keys(this.moonStorm) as (keyof typeof this.moonStorm)[]
+        if (a <= 0) this.calm = null // (at rest the sliders are the weather)
+        else {
+          this.calm ??= Object.fromEntries(keys.map((k) => [k, w[k].value]))
+          const e = Math.expm1(this.stormCurve * a) / Math.expm1(this.stormCurve) // slow to start, then it comes on fast
+          for (const k of keys) w[k].value = THREE.MathUtils.lerp(this.calm[k], this.moonStorm[k], e)
+        }
+      }
+      // The moon answers the hold: the mist behind it lights up and the moon goes dark against it —
+      // unsteadily, like a lamp with a bad contact, surer and brighter as the hold nears its end —
+      // and the light that falls across the whole picture surges with it, so every silhouette in
+      // the scene flickers too. All of it is gone once the rocket has fired.
+      this.blink += dt * (7 + 9 * a)
+      const flicker = 0.5 + 0.5 * Math.sin(this.blink) * Math.sin(this.blink * 0.37 + 1.3) + (Math.sin(this.blink * 2.9) > 0.55 ? -0.6 : 0)
+      const on = flying ? Math.max(0, 1 - tf * 2) : a > 0 ? THREE.MathUtils.clamp(flicker + a * 0.55, 0, 1) * Math.min(1, a * 5) : 0
+      this.lit += (on - this.lit) * (1 - Math.exp(-dt * 30))
+      this.sky.moonLit.value = this.lit * this.holdGlow
+      this.post.moonSurge.value = this.lit * this.holdSurge
+      // the pointer over the moon, while the rocket waits: a soft glow round it, and a hand
+      const hov = ready && !flying && !this.aiming && this.mouseAt.x >= 0 && this.onMoon(this.mouseAt.x, this.mouseAt.y, true)
+      if (hov !== this.moonHovered) { this.moonHovered = hov; if (!this.physics.holding) this.canvas.style.cursor = hov ? 'pointer' : '' }
+      this.sky.moonHover.value += ((hov ? 1 : 0) - this.sky.moonHover.value) * (1 - Math.exp(-dt * 6))
+      const flight = flying ? 0.2 * tf + 2.6 * tf * tf : 0
+      const capsule = ready && !this.gone ? this.globe.contents.getObjectByName('rocket-capsule') : undefined
+      if (capsule) {
+        const home = this.rocketAt.copy(ROCKET.mid).addScaledVector(ROCKET.dir, ROCKET.slide)
+        if (this.aiming && !flying) {
+          // The rocket stays on its ramp: it is the globe that turns, until the rocket faces the
+          // moon's side of the picture (the nearest such turn from wherever the globe is now).
+          const TAU = Math.PI * 2
+          const moonX = (this.sky.moonAt.value.x * 2) / (innerWidth / innerHeight)
+          const facing = moonX < this.tmpV.copy(this.globe.group.position).project(this.camera).x ? Math.PI : 0 // moon to the left: turned half-way round
+          this.spinTo = Math.round((this.spinTo - facing) / TAU) * TAU + facing
+        }
+        const dir = ROCKET.dir
+        const amp = flying ? 0 : a > 0 ? 0.003 * a + 0.016 * a * a : 0
+        const t = this.elapsed
+        capsule.position.copy(home).addScaledVector(dir, flight)
+        capsule.position.x += Math.sin(t * 71) * amp
+        capsule.position.y += Math.sin(t * 83 + 1.7) * amp * 0.6
+        capsule.position.z += Math.sin(t * 59 + 0.6) * amp
+        capsule.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, dir)
+        capsule.rotateZ(Math.sin(t * 67 + 2.1) * amp * 1.6)
+        // the globe and the liquid tremble with it
+        if (!flying && a > 0.02) {
+          ph.deviceAcc.set(Math.sin(t * 53) * 9 * a * a, Math.sin(t * 61) * 6 * a * a, 0)
+          this.trembling = true
+        } else if (this.trembling) {
+          ph.deviceAcc.set(0, 0, 0)
+          this.trembling = false
+        }
+        this.rumble = flying ? Math.max(0, 1 - tf / 0.5) : a * a
+        const NOSE = ROCKET.half + 0.07
+        if (flying) {
+          // how far it is to the glass along its line
+          const b = home.dot(dir)
+          const reach = -b + Math.sqrt(Math.max(0, b * b - home.lengthSq() + 0.9 ** 2))
+          // its nose meets the glass: a glint there, which lasts while the rest of it goes through
+          if (flight > reach - NOSE && !this.pierced) {
+            this.pierced = true
+            this.glintT = 0
+            this.globe.contents.localToWorld(this.glint.position.copy(home).addScaledVector(dir, reach))
+          }
+          if (flight > reach + ROCKET.half + 0.1) { // the tail has followed it out
+            this.gone = true
+            capsule.visible = false
+            this.rumble = 0
+            // …and a moment later it comes into the sky from the left of the picture, on its way to the moon
+            this.sky.shootMoon()
+          }
+        }
+      }
+      // the glint it leaves in
+      if (this.glintT >= 0) {
+        this.glintT += dt
+        const f = Math.min(1, this.glintT * 18) * Math.exp(-Math.max(0, this.glintT - 0.35) * 3.2) // (it holds while the rocket is passing)
+        this.glintGlow.value = f
+        this.glint.visible = f > 0.01
+        this.glint.quaternion.copy(this.camera.quaternion)
+        this.glint.scale.setScalar(0.5 + this.glintT * 0.9)
+        if (this.glintT > 2.5) this.glintT = -1
+      } else this.glint.visible = false
+      // the engine: a jet out of its tail that blows the snow away behind it, flickering as an engine does
+      const lit = capsule && (flying || a > 0.25) ? 1 : 0
+      this.burn += (lit - this.burn) * (1 - Math.exp(-dt * (lit ? 5 : 2.5)))
+      if (this.burn > 0.001) {
+        const dir = ROCKET.dir
+        const tail = this.snow.jetAt.value.copy(this.rocketAt).addScaledVector(dir, flight - ROCKET.half - 0.02)
+        this.snow.jetDir.value.copy(dir).negate()
+        // (the jet strikes the snow bed where the line of the rocket meets it)
+        const fall = Math.max(0, (tail.y - (GLOBE.groundY + 0.06)) / Math.max(0.2, dir.y))
+        this.snow.jetHit.value.copy(tail).addScaledVector(dir, -fall).setY(GLOBE.groundY + 0.06)
+        const swell = flying ? 1.9 : 1 + 0.9 * a
+        this.snow.jet.value = this.burn * swell * this.enginePower * (0.8 + 0.2 * Math.sin(this.elapsed * 31) * Math.sin(this.elapsed * 17.3))
+        // (the liquid around is stirred by it too, so the flakes spread through the wheel instead of riding it in a ring)
+        if (this.burn > 0.05) ph.K = Math.max(ph.K, this.burn * ph.kCap * 0.3)
+      } else this.snow.jet.value = 0
+    }
+    ph.step(dt)
+
+    // a vigorous shake (turbulence above threshold) brings a new world
+    this.cooldown -= dt
+    // In a film's scene (or on its title card), a shake by hand ends it: a white flash, and under it one of the
+    // ordinary scenes is back
+    const inFilm = SECRET_SCENES.includes(this.cfg.scene) || this.titleMode
+    // (by hand: the drag swung back and forth — or, on a phone, the phone shaken hard enough to stir it)
+    // (never the window being moved about: that stirs the globe too, but it is not a hand on it)
+    const windowStill = performance.now() / 1000 - this.shake.windowMovedAt > 1.5
+    const shook = performance.now() / 1000 - this.shake.shookAt < 0.2 || (this.shake.motionEnabled && TOUCH && windowStill && ph.turbulence > this.swapThreshold)
+    if (inFilm && this.filmExitT < 0 && shook && !this.changing && this.dramaT < 0 && !this.signDrawing) this.filmExitNow()
+    this.filmExitStep(dt)
+    this.flashToStep(dt)
+    if (!inFilm && this.phase === 'idle' && this.cooldown <= 0 && this.swapOnShake && ph.turbulence > this.swapThreshold && !this.signDrawing && this.dramaT < 0 && this.twistT < 0 && this.spinFastFor === 0 && performance.now() / 1000 - this.shake.windowMovedAt > 1.5) { // (nor while the globe is spun fast, the tornado is up, or the window has been moved in the last 1.5 s: spinning stirs the liquid, and that must not swap a random scene in before the tornado) // (not the shake the spelt word sets off: that one brings the studio's mark)
+      ph.randomizeModes()
+      this.transitionTo(randomize(this.cfg))
+    }
+
+    // The reward for spelling the word, the instant the last letter is typed. Like a lightning
+    // strike: the picture snaps to its negative, cuts back, snaps again, then burns out to white —
+    // and under that white the trees are swapped for the studio's mark. The globe is thrown into a
+    // hard shake and a full turn, the camera lunges in and eases back, and as the white drains away
+    // the mark is already climbing out of the snow, soaking in like ink.
+    if (this.dramaT >= 0) {
+      const t0 = this.dramaT
+      this.dramaT += dt
+      const t = this.dramaT
+      const at = (when: number) => t0 < when && t >= when // true on the frame a moment is passed
+      if (at(0.0001)) this.shakeNow(1.7)
+      // (no strobing for people who have asked their system for reduced motion)
+      this.post.strobe.value = !CALM && ((t > 0.02 && t < 0.11) || (t > 0.2 && t < 0.26)) ? 1 : 0
+      const SWAP = 0.34
+      this.post.blind.value = t < SWAP ? Math.max(0, (t - 0.28) / (SWAP - 0.28)) : Math.exp(-(t - SWAP) * 2.6)
+      if (at(SWAP)) {
+        this.rebuild = true
+        this.applyAll(this.cfg)
+        this.snow.scatter()
+        this.spinTo -= Math.PI * 2
+        this.shakeNow(1.2)
+        navigator.vibrate?.([60, 40, 120])
+      }
+      this.punch = t < SWAP ? 0 : Math.exp(-(t - SWAP) * 1.7)
+      if (t > 4) {
+        this.dramaT = -1
+        this.cooldown = Math.max(this.cooldown, 2) // (and the stir it left dies down before a shake can swap the mark away)
+        this.post.blind.value = this.post.strobe.value = 0
+        this.punch = 0
+      }
+    }
+
+    // blizzard state machine
+    if (this.phase === 'rising') {
+      this.storm = Math.min(1, this.storm + dt / 0.45)
+      if (this.storm >= 1 && this.pending) {
+        this.sky.swapBackdrop(this.renderer) // (a new world in the globe, and a new backdrop behind it, soaking in like ink)
+        this.applyAll(this.pending)
+        this.cfg = this.pending
+        this.pending = null
+        this.snow.scatter()
+        this.globe.contents.scale.setScalar(0.88)
+        this.phase = 'settling'
+        this.hold = 0.3
+        this.onChange(this.config)
+      }
+    } else if (this.phase === 'settling') {
+      this.hold -= dt
+      if (this.hold <= 0) {
+        this.storm = Math.max(0, this.storm - dt / 1.5)
+        const s = this.globe.contents.scale.x
+        this.globe.contents.scale.setScalar(s + (1 - s) * (1 - Math.exp(-dt * 4)))
+        if (this.storm <= 0) {
+          this.phase = 'idle'
+          this.cooldown = 0.8
+          this.globe.contents.scale.setScalar(1)
+          this.onSettled()
+        }
+      }
+    }
+    const stormEased = this.storm * this.storm * (3 - 2 * this.storm)
+    this.globe.setStorm(stormEased * 0.92)
+    this.snow.storm.value = stormEased
+
+    // globe: rigid body from physics + slow idle sway + intro drop
+    const g = this.globe.group
+    this.swayQ.setFromAxisAngle(this.yAxis, Math.sin(this.elapsed * 0.3) * 0.12)
+    // A new scene always opens with the globe turned to face us, as it was made (what is in it set out to be seen from
+    // the front): the moment the scene changes — under the white of the change — any turn by hand is undone at once
+    // (whole turns still owed, as the shake's own spin round, are kept: they end facing the front too).
+    if (this.cfg.scene !== this.spinScene) {
+      this.spinScene = this.cfg.scene
+      const T = Math.PI * 2
+      this.spinNow = Math.round(this.spinNow / T) * T
+      this.spinTo = Math.round(this.spinTo / T) * T
+    }
+    // turned by hand: scrolling sideways sets where it should face, and it eases round to there
+    const before = this.spinNow
+    this.spinNow += (this.spinTo - this.spinNow) * (1 - Math.exp(-dt * this.spinEase))
+    ph.spinRate = dt > 0 ? (this.spinNow - before) / dt : 0
+    this.twistStep(dt)
+    this.polarStep(dt)
+    this.wonkaStep(dt)
+    this.nesStep(dt)
+    // (leaving Wonka's scene, his gobstoppers go with it)
+    if (this.gobsOut && this.cfg.scene !== 'wonka') { this.baubles.clearGobs(); this.gobsOut = false }
+    if (this.homePending && this.phase === 'idle' && this.twistT < 0 && !this.polarBusy && this.wonkaT < 0) {
+      this.homePending = false
+      this.logoMode = this.titleMode = false
+      if (this.cfg.scene !== 'homealone' && this.flashToT < 0) { this.prepare('homealone'); this.flashToT = 0; this.flashTo = 'homealone' } // (in a white flash, as the other films come: the one warmed ahead, if it is ready)
+    }
+    this.warmUp(dt)
+    this.spinQ.setFromAxisAngle(this.yAxis, this.spinNow)
+    g.quaternion.copy(this.spinQ).multiply(ph.quat).multiply(this.swayQ)
+    let y = 0
+    if (this.intro > 0) {
+      this.intro = Math.min(1, this.intro + dt / 1.1)
+      y = (1 - easeOutBack(this.intro)) * 2.5
+      if (this.intro >= 1) this.intro = 0
+    }
+    // pivot at the base: rotate around the bottom of the base, not the glass centre
+    const off = TURNED.copy(PIVOT).applyQuaternion(g.quaternion).negate().add(PIVOT)
+    g.position.copy(ph.pos).add(off)
+    if (this.trainShakeK > 0.001) {
+      // the train going by: a low rattle of the globe on the floor, and the balls there hop now and then
+      const t = this.elapsed, a = this.trainShakeK * 0.007
+      g.position.x += Math.sin(t * 53) * a * 0.6
+      g.position.y += Math.abs(Math.sin(t * 41 + 0.7)) * a
+      this.baubles.rumble(this.trainShakeK, dt)
+    }
+    if (this.rumble > 0.001) {
+      // the rocket's engine shakes the whole globe on the floor: a fast, small rattle
+      const t = this.elapsed, a = this.rumble * this.rumble * 0.014
+      g.position.x += Math.sin(t * 61) * a + Math.sin(t * 97 + 1.3) * a * 0.5
+      g.position.y += Math.abs(Math.sin(t * 73 + 0.4)) * a * 0.7
+      g.rotation.z += Math.sin(t * 67 + 2.2) * a * 0.5
+    }
+    g.position.y += y
+    // the tornado lifts the globe a little off the floor and sets it turning, tilted, its tilt
+    // wheeling round as it goes (a top about to topple)
+    if (this.gFall.on) {
+      const gf = this.gFall, k = Math.min(1, gf.spin / 2.5)
+      this.twistWheel += dt * (1.5 + 3 * k) * this.twistDir
+      g.position.y += gf.h + (gf.h > 0.02 ? Math.sin(this.elapsed * 7) * 0.015 * k : 0)
+      this.twistTilt.setFromAxisAngle(this.twistAxis.set(Math.cos(this.twistWheel), 0, Math.sin(this.twistWheel)), gf.tilt)
+      g.quaternion.premultiply(this.twistTilt)
+      this.spinTo += this.twistDir * gf.spin * dt
+    }
+
+    this.globe.center.value.copy(g.position)
+    // Contact shadow: the dark patch under the base. It follows the globe, and it shrinks and fades
+    // as the globe is lifted — the cue that it has been picked up. Landing squashes it out for a moment.
+    if (ph.landed > 0) {
+      this.polarHit(ph.landed)
+      this.thud = Math.max(this.thud, ph.landed)
+      this.sound.knock(ph.landed)
+      ph.landed = 0
+    }
+    this.thud *= Math.exp(-dt * 7)
+    const height = Math.max(0, g.position.y)
+    const near = 1 / (1 + height * 5)
+    this.shadow.position.x = g.position.x
+    this.shadow.scale.setScalar((0.55 + 0.45 * near) * (1 + this.thud * 0.18))
+    this.shadowAmt.value = (0.25 + 0.75 * near) * (this.intro > 0 ? this.intro : 1)
+    this.globe.updateBubble(ph.bubbleDir, ph.turbulence, this.elapsed)
+    this.globe.updateLetters(dt)
+    this.globe.liquidUp.value.copy(ph.surfaceUp).applyQuaternion(g.quaternion)
+    this.globe.fillBob.value = ph.surfaceBob
+    this.globe.agitation.value = Math.min(1, ph.ripple + ph.slosh.length() * 0.3 + ph.coreRelLocal.length() * 0.1)
+    this.snow.setSurface(ph.surfaceUp, this.globe.fill.value + ph.surfaceBob)
+    this.bubbles.update(dt, ph, this.globe.fill.value)
+    // let the scene live (the figure reacts to shaking)
+    ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
+      turbulence: ph.turbulence,
+      push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
+    })
+    if (this.scene.visible) this.snow.update(dt, ph)
+    // the squall blows on what is outside the globe: the balls on the floor and the hanging ornaments
+    const push = this.world.squallPush
+    this.baubles.blow(push, dt)
+    this.sky.windPush = push
+    this.baubles.update(dt, this.camera, g.position)
+    this.sword.group.visible = this.cfg.scene === 'neverending' && !this.logoMode
+    this.sword.globe.copy(g.position)
+    this.spires.group.visible = this.sword.group.visible
+    this.spires.globe.copy(g.position)
+    this.feathers.group.visible = this.cfg.scene === 'homealone' && !this.logoMode
+    this.feathers.globe.copy(g.position)
+    this.sound.fan(this.feathers.group.visible ? this.feathers.level : 0, FEATHERS.fanX / 2) // (its whir, from where it stands)
+    // the fan's wind on the Christmas balls lying on the floor: a slow push, along its stream
+    if (this.feathers.group.visible && this.feathers.level > 0.02) for (const b of this.baubles.onFloor) {
+      const w = this.feathers.windAt(b.x, b.z, this.airPush)
+      b.vx += w.x * dt * 0.25; b.vz += w.z * dt * 0.25
+    }
+    this.cans.group.visible = this.cfg.scene === 'homealone' && !this.logoMode
+    if (this.cans.group.visible && !this.cansWarm) { // (their shaders made ready the moment the scene comes, not at the first swing: that stopped the picture)
+      this.cansWarm = true
+      for (const o of this.cans.group.children) o.frustumCulled = false
+      void this.renderer.compileAsync(this.cans.group, this.camera, this.scene).catch(() => {})
+    }
+    if (this.cans.group.visible) this.cans.update(dt, g.position, GLOBE.radius * g.scale.x)
+    this.circlet.group.visible = this.sword.group.visible
+    this.nutcracker.group.visible = this.gifts.group.visible = this.cfg.scene === 'polar' && !this.logoMode
+    this.nutcracker.globe.copy(g.position)
+    this.gifts.globe.copy(g.position)
+    this.gifts.pointer = this.baubles.pointer
+    { // a film's title, owed the moment its film comes: when its scene is put in the globe (Méliès': when the rocket strikes
+      // the moon) — then struck in half a second after the white of the change has cleared, however it came
+      const s = this.cfg.scene
+      if (s !== this.filmSceneWas) { this.filmSceneWas = s; this.filmOwed = s === 'rocket' ? null : s }
+      const struck = s === 'rocket' && this.sky.struckFor >= 0.3
+      if (struck && !this.rocketStruckWas) this.filmOwed = 'rocket'
+      this.rocketStruckWas = struck
+      this.foundWait = this.filmOwed && this.post.blind.value < 0.02 ? this.foundWait + dt : 0
+      if (this.filmOwed && this.foundWait > 0.5) { this.filmTitle.discover(this.filmOwed); this.filmOwed = null }
+      this.filmTitle.update(dt)
+    }
+    this.gifts.cameraZ = this.camera.position.z
+    this.gifts.balls = this.gifts.group.visible ? this.baubles.onFloor : []
+    // the emeralds: the gifts' kind of thing on the floor, in the Tin Man's scene
+    this.emeralds.group.visible = this.cfg.scene === 'emerald' && !this.logoMode
+    this.emeralds.globe.copy(g.position)
+    this.emeralds.pointer = this.baubles.pointer
+    this.emeralds.cameraZ = this.camera.position.z
+    this.emeralds.balls = this.emeralds.group.visible ? this.baubles.onFloor : []
+    this.world.update(dt)
+    // the music: Oz's while the Tin Man is in the globe (it comes up under the white of the tornado's flash);
+    // the piano for Méliès' moon, from the launch site to the film's title card
+    const oz = this.cfg.scene === 'emerald' && !this.logoMode && !this.titleMode
+    const moon = this.cfg.scene === 'rocket' && !this.logoMode && this.sky.struckFor >= 0.3 // (from the moment the capsule strikes)
+    const wonka = this.cfg.scene === 'wonka' && !this.logoMode && !this.titleMode
+    const fantasia = this.cfg.scene === 'neverending' && !this.logoMode && !this.titleMode
+    if (oz || moon || wonka || fantasia) this.sound.musicTrack = moon ? 'voyage' : wonka ? 'golden' : fantasia ? 'fantasia' : this.sound.ozTrack // (left as it was while one fades out)
+    this.sound.musicWant = oz || moon || wonka || fantasia ? 1 : 0
+    // and the floor the globe stands on is the moon's in Méliès' scene
+    {
+      // the film dirt: in Méliès' scene the picture becomes a running print — its dirt moving frame to frame
+      const wantDirt = this.cfg.scene === 'rocket' && !this.logoMode && this.sky.struckFor >= 0.3 ? 1 : 0 // (only once the rocket has hit the moon)
+      this.dirtK += (wantDirt - this.dirtK) * Math.min(1, dt * 1.5)
+      const k = this.dirtK, b = this.dirtBase, m = this.dirtMelies, P = this.post
+      P.dirt.value = b.dirt + (m.dirt - b.dirt) * k
+      P.smudge.value = b.smudge + (m.smudge - b.smudge) * k
+      P.dirtSize.value = b.size + (m.size - b.size) * k
+      P.dirtMove.value = k
+      P.dirtFrame.value = Math.floor(this.elapsed * 18)
+      // (only once the capsule has struck: it changes under the white of the flash, all at once)
+      this.moonFloor.value = this.cfg.scene === 'rocket' && !this.logoMode && this.sky.struckFor >= 0.3 ? 1 : 0
+      const road = this.cfg.scene === 'emerald' && !this.logoMode
+      this.brickFloor.value = road ? 1 : 0 // (the Tin Man's road: the floor its mortar, the bricks on it)
+      if (road && !this.bricks.mesh.visible) this.bricks.rebuild(this.globe.group.position) // (laid round where the globe stands)
+      this.bricks.mesh.visible = road
+    }
+    this.sound.update(dt, { wind: this.world.windNow, gust: this.world.gustNow, moving: ph.vel.length(), turning: ph.rotVel.length(), squall: this.world.squallSound, twister: this.twistNow, hush: this.twistHush })
+    this.seance(dt)
+    this.eyes(dt)
+    LIGHT.groundY.value = g.position.y + GLOBE.groundY
+    LIGHT.center.value.copy(g.position)
+
+    // the moon comes down when its ornament is pulled (or from the debug panel)
+    if (this.moonAlways) this.sky.moonWanted = true
+    this.post.moonOut.value = this.sky.moonOut.value ** 2
+    // the moon's light comes up over the picture as it drops in (over a second or so)
+    this.post.moonGlow.value += (this.sky.moonOut.value - this.post.moonGlow.value) * Math.min(1, dt * 1.6)
+    {
+      // (its light centred on it, wherever it is in its fall)
+      const m = this.sky.moonAt.value
+      this.post.moonPos.value.set(0.5 + m.x / (innerWidth / innerHeight), 1 - (m.y + this.sky.moonFall.value))
+    }
+    if (!this.titleMode && (this.aim > 0 || this.sky.shotPending)) this.prepareTitle()
+    // (when the capsule has struck the moon, the film's title card is drawn in inside the globe)
+    {
+      // (leaving Méliès' scene — a shake, a tornado, any secret — leaves his moon behind: the shot undone, the moon whole)
+      if (this.cfg.scene !== 'rocket' && (this.sky.struckFor >= 0 || this.sky.shotPending)) this.sky.resetShot()
+      const t = this.sky.struckFor
+      this.post.card.value = t < 0 ? 0 : Math.min(1, Math.max(0, t - 0.5) / Math.max(0.05, this.frameTime)) // drawn in, and then it stays
+      // the title is struck at the same moment the frames begin to grow
+      this.titleIn.value = t < 0 ? 0 : THREE.MathUtils.clamp((t - 0.5) / Math.max(0.1, this.titleTime), 0, 1)
+      // The blow shakes the whole picture: it is knocked askew, punched a little closer, and
+      // rattles back to rest in under a second. Done by moving the finished picture itself (one
+      // transform on the canvas, which the compositor applies on the graphics card), so every
+      // layer of the scene — backdrop included — goes together and nothing is re-drawn for it.
+      const cv = this.renderer.domElement
+      if (t >= 0 && t < 1.2 && this.impactShake > 0) {
+        const a = Math.exp(-t * 4.2) * this.impactShake
+        const roll = Math.sin(t * 41) * 1.5 * a, dx = Math.sin(t * 53 + 1) * 9 * a, dy = Math.cos(t * 47) * 12 * a
+        cv.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) rotate(${roll.toFixed(3)}deg) scale(${(1 + 0.05 * a).toFixed(4)})`
+        this.shaken = true
+      } else if (this.shaken) {
+        cv.style.transform = ''
+        this.shaken = false
+      }
+      // the strike: a white flash, as at the other films' moments — up at once, the title card put in under it, then away
+      if (t >= 0 && t < 1.4) {
+        this.post.blind.value = Math.min(1, t / 0.08) * (1 - ease((t - 0.45) / 0.8))
+        this.flashed = true
+      } else if (this.flashed) {
+        this.post.blind.value = 0
+        this.flashed = false
+      }
+      // …for in the globe the launch site gives way to the film's title card
+      if (t > 0.35 && !this.titleMode && this.cfg.scene === 'rocket') {
+        this.titleMode = true
+        this.rebuild = true
+        this.applyAll(this.cfg)
+      }
+    }
+    this.sky.update(dt)
+    this.post.setBloom(this.sky.bloom.value)
+    const fx = this.sky.fx
+    this.post.saturation.value = fx.sat
+    this.post.grain.value = fx.grain
+    this.post.vignette.value = fx.vig
+    this.scene.environmentIntensity = fx.env
+    this.globe.envScale.value = fx.env
+    this.globe.haze.value = fx.haze
+    this.globe.setInkDim(fx.ink)
+    this.globe.setMatte(fx.ink < 0.5)
+    this.globe.drawn.value = 1 - fx.ink > 0.5 ? 1 : 0
+    this.post.contrast.value = fx.contrast
+    this.post.blur.value = fx.blur
+    this.window(dt)
+    if (this.anaglyph) {
+      // two eyes either side of the main camera, meeting at the globe: its front half comes out of
+      // the screen, the ground runs away behind it and the backdrop sits far back
+      const dist = this.camera.position.distanceTo(this.camLook)
+      const meet = Math.max(1, dist + this.meet3d)
+      this.post.setEyes(this.camera, 0.08 * this.depth3d, meet)
+      const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
+      this.sky.eyeMid.value.copy(this.camera.position)
+      this.sky.eyeRight.value.set(1, 0, 0).applyQuaternion(this.camera.quaternion)
+      this.sky.eyeShift.value = this.far3d / (2 * meet * fovT * this.camera.aspect)
+    }
+    // ink in water: only once, when the site opens
+    if (this.inkIn > 0 && this.inkIn < 1) {
+      this.inkIn = Math.min(1, this.inkIn + dt / 3.2)
+      if (this.inkIn >= 1) this.post.setInk(false)
+    }
+    this.post.reveal.value = this.inkIn
+    this.post.render()
+  }
+
+  /** World units per CSS pixel at the globe's depth. */
+  private unitsPerPixel() {
+    const d = this.camera.position.length()
+    return (2 * d * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / innerHeight
+  }
+
+  /** smoothed frames per second, and the current resolution scale (1 = full) — shown in ?debug */
+  fps = 60
+  scale = 1
+  /** lower the resolution automatically when the frame rate drops, raise it again when there is room */
+  adaptive = QUALITY.adaptive
+  private slowFor = 0
+  /** smoothed time per frame (s): the frame rate is read from this — averaging 1 ÷ each frame's time instead overstates it badly whenever frames come unevenly */
+  private frameAvg = 1 / 60
+  private fastFor = 0
+
+  /**
+   * Adaptive resolution. Every effect is paid per pixel, so the surest way to keep things smooth on
+   * any device is to draw fewer pixels when frames take too long. Steps are small and need to be
+   * sustained (so one hitch does nothing), and it climbs back slowly to avoid flip-flopping.
+   */
+  private adapt(frameTime: number) {
+    if (frameTime <= 0 || frameTime > 0.5) return // tab was in the background
+    this.frameAvg += (frameTime - this.frameAvg) * 0.05
+    this.fps = 1 / this.frameAvg
+    if (!this.adaptive) return
+    this.slowFor = this.fps < 48 ? this.slowFor + frameTime : 0
+    this.fastFor = this.fps > 57 ? this.fastFor + frameTime : 0
+    let next = this.scale
+    if (this.slowFor > 1.2 && this.scale > QUALITY.minScale) next = Math.max(QUALITY.minScale, this.scale - 0.1)
+    else if (this.fastFor > 2.5 && this.scale < 1) next = Math.min(1, this.scale + 0.1)
+    if (next !== this.scale) {
+      this.scale = next
+      this.slowFor = this.fastFor = 0
+      this.renderer.setPixelRatio(this.basePixelRatio() * this.scale)
+      this.renderer.setSize(innerWidth, innerHeight)
+    }
+  }
+
+  /** how far the viewpoint moves around the globe with the phone's tilt (0 = fixed) */
+  lookAround = 1
+  private camHome = new THREE.Vector3()
+  private camLook = new THREE.Vector3()
+  private lookNow = new THREE.Vector2()
+  /** ink reveal on load: 0 → 1 */
+  private inkIn = 0
+
+  /**
+   * The screen as a window: the camera swings around the globe by a few degrees, following the
+   * phone's tilt, so the trees inside shift against each other and the glass
+   * highlights slide, the way a real object does when you move your head.
+   */
+  private window(dt: number) {
+    this.lookNow.lerp(this.shake.look, 1 - Math.exp(-dt * 5))
+    const yaw = this.lookNow.x * 0.3 * this.lookAround
+    const pitch = this.lookNow.y * 0.18 * this.lookAround
+    const v = this.camHome.clone().sub(this.camLook).multiplyScalar(1 - this.punch * 0.13)
+    v.applyAxisAngle(this.xAxis, -pitch).applyAxisAngle(this.yAxis, yaw)
+    this.camera.position.copy(this.camLook).add(v)
+    this.camera.lookAt(this.camLook)
+  }
+
+  /** is this point of the window (in pixels) on the globe — its glass or its base? */
+  /** the glass on screen: its middle and radius, in CSS pixels */
+  globeCircle() {
+    const g = this.globe.group.position
+    const c = this.tmpV.copy(g).project(this.camera)
+    const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
+    const dist = this.camera.position.distanceTo(g)
+    const rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5
+    return { x: (c.x * 0.5 + 0.5) * innerWidth, y: (0.5 - c.y * 0.5) * innerHeight, r: rim * innerHeight }
+  }
+  overGlobe(clientX: number, clientY: number) {
+    const g = this.globe.group.position
+    const c = this.tmpV.copy(g).project(this.camera)
+    const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
+    const dist = this.camera.position.distanceTo(g)
+    const rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5 // radius of the glass, in screen heights
+    // offsets from the middle of the glass, in units of its radius (x right, y down)
+    const x = ((clientX / innerWidth - (c.x * 0.5 + 0.5)) * (innerWidth / innerHeight)) / rim
+    const y = (clientY / innerHeight - (0.5 - c.y * 0.5)) / rim
+    const onGlass = Math.hypot(x, y) < 1.03
+    const onBase = Math.abs(x) < 0.92 && y > 0.55 && y < 1.22
+    return onGlass || onBase
+  }
+
+  /** pixel ratio for the current window: the device's, capped by the tier and by a total pixel budget */
+  private basePixelRatio() {
+    // the screen's own pixel ratio, up to the tier's cap (1.75 on desktop, 1 on phones)
+    return Math.min(devicePixelRatio, QUALITY.maxPixelRatio)
+  }
+
+  /** how much room to keep each side of the globe in view (in globe radii, at the globe), so the films' side props are never cut off in a narrower window */
+  sideRoom = 1.75
+  private resize = () => {
+    const w = innerWidth
+    const h = innerHeight
+    this.renderer.setPixelRatio(this.basePixelRatio() * this.scale)
+    this.renderer.setSize(w, h)
+    const aspect = w / h
+    this.camera.aspect = aspect
+    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
+    const portrait = aspect < 0.9
+    // frame the whole object: glass and base — and, on a screen that is not a phone's, room enough each side for the
+    // things the films set beside the globe (the sword, the fan, the cans, the nutcracker), whatever the window's width
+    const dist = Math.max(1.66 / t, (portrait ? 1.14 : 1.3) / (t * aspect), portrait ? 0 : this.sideRoom / (t * aspect))
+    this.camHome.set(0, -0.36, dist)
+    this.camLook.set(0, portrait ? 0.2 : -0.07, 0)
+    this.camera.position.copy(this.camHome)
+    this.camera.lookAt(this.camLook)
+    this.camera.updateProjectionMatrix()
+    if (this.post) this.post.focus.value = dist
+    if (this.sky) this.sky.aspect.value = aspect
+  }
+}

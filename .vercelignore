@@ -1,0 +1,9 @@
+node_modules
+dist
+certs
+*.pem
+_backup
+_to_delete
+art
+tools
+Claude outputs

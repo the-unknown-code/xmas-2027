@@ -1,0 +1,618 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import * as THREE from 'three/webgpu'
+import { ktx } from '../assets/ktx'
+import {
+  convertToTexture, dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
+  smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, rtt,
+} from 'three/tsl'
+import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { QUALITY } from '../core/quality'
+import { texNoise } from './noise'
+
+const LUMA = vec3(0.2126, 0.7152, 0.0722)
+/** the wave's travel: how far out real distance counts, and how much the sky adds per screen height */
+export const WAVE_REACH = 6
+export const WAVE_SKY = 7
+
+const lum = (c: any) => dot(c, LUMA)
+
+export interface PostOptions {
+  /** depth of field and bloom are allowed at all (off on phones) */
+  extras: boolean
+  /** how near a tree of the backdrop is at a screen position (0 = none) — the eyes in the fog live in the trees */
+  treeAt: (uv: any) => any
+  /**
+   * Both are off unless asked for (?dof=1&bloom=1): the Limbo look sets them to zero, yet each
+   * would still cost full-screen passes.
+   */
+  dof?: boolean
+  bloom?: boolean
+}
+
+/**
+ * scene → [depth of field] → [bloom] → grade → vignette → grain → ink reveal
+ * The picture is shown as rendered: no paint filter.
+ */
+export class Post {
+  readonly pipeline: THREE.RenderPipeline
+  readonly blur = uniform(1.6) // background bokeh size
+  readonly focus = uniform(6.4) // focus distance (camera → globe)
+  readonly saturation = uniform(1.15)
+  readonly grain = uniform(0.015)
+  /** how often the grain pattern changes per second; 0 = still */
+  readonly grainFps = uniform(0)
+  readonly contrast = uniform(0)
+  /** eyes in the fog: where the one pair is (x, y in screen heights from the middle) and how open (0 = not there) */
+  readonly eyeAt = uniform(new THREE.Vector3(9, 9, 0))
+  /** how near the tree is that the one pair looks out of (sets its size) */
+  readonly eyeNear = uniform(1)
+  /** eyes on the farthest trees: how far above their tree's own grey they are (0 = lost in it) */
+  readonly eyeFar = uniform(0.3)
+  /** how much light is left in the picture once the eyes are caught (1 = no darker) */
+  readonly duskLeft = uniform(0.4)
+  /** …and how much of that the backdrop keeps (1 = as dark as the rest, less = darker) */
+  readonly duskBack = uniform(0.7)
+  /** 0 … 1: the picture sunk toward black, and the background full of eyes */
+  readonly dusk = uniform(0)
+  readonly eyesMany = uniform(0)
+  /** how much the picture is painted in brush strokes (0 = not at all) */
+  readonly brush = uniform(0.45)
+  /** where the brush works: 0 = the whole picture … 1 = only the dark shapes */
+  readonly brushDarks = uniform(0)
+  /** moonlight from the upper left: how strong (0 = none), and how much it wavers */
+  readonly moon = uniform(0.4)
+  /** the moon's own light over the whole picture once it is in the sky (0 … 1, eased in as it comes), and how much brighter it makes everything */
+  readonly moonGlow = uniform(0)
+  readonly moonBright = uniform(0.3)
+  /** where the moon is on the screen (uv, y down): its light is strongest round it, and follows it as it drops */
+  readonly moonPos = uniform(new THREE.Vector2(0.3, 0.15))
+  readonly moonFlicker = uniform(0.5)
+  /** the film's title card (it stands inside the globe: see titleCardScene): how far it has been drawn in (0 = not there … 1 = complete) */
+  readonly card = uniform(0)
+  /** the card's brightness (0 = black … 1 = as photographed), how much it weaves and flickers (0 = still), and the line drawn along its opening: how wide (0 = none) and how light */
+  readonly cardTone = uniform(0.7)
+  readonly cardWeave = uniform(0.12)
+  readonly cardStroke = uniform(2.4)
+  /** how big the frame's corners are (1 = each reaches half-way up the picture) */
+  readonly cardSize = uniform(1)
+  readonly cardStrokeTone = uniform(0.9)
+  /** the moon itself is out (0 … 1): its light is that much stronger */
+  readonly moonOut = uniform(0)
+  /** a passing surge in the moonlight over the whole picture (0 = none) */
+  readonly moonSurge = uniform(0)
+  /** dirt on the picture: specks, flecks and hairs (dark on the light parts, pale on the dark) */
+  readonly dirt = uniform(0.6)
+  /** uneven, smudged tone, as if the surface had been wiped */
+  readonly smudge = uniform(0.35)
+  /** how large the dirt is drawn */
+  readonly dirtSize = uniform(1)
+  /** the dirt as on a running film (0 = still on the plate … 1 = moving): every film frame the marks jump to new places, the light flickers, now and then a scratch runs down */
+  readonly dirtMove = uniform(0)
+  /** which film frame it is (counted at the film's 18 frames a second) */
+  readonly dirtFrame = uniform(0)
+  readonly vignette = uniform(0.4)
+  /** the negative: where the wave started (0…1 across and down the screen), how far it has spread, and the state it leaves behind */
+  readonly waveAt = uniform(new THREE.Vector2(0.5, 0.5))
+  readonly waveR = uniform(0)
+  /** red/cyan 3-D in the dark picture: how much the blacks are lifted (0 = not at all) */
+  readonly lift3d = uniform(0)
+  /** red/cyan 3-D: 1 = the two eyes are exchanged (red and cyan shifts swap sides; depth reverses) */
+  readonly swapEyes = uniform(0)
+  /** how much the wave's edge spreads like ink (fingers, curls, blots); 0 = a clean ring */
+  readonly waveInk = uniform(1)
+  /** the middle of the globe as the camera sees it, the size of the view at distance 1, and the globe's radius on screen */
+  readonly waveC = uniform(new THREE.Vector3(0, 0, -6))
+  readonly waveAt2 = uniform(new THREE.Vector2(0.5, 0.5))
+  readonly waveAt3 = uniform(new THREE.Vector2(0.5, 0.5))
+  readonly waveC2 = uniform(new THREE.Vector3(0, 0, -6))
+  readonly waveC3 = uniform(new THREE.Vector3(0, 0, -6))
+  readonly waveTan = uniform(new THREE.Vector2(1, 1))
+  readonly flipped = uniform(0)
+  /** 1 = the picture is momentarily its own negative (lightning-like strobes) */
+  readonly strobe = uniform(0)
+  /** 0…1: the picture is burnt out to white */
+  readonly blind = uniform(0)
+  /** ink reveal: 0 = the screen is black, 1 = the whole picture has bled in */
+  readonly reveal = uniform(1)
+  /** where on the screen the ink starts, and how far the farthest corner is from there (in screen heights) */
+  readonly inkAt = uniform(new THREE.Vector2(0.5, 0.5))
+  readonly inkAt2 = uniform(new THREE.Vector2(0.5, 0.5))
+  readonly inkAt3 = uniform(new THREE.Vector2(0.5, 0.5))
+  readonly inkFar = uniform(1.02)
+  private glow: ReturnType<typeof bloom> | null = null
+  private renderer: THREE.WebGPURenderer
+  private brushA: any
+  private brushB: any
+  private fieldSize = new THREE.Vector2()
+  private bufSize = new THREE.Vector2()
+
+  constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, opts: PostOptions) {
+    this.renderer = renderer
+    const scenePass = pass(scene, camera)
+    const color: any = scenePass.getTextureNode('output')
+
+    // The brush's field: everything about the strokes that depends only on where on the screen a
+    // point is — the way the stroke goes there, the ragged push of its edges, how far each bristle
+    // runs (fray), the bristle streaks and the paint load. Worked out once, pixel for pixel, and
+    // again only when the picture changes size; the brush then reads two textures instead of seven
+    // noises every frame. (Half floats: the same values to well under a thousandth.)
+    const fieldAt = () => {
+      const asp = screenSize.x.div(screenSize.y)
+      const bq = screenUV.mul(vec2(asp, 1))
+      const swing = texNoise(vec3(bq.x.mul(26), bq.y.mul(26), 5.0)).mul(3.14).add(texNoise(vec3(bq.x.mul(90), bq.y.mul(90), 9.0)).mul(0.8))
+      const going = vec2(swing.cos(), swing.sin())
+      const along = bq.dot(going)
+      const across = bq.dot(vec2(going.y.negate(), going.x))
+      return { bq, going, along, across }
+    }
+    this.brushA = rtt(Fn(() => {
+      const { bq, going } = fieldAt()
+      return vec4(going, texNoise(vec3(bq.x.mul(700), bq.y.mul(700), 2.0)), texNoise(vec3(bq.x.mul(700).add(7), bq.y.mul(700), 3.0)))
+    })(), null, null, { autoUpdate: false })
+    this.brushB = rtt(Fn(() => {
+      const { along, across } = fieldAt()
+      // (dry brush: along its stroke each bristle runs a little further or stops a little short, so an
+      // edge the stroke crosses is frayed into fingers instead of merely blurred)
+      const fray = texNoise(vec3(across.mul(900), along.mul(36), 6.0)).sub(0.5)
+      const bristle = texNoise(vec3(across.mul(2400), along.mul(110), 4.0))
+      const load = texNoise(vec3(across.mul(70), along.mul(9), 7.0)).sub(0.5)
+      return vec4(fray, bristle, load, 1)
+    })(), null, null, { autoUpdate: false })
+
+    // Everything after the scene is drawn is built by this, once for the normal picture and once for
+    // the red/cyan 3-D one; `sample` says what the scene looks like at a point of the screen.
+    const build = (sample: (uv: any) => any, lens: boolean, viewZ: any) => {
+      // Easter egg: the picture turns into its negative. The change is a circle growing from the
+      // middle of the globe (Experience drives it in two beats: the glass first, then the world).
+      // Its front has a bright line on it and bends the picture as it passes; outside the globe it
+      // turns ragged, like ink.
+      const asp = screenSize.x.div(screenSize.y)
+      // (worked out only while a wave is out: the noise in its fingers costs every pixel otherwise)
+      const waveBehind = Fn(() => {
+        const v = float(0).toVar()
+        If(this.waveR.greaterThan(0.0001), () => {
+          // How far the wave has to travel to reach what this pixel shows. Inside the glass it is the
+          // distance from the middle of the globe on screen (0 at the middle, 1 at the rim). Outside it
+          // is the real distance in space from the globe to the thing drawn there, read from the depth
+          // of the picture, so the front runs out over the ground as a ring lying on the snow — or the
+          // distance from the rim on screen, whichever comes first, so the sky opens around the glass at
+          // the same time and the whole thing is one stroke.
+          const deep = viewZ.negate()
+          const ndc = vec2(screenUV.x.mul(2).sub(1), screenUV.y.mul(-2).add(1))
+          const seen = (vec3 as any)(ndc.mul(this.waveTan).mul(deep), viewZ)
+          // It starts from two or three places at once; each pixel belongs to whichever reaches it first.
+          let wq: any, reachOut: any, wSeed: any
+          for (const [at, c] of [[this.waveAt, this.waveC], [this.waveAt2, this.waveC2], [this.waveAt3, this.waveC3]] as const) {
+            const q = screenUV.sub(at).mul(vec2(asp, 1))
+            const reach = seen.sub(c).length().min(WAVE_REACH).min(q.length().mul(WAVE_SKY))
+            const seed = at.x.mul(37).add(at.y.mul(17)) // so each pool has its own shape
+            if (!reachOut) { wq = q; reachOut = reach; wSeed = seed; continue }
+            const nearer = step(reach, reachOut)
+            wq = mix(wq, q, nearer)
+            wSeed = mix(wSeed, seed, nearer)
+            reachOut = reachOut.min(reach)
+          }
+          const wd = wq.length()
+          // The front spreads like the ink the page opens with: it advances in fingers — long ones with
+          // finer ones on them, which change with direction and hardly with distance, so they point
+          // outward — curled a little by a slow swirl, with small wBlots roughening the edge.
+          const wn = (x: any, y: any, z: any) => texNoise(vec3(x, y, z))
+          const out = wq.div(wd.max(0.0001))
+          const curl = wn(wq.x.mul(2.6), wq.y.mul(2.6), 6.0).mul(0.55)
+          const way = out.add(vec2(out.y.negate(), out.x).mul(curl)) // the direction, swung sideways by the swirl
+          const wFingers = wn(way.x.mul(2.2), way.y.mul(2.2), wd.mul(0.5).add(wSeed)).mul(0.5)
+            .add(wn(way.x.mul(6.5).add(4), way.y.mul(6.5), wd.mul(1.2).add(2).add(wSeed)).mul(0.3))
+            .add(wn(way.x.mul(19).add(9), way.y.mul(19), wd.mul(2.6).add(5).add(wSeed)).mul(0.2))
+          const wBlots = wn(wq.x.mul(7), wq.y.mul(7), 3.0).mul(0.3).add(wn(wq.x.mul(21), wq.y.mul(21), 8.0).mul(0.15))
+          const travel = reachOut.mul(wFingers.mul(0.34).mul(this.waveInk).add(1)).add(wBlots.mul(this.waveInk).mul(reachOut.min(1)))
+          const front = travel.sub(this.waveR) // below 0: the wave has passed
+          const passed = smoothstep(0.02, -0.02, front)
+          // diluted ink just behind the edge: the change is not quite complete there yet
+          const wWash = smoothstep(-0.55, 0.0, front).pow(2).mul(0.4).mul(this.waveInk.min(1))
+          v.assign(passed.mul(wWash.oneMinus()))
+        })
+        return v
+      })()
+      // Brush. The picture is laid down in strokes: every place has a direction the brush was going
+      // (it swings slowly across the picture, with smaller turns on top), the paint is dragged a
+      // little way along it, edges are pushed about so none is ruled, and the bristles leave their
+      // streaks in the lit paint.
+      // (all of it — seven reads of the noise and three of the picture — only while the brush is down)
+      let lit: any = Fn(() => {
+        const out = vec3(0).toVar()
+        If(this.brush.greaterThan(0.001), () => {
+          // (the brush's own field — which way each stroke goes, its ragged edges, the fray of its
+          // bristles, its streaks and its load — never changes, so it is read from `brushField`)
+          const fa = this.brushA.sample(screenUV), fb = this.brushB.sample(screenUV)
+          const going = fa.xy
+          const drag = going.div(vec2(asp, 1)).mul(0.0026).mul(this.brush)
+          const ragged = fa.zw.mul(0.0016).mul(this.brush)
+          const at = screenUV.add(ragged).add(going.div(vec2(asp, 1)).mul(fb.x).mul(0.006).mul(this.brush))
+          // three dabs along the stroke. `brushDarks` keeps the brush to the dark shapes and their edges:
+          // it neither picks white paint up nor touches anything white itself (snow, the star, the glints stay)
+          const dab = drag.mul(1.6)
+          const plain = sample(screenUV)
+          const notWhite = (c: any) => smoothstep(0.6, 0.35, lum(c))
+          const dabAt = (uv: any) => {
+            const c = sample(uv)
+            return mix(c, mix(plain, c, notWhite(c)), this.brushDarks)
+          }
+          const painted = dabAt(at).mul(0.4).add(dabAt(at.add(dab)).mul(0.3)).add(dabAt(at.sub(dab)).mul(0.3))
+          const where = mix(float(1), smoothstep(0.4, 0.06, lum(plain).min(lum(painted))).mul(notWhite(plain)), this.brushDarks)
+          let c: any = mix(plain, painted, where)
+          const stroke = where.mul(this.brush)
+          // bristle streaks in the lit paint; the brush carrying more paint here and less there; and
+          // in the darks, the pale scratches a nearly dry brush leaves
+          const bristle = fb.y
+          const load = fb.z
+          c = c.mul(bristle.mul(0.3).mul(stroke).mul(smoothstep(0.01, 0.25, lum(c))).add(1)).mul(load.mul(0.16).mul(stroke).add(1))
+          c = c.add(bristle.pow(3).mul(0.03).mul(stroke).mul(smoothstep(0.3, 0.0, lum(c))))
+          out.assign(c)
+        }).Else(() => {
+          out.assign(sample(screenUV))
+        })
+        return out
+      })()
+
+      // Moonlight. A pale light falls across the picture from the upper left and is never quite
+      // steady — it swells and sinks slowly, as if thin cloud were passing the moon, with a faint
+      // quick tremble on top. It multiplies what is there, so black stays black.
+      {
+        const t = time
+        const waver = t.mul(0.31).sin().mul(0.5).add(t.mul(0.83).add(1.3).sin().mul(0.3)).add(t.mul(2.9).add(4.1).sin().mul(0.13)).add(t.mul(11.7).sin().mul(t.mul(7.3).sin()).mul(0.07))
+        const from = vec2(asp.mul(0.12), 0.02).add(vec2(t.mul(0.07).sin(), t.mul(0.05).cos()).mul(0.05)) // (the moon is just off the top left, and drifts)
+        const fall = smoothstep(1.35, 0.05, screenUV.mul(vec2(asp, 1)).sub(from).length())
+        const steady = fall.mul(1.15).sub(0.3)
+        lit = lit.mul(this.moon.mul(this.moonOut.mul(0.15).add(1).add(this.moonSurge)).mul(steady.add(waver.mul(this.moonFlicker).mul(fall.mul(0.6).add(0.25)))).add(1).max(0))
+        // (and with the moon up, everything a little brighter for its light)
+        const nearMoon = smoothstep(1.3, 0.0, screenUV.sub(this.moonPos).mul(vec2(asp, 1)).length())
+        lit = lit.mul(this.moonGlow.mul(this.moonBright).mul(nearMoon.mul(0.7).add(0.4)).add(1))
+      }
+
+      // Eyes in the fog. Now and then one pair of small bright eyes opens somewhere in the backdrop
+      // for a second. If it is clicked in time, the whole picture sinks toward black and the
+      // background fills with pairs of eyes, opening and closing each in its own time.
+      // (They are only ever drawn on the backdrop itself, never over the globe, the ground or anything else.)
+      const eq = vec2(screenUV.x.sub(0.5).mul(asp), screenUV.y.oneMinus().sub(0.5)) // 0 in the middle, up is up, in screen heights
+      const backdropOnly = step(60, viewZ.negate())
+      const pair = (centre: any, size: any, open: any, near: any) => {
+        const gap = size.mul(2.6)
+        const d = (side: number) => {
+          const o = eq.sub(centre).sub(vec2(gap.mul(side), 0))
+          return vec2(o.x, o.y.div(open.max(0.05))).length() // the lids close by squashing it flat
+        }
+        const dot2 = (dd: any) => smoothstep(size, size.mul(mix(float(0.05), float(0.55), near)), dd).add(dd.div(size.mul(2)).pow(2).negate().exp().mul(0.05)) // (barely any glow round it)
+        return dot2(d(-1)).add(dot2(d(1)))
+      }
+      // Eyes belong to trees: a pair only opens where a tree of the backdrop stands, and the tree's
+      // distance sets its size and brightness — large and bright in the black pines in front, small
+      // and faint in the pale giants far back.
+      const sized = (near: any) => mix(float(0.001), float(0.003), near)
+      // the one that can be caught (its place and its tree's nearness are chosen by whoever opens it)
+      // (both are skipped outright while there are no eyes to draw — which is nearly always)
+      const lure = Fn(() => {
+        const v = float(0).toVar()
+        If(this.eyeAt.z.greaterThan(0.001), () => {
+          v.assign(pair(this.eyeAt.xy, sized(this.eyeNear), float(1), this.eyeNear).mul(this.eyeAt.z))
+        })
+        return v
+      })()
+      // The many: in each of three scatterings there is one pair to a patch of the picture — if a
+      // tree stands at that spot — and every pair is on its own quick clock: snapping open, staring,
+      // blinking, shutting.
+      const eyesAt = (patch: number, salt: number) => {
+        const cellAt = floor(eq.div(patch).add(salt * 0.37))
+        const seed = cellAt.x.add(90).mul(131).add(cellAt.y.add(90).mul(57)).add(salt * 1000) // (a whole, positive number for every patch)
+        const where = cellAt.sub(salt * 0.37).add(vec2(hash(seed.add(1)), hash(seed.add(2))).mul(0.64).add(0.18)).mul(patch)
+        const near = opts.treeAt(vec2(where.x.div(asp).add(0.5), where.y.negate().add(0.5)))
+        const clock = time.mul(hash(seed.add(3)).mul(1.6).add(1.1)).add(hash(seed.add(4)).mul(6.28)).sin()
+        const lids = smoothstep(-0.2, -0.05, clock).mul(smoothstep(0.99, 0.95, time.mul(3.1).add(hash(seed.add(5)).mul(9)).sin()))
+        return pair(where, sized(near).mul(hash(seed.add(6)).mul(0.4).add(0.8)), lids, near)
+          .mul(step(0.25, near)).mul(step(0.15, hash(seed.add(7)))).mul(lids.min(1))
+      }
+      const crowd = Fn(() => {
+        const v = float(0).toVar()
+        If(this.eyesMany.greaterThan(0.001), () => {
+          v.assign(eyesAt(0.12, 1).add(eyesAt(0.07, 2)).add(eyesAt(0.042, 3)).mul(this.eyesMany))
+        })
+        return v
+      })()
+      // The colour follows the row the tree stands in: white in the front rows, and in the far ones
+      // only a little above the tree's own grey.
+      const row = smoothstep(0.3, 0.7, opts.treeAt(screenUV))
+      lit = lit.mul(mix(float(1), this.duskLeft.max(0.05).mul(mix(float(1), this.duskBack, backdropOnly)), this.dusk)) // (never quite to nothing; the backdrop a step darker than what stands before it)
+      const eyeColour = mix(lit.add(this.eyeFar.mul(mix(float(1.8), float(1), this.dusk))), vec3(1.5), row.pow(1.3)) // (in the dark, grey has to be very low to read as grey at all)
+      lit = mix(lit, eyeColour, lure.add(crowd).mul(backdropOnly).min(1))
+
+      // lens: the globe stays sharp, whatever is far behind or in front melts into bokeh
+      if (lens && opts.extras && opts.dof) {
+        lit = convertToTexture(dof(color, scenePass.getViewZNode(), this.focus, float(4), this.blur)).rgb
+      }
+      if (lens && opts.extras && opts.bloom) {
+        this.glow = bloom(scenePass, 0.35, 0.5, 0.85)
+        lit = lit.add(this.glow.rgb)
+      }
+      // (the two eyes arrive already grey, one per colour channel: mixing the channels would undo the 3-D)
+      const sat = lens ? mix(vec3(lum(lit)), lit, this.saturation) : lit
+      // high contrast: crush the darks to black, push the lit fog toward white
+      const graded = mix(sat, pow(max(sat, 0), vec3(1.6)).mul(1.35), this.contrast)
+      // flipped already, or the wave has passed — not both; and a strobe can throw the whole picture
+      // into the opposite for an instant
+      const negative = this.flipped.sub(waveBehind).abs().sub(this.strobe).abs()
+      const shown = pow(max(graded, 0).min(1), vec3(1 / 2.2)) // inverted the way the eye sees it, not in light units
+      // Red/cyan 3-D needs light to work with: in the dark picture most of the screen is black in
+      // both eyes, so there is nothing for the eyes to match up, and white on black leaks through
+      // the wrong lens. So the dark picture is lifted for 3-D — blacks become dark grey, the darks
+      // open up — which is what the light picture has by nature.
+      const dark: any = lens ? graded : pow(mix(shown, shown.pow(0.72).mul(0.82).add(0.18), this.lift3d), vec3(2.2))
+      const turned: any = mix(dark, pow(shown.oneMinus(), vec3(2.2)), negative)
+      const toned: any = mix(turned, vec3(1.25), this.blind)
+      const v = screenUV.sub(0.5).length()
+      const vignette = mix(float(1), smoothstep(0.85, 0.2, v), this.vignette)
+
+      // Fine grain that lives in the lit areas only — silhouettes stay pure black.
+      // Integer maths on purpose: with floats the frame counter grows until the pixel's x position is
+      // rounded away (after ~90 s), and the grain collapses into horizontal lines.
+      const p = floor(screenCoordinate)
+      const frame = floor(time.mul(this.grainFps)).mod(4096).toUint()
+      const noise = hash(p.x.toUint().add(p.y.toUint().mul(uint(4099))).add(frame.mul(uint(7919)))).sub(0.5)
+      const grain = noise.mul(this.grain).mul(smoothstep(0.03, 0.5, lum(graded)))
+
+      // Edge smoothing as one screen pass. It runs before the grain (so grain stays crisp) and on
+      // display-encoded colour, which is what FXAA's edge detection expects.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let final: any = toned.mul(vignette)
+      if (QUALITY.fxaa) final = pow(max((fxaa(pow(max(final, 0), vec3(1 / 2.2))) as any).rgb, 0), vec3(2.2))
+      // Dirt. It sits on the picture, not in the scene, the way dust sits on a painted plate: one
+      // read of a small picture drawn once (red = dark marks, green = pale marks) plus two reads of
+      // the noise for the smudging.
+      const dq = screenUV.sub(0.5).mul(vec2(screenSize.x.div(screenSize.y).max(1), screenSize.y.div(screenSize.x).max(1)))
+      // (running film: each frame the marks are read from somewhere else on the picture of them — turned
+      // about too — so they jump frame to frame, as dust on a projected print does)
+      const fr = this.dirtFrame
+      const jump = vec2(hash(fr.add(0.5)), hash(fr.add(7.5))).mul(this.dirtMove)
+      const turn = step(0.5, hash(fr.add(3.5))).mul(2).sub(1).mul(this.dirtMove).add(this.dirtMove.oneMinus())
+      const marks = texture(dirtTexture(), vec2(dq.x.mul(turn), dq.y).div(this.dirtSize).add(0.5).add(jump))
+      const wipe = texNoise(vec3(dq.x.mul(3.1), dq.y.mul(5.3), 4.0)).mul(0.65).add(texNoise(vec3(dq.x.mul(11), dq.y.mul(17), 9.0)).mul(0.35))
+      final = final.mul(wipe.mul(0.45).mul(this.smudge).add(1)).add(wipe.max(0).mul(0.02).mul(this.smudge))
+      final = final.mul(marks.r.mul(this.dirt).min(1).oneMinus()).add(marks.g.mul(this.dirt).mul(0.42))
+      const still = final
+      final = Fn(() => {
+        const f = vec3(still).toVar()
+        If(this.dirtMove.greaterThan(0.001), () => {
+          // the projector's light flickering frame to frame, and a fine scratch down the print now and then, wandering
+          const flick = hash(fr.add(11.5)).sub(0.5).mul(0.07).mul(this.dirtMove)
+          const sx = hash(floor(fr.div(9)).add(21.5)).sub(0.5).mul(0.9).add(sin(fr.mul(0.7)).mul(0.004))
+          const scratch = smoothstep(0.0016, 0, dq.x.sub(sx).abs()).mul(step(0.55, hash(floor(fr.div(9)).add(31.5)))).mul(hash(fr.add(41.5)).mul(0.5).add(0.5))
+          f.assign(f.mul(flick.add(1)).add(scratch.mul(0.18).mul(this.dirtMove).mul(this.dirt)))
+        })
+        return f
+      })()
+      final = final.add(vec3(grain))
+      const plain = vec4(final, float(1))
+
+      // Ink. The screen starts black and a clear pool opens in the middle and spreads to the edges.
+      // Its rim behaves like ink on wet paper: a hard black edge that advances in fingers — long ones
+      // with finer ones on them — never a soft fade, with a thin band of diluted grey just inside it.
+      // (worked out only while the pool is still opening — after the first seconds it is all open)
+      const inked = Fn(() => {
+        const v = vec4(plain).toVar()
+        If(this.reveal.lessThan(0.9999), () => {
+          const iAsp = vec2(screenSize.x.div(screenSize.y), 1)
+          // two or three pools at once; each pixel belongs to the nearest
+          let q0: any, iSeed: any
+          for (const at of [this.inkAt, this.inkAt2, this.inkAt3]) {
+            const q = screenUV.sub(at).mul(iAsp)
+            const seed = at.x.mul(37).add(at.y.mul(17))
+            if (!q0) { q0 = q; iSeed = seed; continue }
+            const nearer = step(q.length(), q0.length())
+            q0 = mix(q0, q, nearer)
+            iSeed = mix(iSeed, seed, nearer)
+          }
+          const rad = q0.length()
+          const dir = q0.div(rad.max(0.0001)) // the direction from the pool's middle, without the seam an angle would have
+          const n2 = (x: any, y: any, z: any) => texNoise(vec3(x, y, z))
+          // fingers: they change with direction and hardly at all with distance, so they point outward
+          const fingers = n2(dir.x.mul(2.2), dir.y.mul(2.2), rad.mul(0.5).add(iSeed)).mul(0.5)
+            .add(n2(dir.x.mul(6.5).add(4), dir.y.mul(6.5), rad.mul(1.2).add(2)).mul(0.3))
+            .add(n2(dir.x.mul(19).add(9), dir.y.mul(19), rad.mul(2.6).add(5)).mul(0.2))
+          // small blots that roughen the rim
+          const blots = n2(q0.x.mul(7), q0.y.mul(7), 3.0).mul(0.05).add(n2(q0.x.mul(21), q0.y.mul(21), 8.0).mul(0.025))
+          const reach = rad.mul(fingers.mul(0.42).add(1)).add(blots).max(0)
+          const eased = this.reveal.oneMinus().pow(1.4).oneMinus() // a little quicker at first, settling at the end
+          const rim = eased.mul(this.inkFar).mul(1.72)
+          const open = smoothstep(rim, rim.sub(0.012), reach) // hard edge
+          const wash = smoothstep(rim.sub(0.16), rim, reach).pow(2).mul(0.45) // diluted ink just inside it
+          v.assign(vec4(plain.rgb.mul(open).mul(wash.oneMinus()), float(1)))
+        })
+        return v
+      })()
+
+      return { plain, inked }
+    }
+
+    this.pipeline = new THREE.RenderPipeline(renderer)
+    this.flat = build((at) => color.sample(at).rgb, true, scenePass.getViewZNode())
+    // Red/cyan 3-D: the scene is drawn twice, from two eyes a little apart, so every piece of snow,
+    // every trunk inside the glass and the ground all get their own true depth. The left eye's
+    // picture goes to the red channel and the right eye's to green and blue. (Only drawn while it
+    // is switched on.)
+    const leftPass = pass(scene, this.eyeL)
+    const left: any = leftPass.getTextureNode('output')
+    const right: any = pass(scene, this.eyeR).getTextureNode('output')
+    this.deep = build((at) => {
+      const l0 = lum(left.sample(at).rgb)
+      const r0 = lum(right.sample(at).rgb)
+      const l = mix(l0, r0, this.swapEyes)
+      const r = mix(r0, l0, this.swapEyes)
+      return vec3(l, r, r)
+    }, false, leftPass.getViewZNode())
+    this.pipeline.outputNode = this.flat.inked
+  }
+
+  private flat!: { plain: any; inked: any }
+  private deep!: { plain: any; inked: any }
+  private inkOn = true
+  private anaglyph = false
+  // the two eyes of the red/cyan 3-D picture: ordinary cameras, so the renderer sets them up
+  // exactly like the main one (same shape of picture on WebGPU and WebGL)
+  private eyeL = new THREE.PerspectiveCamera()
+  private eyeR = new THREE.PerspectiveCamera()
+  private tmp = new THREE.Vector3()
+
+  /**
+   * Put the two eyes either side of the main camera, `apart` from each other, both looking the same
+   * way, with their views sliding together at distance `meet` (things there sit on the screen).
+   */
+  setEyes(camera: THREE.PerspectiveCamera, apart: number, meet: number) {
+    const right = this.tmp.set(1, 0, 0).applyQuaternion(camera.quaternion)
+    for (const [eye, side] of [[this.eyeL, -1], [this.eyeR, 1]] as const) {
+      eye.fov = camera.fov
+      eye.aspect = camera.aspect
+      eye.near = camera.near
+      eye.far = camera.far
+      eye.zoom = camera.zoom
+      eye.position.copy(camera.position).addScaledVector(right, (side * apart) / 2)
+      eye.quaternion.copy(camera.quaternion)
+      eye.filmOffset = ((-side * apart) / 2 / meet) * eye.getFilmWidth()
+      eye.updateProjectionMatrix()
+    }
+  }
+
+  /** something laid over the finished picture, last (the film titles): each output wrapped once, and kept */
+  private overlay: ((n: any) => any) | null = null
+  private wrapped = new Map<any, any>()
+  setOverlay(fn: (n: any) => any) {
+    this.overlay = fn
+    this.wrapped.clear()
+    this.show()
+  }
+
+  private show() {
+    const view = this.anaglyph ? this.deep : this.flat
+    let node = this.inkOn ? view.inked : view.plain
+    if (this.overlay) {
+      const base = node
+      node = this.wrapped.get(base) ?? this.overlay(base)
+      this.wrapped.set(base, node)
+    }
+    if (this.pipeline.outputNode === node) return
+    this.pipeline.outputNode = node
+    this.pipeline.needsUpdate = true
+  }
+
+  /** red/cyan 3-D on or off */
+  setAnaglyph(on: boolean) {
+    this.anaglyph = on
+    this.show()
+  }
+
+  /**
+   * Switch the ink on (for the opening) or off. Off removes it from the picture altogether, so it
+   * costs nothing once the scene has cleared.
+   */
+  setInk(on: boolean) {
+    this.inkOn = on
+    this.show()
+  }
+
+  setBloom(v: number) {
+    if (this.glow) this.glow.strength.value = v
+  }
+
+  render() {
+    // (the brush's field is redrawn only when the picture changes size)
+    this.renderer.getDrawingBufferSize(this.bufSize)
+    if (!this.bufSize.equals(this.fieldSize)) {
+      this.fieldSize.copy(this.bufSize)
+      this.brushA.textureNeedsUpdate = this.brushB.textureNeedsUpdate = true
+    }
+    // (a scene pass interrupted by an async compile can leave its target bound: the picture would
+    // then go off-screen and the canvas freeze on its last frame)
+    this.renderer.setRenderTarget(null)
+    this.pipeline.render()
+  }
+}
+
+let dirtTex: THREE.CanvasTexture | null = null
+
+/**
+ * The dirt, painted once: red holds the dark marks, green the pale ones. Mostly pin-prick specks,
+ * some ragged flecks, a few hairs and short scratches — irregular on purpose, nothing round or ruled.
+ */
+/**
+ * One corner of the title card of "Le Voyage dans la Lune" (voyage-frame.png, cut from the card
+ * itself: the picture's corner is at the top left). Four things are kept in it: red = the card as
+ * it was photographed (worn grey, with its pale leaves); alpha = where the card is (the rest is the
+ * opening); blue = how close a point is to the edge of the opening (1 on it … 0 twelve pixels
+ * away), so a line of any width can be drawn along it; green = when each part of that line is
+ * drawn — 0 at the middle of each side … 1 where the two meet in the corner.
+ */
+export const frameTexture = () => ktx('voyage-frame')
+
+
+function dirtTexture() {
+  if (dirtTex) return dirtTex
+  const N = QUALITY.tier === 'low' ? 1024 : 2048
+  const c = document.createElement('canvas')
+  c.width = c.height = N
+  const g = c.getContext('2d')!
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, N, N)
+  g.globalCompositeOperation = 'lighter' // the two colours add up without disturbing each other
+  let s = 20261205
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
+  const u = N / 2048
+  // everything is drawn nine times around the edges so the picture tiles
+  const tiled = (x: number, y: number, draw: () => void) => {
+    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+      g.save(); g.translate(x + ox, y + oy); draw(); g.restore()
+    }
+  }
+  const layer = (colour: string, specks: number, flecks: number, hairs: number) => {
+    g.fillStyle = g.strokeStyle = colour
+    for (let i = 0; i < specks; i++) {
+      const size = (0.7 + r() * r() * 3.2) * u
+      const a = 0.35 + r() * 0.65, lumps = 1 + Math.floor(r() * 3)
+      const parts = Array.from({ length: lumps }, () => [(r() - 0.5) * size * 1.4, (r() - 0.5) * size * 1.4, size * (0.5 + r() * 0.6)])
+      tiled(r() * N, r() * N, () => {
+        g.globalAlpha = a
+        for (const [x, y, rad] of parts) { g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill() }
+      })
+    }
+    for (let i = 0; i < flecks; i++) { // torn, flat bits
+      const len = (5 + r() * 16) * u, wide = (1.2 + r() * 3) * u, turn = r() * Math.PI, a = 0.4 + r() * 0.6
+      const pts = Array.from({ length: 7 }, (_, k) => {
+        const t = (k / 7) * Math.PI * 2, j = 0.55 + r() * 0.7
+        return [Math.cos(t) * len * 0.5 * j, Math.sin(t) * wide * j]
+      })
+      tiled(r() * N, r() * N, () => {
+        g.globalAlpha = a
+        g.rotate(turn)
+        g.beginPath()
+        pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)))
+        g.fill()
+      })
+    }
+    for (let i = 0; i < hairs; i++) { // hairs and scratches: bent, thin, fading at one end
+      const len = (18 + r() * 70) * u, bend = (r() - 0.5) * len * 0.7, turn = r() * Math.PI * 2, a = 0.25 + r() * 0.5, w = (0.6 + r() * 0.9) * u
+      tiled(r() * N, r() * N, () => {
+        g.globalAlpha = a
+        g.lineWidth = w
+        g.rotate(turn)
+        g.beginPath()
+        g.moveTo(-len / 2, 0)
+        g.quadraticCurveTo(0, bend, len / 2, bend * 0.2)
+        g.stroke()
+      })
+    }
+  }
+  layer('rgb(255,0,0)', 230, 34, 22)
+  layer('rgb(0,255,0)', 190, 22, 16)
+  dirtTex = new THREE.CanvasTexture(c)
+  dirtTex.wrapS = dirtTex.wrapT = THREE.RepeatWrapping
+  dirtTex.colorSpace = THREE.NoColorSpace
+  return dirtTex
+}

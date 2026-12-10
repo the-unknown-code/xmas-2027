@@ -1,0 +1,24 @@
+/* Placeholder design tokens — swap these for the Studio Freight core system. */
+:root {
+  --sf-bg: #050507;
+  --sf-fg: #f2f2ee;
+  --sf-fg-dim: rgb(242 242 238 / 0.55);
+  --sf-line: rgb(242 242 238 / 0.18);
+  --sf-surface: rgb(12 12 14 / 0.72);
+  --sf-accent: #f2f2ee;
+
+  --sf-font-display: "Helvetica Neue", "Inter", Arial, sans-serif;
+  --sf-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sf-text-xs: 11px;
+  --sf-text-sm: 13px;
+  --sf-text-lg: clamp(28px, 4.2vw, 56px);
+  --sf-tracking: 0.08em;
+
+  --sf-space: 16px;
+  --sf-radius: 0px;
+  --sf-panel-w: min(380px, 100vw);
+
+  --sf-ease: cubic-bezier(0.19, 1, 0.22, 1);
+  --sf-dur: 450ms;
+}
+@media (min-width: 900px) { :root { --sf-space: 24px; } }

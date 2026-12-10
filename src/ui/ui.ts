@@ -1,0 +1,173 @@
+import { WindowShake, CAN_SHAKE } from './window-shake'
+import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
+import type { Experience } from '../core/experience'
+import { SCENE_LABEL } from '../scenes/scenes'
+import { ShakeInput } from '../physics/shake'
+
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
+  const el = document.createElement(tag)
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  el.append(...kids)
+  return el
+}
+export class UI {
+  private root = h('div', { class: 'ui' })
+  private readout = h('div', { class: 'readout' })
+  private hint = h('div', { class: 'hint' })
+  private toastEl = h('div', { class: 'toast', role: 'status' })
+  private card = h('div', { class: 'card', role: 'dialog' })
+  private gate = h('div', { class: 'gate' })
+  private giftPending = false
+
+  constructor(private xp: Experience) {
+    document.body.append(this.root)
+    this.buildChrome()
+    this.root.append(this.toastEl, this.card, this.gate)
+
+    xp.onChange = (cfg) => {
+      this.sync(cfg)
+    }
+    xp.onSettled = () => {
+      if (this.giftPending) {
+        this.giftPending = false
+        this.showCard()
+      }
+    }
+    this.sync(xp.config)
+
+  }
+
+  /** Decide the opening state: gift reveal, motion permission, or straight in. */
+  start(isGift: boolean) {
+    const cfg = this.xp.config
+    const needsTap = isGift || (ShakeInput.isTouch && ShakeInput.needsMotionPermission)
+    if (!needsTap) {
+      this.xp.playIntro()
+      if (ShakeInput.isTouch) this.xp.shake.enableMotion()
+      return
+    }
+    this.gate.replaceChildren(
+      ...(isGift
+        ? [
+            h('p', { class: 'eyebrow' }, 'Studio Freight — Xmas 2027'),
+            h('h1', {}, cfg.from ? `A globe from ${cfg.from}` : 'A globe for you'),
+            cfg.to ? h('p', { class: 'meta' }, `For ${cfg.to}`) : '',
+          ]
+        : [h('p', { class: 'eyebrow' }, 'Studio Freight — Xmas 2027'), h('h1', {}, 'Shake to snow')]),
+      h('button', { class: 'btn btn--solid' }, isGift ? 'Tap to open' : 'Tap to enable shake'),
+    )
+    this.gate.classList.add('is-open')
+    this.gate.querySelector('button')!.addEventListener('click', async () => {
+      await this.xp.shake.enableMotion()
+      this.gate.classList.remove('is-open')
+      this.xp.playIntro()
+      if (isGift && (cfg.message || cfg.from)) {
+        this.giftPending = true
+        this.hint.textContent = ShakeInput.isTouch ? 'Shake to reveal the message' : 'Drag to shake & reveal the message'
+        this.hint.classList.add('is-pulse')
+      }
+    }, { once: true })
+  }
+
+  // ---------------- chrome ----------------
+
+  private buildChrome() {
+    const brand = h('a', { class: 'brand', href: 'https://studiofreight.com', target: '_blank', rel: 'noopener' },
+      h('span', { class: 'brand__name' }, 'Studio Freight'), h('span', { class: 'brand__tag' }, 'Xmas ’27'))
+    const share = h('button', { class: 'btn' }, 'Share')
+    share.addEventListener('click', () => this.share())
+    const save = h('button', { class: 'btn' }, 'Save image')
+    save.addEventListener('click', () => this.saveImage())
+    const deep = h('button', { class: 'btn', 'aria-pressed': 'false', title: 'Red/cyan 3-D — needs red/cyan glasses' }, '3D')
+    deep.addEventListener('click', () => {
+      const on = this.xp.toggleAnaglyph()
+      deep.setAttribute('aria-pressed', String(on))
+      deep.classList.toggle('btn--solid', on)
+    })
+    // shaking the browser window itself side to side turns the 3-D on, and the same again turns it off
+    new WindowShake().start().onShake = () => { if (!this.xp.cans.group.visible) deep.click() } // (not in Home Alone: there the window lets the paint cans go)
+    // in Home Alone a small shake of the window, either way, lets the paint cans go
+    new WindowShake('x', CAN_SHAKE).start().onShake = () => this.xp.dropCans()
+    new WindowShake('y', CAN_SHAKE).start().onShake = () => this.xp.dropCans()
+    // shaking it up and down lets the two hidden ornaments fall
+    new WindowShake('y').start().onShake = () => this.xp.sky.dropHidden()
+    const sound = h('button', { class: 'btn' + (this.xp.sound.enabled ? ' btn--solid' : ''), 'aria-pressed': String(this.xp.sound.enabled), title: 'Sound on / off' }, 'Sound')
+    sound.addEventListener('click', () => {
+      const on = !this.xp.sound.enabled
+      this.xp.sound.setEnabled(on)
+      sound.setAttribute('aria-pressed', String(on))
+      sound.classList.toggle('btn--solid', on)
+    })
+    const shakeBtn = h('button', { class: 'btn btn--ghost' }, 'Shake')
+    shakeBtn.addEventListener('click', () => this.xp.shakeNow(1))
+
+    this.hint.textContent = ShakeInput.isTouch ? 'Shake your phone' : 'Drag the globe to shake — scroll sideways to turn it'
+
+    this.root.append(
+      h('div', { class: 'corner corner--tl' }, brand),
+      h('div', { class: 'corner corner--bl' }, this.readout, this.hint),
+      h('div', { class: 'corner corner--br' }, shakeBtn, save, share, sound, deep),
+    )
+  }
+
+  private sync(cfg: GlobeConfig) {
+    const idx = String(SCENES.indexOf(cfg.scene) + 1).padStart(2, '0')
+    this.readout.replaceChildren(
+      h('span', {}, `${idx} / ${SCENE_LABEL[cfg.scene]}`),
+      h('span', { class: 'dim' },
+        `Seed ${seedLabel(cfg.seed)} · ${this.xp.isWebGPU ? 'WebGPU' : 'WebGL2'} · ${Math.round(this.xp.snowCount / 1000)}k flakes`),
+    )
+  }
+
+  // ---------------- card / share ----------------
+
+  private showCard() {
+    const c = this.xp.config
+    this.hint.classList.remove('is-pulse')
+    this.hint.textContent = 'Shake again for a new world'
+    const close = h('button', { class: 'btn btn--ghost' }, 'Close')
+    close.addEventListener('click', () => this.card.classList.remove('is-open'))
+    this.card.replaceChildren(
+      c.to ? h('p', { class: 'eyebrow' }, `To ${c.to}`) : '',
+      h('p', { class: 'card__msg' }, c.message || 'Merry Christmas.'),
+      c.from ? h('p', { class: 'meta' }, `— ${c.from}`) : '',
+      h('div', { class: 'card__actions' }, close),
+    )
+    this.card.classList.add('is-open')
+  }
+
+  private async share() {
+    const url = `${location.origin}${location.pathname}#g=${encode(this.xp.config)}` // (the link carries the globe; the address bar stays clean)
+    const c = this.xp.config
+    const data = { title: 'A snow globe for you', text: c.from ? `${c.from} made you a snow globe` : 'Shake it ❄', url }
+    if (navigator.share && ShakeInput.isTouch) {
+      try {
+        await navigator.share(data)
+        return
+      } catch {
+        /* cancelled → fall through to copy */
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      this.toast('Link copied')
+    } catch {
+      prompt('Copy this link', url)
+    }
+  }
+
+  private async saveImage() {
+    const blob = await this.xp.snapshot()
+    if (!blob) return this.toast('Could not capture image')
+    const a = h('a', { href: URL.createObjectURL(blob), download: `studio-freight-globe-${seedLabel(this.xp.config.seed)}.png` })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    this.toast('Image saved')
+  }
+
+  private toast(msg: string) {
+    this.toastEl.textContent = msg
+    this.toastEl.classList.add('is-open')
+    setTimeout(() => this.toastEl.classList.remove('is-open'), 1800)
+  }
+}

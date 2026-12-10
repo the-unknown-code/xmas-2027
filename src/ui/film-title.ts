@@ -1,0 +1,282 @@
+import * as THREE from 'three/webgpu'
+import { Fn, If, hash, mix, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { texNoise } from '../render/noise'
+
+/** the film's title shown the first time its scene is found: shown every time (testing), how much it shrinks from
+ *  start to end (of its size: it keeps moving the whole time), how imperfect its letters are
+ *  (0 clean … 1 as set … 3 very rough), letter spacing and line height (of the letters' size), how long it takes to strike in (s), how long it holds
+ *  once lit (s), how long it takes to go (s), its size (of the screen's height), how high off the bottom it sits
+ *  (of the screen's height), and how many sparks fly off its burning edge a second; the corners framing it: shown,
+ *  their arms' length and their gap from the lettering (of the letter size), their line weight, and when they come
+ *  (0 with the first letters … 1 after the last) */
+export const FILM_TITLE = { always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 1.22, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120, corners: true, cornerLen: 0.7, cornerPad: 0.75, cornerWeight: 0.025, cornerWhen: 0.6 }
+
+/** the title of each film scene ('/' breaks it onto a second, smaller line) */
+export const FILM_TITLES: Record<string, string> = {
+  polar: 'The Polar Express',
+  wonka: 'Willy Wonka/& The Chocolate Factory',
+  neverending: 'The Neverending Story',
+  rocket: 'Le Voyage/dans la Lune',
+  emerald: 'The Wizard of Oz',
+  homealone: 'Home Alone',
+  scrooge: 'Scrooge',
+}
+
+const CW = 2048, CH = 512 // (the lettering's picture)
+
+/**
+ * The film's title, the first time its scene is found, laid over the finished picture by the post (WebGPU), lettered by hand as it
+ * were (Didot, each letter set a little imperfectly, its edges wandering like ink): the letters come one after another
+ * out from the middle of the words, each soaking in from its own middle with a ragged wet edge, bright as it comes and
+ * cooling to its own white, sparks flying off the burning edge, while
+ * the line settles in from a little too big; it flickers and weaves like a print. Always in capitals. Held, then it goes as it came —
+ * the burn running back in to the middle. At the bottom centre of the screen.
+ */
+export class FilmTitle {
+  /** where it is on the screen (centre x, centre y from the bottom, width, height: all of the screen), and whether it is up */
+  private rect = uniform(new THREE.Vector4(0.5, 0.15, 0.5, 0.1))
+  private on = uniform(0)
+  private rough = uniform(FILM_TITLE.rough)
+  private canvas = document.createElement('canvas')
+  private tex: THREE.CanvasTexture
+  private reveal = uniform(0)
+  private heatK = uniform(1)
+  private aspect = CW / CH
+  private t = -1
+  /** the films found since the page was loaded (a reload starts again: each title shows once a visit) */
+  private found = new Set<string>()
+  private sparks: SparkLayer
+
+  constructor() {
+    this.canvas.width = CW; this.canvas.height = CH
+    this.tex = new THREE.CanvasTexture(this.canvas)
+    this.tex.colorSpace = THREE.NoColorSpace
+    this.tex.anisotropy = 4
+    this.sparks = new SparkLayer()
+  }
+
+  /**
+   * The title laid over the finished picture, in the post's last step (so no ink lines are drawn round its letters,
+   * and its shader is built with the post's, at load: nothing to compile when it first comes). Costs one check a
+   * pixel while it is not up.
+   */
+  composite(input: any): any {
+    return Fn(() => {
+      const out = vec4(input).toVar()
+      If(this.on.greaterThan(0.5), () => {
+        const R = this.rect
+        const p = vec2(screenUV.x.sub(R.x).div(R.z).add(0.5), screenUV.y.oneMinus().sub(R.y).div(R.w).add(0.5)).toVar() // (y up)
+        If(p.x.greaterThan(0).and(p.x.lessThan(1)).and(p.y.greaterThan(0)).and(p.y.lessThan(1)), () => {
+          // The lettering's picture: r each letter's shape (soft edged), g when it comes (0 first … 1 last), b how far each
+          // point is from the middle of its letter. Its edges are not clean: the ink's edge wanders (the picture read a
+          // hair off, by noise), and the ink is uneven within.
+          const wob = vec2(texNoise(vec3(p.x.mul(90), p.y.mul(24), 1.0)), texNoise(vec3(p.x.mul(90), p.y.mul(24), 7.0))).sub(0.5).mul(this.rough.mul(0.0022))
+          const ink = texture(this.tex, p.add(wob)) // (the canvas picture's rows run top down, as p does once flipped)
+          const edgeNoise = texNoise(vec3(p.x.mul(260), p.y.mul(66), 3.0)).sub(0.5).mul(this.rough.mul(0.22))
+          const shape = smoothstep(0.42, 0.58, ink.r.add(edgeNoise))
+          // each letter soaks in from its own middle, raggedly, in its turn; the whole takes `reveal` 0 → 1
+          const SPREAD = 1.6
+          const local = this.reveal.mul(SPREAD + 1).sub(ink.g.mul(SPREAD))
+          const rag = texNoise(vec3(p.x.mul(140), p.y.mul(36), 5.0)).mul(0.28)
+          const soak = local.mul(1.5).sub(ink.b.add(rag))
+          const shown = smoothstep(0, 0.06, soak)
+          // the wet front bright, all of it hot at first and cooling; the ink a little uneven; the print's flicker
+          const heat = smoothstep(0.22, 0.0, soak).mul(2.6).add(this.heatK.pow(3).mul(1.6))
+          const uneven = texNoise(vec3(p.x.mul(40), p.y.mul(10), 9.0)).mul(0.18).add(0.86)
+          const flick = hash(time.mul(16).floor().add(3.1)).sub(0.5).mul(0.08).add(1)
+          const col = vec3(1, 0.975, 0.93).mul(uneven.mul(heat.add(1))).mul(flick).min(vec3(3))
+          out.assign(vec4(mix(out.rgb, col, shape.mul(shown).clamp(0, 1)), out.a))
+        })
+      })
+      return out
+    })()
+  }
+
+  /** the scene has been found: its title, if it has one and this is the first time */
+  discover(scene: string) {
+    if (!FILM_TITLES[scene] || (this.found.has(scene) && !FILM_TITLE.always)) return
+    if (FILM_TITLE.always && this.found.has(scene) && this.t >= 0) return
+    this.found.add(scene)
+    this.show(FILM_TITLES[scene])
+  }
+
+  /** take the title away at once (leaving its film) */
+  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0 }
+
+  /** forget which have been found (debug) */
+  forget() { this.found.clear() }
+
+  /** the lettering, drawn once, by hand as it were: Didot, each letter set a little imperfectly — leaning a touch,
+   *  a hair high or low, a shade big or small — widely spaced, both lines the same size (fitted to the longer) */
+  show(text: string) {
+    const lines = text.toUpperCase().split('/')
+    const C = FILM_TITLE, W = CW, H = CH, SP = C.spacing, k = C.rough, r = Math.random
+    const font = (px: number) => `500 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
+    const m = this.canvas.getContext('2d')!
+    // one size for every line: the largest at which the longest line fits and the lines fit the height
+    let px = lines.length > 1 ? 190 : 250
+    m.font = font(px)
+    const widthOf = (s: string) => [...s].reduce((w, ch) => w + m.measureText(ch).width, 0) + Math.max(0, s.length - 1) * SP * px
+    const widest = Math.max(...lines.map(widthOf))
+    // (with corners, room is left round the lettering for them)
+    const fitW = C.corners ? 0.94 / (1 + (2 * C.cornerPad * px) / Math.max(1, widest)) : 0.94
+    if (widest > W * fitW) px *= (W * fitW) / widest
+    const tall = px * (1 + (lines.length - 1) * C.lineHeight) // (and the lines must fit the picture's height)
+    const fitH = C.corners ? 0.9 / (1 + (2 * C.cornerPad * px) / tall) : 0.9
+    if (tall > H * fitH) px *= (H * fitH) / tall
+    m.font = font(px)
+    const lineH = px * C.lineHeight, top = H / 2 - (lineH * (lines.length - 1)) / 2
+    // every letter, where it stands and its own little imperfection
+    type L = { ch: string; x: number; y: number; w: number; rot: number; s: number }
+    const all: L[] = []
+    lines.forEach((line, li) => {
+      m.font = font(px)
+      let x = W / 2 - widthOf(line) / 2
+      for (const ch of line) {
+        const w = m.measureText(ch).width
+        if (ch !== ' ') all.push({ ch, x: x + w / 2, y: top + li * lineH + (r() - 0.5) * px * 0.04 * k, w, rot: (r() - 0.5) * 0.06 * k, s: 1 + (r() - 0.5) * 0.06 * k })
+        x += w + SP * px
+      }
+    })
+    // when each comes: out from the middle of the whole title, a little out of turn
+    const far = Math.max(...all.map((l) => Math.hypot((l.x - W / 2) / W, (l.y - H / 2) / H * 0.25)), 1e-3)
+    // one picture, its three channels added together (each letter printed three times, once into each): no reading
+    // back of pixels, nothing done pixel by pixel in script — it is quick enough not to stall the frame
+    m.setTransform(1, 0, 0, 1, 0, 0)
+    m.globalCompositeOperation = 'source-over'
+    m.fillStyle = '#000'; m.fillRect(0, 0, W, H)
+    m.globalCompositeOperation = 'lighter'
+    for (const l of all) {
+      const when = Math.min(1, Math.hypot((l.x - W / 2) / W, (l.y - H / 2) / H * 0.25) / far * 0.85 + r() * 0.15)
+      ;[0, 1, 2].forEach((k) => {
+        const g = m
+        g.save()
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        g.translate(l.x, l.y); g.rotate(l.rot); g.scale(l.s, l.s)
+        g.font = font(px); g.textAlign = 'center'; g.textBaseline = 'middle'
+        if (k === 0) { g.fillStyle = '#f00'; g.shadowColor = 'rgba(255,0,0,0.8)'; g.shadowBlur = px * 0.02 } // (a soft edge, for the ink's wander)
+        else if (k === 1) { g.fillStyle = `rgb(0,${Math.round(when * 255)},0)` }
+        else { const rad = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(l.w, px * 0.75) * 0.6); rad.addColorStop(0, '#000'); rad.addColorStop(1, '#00f'); g.fillStyle = rad }
+        g.fillText(l.ch, 0, 0)
+        g.restore()
+      })
+    }
+    if (C.corners && all.length) this.corners(m, all, px)
+    m.globalCompositeOperation = 'source-over'
+    this.tex.needsUpdate = true
+    this.t = 0
+    this.on.value = 1
+    this.rough.value = C.rough
+  }
+
+  /** elegant corners framing the lettering, drawn into the same picture so they soak in and burn like the letters: at
+   *  each corner a fine double bracket (a heavier outer line, a hairline inside it) and a small diamond on the point,
+   *  each inking out from its corner along its arms */
+  private corners(m: CanvasRenderingContext2D, all: { x: number; y: number; w: number }[], px: number) {
+    const C = FILM_TITLE, W = CW, H = CH
+    const pad = C.cornerPad * px, len = C.cornerLen * px, lw = Math.max(1.5, C.cornerWeight * px)
+    const x0 = Math.max(lw * 2, Math.min(...all.map((l) => l.x - l.w / 2)) - pad), x1 = Math.min(W - lw * 2, Math.max(...all.map((l) => l.x + l.w / 2)) + pad)
+    const y0 = Math.max(lw * 2, Math.min(...all.map((l) => l.y)) - px * 0.5 - pad), y1 = Math.min(H - lw * 2, Math.max(...all.map((l) => l.y)) + px * 0.5 + pad)
+    const when = Math.round(Math.min(1, Math.max(0, C.cornerWhen)) * 255)
+    for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]] as const) {
+      const i = lw * 2.6
+      const outer = (g: CanvasRenderingContext2D) => { // (a long arm along, a shorter one down)
+        g.beginPath(); g.moveTo(cx + sx * len, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + sy * len * 0.55)
+      }
+      const inner = (g: CanvasRenderingContext2D) => { // (the hairline inside it)
+        g.beginPath(); g.moveTo(cx + sx * len * 0.7, cy + sy * i); g.lineTo(cx + sx * i, cy + sy * i); g.lineTo(cx + sx * i, cy + sy * len * 0.38)
+      }
+      const diamond = (g: CanvasRenderingContext2D) => {
+        const d = lw * 2.2, ox = cx - sx * d * 1.6, oy = cy - sy * d * 1.6
+        g.beginPath(); g.moveTo(ox, oy - d); g.lineTo(ox + d, oy); g.lineTo(ox, oy + d); g.lineTo(ox - d, oy); g.closePath()
+      }
+      ;[0, 1, 2].forEach((k) => {
+        const g = m
+        g.save()
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        g.lineCap = 'round'; g.lineJoin = 'miter'
+        let style: string | CanvasGradient
+        if (k === 0) { style = '#f00'; g.shadowColor = 'rgba(255,0,0,0.8)'; g.shadowBlur = px * 0.02 }
+        else if (k === 1) style = `rgb(0,${when},0)`
+        else { const rad = g.createRadialGradient(cx, cy, 0, cx, cy, len); rad.addColorStop(0, '#000'); rad.addColorStop(1, '#00f'); style = rad } // (inking out from the corner)
+        g.strokeStyle = style; g.fillStyle = style
+        outer(g); g.lineWidth = lw; g.stroke()
+        inner(g); g.lineWidth = lw * 0.45; g.stroke()
+        diamond(g); g.fill()
+        g.restore()
+      })
+    }
+  }
+
+  /** each frame: the strike, the hold and the going; the sheet kept at the bottom centre of the camera's view */
+  update(dt: number) {
+    if (this.t < 0) { this.sparks.update(dt, null); return }
+    const C = FILM_TITLE
+    this.t += dt
+    const t = this.t, S = C.strike, H = S + C.hold, E = H + C.out
+    const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)
+    const r = t < S ? ease(t / S) : t < H ? 1 : 1 - ease((t - H) / C.out)
+    this.reveal.value = r
+    this.heatK.value = t < H ? 1 - ease(t / (S * 1.3)) : 0
+    // at the bottom centre of the screen, never still: from a little too big it keeps on drawing back, slowly and evenly,
+    // all the while it comes, holds and goes
+    const shrink = 1 + C.drift / 2 - C.drift * Math.min(1, t / E)
+    const hh = C.size * 2 * shrink
+    this.rect.value.set(0.5, C.up + hh / 2, (hh * this.aspect * innerHeight) / innerWidth, hh)
+    // the sparks fly from the burning edge, on screen
+    const pxH = innerHeight * hh, cy = innerHeight * (1 - C.up) - pxH / 2
+    this.sparks.update(dt, t < S ? { cx: innerWidth / 2, cy, rx: r * (pxH * this.aspect) * 0.5, ry: pxH * 0.35, rate: C.sparks } : null)
+    if (t > E) { this.t = -1; this.reveal.value = 0; this.on.value = 0 }
+  }
+}
+
+/** sparks thrown off the title's burning edge: soft dots of warm light on a 2D layer over the picture */
+class SparkLayer {
+  private canvas = document.createElement('canvas')
+  private g = this.canvas.getContext('2d')!
+  private sprite = document.createElement('canvas')
+  private motes: { x: number; y: number; vx: number; vy: number; age: number; life: number; r: number; tw: number }[] = []
+  private emit = 0
+  private live = false
+
+  constructor() {
+    Object.assign(this.canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '47' })
+    document.body.appendChild(this.canvas)
+    this.sprite.width = this.sprite.height = 32
+    const sg = this.sprite.getContext('2d')!, grd = sg.createRadialGradient(16, 16, 0, 16, 16, 16)
+    grd.addColorStop(0, 'rgba(255,250,235,1)'); grd.addColorStop(0.3, 'rgba(255,238,205,0.4)'); grd.addColorStop(1, 'rgba(255,255,255,0)')
+    sg.fillStyle = grd; sg.fillRect(0, 0, 32, 32)
+  }
+
+  update(dt: number, edge: { cx: number; cy: number; rx: number; ry: number; rate: number } | null) {
+    if (!edge && !this.motes.length) { if (this.live) { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.canvas.width, this.canvas.height); this.live = false } return }
+    this.live = true
+    const dpr = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(innerWidth * dpr), Hh = Math.round(innerHeight * dpr)
+    if (this.canvas.width !== W || this.canvas.height !== Hh) { this.canvas.width = W; this.canvas.height = Hh }
+    if (edge) {
+      this.emit += edge.rate * dt
+      while (this.emit >= 1) {
+        this.emit--
+        const s = Math.random() < 0.5 ? -1 : 1, a = Math.random() * Math.PI * 2, sp = 25 + Math.random() * 90
+        this.motes.push({ x: edge.cx + s * edge.rx * (0.9 + Math.random() * 0.15), y: edge.cy + (Math.random() - 0.5) * edge.ry * 2, vx: Math.cos(a) * sp + s * 30, vy: Math.sin(a) * sp * 0.6 - 30, age: 0, life: 0.5 + Math.random() * 0.9, r: 0.3 + Math.random() * 0.7, tw: Math.random() * 6 })
+      }
+    }
+    const c = this.g
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, Hh)
+    c.setTransform(dpr, 0, 0, dpr, 0, 0)
+    c.globalCompositeOperation = 'lighter'
+    this.motes = this.motes.filter((m) => {
+      m.age += dt
+      const k = m.age / m.life
+      if (k >= 1) return false
+      m.vx *= 1 - dt * 1.8; m.vy = m.vy * (1 - dt * 1.4) - dt * 25
+      m.x += m.vx * dt; m.y += m.vy * dt
+      c.globalAlpha = (1 - k) * (0.6 + 0.4 * Math.sin(m.age * 16 + m.tw))
+      const d = m.r * (2 - k) * 6
+      c.drawImage(this.sprite, m.x - d / 2, m.y - d / 2, d, d)
+      return true
+    })
+    c.globalAlpha = 1
+    c.globalCompositeOperation = 'source-over'
+  }
+}

@@ -1,0 +1,55 @@
+import * as THREE from 'three/webgpu'
+import { rng, type SceneId } from '../core/config'
+import { BAUBLES, PINE_MAT, PROP_SHARED } from './props'
+import { type Rand, MAT, GEO } from './shared'
+import { cabin, homeAlone, snowman, woods } from './classic'
+import { rocket } from './films/rocket'
+import { emerald } from './films/oz'
+import { polar } from './films/polar'
+import { wonka } from './films/wonka'
+import { neverending } from './films/neverending'
+
+export const SCENE_LABEL: Record<SceneId, string> = {
+  woods: 'Dark Woods',
+  cabin: 'The House',
+  snowman: 'Snowman',
+  rocket: 'Rocket',
+  emerald: 'Oz ★',
+  scrooge: 'Scrooge ★',
+  polar: 'Polar Express ★',
+  homealone: 'Home Alone ★',
+  wonka: 'Willy Wonka ★',
+  neverending: 'The NeverEnding Story ★',
+}
+
+export const empty = () => new THREE.Group()
+export const BUILDERS: Record<SceneId, (r: Rand) => THREE.Group> = { woods, cabin, snowman, rocket, emerald, scrooge: empty, polar, homealone: homeAlone, wonka, neverending }
+
+export function buildScene(id: SceneId, seed: number) {
+  return (BUILDERS[id] ?? woods)(rng(seed))
+}
+
+export const SHARED = new Set<unknown>([...Object.values(GEO), ...Object.values(MAT), ...BAUBLES, ...Object.values(PINE_MAT)])
+
+export function disposeScene(g: THREE.Object3D) {
+  g.traverse((o) => {
+    const m = o as THREE.Mesh
+    const keep = (x: unknown) => SHARED.has(x) || PROP_SHARED.has(x)
+    if (m.geometry && !keep(m.geometry)) m.geometry.dispose()
+    // (a mesh can carry one material or several; pictures are shared — loaded once — and stay)
+    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
+    for (const mat of mats) if (!keep(mat)) mat.dispose()
+    // (instanced meshes hold their own buffers; a scene's own drawn pictures — canvases made for it — go too)
+    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose()
+    for (const t of (o.userData.textures as THREE.Texture[] | undefined) ?? []) t.dispose()
+    ;(o.userData.dispose as (() => void) | undefined)?.() // (anything it set up for itself outside the scene: registries, canvases)
+  })
+}
+
+// what the rest of the experience uses from here
+export { type SceneFrame, setReflections, TIN } from './shared'
+export { freightScene, titleCardScene, TITLE_CARD, TITLE_TEXT } from './title-card'
+export { ROCKET, placeRocket } from './films/rocket'
+export { witchHat } from './films/oz'
+export { conductorCap, FOIL, FESTOON } from './films/polar'
+export { wonkaHat, WONKA_BAR, OOMPAS, OOMPA_TWIST } from './films/wonka'
