@@ -902,7 +902,7 @@ export function initDebug(xp: Experience, visible = true) {
       try {
         localStorage.removeItem(SAVE_KEY)
       } catch { /* nothing to remove */ }
-      flash(forgetCtl, '✓ cleared — reload for the defaults (10 Dec, 22:21)', '✕ clear saved settings')
+      flash(forgetCtl, '✓ cleared — reload for the defaults (10 Dec, 23:20)', '✕ clear saved settings')
     },
   }
   const saveCtl = fset.add(store, 'save').name('💾 save')

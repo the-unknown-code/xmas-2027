@@ -1,5 +1,5 @@
-// The panel's values as exported on 10 December 2026 (22:21): the built-in defaults, applied on every visit before
-// anything saved in this browser (which then overrides them).
+// The panel's values as exported on 10 December 2026 (23:20): the built-in defaults, applied on every visit — with
+// or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 /* eslint-disable */
 export const DEFAULT_SETTINGS: any = {
     "controllers": {
@@ -19,10 +19,11 @@ export const DEFAULT_SETTINGS: any = {
         },
         "⏱ Performance": {
             "controllers": {
-                "frames per second": 118,
+                "frames per second": 105,
                 "resolution scale": "100% · pixel ratio 1.00",
                 "quality tier": "WebGPU · 90k snow",
-                "adaptive resolution": true
+                "adaptive resolution": true,
+                "stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)": 0
             },
             "folders": {}
         },
@@ -102,6 +103,7 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "look around (phone tilt)": 0.83,
                         "scroll to turn: amount per pixel": 0.0016,
+                        "room kept each side of the globe (narrow windows)": 1.75,
                         "scroll to turn: easing (higher = snappier)": 1.8
                     },
                     "folders": {}
@@ -282,7 +284,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 9.944697635365218,
+                        "backdrop seed": 70.54775606063734,
                         "backdrop swap: takes (s)": 3.2,
                         "backdrop: mist between layers": 1,
                         "light pool height": 0.295
@@ -893,13 +895,13 @@ export const DEFAULT_SETTINGS: any = {
                         "Home Alone fan: head swings each way (°)": 20,
                         "Home Alone fan: how hard it blows": 6.55,
                         "Home Alone fan: how far its wind reaches": 4.6,
-                        "Paint cans: hung from how high": 1.6,
+                        "Paint cans: hung from how high": 2.13,
                         "Paint cans: how far out from the middle (each side)": 1.25,
                         "Paint cans: how far behind the globe they swing": 0.4,
                         "Paint cans: window shake, each swing at least (px)": 18,
                         "Paint cans: window shake, turns it takes": 3,
-                        "Paint cans: rope length": 1.6,
-              "Paint cans: start of the swing, out to the side (°)": 30,
+                        "Paint cans: start of the swing, out to the side (°)": 30,
+                        "Paint cans: rope length": 1,
                         "Paint cans: size": 2.15,
                         "Paint cans: bounce off the glass": 0.4,
                         "Paint cans: swing dies away": 0.18,
