@@ -146,7 +146,7 @@ function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
   // rest of the house — brick, trim, slate, shutters, hedges, gate, trees — one mesh for each material
   const panes = g.children.filter((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.attributes.lane) as THREE.Mesh[]
   const glassGeo = mergeGeometries(panes.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix) }))!
-  for (const m of panes) { g.remove(m); m.geometry.dispose() }
+  for (const m of panes) g.remove(m)
   mergeByMaterial(g)
   g.add(new THREE.Mesh(glassGeo, glass))
   return g

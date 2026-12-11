@@ -36,9 +36,9 @@ export function disposeScene(g: THREE.Object3D) {
     const m = o as THREE.Mesh
     const keep = (x: unknown) => SHARED.has(x) || PROP_SHARED.has(x)
     if (m.geometry && !keep(m.geometry)) m.geometry.dispose()
-    // (a mesh can carry one material or several; pictures are shared — loaded once — and stay)
-    const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
-    for (const mat of mats) if (!keep(mat)) mat.dispose()
+    // (materials are NOT disposed: disposing one lets the renderer throw away the compiled shader it shares with
+    // other scenes' materials, and the next scene that needs it — or a kept scene coming back — then compiles it
+    // again, stopping the picture for a second. The compiled shaders are few and are kept for the visit.)
     // (instanced meshes hold their own buffers; a scene's own drawn pictures — canvases made for it — go too)
     if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose()
     for (const t of (o.userData.textures as THREE.Texture[] | undefined) ?? []) t.dispose()

@@ -19,6 +19,9 @@ import { Post, frameTexture } from '../render/post'
 import { Baubles } from '../physics/baubles'
 import { Spectre } from '../render/spectre'
 import { SECRET_SCENES, randomize, type GlobeConfig, type SceneId } from './config'
+/** scenes built ahead and kept (not thrown away when left): the films, and the House — heavy enough to build that
+ *  building it at the change stopped the picture for a second; none of them changes with the seed */
+const KEPT: readonly string[] = [...SECRET_SCENES, 'cabin']
 import { Bubbles } from '../render/bubbles'
 import { GLOBE } from './dims'
 import { QUALITY } from './quality'
@@ -177,7 +180,7 @@ export class Experience {
   private prepare(id: SceneId) {
     // (the films' scenes do not change with the seed: one made before a shake is as good after it — so a warmed one
     // is always taken, never built again at the trigger, which would stop everything for a moment)
-    const seedless = SECRET_SCENES.includes(id)
+    const seedless = KEPT.includes(id)
     if (this.prepared?.id === id && (seedless || this.prepared.seed === this.cfg.seed)) { this.prepared.seed = this.cfg.seed; return }
     if (this.prepared) disposeScene(this.prepared.group)
     // a scene warmed up ahead (built, compiled and drawn once, out of sight): taken as it is, so nothing stops now
@@ -271,7 +274,7 @@ export class Experience {
   // The secret scenes (Oz, the Polar Express, Willy Wonka) are warmed one after another: each built when the
   // browser is idle, its shaders compiled off the frame, then drawn tiny for a few frames, and kept — ready — until
   // its trigger takes it. Oz's hat and the blizzard's white-out are warmed with the first.
-  private warm = { queue: ['emerald', 'polar', 'wonka', 'neverending', 'homealone'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
+  private warm = { queue: ['cabin', 'emerald', 'polar', 'wonka', 'neverending', 'homealone'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
   private warmed = new Map<SceneId, { seed: number; group: THREE.Group }>()
   /** is what is in the globe the scene itself (not the studio's mark or a film's title card)? */
   private currentIsScene = false
@@ -322,7 +325,7 @@ export class Experience {
         w.hats = true
       }
       // (kept for its trigger; if the seed has changed since, it is no use)
-      if (cur.seed === this.cfg.seed || SECRET_SCENES.includes(cur.id)) this.warmed.set(cur.id, { seed: cur.seed, group: cur.group })
+      if (cur.seed === this.cfg.seed || KEPT.includes(cur.id)) this.warmed.set(cur.id, { seed: cur.seed, group: cur.group })
       else disposeScene(cur.group)
       w.cur = null
       w.waitUntil = this.elapsed + 2 // (the next one a little later: no two in a row)
@@ -906,7 +909,8 @@ export class Experience {
   /** the window shaken side to side: in Home Alone the paint cans are let go (true if they were) */
   dropCans() { return this.cans.group.visible && this.cans.drop() }
   /** debug: Home Alone now (as if the tab had been left from the House) */
-  homeAloneNow() { if (this.cfg.scene !== 'homealone') this.homePending = true }
+  homeAloneNow() { if (this.cfg.scene !== 'homealone' && !this.changing) { this.homePending = true; this.homeForced = true } }
+  private homeForced = false
   /** debug: shake out of the film now */
   filmExitNow() {
     if (!(SECRET_SCENES.includes(this.cfg.scene) || this.titleMode) || this.filmExitT >= 0) return
@@ -943,7 +947,7 @@ export class Experience {
     }
     if (t >= IN + OUT) { this.filmExitT = -1; this.post.blind.value = 0 }
   }
-  get changing() { return this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.nesT >= 0 }
+  get changing() { return this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.nesT >= 0 || this.filmExitT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 }
   wonkaNow() { if (this.wonkaT < 0 && this.twistT < 0 && !this.polarBusy && this.nesT < 0 && this.cfg.scene !== 'wonka') { this.wonkaT = 0; this.wonkaSwapped = false; this.prepare('wonka'); this.prepareOz() } }
   private wonkaStep(dt: number) {
     if (this.wonkaT < 0) return
@@ -1030,7 +1034,7 @@ export class Experience {
     // the ground trembles as it goes by: up as it comes, gone as the white takes it
     this.trainShakeK = running ? ease((t - 0.8) / 1.5) * (1 - ease((t - (SWAP - 0.8)) / 0.6)) * this.trainShake : 0
     this.post.blind.value = ease((t - 6.25) / 0.4) * (1 - ease((t - 6.9) / 0.8))
-    if (t > SWAP && this.cfg.scene !== 'polar') this.swapNow('polar')
+    if (at(SWAP) && this.cfg.scene !== 'polar') this.swapNow('polar') // (once, at its moment: a scene that comes after is not pulled back)
     if (r > 20 || (t > SWAP + 1.5 && this.cfg.scene !== 'polar')) { // (done — or cut short: another scene has taken over)
       this.polarT = -1
       w.steamT.value = -1
@@ -1508,7 +1512,7 @@ export class Experience {
   /** the scene made ahead of time, if it is the one wanted now */
   private takePrepared(c: GlobeConfig) {
     const p = this.prepared
-    if (!p || p.id !== c.scene || (p.seed !== c.seed && !SECRET_SCENES.includes(p.id))) return null
+    if (!p || p.id !== c.scene || (p.seed !== c.seed && !KEPT.includes(p.id))) return null
     this.prepared = null
     return p.group
   }
@@ -1521,7 +1525,7 @@ export class Experience {
         this.globe.contents.remove(this.current)
         // a secret scene left behind is kept, ready, for the next time its trigger comes (building it again
         // would stop a frame); every other scene is let go
-        const was = prev?.scene, secret = was === 'emerald' || was === 'polar' || was === 'wonka' || was === 'neverending' || was === 'homealone'
+        const was = prev?.scene, secret = was === 'emerald' || was === 'polar' || was === 'wonka' || was === 'neverending' || was === 'homealone' || was === 'cabin'
         if (secret && this.currentIsScene && !this.rebuild && prev && !this.warmed.has(was!)) {
           this.warmed.set(was!, { seed: prev.seed, group: this.current })
           const qi = this.warm.queue.indexOf(was!)
@@ -1531,6 +1535,8 @@ export class Experience {
       }
       if (this.rebuild && !this.titleMode) this.logoMode = true
       this.rebuild = false
+      // (a kept scene warmed ahead — the House, say, come by a shake — is taken from the shelf, not built now)
+      if (!this.titleMode && !this.logoMode && this.prepared?.id !== c.scene && KEPT.includes(c.scene) && this.warmed.has(c.scene)) this.prepare(c.scene)
       this.current = this.titleMode
         ? this.titleCard ?? this.buildTitleCard()
         : this.logoMode ? freightScene(this.logoTex) : this.takePrepared(c) ?? buildScene(c.scene, c.seed)
@@ -1783,10 +1789,15 @@ export class Experience {
     this.nesStep(dt)
     // (leaving Wonka's scene, his gobstoppers go with it)
     if (this.gobsOut && this.cfg.scene !== 'wonka') { this.baubles.clearGobs(); this.gobsOut = false }
-    if (this.homePending && this.phase === 'idle' && this.twistT < 0 && !this.polarBusy && this.wonkaT < 0) {
+    if (this.homePending && this.phase === 'idle' && this.twistT < 0 && !this.polarBusy && this.wonkaT < 0 && this.nesT < 0 && this.filmExitT < 0 && this.flashToT < 0 && this.dramaT < 0) {
       this.homePending = false
+      // (only from the House, as it still is: if something else came in the meantime — a tornado, a film — it is dropped)
+      const ok = this.homeForced || (this.cfg.scene === 'cabin' && !this.logoMode && !this.titleMode)
+      this.homeForced = false
+      if (ok) {
       this.logoMode = this.titleMode = false
       if (this.cfg.scene !== 'homealone' && this.flashToT < 0) { this.prepare('homealone'); this.flashToT = 0; this.flashTo = 'homealone' } // (in a white flash, as the other films come: the one warmed ahead, if it is ready)
+      }
     }
     this.warmUp(dt)
     this.spinQ.setFromAxisAngle(this.yAxis, this.spinNow)

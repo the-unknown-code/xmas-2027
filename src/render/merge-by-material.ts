@@ -22,7 +22,7 @@ export function mergeByMaterial(group: THREE.Object3D, keep: Set<THREE.Object3D>
     byMat.set(m.material, list)
     old.push(m)
   }
-  for (const m of old) { group.remove(m); m.geometry.dispose() }
+  for (const m of old) group.remove(m) // (their geometries are not disposed: many are shared — a box, a sphere — by other models; never drawn, these hold nothing on the GPU)
   const made: THREE.Mesh[] = []
   for (const [mat, geos] of byMat) {
     const merged = mergeGeometries(geos)!

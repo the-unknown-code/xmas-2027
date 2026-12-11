@@ -36,7 +36,7 @@ export class ShakeInput {
     addEventListener('pointerup', this.onUp)
     addEventListener('pointercancel', this.onUp)
     addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, button')) return
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, button')) return
       if (e.code === 'Space') {
         e.preventDefault()
         this.flick()
