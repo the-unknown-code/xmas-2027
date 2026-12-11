@@ -8,8 +8,8 @@ import { HINT } from './hint'
 import { SMOKE_WORDS } from './smoke-words'
 import { CAPTION_PLACE } from './sparkle-caption'
 import { TICKET } from '../scenes/films/polar'
-import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE } from '../scenes/classic'
-import { BACKDROP_SWAP, BACKDROP_SOFT } from '../backdrop/mood'
+import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE } from '../scenes/classic'
+import { BACKDROP_SWAP, BACKDROP_SOFT, SPIDER_HANG, POLAR_AURORA } from '../backdrop/mood'
 import { LIVING_FAVICON } from './living-favicon'
 import { FESTOON, FOIL, OOMPAS, TIN, WONKA_BAR } from '../scenes/scenes'
 import { WONKA_SPIRAL, OOMPA_TWIST } from '../scenes/films/wonka'
@@ -41,6 +41,9 @@ import { CINEMA_TITLE } from './cinema-title'
 import { MUSIC_BOX } from '../scenes/music-box'
 import { IGLOO } from '../scenes/igloo'
 import { IGLOO_EYES } from '../scenes/igloo-eyes'
+import { SNOWMAN_SLEEP } from '../scenes/snowman-sleep'
+import { WINDUP_BATS } from '../scenes/films/windup-bats'
+import { DEAD_TREE } from '../scenes/films/dead-tree'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { HANGING_SPIDER } from '../scenes/films/hanging-spider'
 import { GATE } from '../scenes/films/halloween-gate'
@@ -196,6 +199,7 @@ export function initDebug(xp: Experience, visible = true) {
   }
   {
     const fsn = gui.addFolder('🔊 Sound')
+    fsn.add(xp.sound, 'musicFade', 0.05, 5, 0.05).name('Scene music: fades in / out over (s)')
     const snd = xp.sound, m = snd.mix, apply = () => snd.applyMix()
     fsn.add({ get on() { return snd.enabled }, set on(v: boolean) { snd.setEnabled(v) } }, 'on').name('sound on')
     fsn.add(m, 'master', 0, 1.5, 0.01).name('volume').onChange(apply)
@@ -584,6 +588,26 @@ export function initDebug(xp: Experience, visible = true) {
   fSpeed.add(ELECTRIC, 'rate', 2, 60, 1).name('Electricity: re-strikes a second')
   fSpeed.add(ELECTRIC.bright, 'value', 0, 5, 0.05).name('Electricity: brightness')
   const fNm = gui.addFolder('🎃 Nightmare Before Christmas')
+  fNm.add(SPIDER_HANG, 'left', 0, 1, 0.01).name('Spider on the ornament: from (share across, next visit)')
+  fNm.add(SPIDER_HANG, 'right', 0, 1, 0.01).name('Spider on the ornament: to (share across, next visit)')
+  fNm.add(SPIDER_HANG, 'drop', 0.05, 0.6, 0.01).name('Spider on the ornament: down from the top (next visit)')
+  fNm.add(xp, 'nightmareSayAfter', 0, 6, 0.1).name("Santa's line: after the scene appears (s)")
+  { const ft = fNm.addFolder('Dead tree')
+    ft.add(DEAD_TREE, 'x', -4, 4, 0.01).name('left / right (× radius)')
+    ft.add(DEAD_TREE, 'z', -4, 2, 0.01).name('back / front (× radius)')
+    ft.add(DEAD_TREE, 'height', 0.5, 5, 0.01).name('height (× radius)')
+    ft.add(DEAD_TREE.tone, 'value', 0, 1, 0.01).name('bark: brightness')
+    ft.add(DEAD_TREE, 'ornament', 0.3, 3, 0.05).name('ornaments: size')
+    ft.add(DEAD_TREE, 'rattle', 0, 4, 0.05).name('ornaments: rattle when shaken')
+    ft.add(DEAD_TREE, 'settle', 0.2, 6, 0.05).name('ornaments: settle speed') }
+  { const fb = fNm.addFolder('Wind-up bats')
+    fb.add(WINDUP_BATS, 'count', 1, 4, 1).name('how many')
+    fb.add(WINDUP_BATS, 'radius', 1, 2, 0.01).name('how far out (glass radii)')
+    fb.add(WINDUP_BATS, 'from', 0, 1, 0.01).name('down from the top of the globe')
+    fb.add(WINDUP_BATS, 'speed', 0, 1, 0.01).name('turns a second')
+    fb.add(WINDUP_BATS, 'size', 0.3, 4, 0.05).name('size')
+    fb.add(WINDUP_BATS, 'flap', 1, 24, 1).name('wing poses a second')
+    fb.add(WINDUP_BATS.tone, 'value', 0, 1, 0.01).name('bats: brightness') }
   fNm.add(NIGHTMARE.glow, 'value', 0, 4, 0.05).name('Candle: brightness')
   fNm.add(NIGHTMARE.flicker, 'value', 0, 1, 0.01).name('Candle: flicker')
   fNm.add(NIGHTMARE.through, 'value', 0, 1.5, 0.01).name('Candle: glows through the skin')
@@ -594,6 +618,8 @@ export function initDebug(xp: Experience, visible = true) {
   fNm.add(NIGHTMARE.sheen, 'value', 0, 2, 0.01).name('Pumpkin: waxy shine')
   fNm.add(NIGHTMARE, 'wall', 0.05, 0.35, 0.01).name('Pumpkin: wall thickness').onFinishChange(() => xp.rebuildOf('nightmare'))
   fNm.add(NIGHTMARE, 'size', 0.7, 1.1, 0.005).name('Pumpkin: size')
+  fNm.add(NIGHTMARE, 'fps', 0, 60, 1).name('Stop-motion: frames a second (0 = smooth)')
+  fNm.add(NIGHTMARE, 'smoothSwarm').name('Stop-motion: whole scene smooth while the spider swarm runs')
   fNm.add(NIGHTMARE, 'breathe', 0, 0.05, 0.001).name('Pumpkin: breathes in and out')
   fNm.add(NIGHTMARE, 'tilt', -15, 15, 0.5).name('Pumpkin: sits crooked (°)')
   fNm.add(NIGHTMARE, 'dark', 0, 1, 0.01).name('The room around it: sinks into the dark')
@@ -615,7 +641,7 @@ export function initDebug(xp: Experience, visible = true) {
   fNm.add(HANGING_SPIDER, 'swarmOver', 0.5, 8, 0.1).name('Swarm: falls over (s)')
   fNm.add(HANGING_SPIDER, 'swarmSize', 0.3, 3, 0.05).name('Swarm: spider size')
   fNm.add(HANGING_SPIDER, 'run', 0.3, 5, 0.05).name('Swarm: how fast they run off')
-  fNm.add(HANGING_SPIDER, 'fps', 4, 60, 1).name('Spiders: frames a second (stop-motion)')
+  fNm.add(HANGING_SPIDER, 'fps', 4, 60, 1).name('Spiders: leg frames a second (they move every frame)')
   const fIgloo = gui.addFolder('🧊 Igloo')
   fIgloo.add(IGLOO, 'size', 0.6, 2, 0.01).name('Igloo: size').onFinishChange(() => xp.rebuildOf('igloo'))
   fIgloo.add(IGLOO, 'backGlow', 0, 1, 0.01).name('Glow behind the igloo')
@@ -770,6 +796,14 @@ export function initDebug(xp: Experience, visible = true) {
   fPolNut.add(NUTCRACKER, 'size', 0.3, 6, 0.01).name('Height')
   fPolNut.add(NUTCRACKER, 'turn', -180, 180, 1).name('Turn (°)')
   fPolNut.add(NUTCRACKER, 'bright', 0.1, 1.5, 0.01).name('Brightness')
+  fPolNut.add(POLAR_AURORA, 'base', 0, 1.5, 0.01).name('Northern lights: always')
+  fPolNut.add(POLAR_AURORA, 'flare', 0, 4, 0.05).name('Northern lights: brighten when a whistle blows')
+  fPolNut.add(POLAR_AURORA, 'fade', 0.2, 8, 0.1).name('Northern lights: fade back over (s)')
+  fPolNut.add({ go: () => xp.sound.conductorWhistle(1) }, 'go').name('▶ blow the whistle')
+  fPolNut.add(xp, 'nutcrackerSayAfter', 0, 4, 0.1).name("Nutcracker: Santa's line after it bursts (s)")
+  fPolNut.add(NUTCRACKER, 'breakAt', 0, 30, 1).name('Nutcracker: falls to pieces after this many walnuts (0 = never)')
+  fPolNut.add(NUTCRACKER, 'burst', 0, 3, 0.05).name('Nutcracker: pieces fly apart')
+  fPolNut.add(NUTCRACKER, 'bounce', 0, 0.8, 0.01).name('Nutcracker: pieces bounce')
   fPolNut.add(NUTCRACKER, 'snaps', 0, 30, 0.5).name('Jaw snaps a minute')
   fPolNut.add(WALNUTS, 'cracks', 1, 10, 1).name('Walnuts: cracks until the gold bell')
   fPolNut.add(WALNUTS, 'burst', 0.2, 3, 0.05).name('Walnuts: how hard the shell bursts')
@@ -980,6 +1014,7 @@ export function initDebug(xp: Experience, visible = true) {
   fCap.add(xp.sound.mix, 'hintVoice', 0, 2, 0.01).name('recorded hint voices: volume')
   SMOKE_WORDS.lines.forEach((_, i) => fCap.add(SMOKE_WORDS.lines as unknown as Record<string, string>, String(i)).name(`about sign: line ${i + 1}`))
   fCap.add(SMOKE_WORDS, 'size', 0.5, 2, 0.05).name('about sign: text size')
+  fCap.add(xp, 'infoDark', 0, 1, 0.01).name('about sign: room round the globe goes dark')
   const fBeat = fOther.addFolder('Character beats')
   fBeat.add(HOUSE_LIGHTS.delay, 'value', 0, 3, 0.05).name('House lights: first one after (s)')
   fBeat.add(HOUSE_LIGHTS.spread, 'value', 0.2, 6, 0.05).name('House lights: all on within (s)')
@@ -998,6 +1033,16 @@ export function initDebug(xp: Experience, visible = true) {
   fBeat.add(TREES_SETTLE, 'amount', 0, 0.2, 0.002).name('Woods shaken: trees sway by')
   fBeat.add(TREES_SETTLE, 'pace', 0.3, 3, 0.05).name('Woods shaken: sway speed ×')
   fBeat.add(TREES_SETTLE, 'settle', 0.02, 1, 0.01).name('Woods shaken: settles (0 rings … 1 none)')
+  fBeat.add(SNOWMAN_RIM.bright, 'value', 0, 5, 0.05).name('Snowman: rim of light — brightness')
+  fBeat.add(SNOWMAN_SLEEP, 'after', 2, 60, 1).name('Snowman: falls asleep after (s left alone)')
+  fBeat.add(SNOWMAN_SLEEP, 'fall', 0.5, 12, 0.1).name('Snowman: takes (s) to fall asleep')
+  fBeat.add(SNOWMAN_SLEEP, 'dim', 0, 1, 0.01).name('Snowman asleep: room dims by')
+  fBeat.add(SNOWMAN_SLEEP, 'glow', 1, 4, 0.05).name('Snowman asleep: eyes glow (×)')
+  fBeat.add(SNOWMAN_SLEEP, 'nod', 0, 0.6, 0.01).name('Snowman asleep: head nods (rad)')
+  fBeat.add(SNOWMAN_SLEEP, 'arms', 0, 1.5, 0.01).name('Snowman asleep: arms sink (rad)')
+  fBeat.add(SNOWMAN_SLEEP, 'zs', 0, 3, 0.05).name("Snowman asleep: Z's a second")
+  fBeat.add(SNOWMAN_RIM.width, 'value', 0.5, 8, 0.05).name('Snowman: rim of light — thinness')
+  fBeat.add(SNOWMAN_RIM.top, 'value', 0, 1, 0.01).name('Snowman: rim of light — more on his tops')
   fBeat.add(SNOWMAN_LOOK, 'turn', 0, 1.2, 0.01).name('Snowman look: head turn (rad)')
   fBeat.add(SNOWMAN_LOOK, 'tilt', 0, 0.6, 0.01).name('Snowman look: head tilt (rad)')
   fBeat.add(SNOWMAN_LOOK, 'speed', 2, 20, 0.1).name('Snowman look: speed')
@@ -1007,6 +1052,12 @@ export function initDebug(xp: Experience, visible = true) {
   fBeat.add(SNOWMAN_REACT, 'arms', 0, 3, 0.01).name('Snowman shaken: arms flung')
   fBeat.add(SNOWMAN_REACT, 'armSpring', 3, 25, 0.1).name('Snowman shaken: arm spring speed')
   fBeat.add(SNOWMAN_REACT, 'hat', 0, 0.5, 0.005).name('Snowman shaken: hat pops up')
+  fBeat.add(SNOWMAN_REACT, 'hatFall', 0, 3, 0.05).name('Snowman: shake that knocks his hat off (0 = never)')
+  fBeat.add(RABBIT, 'size', 0.5, 3, 0.05).name('Snowman: rabbit under the hat — size')
+  fBeat.add(RABBIT, 'earsAfter', 0, 2, 0.01).name('Snowman: rabbit — first ear springs up after (s)')
+  fBeat.add(RABBIT, 'earsStagger', 0, 1, 0.01).name('Snowman: rabbit — second ear after that (s)')
+  fBeat.add(RABBIT, 'earsBounce', 0, 1, 0.01).name('Snowman: rabbit — ears springiness')
+  fBeat.add(SNOWMAN_REACT, 'hatBack', 0, 30, 0.5).name('Snowman: hat hops back on after (s calm, 0 = never)')
   fBeat.add(SNOWMAN_REACT, 'shiver', 0, 3, 0.01).name('Snowman shaken: shiver')
   fBeat.add(SNOWMAN_REACT, 'shiverFor', 0.3, 4, 0.05).name('Snowman shaken: shiver lasts (s)')
   fBeat.add(SNOWMAN_REACT, 'dizzyAfter', 0.5, 8, 0.1).name('Snowman shaken: dizzy after shaking (s)')

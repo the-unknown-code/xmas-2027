@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, hash, mix, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, float, hash, mix, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
 import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
 
@@ -9,7 +9,7 @@ import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
  *  once lit (s), how long it takes to go (s), its size (of the screen's height), how high off the bottom it sits
  *  (of the screen's height), and how many sparks fly off its burning edge a second.
  *  style: 'cinema' (the title framed: black bars, a dimmed picture, a silent beat) or 'burn' (the title alone, as it was) */
-export const FILM_TITLE = { style: 'cinema', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 1.22, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
+export const FILM_TITLE = { style: 'cinema', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 0.95, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
 
 /** the title of each film scene ('/' breaks it onto a second, smaller line) */
 export const FILM_TITLES: Record<string, string> = {
@@ -67,8 +67,8 @@ export class FilmTitle {
    */
   composite(input: any): any {
     return Fn(() => {
-      const inBar = screenUV.y.lessThan(this.bars).or(screenUV.y.greaterThan(this.bars.oneMinus())).and(this.bars.greaterThan(0.0005))
-      const out = vec4(input.rgb.mul(this.dim.oneMinus()).mul(inBar.select(0, 1)), input.a).toVar()
+      const inBar = screenUV.y.lessThan(this.bars).or(screenUV.y.greaterThan(this.bars.oneMinus())).and(this.bars.greaterThan(0.0005)).select(1, 0)
+      const out = vec4(input.rgb.mul(this.dim.oneMinus()).mul(float(1).sub(inBar)), input.a).toVar()
       If(this.on.greaterThan(0.5), () => {
         const R = this.rect
         const p = vec2(screenUV.x.sub(R.x).div(R.z).add(0.5), screenUV.y.oneMinus().sub(R.y).div(R.w).add(0.5)).toVar() // (y up)

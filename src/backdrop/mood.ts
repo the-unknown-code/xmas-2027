@@ -44,6 +44,11 @@ import { QUALITY } from '../core/quality'
 /** a new backdrop spreading in like the ink the page opens with (on a shake's new scene): how long it takes (s) — its
  *  edge, fingers and wash are the opening's own */
 export const BACKDROP_SWAP = { time: 3.2 }
+/** the Polar Express's northern lights over the backdrop: how strong they always are in its scene, how much a whistle
+ *  brightens them, and how long that takes to fade (s) */
+export const POLAR_AURORA = { base: 0.35, flare: 1.4, fade: 2.5 }
+/** where the Nightmare scene's spider hangs: its ornament moved to between `left` and `right` of the way across the picture (from the left), its ball `drop` of the height down from the top */
+export const SPIDER_HANG = { left: 0.15, right: 0.35, drop: 0.2 }
 /** the films' backdrop pieces (sprite atlas only: never the ornaments, trees or sequoias) softened by this many atlas pixels (0 = sharp) */
 export const BACKDROP_SOFT = { amount: uniform(2) }
 
@@ -407,7 +412,13 @@ export class MoodController {
   get spiderOrn() { return this.hideBall.value }
   /** hang the spider on one of the ornaments (a plain one if there is one in sight, else a note) — or give it back */
   spiderOrnament(on: boolean) {
-    if (!on) { this.hideBall.value = -1; return }
+    if (!on) {
+      // (its ornament goes back to where it hung)
+      const h = this.hideBall.value
+      if (h >= 0 && this.spiderWas) { this.ballsAt[h].x = this.spiderWas[0]; this.ballsAt[h].y = this.ballRest[h] = this.spiderWas[1] }
+      this.spiderWas = null
+      this.hideBall.value = -1; return
+    }
     const h = this.hideBall.value
     if (h >= 0 && this.ballsAt[h].x < 50 && this.ballsAt[h].y < 1 && h !== this.secret && h !== this.moonCord) return // (kept, while it still hangs in sight and is still a plain one)
     const info = this.ornamentInfo()
@@ -415,7 +426,16 @@ export class MoodController {
     let i = info.findIndex((o) => inSight(o) && o.role === 'none')
     if (i < 0) i = info.findIndex((o) => inSight(o) && o.role === 'chime')
     this.hideBall.value = i
+    // it hangs where SPIDER_HANG says: between `left` and `right` of the way across (from the left), its thread `drop` of
+    // the picture's height down from the top
+    if (i >= 0) {
+      const b = this.ballsAt[i]
+      this.spiderWas = [b.x, this.ballRest[i]]
+      b.x = (SPIDER_HANG.left + Math.random() * (SPIDER_HANG.right - SPIDER_HANG.left) - 0.5) * this.aspect.value
+      b.y = this.ballRest[i] = 1 - SPIDER_HANG.drop
+    }
   }
+  private spiderWas: [number, number] | null = null
   /** ornament i on screen: where its ball hangs (pixels), its radius (pixels), and the way its thread leans (radians) */
   ornamentOnScreen(i: number) {
     const b = this.ballsAt[i], o = i * (ROPE + 1)
@@ -701,6 +721,17 @@ export class MoodController {
   private bokeh = uniform(new THREE.Color())
   private bokehI = uniform(0)
   private aurora = uniform(0)
+  /** northern lights on top of the mood's own (the Polar Express: always a little, flaring when the whistle blows) */
+  private auroraBoost = uniform(0)
+  private auroraKick = 0
+  /** a whistle blows: the northern lights flare up (level 0 … 1) */
+  auroraFlare(level = 1) { this.auroraKick = Math.max(this.auroraKick, level) }
+  /** each frame: `on` = the Polar Express scene (its own glow of northern lights) */
+  auroraStep(dt: number, on: boolean) {
+    this.auroraKick *= Math.exp(-dt / Math.max(0.1, POLAR_AURORA.fade))
+    const base = on ? POLAR_AURORA.base : 0
+    this.auroraBoost.value += (base + this.auroraKick * POLAR_AURORA.flare - this.auroraBoost.value) * Math.min(1, dt * 6)
+  }
   /** look values the renderer reads every frame */
   readonly fx = { sat: 1.15, grain: 0.015, vig: 0.4, env: 1, haze: 0.32, ink: 1, contrast: 0, blur: 1.6 }
   /** the active mood preset (the ?debug panel edits it live) */
@@ -832,7 +863,7 @@ export class MoodController {
       const band = smoothstep(0.14, 0.0, up.sub(float(0.8).add(wave.mul(0.06))).abs())
       const shimmer = sin(uv.x.mul(90).add(time.mul(1.5))).mul(0.25).add(0.75)
       const aurCol = mix(vec3(0.1, 1.0, 0.6), vec3(0.55, 0.3, 1.0), smoothstep(0.75, 0.95, up))
-      col = col.add(aurCol.mul(band).mul(shimmer).mul(this.aurora).mul(0.8))
+      col = col.add(aurCol.mul(band).mul(shimmer).mul(this.aurora.add(this.auroraBoost)).mul(0.8))
 
       // --- layered silhouette backdrop: winter shapes cut out of fog --------------------------------
       // Far layers are pale and soft, near layers dark; every layer is a flat shape with only its

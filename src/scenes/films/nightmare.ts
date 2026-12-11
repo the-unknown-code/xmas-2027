@@ -3,6 +3,7 @@ import { abs, atan, attribute, cameraPosition, float, fract, max, min, mix, mx_n
 import { groundHeight } from '../../core/dims'
 import { LIGHT } from '../../render/materials'
 import type { Rand, SceneFrame } from '../shared'
+import { WindupBats } from './windup-bats'
 
 /** the Halloween-town globe — the glass grown into a carved pumpkin: the candle's brightness and how much it flickers,
  *  how much light it throws through the skin itself, how often it gutters (nearly out, then back, times a minute), how
@@ -12,7 +13,7 @@ import type { Rand, SceneFrame } from '../shared'
 export const NIGHTMARE = {
   glow: uniform(1.4), flicker: uniform(0.35), through: uniform(0.35), gutter: 3, flare: 1.5, sheen: uniform(0.5),
   deep: uniform(new THREE.Color('#c74d0d')), crown: uniform(new THREE.Color('#fa9429')), wall: 0.16,
-  breathe: 0.012, tilt: 5, size: 0.96, dark: 0.55,
+  breathe: 0.012, tilt: 5, size: 0.96, dark: 0.55, fps: 12, smoothSwarm: false,
   /** (the candle's state, worked out each frame: guttering and flaring) */
   flame: uniform(1),
 }
@@ -103,7 +104,7 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
   const lobes = 10
   // the skin: its deep colour going to the crown colour on the lobes, mottled and streaked along the ribs, dark deep in
   // the grooves; soft light wrapping round, a waxy sheen, the snow's light from below
-  const skin = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 })
+  const skin = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5, side: THREE.DoubleSide }) // (both sides: never see-through from any angle)
   {
     const n = normalWorld, view = cameraPosition.sub(positionWorld).normalize()
     const gr = attribute('groove', 'float')
@@ -191,10 +192,14 @@ export function nightmare(_r: Rand) {
   made.candle.position.y = y0 - 0.01
   made.candle.scale.setScalar(1.6)
   g.add(made.pumpkin, made.candle)
+  // wind-up bats flying round the globe
+  const bats = new WindupBats()
+  g.add(bats.group)
   let gutterT = -1, flare = 0
   g.userData.update = (dt: number, f: SceneFrame) => {
     const t = performance.now() / 1000
     made.sway()
+    bats.update(dt)
     // breathing, and sitting crooked
     made.pumpkin.scale.setScalar(S.size * (1 + Math.sin(t * 0.9) * S.breathe))
     made.pumpkin.rotation.set(0, -0.08, (S.tilt * Math.PI) / 180)

@@ -15,7 +15,7 @@ export const GATE = { behind: 2.3, reach: 3.2, height: 1, sink: 0, crossColor: u
 /** the light on their edges (set from the sliders each frame) */
 const LIT = uniform(new THREE.Vector3(-0.35, 0.6, -0.72).normalize())
 /** smooth, no grain: the colour of what it is, the key light softly, its edges caught by the light behind */
-function rimmed(base: number | THREE.Node<'vec3'>) {
+export function rimmed(base: number | THREE.Node<'vec3'>) {
   const m = new THREE.MeshBasicNodeMaterial()
   const n = normalWorld, view = cameraPosition.sub(positionWorld).normalize()
   const key = n.dot(LIGHT.keyDir).add(0.35).div(1.35).clamp(0, 1)
@@ -30,7 +30,7 @@ function rimmed(base: number | THREE.Node<'vec3'>) {
 type V = THREE.Vector3
 const v3 = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
 /** a tube along points, thinning from r0 to r1 */
-function tube(pts: V[], r0: number, r1: number, radial = 6) {
+export function tube(pts: V[], r0: number, r1: number, radial = 6) {
   const curve = new THREE.CatmullRomCurve3(pts)
   const seg = Math.max(8, pts.length * 3)
   const g = new THREE.TubeGeometry(curve, seg, 1, radial, false), pa = g.attributes.position, c = new THREE.Vector3(), w = new THREE.Vector3()

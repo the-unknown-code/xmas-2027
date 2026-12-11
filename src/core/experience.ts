@@ -1,6 +1,9 @@
+import type { MusicTrack } from '../audio/sound'
 import { FallingSword, SWORD } from '../scenes/films/falling-sword'
 import { StoneSpires } from '../scenes/films/stone-spires'
 import { IGLOO_EYES } from '../scenes/igloo-eyes'
+import { NIGHTMARE } from '../scenes/films/nightmare'
+import { DeadTree } from '../scenes/films/dead-tree'
 import { FeatherFan, FEATHERS } from '../scenes/films/feather-fan'
 import { PaintCans, PAINT_CANS } from '../scenes/films/paint-cans'
 import { PearlCirclet } from '../scenes/films/pearl-circlet'
@@ -115,6 +118,8 @@ export class Experience {
   hangSpider!: HangingSpider
   /** the Nightmare scene's gate behind the globe, and its crosses */
   gate!: HalloweenGate
+  /** the Nightmare scene's dead tree, hung with heads and eyeballs */
+  deadTree!: DeadTree
   gifts!: GiftDrop
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
@@ -208,6 +213,9 @@ export class Experience {
   private preparedReady: Promise<unknown> = Promise.resolve()
   private hatReady: Promise<unknown> = Promise.resolve()
   private prepare(id: SceneId) {
+    // (its music, if it has a piece of its own, starts loading now: ready the moment the scene shows)
+    const piece = ({ emerald: this.sound.ozTrack, wonka: 'golden', neverending: 'fantasia', polar: 'polar', rocket: 'voyage', nightmare: 'nightmare' } as Record<string, MusicTrack>)[id]
+    if (piece) this.sound.preloadMusic(piece)
     // (the films' scenes do not change with the seed: one made before a shake is as good after it — so a warmed one
     // is always taken, never built again at the trigger, which would stop everything for a moment)
     const seedless = KEPT.includes(id)
@@ -614,6 +622,8 @@ export class Experience {
   /** the about sign: black smoke in the globe with the words written in it */
   private infoOpen = false
   private infoK = 0
+  /** how dark the room round the globe goes while the about sign is open (0 = not at all … 1 = as dark as when the eyes are caught) */
+  infoDark = 1
   private smokeWords = new SmokeWords(() => this.globeCircle())
   /** open or close the about sign; returns whether it is open */
   toggleInfo(open = !this.infoOpen) {
@@ -762,6 +772,10 @@ export class Experience {
   private ballsVoiceDue = false
   /** Santa, when Home Alone is revealed: his line, this long after (s) */
   homeSayAfter = 1
+  /** Santa's line as the Nightmare scene is revealed: this many seconds after */
+  nightmareSayAfter = 1
+  /** Santa's line after the nutcracker bursts: this many seconds after */
+  nutcrackerSayAfter = 0.8
   /** Santa, when the Tin Man's Oz is revealed: his line, this long after (s) */
   ozSayAfter = 2
   private oompaSaid = false
@@ -846,6 +860,7 @@ export class Experience {
     if (!SECRET_SCENES.includes(this.cfg.scene)) this.seanceVisits++ // (Scrooge: the third visit brings the ghosts — counted only in an ordinary scene: a secret one is not left by it)
     this.seanceT = 0
     this.seanceOut = -1
+    this.toggleInfo(false) // (the about sign gives way: it fades out as the smoke comes; its icon follows on its own)
   }
 
   // ---- eyes in the fog ----
@@ -942,7 +957,9 @@ export class Experience {
       dark = Math.min(1, t / 0.5) * Math.min(1, Math.max(0, (this.eyesStay - t) / 1.5))
       if (t >= this.eyesStay) this.caughtT = -1
     }
-    this.post.dusk.value = dark
+    // (the about sign: the room round the globe goes dark too, as when the eyes are caught)
+    const info = this.infoK * this.infoK * (3 - 2 * this.infoK) * this.infoDark
+    this.post.dusk.value = Math.max(dark, info)
     this.post.eyesMany.value = dark
   }
 
@@ -1015,7 +1032,8 @@ export class Experience {
     if (this.infoK > 0.002) {
       const e = this.infoK * this.infoK * (3 - 2 * this.infoK)
       sp.smoke.value = Math.max(sp.smoke.value, e)
-      sp.lit.value = 1; sp.burst = 0; sp.night.value = 1; sp.eyes.value = 0; sp.dim.value = 1
+      sp.lit.value = 1; sp.burst = 0; sp.night.value = 1; sp.eyes.value = 0
+      sp.dim.value = 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)) // (the smoke and its words kept clear of the dimming)
     } else sp.eyes.value = 1
     // while the smoke fills the glass there is nothing else in it: the scene, the snow and the
     // bubbles are put away (the smoke hides the moment they go and the moment they come back)
@@ -1310,6 +1328,7 @@ export class Experience {
     if (s !== this.cueScene) {
       this.cueScene = s
       // Santa, as Home Alone is revealed: his line, `homeSayAfter` s after (if the House is still Home Alone by then)
+      if (s === 'nightmare' && HINT_VOICES.nightmare) setTimeout(() => { if (this.cfg.scene === 'nightmare') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.nightmare) } }, this.nightmareSayAfter * 1000)
       if (s === 'homealone' && HINT_VOICES.homealone) setTimeout(() => { if (this.cfg.scene === 'homealone') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.homealone) } }, this.homeSayAfter * 1000)
       // …and as the Tin Man's Oz is revealed, `ozSayAfter` s after
       if (s === 'emerald' && HINT_VOICES.oz) setTimeout(() => { if (this.cfg.scene === 'emerald') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.oz) } }, this.ozSayAfter * 1000)
@@ -1535,10 +1554,17 @@ export class Experience {
     this.scene.add(this.hangSpider.group)
     // its thread creaks as it is pulled, twangs when let go; the swarm patters down
     this.hangSpider.onLand = () => this.sound.skitter()
+    this.deadTree = new DeadTree()
+    this.deadTree.group.visible = false
+    this.scene.add(this.deadTree.group)
     this.gate = new HalloweenGate()
     this.gate.group.visible = false
     this.scene.add(this.gate.group)
     this.nutcracker.walnuts.onCrunch = () => this.sound.crunch()
+    this.sound.onWhistle = (l) => this.sky.auroraFlare(l) // (every whistle lights the northern lights up)
+    this.nutcracker.onClatter = (hard) => this.sound.knock(0.25 + hard * 0.5, false) // (its pieces hitting the floor)
+    // it bursts: the wood splits — and Santa has something to say about it, `nutcrackerSayAfter` s later
+    this.nutcracker.onBurst = () => { this.sound.woodBurst(); if (HINT_VOICES.nutcracker) setTimeout(() => { if (this.cfg.scene === 'polar') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.nutcracker) } }, this.nutcrackerSayAfter * 1000) }
     this.nutcracker.walnuts.onBell = (l) => this.sound.tinyBell(l)
     // the third walnut's bell: BELIEVE is punched into the ticket, letter by letter
     this.nutcracker.walnuts.onFound = () => { this.believeT = 0 }
@@ -2474,9 +2500,9 @@ export class Experience {
     this.nutcracker.group.visible = this.gifts.group.visible = this.cfg.scene === 'polar' && !this.logoMode
     {
       const hs = this.hangSpider, on = this.cfg.scene === 'nightmare' && !this.logoMode
-      if (on !== hs.group.visible) { hs.reset(); this.gate.reset(); if (!on) this.sky.spiderOrnament(false) }
-      this.gate.group.visible = on
-      if (on) this.gate.update(g.position, GLOBE.radius * g.scale.x)
+      if (on !== hs.group.visible) { hs.reset(); this.gate.reset(); this.deadTree.reset(); if (!on) this.sky.spiderOrnament(false) }
+      this.gate.group.visible = this.deadTree.group.visible = on
+      if (on) { this.gate.update(g.position, GLOBE.radius * g.scale.x); this.deadTree.update(dt, g.position, GLOBE.radius * g.scale.x, this.physics.turbulence) }
       hs.group.visible = on
       if (on) {
         // it hangs on one of the ornaments' threads in place of its ball: drawn where that ball would be, at a depth
@@ -2527,8 +2553,10 @@ export class Experience {
     const moon = this.cfg.scene === 'rocket' && !this.logoMode && this.sky.struckFor >= 0.3 // (from the moment the capsule strikes)
     const wonka = this.cfg.scene === 'wonka' && !this.logoMode && !this.titleMode
     const fantasia = this.cfg.scene === 'neverending' && !this.logoMode && !this.titleMode
-    if (oz || moon || wonka || fantasia) this.sound.musicTrack = moon ? 'voyage' : wonka ? 'golden' : fantasia ? 'fantasia' : this.sound.ozTrack // (left as it was while one fades out)
-    this.sound.musicWant = oz || moon || wonka || fantasia ? 1 : 0
+    const express = this.cfg.scene === 'polar' && !this.logoMode && !this.titleMode
+    const halloween = this.cfg.scene === 'nightmare' && !this.logoMode && !this.titleMode
+    if (oz || moon || wonka || fantasia || express || halloween) this.sound.musicTrack = moon ? 'voyage' : wonka ? 'golden' : fantasia ? 'fantasia' : express ? 'polar' : halloween ? 'nightmare' : this.sound.ozTrack // (left as it was while one fades out)
+    this.sound.musicWant = oz || moon || wonka || fantasia || express || halloween ? 1 : 0
     // and the floor the globe stands on is the moon's in Méliès' scene
     {
       // the film dirt: in Méliès' scene the picture becomes a running print — its dirt moving frame to frame
@@ -2602,6 +2630,7 @@ export class Experience {
       }
     }
     this.sky.update(dt)
+    this.sky.auroraStep(dt, this.cfg.scene === 'polar' && !this.logoMode)
     this.post.setBloom(this.sky.bloom.value)
     const fx = this.sky.fx
     this.post.saturation.value = fx.sat
@@ -2637,6 +2666,14 @@ export class Experience {
       if (this.inkIn >= 1) this.post.setInk(false)
     }
     this.post.reveal.value = this.inkIn
+    // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
+    // frame). Everything still runs every frame — only the drawing waits — so it costs less, not more.
+    // (…and, only if NIGHTMARE.smoothSwarm, not while the spider swarm runs: then the whole picture is drawn every frame)
+    if (NIGHTMARE.fps > 0 && this.cfg.scene === 'nightmare' && this.phase === 'idle' && !this.logoMode && !this.titleMode && !(NIGHTMARE.smoothSwarm && this.hangSpider.swarming)) {
+      this.stepAcc += dt
+      if (this.stepAcc < 1 / NIGHTMARE.fps) return
+      this.stepAcc %= 1 / NIGHTMARE.fps
+    } else this.stepAcc = 0
     this.post.render()
     // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
     // (a read-back covers every frame since the last one: one at a time, divided by the frames it covers)
@@ -2651,6 +2688,7 @@ export class Experience {
 
   /** GPU ms per frame, only with ?gputime (for tests/performance). */
   gpuMs = 0
+  private stepAcc = 0
   private gpuFrames = 0
   private gpuReading = false
 

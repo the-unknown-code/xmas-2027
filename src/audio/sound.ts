@@ -31,6 +31,12 @@ const TRACKS = {
   // for the NeverEnding scene: mid-80s fantasy-film synth-pop in D — pad, sixteenth arpeggio through a ping-pong delay,
   // synth bass, gated drums, a saw lead with its own tune (tools/fantasia-compose.py), 32 bars at 116 bpm, looping exactly
   fantasia: { url: new URL('../assets/audio/fantasia.m4a', import.meta.url).href, len: (32 * 4 * 60) / 116, gain: 1, bpm: 116, bar: 4 },
+  // for the Polar Express: a night train to the North Pole, D major at 132 — the engine chuffing, sleigh bells, a
+  // celesta tune of its own (tools/polar-compose.py), 36 bars, looping exactly
+  polar: { url: new URL('../assets/audio/polar.m4a', import.meta.url).href, len: (36 * 4 * 60) / 132, gain: 1, bpm: 132, bar: 4 },
+  // for the Nightmare scene: a spooky, whimsical waltz in D minor at 150 — oompah tuba, pizzicato, a xylophone of bones,
+  // a wordless choir (tools/nightmare-compose.py), 44 bars, looping exactly
+  nightmare: { url: new URL('../assets/audio/nightmare-waltz.m4a', import.meta.url).href, len: (44 * 3 * 60) / 150, gain: 1, bpm: 150, bar: 3 },
 }
 export type MusicTrack = keyof typeof TRACKS
 const HITS_URL = new URL('../assets/audio/bauble-hits.wav', import.meta.url).href
@@ -256,6 +262,10 @@ export class Sound {
   ozTrack: MusicTrack = 'ballad'
   /** whether the music should be playing (1) or not (0): it fades in and out on its own */
   musicWant = 0
+  /** how long the scenes' music takes to fade in or out (s) */
+  musicFade = 1
+  /** start loading a piece now (a scene that has it is on its way), so it is ready the moment the scene shows */
+  preloadMusic(k: MusicTrack) { void this.loadMusic(k) }
   /** seconds until the music's next strong beat (the next half-bar), or the next beat if that is near; −1 = no music */
   untilBeat() {
     const mu = this.music, ctx = this.ctx
@@ -291,7 +301,7 @@ export class Sound {
     if (!mu) return
     // soft, under the wind; held down while a tornado blows or a squall passes, rising as it dies
     const level = this.mix.music * 0.6 * tr.gain * this.musicWant * (1 - 0.85 * clamp(twister)) * (1 - 0.4 * clamp(squall))
-    this.follow(mu.g.gain, level, this.musicWant > 0 ? 0.7 : 0.6)
+    this.follow(mu.g.gain, level, Math.max(0.02, this.musicFade / 3)) // (there, near enough, in musicFade s)
     if (this.musicWant === 0 && mu.g.gain.value < 0.002) {
       mu.src.stop()
       mu.src.disconnect()
@@ -522,6 +532,35 @@ export class Sound {
       s.onended = () => { this.voices--; s.disconnect(); f.disconnect(); g.disconnect() }
     }
   }
+  /** a wooden figure bursting apart: a soft thump, a sharp crack of splitting wood, then a scatter of hollow wooden
+   *  clacks as the pieces fly (all made here, no recording) */
+  woodBurst() {
+    const ctx = this.ctx
+    if (!ctx || !this.room(16)) return
+    const now = ctx.currentTime, k = this.mix.gifts
+    const done = (...n: AudioNode[]) => () => { this.voices--; for (const x of n) x.disconnect() }
+    // the thump: a short low drop in pitch
+    {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.type = 'sine'; o.frequency.setValueAtTime(150, now); o.frequency.exponentialRampToValueAtTime(45, now + 0.22)
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.9 * k, now + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28)
+      o.connect(g).connect(this.bus.objects); this.voices++; o.start(now); o.stop(now + 0.3); o.onended = done(o, g)
+    }
+    // the crack: a bright split, two quick layers
+    for (let i = 0; i < 2; i++) {
+      const at = now + i * 0.008, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      s.buffer = this.white; f.type = 'bandpass'; f.frequency.value = i ? 3200 : 1700; f.Q.value = 1.2
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime((i ? 0.5 : 0.85) * k, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09)
+      s.connect(f).connect(g).connect(this.bus.objects); this.voices++; s.start(at, Math.random() * 3); s.stop(at + 0.1); s.onended = done(s, f, g)
+    }
+    // the clacks: hollow, woody (a ringing band), scattered over the next half second
+    for (let i = 0; i < 9; i++) {
+      const at = now + 0.03 + Math.random() * 0.5, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      s.buffer = this.white; f.type = 'bandpass'; f.frequency.value = 550 + Math.random() * 900; f.Q.value = 9
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime((0.35 + Math.random() * 0.45) * k, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06 + Math.random() * 0.05)
+      s.connect(f).connect(g).connect(this.bus.objects); this.voices++; s.start(at, Math.random() * 3); s.stop(at + 0.13); s.onended = done(s, f, g)
+    }
+  }
   /** a spider dropping onto the floor and scuttling off: a dry little patter of feet */
   skitter() {
     const ctx = this.ctx
@@ -724,8 +763,11 @@ export class Sound {
     this.release(s, now + 7)
     s.onended = () => { this.voices--; s.disconnect(); g.disconnect() }
   }
+  /** a whistle has blown (the train's or the conductor's): how loud */
+  onWhistle: ((level: number) => void) | null = null
   /** a steam whistle far off: a chord of three soft pipes, sliding up into it and down out of it */
   farWhistle(level = 1, len = 2.2) {
+    this.onWhistle?.(level)
     if (!this.room(40)) return
     const ctx = this.ctx!, now = ctx.currentTime, k = level * this.mix.wind
     const out = ctx.createGain(), lp = ctx.createBiquadFilter()
@@ -902,6 +944,7 @@ export class Sound {
     g.linearRampToValueAtTime(this.groups.music, now + seconds + 0.6)
   }
   conductorWhistle(level = 1) {
+    this.onWhistle?.(level)
     if (!this.room(30)) return
     const ctx = this.ctx!, t0 = ctx.currentTime + 0.02, k = level * this.mix.knock
     const out = ctx.createGain(), hp = ctx.createBiquadFilter()

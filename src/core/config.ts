@@ -65,10 +65,26 @@ export function rng(seed: number) {
 const pick = <T>(arr: readonly T[], r: () => number) => arr[Math.floor(r() * arr.length)]
 
 /** Shake result: new world (scene, sky, snow, seed); personal fields are kept. */
+/** the ordinary scenes still to come, in a shuffled order: every one is shown once before any comes again (a new
+ *  shuffle when it runs out — the first visit's own scene counted as seen, and never the same one twice running) */
+let bag: SceneId[] = []
+let bagStarted = false
+function nextFromBag(current: SceneId, r: () => number): SceneId {
+  const regular = SCENES.filter((s) => !SECRET_SCENES.includes(s)) as SceneId[] // (shaking: the ordinary scenes only; the secret ones come by their own triggers)
+  if (!bag.length) {
+    bag = regular.filter((s) => bagStarted || s !== current)
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]] }
+    if (bag.length > 1 && bag[bag.length - 1] === current) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]] // (not the one just seen first)
+    bagStarted = true
+  }
+  let next = bag.pop()!
+  if (next === current && bag.length) { const other = bag.pop()!; bag.unshift(next); next = other } // (came back to it some other way: keep it for later)
+  return next
+}
+
 export function randomize(cfg: GlobeConfig): GlobeConfig {
   const r = rng((Math.random() * 2 ** 32) >>> 0)
-  const regular = SCENES.filter((s) => !SECRET_SCENES.includes(s) && s !== cfg.scene) // (shaking: the Dark Woods, the Cabin, the Snowman, the Rocket; the secret scenes come only by their own triggers)
-  const scene: SceneId = pick(regular, r)
+  const scene: SceneId = nextFromBag(cfg.scene, r)
   return {
     ...cfg,
     scene,

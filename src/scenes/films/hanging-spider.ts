@@ -166,8 +166,7 @@ export class HangingSpider {
     if (this.swarmT < 0) return
     this.swarmT += dt
     this.tick += dt
-    const C = HANGING_SPIDER, frame = 1 / C.fps
-    if (this.tick < frame) return
+    // (they move every frame — the scene itself may be drawn in stop-motion; only their legs keep to C.fps)
     const step = this.tick
     this.tick = 0
     const d = this.dummy, g = this.globe, curl = this.curl.array as Float32Array

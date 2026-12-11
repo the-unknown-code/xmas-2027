@@ -427,7 +427,7 @@ export const DEFAULT_SETTINGS: any = {
                         "Shrinks from start to end (of its size)": 0.22,
                         "Letters imperfect (0 clean … 3 rough)": 0.7,
                         "Letter spacing (of the letter size)": 0.03,
-                        "Line height (of the letter size)": 1.22,
+                        "Line height (of the letter size)": 0.95,
                         "Strikes in over (s)": 2.75,
                         "Held once lit (s)": 1.1,
                         "Goes over (s)": 2.45,

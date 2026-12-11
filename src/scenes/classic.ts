@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import { attribute, color, cos, float, hash, instanceIndex, min, mix, sin, smoothstep, step, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, color, cos, float, normalWorld, positionWorld, hash, instanceIndex, min, mix, sin, smoothstep, step, time, uniform, uv, vec2, vec3 } from 'three/tsl'
 import type { SceneFrame } from './shared'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mergeByMaterial } from '../render/merge-by-material'
 import { GLOBE, groundHeight } from '../core/dims'
-import { glow, toon } from '../render/materials'
+import { glow, toon, toonShade } from '../render/materials'
 import { barbedTrunkGeometry, raggedPineGeometry, starMesh } from './props'
 import { BattleMap } from './films/battle-map'
+import { SnowmanSleep } from './snowman-sleep'
 import { type Rand, MAT, GEO, mesh, spot, ring, behindMiddle, fogSheet } from './shared'
 
 /** Gable house with snow-covered roof and glowing windows. */
@@ -359,6 +360,20 @@ function houseScene(r: Rand, glass?: THREE.Material) {
   return g
 }
 
+/** the snowman's rim of light: the glow behind the globe catching the edges of his three balls of snow, so they read
+ *  as round forms and not one black shape. How bright, how wide (lower = wider), and how much it favours his top edges */
+export const SNOWMAN_RIM = { bright: uniform(1.6), width: uniform(2.2), top: uniform(0.5) }
+let rimSnow: THREE.MeshBasicNodeMaterial | null = null
+function snowmanSnow() {
+  if (rimSnow) return rimSnow
+  const m = new THREE.MeshBasicNodeMaterial()
+  const n = normalWorld, v = cameraPosition.sub(positionWorld).normalize()
+  const fres = float(1).sub(n.dot(v).clamp(0, 1)).pow(SNOWMAN_RIM.width)
+  const up = mix(float(1), n.y.mul(0.5).add(0.5).mul(1.6), SNOWMAN_RIM.top) // (stronger along his tops, where the light falls)
+  m.colorNode = toonShade(color('#f4f6fb') as any, { ao: true }).add(vec3(0.92, 0.95, 1).mul(fres).mul(up).mul(SNOWMAN_RIM.bright))
+  return (rimSnow = m)
+}
+
 export function snowman(r: Rand) {
   const g = new THREE.Group()
   const y0 = groundHeight(0, 0)
@@ -372,7 +387,7 @@ export function snowman(r: Rand) {
   sizes.forEach((s, i) => {
     y += i === 0 ? s * 0.9 : sizes[i - 1] * 0.78 + s * 0.82
     at.push(y)
-    const ball = mesh(GEO.sphere, MAT.snow, s, [0, y, 0])
+    const ball = mesh(GEO.sphere, snowmanSnow(), s, [0, y, 0])
     ball.scale.set(s * (1 + (r() - 0.5) * 0.06), s * (0.92 - i * 0.02), s * (1 + (r() - 0.5) * 0.06))
     ball.rotation.y = r() * 6
     body.add(ball)
@@ -381,8 +396,13 @@ export function snowman(r: Rand) {
   const [, mid, head] = at, [, sm, sh] = sizes
   // coal buttons down the middle ball, on its curve
   for (const a of [0.55, 0.25, -0.05]) body.add(mesh(GEO.sphere, MAT.coal, 0.019, [0, mid + Math.sin(a) * sm * 0.9, Math.cos(a) * sm * 0.97]))
-  // the face: coal eyes, a carrot nose, a smile of coal pieces
-  const eyes = [-1, 1].map((sd) => mesh(GEO.sphere, MAT.coal, 0.017, [sd * sh * 0.34, head + sh * 0.28, sh * 0.9]))
+  // the face: white eyes, a carrot nose, a smile of coal pieces
+  // (his eyes full white: unlit, bright enough to stay pure white in the dark of the globe)
+  const eyeWhite = new THREE.MeshBasicNodeMaterial()
+  const eyeGlow = uniform(1)
+  eyeWhite.colorNode = vec3(1.5).mul(eyeGlow)
+  eyeWhite.fog = false
+  const eyes = [-1, 1].map((sd) => mesh(GEO.sphere, eyeWhite, 0.017, [sd * sh * 0.34, head + sh * 0.28, sh * 0.9]))
   const nose = mesh(GEO.cone, MAT.carrot, [0.024, 0.15, 0.024], [0, head + sh * 0.05, sh + 0.06])
   nose.rotation.set(Math.PI / 2 - 0.12, 0, 0.08)
   headParts.push(...eyes, nose)
@@ -436,10 +456,76 @@ export function snowman(r: Rand) {
   body.rotation.y = (r() - 0.5) * 0.4
   g.add(body)
   const look = snowmanLook(body, headG, eyes, head - neck)
-  const react = snowmanReact(body, headG, arms, hat)
-  g.userData.update = (dt: number, f: SceneFrame) => { look(dt, f); react(dt, f) }
+  // hidden under his hat all along: a little white rabbit, sitting on his head (seen only once the hat is knocked off)
+  const bunny = rabbit()
+  bunny.group.position.copy(hat.position)
+  bunny.group.visible = false
+  headG.add(bunny.group)
+  const react = snowmanReact(body, headG, arms, hat, g, bunny)
+  // left alone, he falls asleep (the room dims, his eyes glow, then shut; Z's float up)
+  const sleep = new SnowmanSleep(headG, eyes, headG, arms)
+  sleep.eyeGlow.value = 1
+  g.userData.update = (dt: number, f: SceneFrame) => { look(dt, f); react(dt, f); sleep.update(dt, f); eyeGlow.value = sleep.eyeGlow.value }
+  g.userData.backdropDark = () => sleep.dim()
   ring(g, r, 7, 0.62, [0.12, 0.2])
   return g
+}
+
+/** a little white rabbit (of its own design), small enough to sit under the snowman's top hat: a round body, a head,
+ *  two tall ears and a puff of a tail. Revealed, it pops up, then looks about, its ears twitching now and then. */
+export const RABBIT = { size: 1.7, earsAfter: 0.45, earsStagger: 0.22, earsBounce: 0.7 }
+/** (earsAfter: seconds after it pops up that its first ear springs up, earsStagger: then the second, earsBounce: how
+ *  springy — 0 stiff … 1 wobbly) */
+function rabbit() {
+  const g = new THREE.Group()
+  // (a white rabbit: soft white fur, lighter on top, so it reads clearly against the dark of the globe)
+  const fur = new THREE.MeshBasicNodeMaterial()
+  fur.colorNode = vec3(0.95, 0.95, 0.97).mul(normalWorld.y.mul(0.22).add(0.78))
+  fur.fog = false
+  const dark = MAT.coal
+  const inner = new THREE.Group() // (what pops and turns; its feet at 0)
+  g.add(inner)
+  inner.add(mesh(GEO.sphere, fur, [0.04, 0.034, 0.042], [0, 0.034, 0])) // body
+  inner.add(mesh(GEO.sphere, fur, 0.012, [0, 0.03, -0.042])) // tail
+  const head = new THREE.Group(); head.position.set(0, 0.078, 0.012); inner.add(head)
+  head.add(mesh(GEO.sphere, fur, [0.026, 0.024, 0.026], [0, 0, 0]))
+  for (const sd of [-1, 1]) head.add(mesh(GEO.sphere, dark, 0.0045, [sd * 0.011, 0.004, 0.022])) // eyes
+  head.add(mesh(GEO.sphere, dark, 0.0035, [0, -0.006, 0.026])) // nose
+  const ears = [-1, 1].map((sd) => {
+    const e = new THREE.Group(); e.position.set(sd * 0.01, 0.018, -0.004); e.rotation.z = -sd * 0.18; e.userData.rest = -sd * 0.18; e.userData.out = -sd
+    e.add(mesh(GEO.sphere, fur, [0.008, 0.038, 0.006], [0, 0.034, 0]))
+    head.add(e); return e
+  })
+  let t = -1, twitchIn = 1.5, twitch = -1, which = 0
+  // the ears: flopped down at first; each springs up in turn (an anticipation dip, then up past upright and settling)
+  const FOLD = 1.45, earA = [FOLD, FOLD], earV = [0, 0]
+  return {
+    group: g,
+    reveal() { g.visible = true; t = 0; g.scale.setScalar(RABBIT.size); earA[0] = earA[1] = FOLD; earV[0] = earV[1] = 0 },
+    update(dt: number) {
+      if (t < 0) return
+      t += dt
+      // it pops up out of hiding with a little overshoot, then looks about
+      const u = Math.min(1, t / 0.45), pop = 1 + Math.sin(u * Math.PI) * 0.25 * (1 - u)
+      inner.scale.set(1 / Math.sqrt(pop) * Math.min(1, 0.3 + u), pop * Math.min(1, 0.3 + u), 1 / Math.sqrt(pop) * Math.min(1, 0.3 + u))
+      inner.rotation.y = Math.sin(t * 0.9) * 0.5 * Math.min(1, t)
+      head.rotation.x = Math.sin(t * 1.7) * 0.08
+      ears.forEach((e, i) => {
+        const go = t > RABBIT.earsAfter + i * RABBIT.earsStagger
+        const dip = !go && t > RABBIT.earsAfter + i * RABBIT.earsStagger - 0.12 ? 0.22 : 0 // (it droops a touch more just before)
+        const k = 260, c = 2 * Math.sqrt(k) * (1 - 0.85 * RABBIT.earsBounce)
+        const target = go ? 0 : FOLD + dip
+        earV[i] += (k * (target - earA[i]) - c * earV[i]) * dt
+        earA[i] += earV[i] * dt
+        e.rotation.z = e.userData.rest + e.userData.out * earA[i] // (flopped out to its side, by earA)
+        e.scale.y = 1 + Math.max(0, -earV[i]) * 0.012 // (stretched a little as it shoots up)
+      })
+      // an ear twitches now and then
+      twitchIn -= dt
+      if (twitchIn <= 0 && twitch < 0) { twitch = 0; which = Math.random() < 0.5 ? 0 : 1; twitchIn = 1 + Math.random() * 2.5 }
+      if (twitch >= 0) { twitch += dt; ears[which].rotation.x = Math.sin(Math.min(1, twitch / 0.25) * Math.PI) * -0.5; if (twitch > 0.25) { twitch = -1; ears[which].rotation.x = 0 } }
+    },
+  }
 }
 
 /**
@@ -487,11 +573,13 @@ function snowmanLook(body: THREE.Object3D, headG: THREE.Object3D, eyes: THREE.Ob
  * the hat (× the jolt); `shiver` = how much he trembles; `shiverFor` = seconds it lasts; `dizzyAfter` = seconds of
  * shaking before he gets dizzy; `dizzy` = how far his head rolls (rad); `dizzyFor` = seconds it lasts.
  */
-export const SNOWMAN_REACT = { arms: 0.9, armSpring: 11, hat: 0.4, shiver: 1, shiverFor: 1.6, dizzyAfter: 2.2, dizzy: 0.16, dizzyFor: 2.6 }
-function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.Object3D[], hat: THREE.Object3D) {
+export const SNOWMAN_REACT = { arms: 0.9, armSpring: 11, hat: 0.4, shiver: 1, shiverFor: 1.6, dizzyAfter: 2.2, dizzy: 0.16, dizzyFor: 2.6, hatFall: 0.3, hatBack: 0 }
+/** (hatFall: how hard a shake (the stir) knocks his hat right off; hatBack: seconds of calm before it hops back on, 0 = never) */
+function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.Object3D[], hat: THREE.Object3D, scene: THREE.Object3D, bunny: ReturnType<typeof rabbit>) {
   const R = SNOWMAN_REACT
   const armRest = arms.map((a) => a.rotation.z), armA = arms.map(() => 0), armV = arms.map(() => 0)
   const hatY0 = hat.position.y, hatRot0 = hat.rotation.z, bodyX0 = body.position.x
+  const off = { on: false, rest: false, calm: 0, back: -1, v: new THREE.Vector3(), spin: new THREE.Vector3(), restRot: new THREE.Euler(), from: new THREE.Vector3(), fromRot: new THREE.Euler(), tmp: new THREE.Vector3(), home: hat.position.clone() }
   let hatUp = 0, hatV = 0, lastTurb = 0, lastPush = 0, peak = 0, bout = 0, sinceRise = 9, shiverT = -1, dizzyT = -1, t = 0
   return (dt: number, f: SceneFrame) => {
     dt = Math.min(dt, 1 / 30); t += dt
@@ -506,12 +594,70 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
       armA[i] = THREE.MathUtils.clamp(armA[i] + armV[i] * dt, -0.9, 0.9)
       a.rotation.z = armRest[i] + armA[i]
     })
-    // hat: popped up by a sudden jolt, falls back under gravity and bounces once or twice on the head
-    if (jolt > 0.6 && hatUp <= 0.001 && hatV <= 0) hatV = Math.min(1.2, (0.4 + jolt) * R.hat * 1.5)
-    hatV -= 9.8 * dt; hatUp += hatV * dt
-    if (hatUp < 0) { hatUp = 0; hatV = hatV < -0.25 ? -hatV * 0.35 : 0 }
-    hat.position.y = hatY0 + hatUp
-    hat.rotation.z = hatRot0 + hatUp * 1.6 * (lastPush >= 0 ? 1 : -1) // (it tips as it lifts)
+    // a hard enough shake knocks the hat clean off: it flies, tumbles, lands in the snow beside him and lies there; after a
+    // while of calm it hops back up onto his head
+    if (!off.on && off.back < 0 && turb > R.hatFall && R.hatFall > 0) {
+      off.on = true; off.rest = false; off.calm = 0
+      scene.attach(hat) // (into the scene's own space, where it was)
+      bunny.reveal() // (and there, where it sat, a rabbit)
+      const sd = f.push >= 0 ? 1 : -1
+      off.v.set(sd * (0.3 + Math.random() * 0.25), 0.8 + Math.random() * 0.3, 0.08 + Math.random() * 0.12)
+      off.spin.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, -sd * (6 + Math.random() * 5))
+      hatUp = 0; hatV = 0
+    }
+    if (off.on) {
+      if (!off.rest) {
+        off.v.y -= 3.2 * dt
+        hat.position.addScaledVector(off.v, dt)
+        hat.rotation.x += off.spin.x * dt; hat.rotation.y += off.spin.y * dt; hat.rotation.z += off.spin.z * dt
+        // (never out through the glass: it knocks against it and drops back inside)
+        const flat = Math.hypot(hat.position.x, hat.position.z), maxR = GLOBE.radius * 0.62
+        if (flat > maxR) { const s = maxR / flat; hat.position.x *= s; hat.position.z *= s; off.v.x *= -0.4; off.v.z *= -0.4 }
+        if (hat.position.y > GLOBE.radius * 0.8) { hat.position.y = GLOBE.radius * 0.8; off.v.y = -Math.abs(off.v.y) * 0.4 }
+        const floor = groundHeight(hat.position.x, hat.position.z) + 0.02
+        if (hat.position.y < floor) {
+          hat.position.y = floor
+          if (off.v.y < -0.5) { off.v.y = -off.v.y * 0.3; off.v.x *= 0.5; off.v.z *= 0.5; off.spin.multiplyScalar(0.4) }
+          else {
+            // it settles on its side, or upside down, the way it came down
+            off.rest = true
+            const z = hat.rotation.z, side = Math.round(z / (Math.PI / 2)) * (Math.PI / 2)
+            off.restRot.set(0, hat.rotation.y, Math.abs(Math.sin(side)) > 0.5 ? side : Math.round(z / Math.PI) * Math.PI)
+          }
+        }
+      } else {
+        hat.rotation.x += (0 - hat.rotation.x) * Math.min(1, dt * 8)
+        hat.rotation.z += (off.restRot.z - hat.rotation.z) * Math.min(1, dt * 8)
+        off.calm = turb < 0.1 ? off.calm + dt : 0
+        if (R.hatBack > 0 && off.calm > R.hatBack) {
+          // back on: a hop from where it lies to its place on his head
+          off.on = false; off.back = 0
+          off.from.copy(hat.position); off.fromRot.copy(hat.rotation)
+        }
+      }
+    } else if (off.back >= 0) {
+      off.back += dt
+      const u = Math.min(1, off.back / 0.7), e = u * u * (3 - 2 * u)
+      headG.updateWorldMatrix(true, false)
+      const to = headG.localToWorld(off.tmp.set(0, hatY0, 0).add(new THREE.Vector3(off.home.x, 0, off.home.z)))
+      scene.worldToLocal(to)
+      hat.position.lerpVectors(off.from, to, e)
+      hat.position.y += Math.sin(Math.PI * u) * 0.18 // (a hop)
+      hat.rotation.set(off.fromRot.x * (1 - e), off.fromRot.y * (1 - e), off.fromRot.z * (1 - e) + Math.PI * 2 * e)
+      if (u >= 1) {
+        headG.attach(hat)
+        hat.position.set(off.home.x, hatY0, off.home.z); hat.rotation.set(0, 0, hatRot0)
+        off.back = -1
+      }
+    } else {
+      // hat: popped up by a sudden jolt, falls back under gravity and bounces once or twice on the head
+      if (jolt > 0.6 && hatUp <= 0.001 && hatV <= 0) hatV = Math.min(1.2, (0.4 + jolt) * R.hat * 1.5)
+      hatV -= 9.8 * dt; hatUp += hatV * dt
+      if (hatUp < 0) { hatUp = 0; hatV = hatV < -0.25 ? -hatV * 0.35 : 0 }
+      hat.position.y = hatY0 + hatUp
+      hat.rotation.z = hatRot0 + hatUp * 1.6 * (lastPush >= 0 ? 1 : -1) // (it tips as it lifts)
+    }
+    bunny.update(dt)
     // shiver after a hard shake; dizzy after a long one
     // a bout of shaking: it lasts while the stir keeps being pushed up; it is over half a second after the last push
     const shaking = jolt > 0.25 || Math.abs(dPush) > 1.5
