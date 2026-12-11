@@ -50,11 +50,11 @@ export class UI {
     this.gate.replaceChildren(
       ...(isGift
         ? [
-            h('p', { class: 'eyebrow' }, 'Snowreel — Xmas 2027'),
+            h('p', { class: 'eyebrow' }, 'Snowreel — Xmas 2026'),
             h('h1', {}, cfg.from ? `A globe from ${cfg.from}` : 'A globe for you'),
             cfg.to ? h('p', { class: 'meta' }, `For ${cfg.to}`) : '',
           ]
-        : [h('p', { class: 'eyebrow' }, 'Snowreel — Xmas 2027'), h('h1', {}, 'Shake to snow')]),
+        : [h('p', { class: 'eyebrow' }, 'Snowreel — Xmas 2026'), h('h1', {}, 'Shake to snow')]),
       h('button', { class: 'btn btn--solid' }, isGift ? 'Tap to open' : 'Tap to enable shake'),
     )
     this.gate.classList.add('is-open')
@@ -83,7 +83,7 @@ export class UI {
       infoShown: () => this.xp.infoShown,
     })
     const brand = h('span', { class: 'brand' },
-      h('span', { class: 'brand__name' }, 'Snowreel'), h('span', { class: 'brand__tag' }, 'Xmas ’27'))
+      h('span', { class: 'brand__name' }, 'Snowreel'), h('span', { class: 'brand__tag' }, 'Xmas ’26'))
     const share = h('button', { class: 'btn' }, 'Share')
     share.addEventListener('click', () => this.share())
     const save = h('button', { class: 'btn' }, 'Save image')

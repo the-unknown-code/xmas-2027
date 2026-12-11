@@ -1283,7 +1283,9 @@ export function initDebug(xp: Experience, visible = true) {
   // apply what was saved last time
   try {
     const saved = localStorage.getItem(SAVE_KEY)
-    if (saved) restore(gui, JSON.parse(saved))
+    // (the about sign's words always come from the code: a copy saved in this browser must not keep old wording)
+    const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line')) delete o[k]; else keepWords(o[k]) } }
+    if (saved) { const s = JSON.parse(saved); keepWords(s); restore(gui, s) }
   } catch {
     /* unreadable or blocked: keep the built-in defaults */
   }

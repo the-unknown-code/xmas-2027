@@ -2014,7 +2014,7 @@ export class Experience {
     ctx.textBaseline = 'top'
     ctx.fillText('SNOWREEL', pad, pad)
     ctx.textAlign = 'right'
-    ctx.fillText('XMAS 2027', c.width - pad, pad)
+    ctx.fillText('XMAS 2026', c.width - pad, pad)
     if (this.cfg.from) {
       ctx.textAlign = 'left'
       ctx.textBaseline = 'bottom'
@@ -2555,9 +2555,11 @@ export class Experience {
       void this.renderer.compileAsync(this.cans.group, this.camera, this.scene).catch(() => {})
     }
     if (this.cans.group.visible) {
-      // where on screen they hang: PAINT_CANS.top down from the top edge, at the depth they swing at (the camera at rest)
-      const zc = g.position.z - PAINT_CANS.behind, cam = this.camHome
-      const dir = this.tmpV.set(0, 1 - 2 * PAINT_CANS.top, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
+      // where on screen they hang: PAINT_CANS.top down from the top of the picture — the part between the cinema bands,
+      // not the whole screen — at the depth they swing at (the camera at rest)
+      const R = GLOBE.radius * g.scale.x, zc = g.position.z - R - 0.1 * PAINT_CANS.size - PAINT_CANS.behind, cam = this.camHome
+      const band = this.filmTitle.bars.value as number, top = band + PAINT_CANS.top * (1 - 2 * band)
+      const dir = this.tmpV.set(0, 1 - 2 * top, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
       const restY = cam.y + dir.y * ((zc - cam.z) / dir.z)
       this.cans.update(dt, g.position, GLOBE.radius * g.scale.x, restY, this.camera.position.distanceTo(g.position))
     }

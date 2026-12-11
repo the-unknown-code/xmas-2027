@@ -1222,7 +1222,7 @@ export const DEFAULT_SETTINGS: any = {
                 "about sign: line 3": "Scroll sideways to turn it.",
                 "about sign: line 4": "Films hide in here — pull, knock, spin, listen…",
                 "about sign: line 5": "…and sometimes, shake the whole world.",
-                "about sign: line 6": "Snowreel · Christmas 2027",
+                "about sign: line 6": "Snowreel · Christmas 2026",
                 "about sign: text size": 1
             },
             "folders": {}

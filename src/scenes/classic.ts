@@ -581,7 +581,14 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
   const hatY0 = hat.position.y, hatRot0 = hat.rotation.z, bodyX0 = body.position.x
   const off = { on: false, rest: false, calm: 0, back: -1, v: new THREE.Vector3(), spin: new THREE.Vector3(), restRot: new THREE.Euler(), from: new THREE.Vector3(), fromRot: new THREE.Euler(), tmp: new THREE.Vector3(), home: hat.position.clone() }
   let hatUp = 0, hatV = 0, lastTurb = 0, lastPush = 0, peak = 0, bout = 0, sinceRise = 9, shiverT = -1, dizzyT = -1, t = 0
+  // the hat only comes off to a shake of yours once he is here: the stir he arrives in (the shake that swapped the
+  // scene) has to settle first — so each time the scene comes back, it waits for calm again
+  let armed = false, lastSeen = 0
   return (dt: number, f: SceneFrame) => {
+    const nowS = performance.now() / 1000
+    if (nowS - lastSeen > 0.5) armed = false
+    lastSeen = nowS
+    if (f.turbulence < R.hatFall * 0.5) armed = true
     dt = Math.min(dt, 1 / 30); t += dt
     const turb = f.turbulence, jolt = Math.max(0, turb - lastTurb) / Math.max(dt, 1e-3), dPush = (f.push - lastPush) / Math.max(dt, 1e-3)
     lastTurb = turb; lastPush = f.push
@@ -596,7 +603,7 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
     })
     // a hard enough shake knocks the hat clean off: it flies, tumbles, lands in the snow beside him and lies there; after a
     // while of calm it hops back up onto his head
-    if (!off.on && off.back < 0 && turb > R.hatFall && R.hatFall > 0) {
+    if (armed && !off.on && off.back < 0 && turb > R.hatFall && R.hatFall > 0) {
       off.on = true; off.rest = false; off.calm = 0
       scene.attach(hat) // (into the scene's own space, where it was)
       bunny.reveal() // (and there, where it sat, a rabbit)

@@ -40,7 +40,7 @@ export class FilmTitle {
   /** the picture dimmed under the title (the cinematic frame) */
   private dim = uniform(0)
   /** the black bars of the cinematic frame: how far each has come in (of the screen's height) */
-  private bars = uniform(0)
+  readonly bars = uniform(0) // (each cinema band, as a share of the screen height)
   private rough = uniform(FILM_TITLE.rough)
   private canvas = document.createElement('canvas')
   private tex: THREE.CanvasTexture
