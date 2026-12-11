@@ -2,8 +2,11 @@ import type { MusicTrack } from '../audio/sound'
 import { FallingSword, SWORD } from '../scenes/films/falling-sword'
 import { StoneSpires } from '../scenes/films/stone-spires'
 import { IGLOO_EYES } from '../scenes/igloo-eyes'
+import { RABBIT } from '../scenes/classic'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
+import { HockeyStick } from '../scenes/films/hockey-stick'
+import { FilmReel, FILM_REEL } from '../ui/film-reel'
 import { FeatherFan, FEATHERS } from '../scenes/films/feather-fan'
 import { PaintCans, PAINT_CANS } from '../scenes/films/paint-cans'
 import { PearlCirclet } from '../scenes/films/pearl-circlet'
@@ -76,7 +79,7 @@ const flag = (name: string) => {
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const QUERY = new URLSearchParams(location.search)
-const GPU_TIME = QUERY.has('gputime')
+const GPU_TIME = !import.meta.env.PROD && QUERY.has('gputime')
 const PIVOT = new THREE.Vector3(0, -1.12, 0) // the globe turns about the foot of its base
 const TURNED = new THREE.Vector3()
 const FORCE_WEBGL = QUERY.has('webgl') || (IOS && !QUERY.has('webgpu'))
@@ -120,6 +123,14 @@ export class Experience {
   gate!: HalloweenGate
   /** the Nightmare scene's dead tree, hung with heads and eyeballs */
   deadTree!: DeadTree
+  /** the snowman scene's hockey stick, dropped after the rabbit's secret */
+  hockey!: HockeyStick
+  /** the reel of found films: hold the globe still to see it */
+  reel!: FilmReel
+  private holdAt = -1
+  private holdFrom = { x: 0, y: 0 }
+  /** how long before the end of Santa's line about the rabbit the stick drops (s) */
+  hockeyBefore = 1
   gifts!: GiftDrop
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
@@ -157,6 +168,14 @@ export class Experience {
   /** A hard shake swaps the scene. Off by default; turn on in ?debug or with ?swap. */
   swapOnShake = new URLSearchParams(location.search).has('swap')
   swapThreshold = 1.3
+  /** how bright the quick flash round the glass's edge as a shake changes the scene (0 = none: the snow storm alone) */
+  swapWhite = 1.3
+  /** how long the change-of-scene flash takes to fade (s) */
+  swapFlashOut = 0.45
+  private swapFlash = 0
+  /** how bright the rim glows as the shake builds, before the change (share of the flash) */
+  swapBuild = 0.7
+  private swapBuildK = 0
   private intro = 0
   private swayQ = new THREE.Quaternion()
   private spinQ = new THREE.Quaternion()
@@ -774,6 +793,8 @@ export class Experience {
   homeSayAfter = 1
   /** Santa's line as the Nightmare scene is revealed: this many seconds after */
   nightmareSayAfter = 1
+  /** Santa's line when the rabbit appears from under the snowman's hat: this many seconds after */
+  rabbitSayAfter = 0.9
   /** Santa's line after the nutcracker bursts: this many seconds after */
   nutcrackerSayAfter = 0.8
   /** Santa, when the Tin Man's Oz is revealed: his line, this long after (s) */
@@ -958,7 +979,8 @@ export class Experience {
       if (t >= this.eyesStay) this.caughtT = -1
     }
     // (the about sign: the room round the globe goes dark too, as when the eyes are caught)
-    const info = this.infoK * this.infoK * (3 - 2 * this.infoK) * this.infoDark
+    const openK = Math.max(this.infoK, this.reel.k)
+    const info = openK * openK * (3 - 2 * openK) * this.infoDark
     this.post.dusk.value = Math.max(dark, info)
     this.post.eyesMany.value = dark
   }
@@ -1029,8 +1051,9 @@ export class Experience {
     // the about sign: black smoke swells to fill the glass (no eyes in it), the words written in it; it clears when closed
     const infoWant = this.infoOpen ? 1 : 0
     this.infoK += (infoWant - this.infoK) * (1 - Math.exp(-dt * (infoWant ? 1.1 : 2.2)))
-    if (this.infoK > 0.002) {
-      const e = this.infoK * this.infoK * (3 - 2 * this.infoK)
+    const darkK = Math.max(this.infoK, this.reel.k) // (the about sign, or the reel of films: the glass fills with black smoke)
+    if (darkK > 0.002) {
+      const e = darkK * darkK * (3 - 2 * darkK)
       sp.smoke.value = Math.max(sp.smoke.value, e)
       sp.lit.value = 1; sp.burst = 0; sp.night.value = 1; sp.eyes.value = 0
       sp.dim.value = 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)) // (the smoke and its words kept clear of the dimming)
@@ -1362,6 +1385,7 @@ export class Experience {
     this.post.blind.value = t < IN ? t / IN : Math.max(0, 1 - (t - IN) / OUT)
     if (t0 < IN && t >= IN) { // (at the white's height: an ordinary scene, a new backdrop, all at once)
       const next = randomize(this.cfg)
+      this.shake.release() // (let go of, as with any change of scene)
       this.applyAll(next, true)
       this.cfg = next
       this.onChange(this.config)
@@ -1531,6 +1555,17 @@ export class Experience {
     this.sword.onFall = (secs) => this.sound.swordFall(secs, SWORD.x / 2)
     this.sword.onStrike = (hard) => this.sound.swordStrike(hard, SWORD.x / 2)
     this.scene.add(this.sword.group)
+    // the rabbit under the snowman's hat: Santa wonders aloud, `rabbitSayAfter` s later (once its ears are up)
+    // …and a second before he finishes it, a hockey stick drops out of the sky beside the globe and leans on the glass
+    RABBIT.onAppear = () => {
+      const dropIn = (s: number) => setTimeout(() => { if (this.cfg.scene === 'snowman') this.hockey.drop() }, Math.max(0, s) * 1000)
+      setTimeout(async () => {
+        if (this.cfg.scene !== 'snowman') return
+        this.hint.hide()
+        const len = HINT_VOICES.rabbit ? await this.sound.hintSay(HINT_VOICES.rabbit) : undefined
+        dropIn((len ?? 2) - this.hockeyBefore)
+      }, this.rabbitSayAfter * 1000)
+    }
     IGLOO_EYES.onAppear = () => { if (HINT_VOICES.igloo) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.igloo) } } // (eyes in the igloo's tunnel)
     this.spires = new StoneSpires()
     this.spires.group.visible = false
@@ -1554,6 +1589,24 @@ export class Experience {
     this.scene.add(this.hangSpider.group)
     // its thread creaks as it is pulled, twangs when let go; the swarm patters down
     this.hangSpider.onLand = () => this.sound.skitter()
+    // the reel of found films: a still hold on the globe brings it up; a press picks a film, or puts it away
+    this.reel = new FilmReel()
+    this.scene.add(this.reel.group)
+    this.reel.onPick = (scene) => { this.shake.frozen = false; this.set({ scene: scene as SceneId }) }
+    addEventListener('pointerdown', (e) => {
+      if (this.reel.isOpen) { e.stopPropagation(); e.preventDefault(); this.reel.press(e.clientX, e.clientY, this.camera); if (!this.reel.isOpen) this.shake.frozen = false; return }
+      if (FILM_REEL.enabled && this.phase === 'idle' && !this.changing && this.overGlobe(e.clientX, e.clientY)) { this.holdAt = performance.now(); this.holdFrom = { x: e.clientX, y: e.clientY } }
+    }, { capture: true })
+    addEventListener('pointermove', (e) => {
+      if (this.holdAt >= 0 && Math.hypot(e.clientX - this.holdFrom.x, e.clientY - this.holdFrom.y) > 6) this.holdAt = -1 // (it moved: a shake, not a hold)
+      if (this.reel.isOpen) this.reel.hoverAt(e.clientX, e.clientY, this.camera)
+    })
+    addEventListener('pointerup', () => { this.holdAt = -1 })
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.reel.isOpen) { this.reel.close(); this.shake.frozen = false } })
+    this.hockey = new HockeyStick()
+    this.hockey.onLand = (hard) => this.sound.woodClack(hard) // (wood on the floor)
+    this.hockey.onLean = (hard) => this.sound.knock(0.15 + hard * 0.5, true) // (a tap on the glass, ringing)
+    this.scene.add(this.hockey.group)
     this.deadTree = new DeadTree()
     this.deadTree.group.visible = false
     this.scene.add(this.deadTree.group)
@@ -1959,7 +2012,7 @@ export class Experience {
     ctx.fillStyle = 'rgba(255,255,255,0.85)'
     ctx.font = `500 ${fs}px ui-monospace, Menlo, monospace`
     ctx.textBaseline = 'top'
-    ctx.fillText('STUDIO FREIGHT', pad, pad)
+    ctx.fillText('SNOWREEL', pad, pad)
     ctx.textAlign = 'right'
     ctx.fillText('XMAS 2027', c.width - pad, pad)
     if (this.cfg.from) {
@@ -2180,7 +2233,8 @@ export class Experience {
     if (inFilm && this.filmExitT < 0 && shook && !this.changing && this.dramaT < 0 && !this.signDrawing) this.filmExitNow()
     this.filmExitStep(dt)
     this.flashToStep(dt)
-    if (!inFilm && this.phase === 'idle' && this.cooldown <= 0 && this.swapOnShake && ph.turbulence > this.swapThreshold && !this.signDrawing && this.dramaT < 0 && this.twistT < 0 && this.spinFastFor === 0 && performance.now() / 1000 - this.shake.windowMovedAt > 1.5) { // (nor while the globe is spun fast, the tornado is up, or the window has been moved in the last 1.5 s: spinning stirs the liquid, and that must not swap a random scene in before the tornado) // (not the shake the spelt word sets off: that one brings the studio's mark)
+    // (a real shake: swung back and forth — at least ShakeInput.SHAKE.turns swings left and right — never a single push to one side)
+    if (!inFilm && this.phase === 'idle' && this.cooldown <= 0 && this.swapOnShake && shook && !this.signDrawing && this.dramaT < 0 && this.twistT < 0 && this.spinFastFor === 0 && performance.now() / 1000 - this.shake.windowMovedAt > 1.5) { // (nor while the globe is spun fast, the tornado is up, or the window has been moved in the last 1.5 s: spinning stirs the liquid, and that must not swap a random scene in before the tornado) // (not the shake the spelt word sets off: that one brings the studio's mark)
       ph.randomizeModes()
       this.transitionTo(randomize(this.cfg))
     }
@@ -2220,6 +2274,7 @@ export class Experience {
       this.storm = Math.min(1, this.storm + dt / 0.45)
       if (this.storm >= 1 && this.pending) {
         this.sky.swapBackdrop(this.renderer) // (a new world in the globe, and a new backdrop behind it, soaking in like ink)
+        this.shake.release() // (the new scene comes free of the hand: the globe is let go, held or not)
         this.applyAll(this.pending)
         this.cfg = this.pending
         this.pending = null
@@ -2246,7 +2301,17 @@ export class Experience {
     this.globe.wipeDir.value = this.phase === 'idle' ? 0 : this.wipe
     this.globe.wipeOut.value = this.phase === 'settling' ? 1 : 0
     const stormEased = this.storm * this.storm * (3 - 2 * this.storm)
-    this.globe.setStorm(stormEased * 0.92)
+    // the glow as the scene changes: a quick, gentle flash round the edge of the glass — up in the last moment before the
+    // change, gone in `swapFlashOut` s after it (`swapWhite` how bright, 0 = none; `globe.whiteEdge` 1 = the rim only)
+    if (this.phase === 'rising') this.swapFlash = Math.max(this.swapFlash, Math.min(1, Math.max(0, (this.storm - 0.65) / 0.35)))
+    else this.swapFlash *= Math.exp(-dt / Math.max(0.05, this.swapFlashOut / 3))
+    // …and it grows while the globe is being shaken toward a change: each swing brings it up a step (only an ordinary
+    // scene's, in the idle globe; it sinks back if the shaking stops short)
+    const building = this.phase === 'idle' && this.swapOnShake && !SECRET_SCENES.includes(this.cfg.scene) ? this.shake.shakeProgress * this.swapBuild : 0
+    this.swapBuildK += (building - this.swapBuildK) * (1 - Math.exp(-dt * (building > this.swapBuildK ? 10 : 3)))
+    this.swapFlash = Math.max(this.swapFlash, this.swapBuildK)
+    if (this.phase !== 'idle') this.globe.wipeDir.value = 0 // (all round at once: a flash, not a wipe)
+    this.globe.setStorm(this.swapFlash * this.swapWhite)
     this.snow.storm.value = stormEased
 
     // globe: rigid body from physics + slow idle sway + intro drop
@@ -2494,11 +2559,25 @@ export class Experience {
       const zc = g.position.z - PAINT_CANS.behind, cam = this.camHome
       const dir = this.tmpV.set(0, 1 - 2 * PAINT_CANS.top, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
       const restY = cam.y + dir.y * ((zc - cam.z) / dir.z)
-      this.cans.update(dt, g.position, GLOBE.radius * g.scale.x, restY)
+      this.cans.update(dt, g.position, GLOBE.radius * g.scale.x, restY, this.camera.position.distanceTo(g.position))
     }
     this.circlet.group.visible = this.sword.group.visible
     this.nutcracker.group.visible = this.gifts.group.visible = this.cfg.scene === 'polar' && !this.logoMode
     {
+      { // the reel of found films: brought up by a still hold on the globe
+        if (this.holdAt >= 0 && performance.now() - this.holdAt > FILM_REEL.hold * 1000 && !this.reel.isOpen && this.phase === 'idle' && !this.changing) {
+          this.holdAt = -1
+          this.shake.release(); this.shake.frozen = true // (the globe let go of, and kept still while the reel is up)
+          this.reel.open(this.filmTitle.found)
+        }
+        this.reel.boost.value = 1 / Math.max(0.05, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)))
+        this.reel.update(dt, g.position, GLOBE.radius * g.scale.x, this.camera, this.physics.turbulence)
+      }
+      { // the hockey stick: only in the snowman's scene; gone when it is left
+        const here = this.cfg.scene === 'snowman' && !this.logoMode
+        if (!here) this.hockey.reset()
+        else this.hockey.update(dt, g.position, GLOBE.radius * g.scale.x)
+      }
       const hs = this.hangSpider, on = this.cfg.scene === 'nightmare' && !this.logoMode
       if (on !== hs.group.visible) { hs.reset(); this.gate.reset(); this.deadTree.reset(); if (!on) this.sky.spiderOrnament(false) }
       this.gate.group.visible = this.deadTree.group.visible = on

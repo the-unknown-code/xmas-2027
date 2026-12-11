@@ -24,6 +24,8 @@ const groundAt = (x: any): any => float(0.3).add(sin(x.mul(2.3).add(1.7)).mul(0.
 const DEPTHS: [number, number, number, number, number][] = [[4, 0.05, 2.55, 0.009, 0.35], [3, 0.085, 1.47, 0.005, 0.3], [2, 0.15, 1.0, 0.008, 0.25]]
 /** each depth of trunks must stay paler than the row of pines painted in front of it and darker than the one behind (the rule: tone follows depth) */
 const TRUNK_TONE: [number, number][] = [[0.7, 0.95], [0.38, 0.5], [0.19, 0.34]]
+/** the nearest sequoias (the front layer, one always in sight): how dark, as a share of their usual tone (1 = as before) */
+export const SEQUOIA_FRONT = { tone: uniform(0.55) }
 const TRUNKS = DEPTHS.reduce((n, d) => n + d[0], 0)
 const trunkIndex = (d: number, k: number) => DEPTHS.slice(0, d).reduce((n, x) => n + x[0], 0) + k
 /** segments in each ornament's rope */
@@ -268,6 +270,17 @@ export class MoodController {
       this.trunkAAt[i].x = side * (inner + h(99, 3) * (half - 0.06 - inner))
       this.trunkAAt[i].z = 1
     }
+    // …and always at least one of the nearest (the front layer, drawn darkest) in sight, clear of the globe: if chance
+    // has left none so, one is stood out to a side
+    const front = DEPTHS.length - 1
+    let anyFront = false
+    for (let k = 0; k < DEPTHS[front][0]; k++) if (seen(trunkIndex(front, k))) anyFront = true
+    if (!anyFront && half - 0.06 > inner) {
+      const i = trunkIndex(front, Math.floor(h(97, 1) * DEPTHS[front][0]))
+      const side = h(97, 2) > 0.5 ? 1 : -1
+      this.trunkAAt[i].x = side * (inner + 0.04 + h(97, 3) * Math.max(0, half - 0.1 - inner))
+      this.trunkAAt[i].z = 1
+    }
     // …and one stands between 45% and 75% of the way across the picture from the left (a far or middle one moved
     // there if none does); and never more than three are seen in all — the side one and that one kept first
     const A = this.aspect.value, inBand = (i: number) => { const f = 0.5 + this.trunkAAt[i].x / A; return this.trunkAAt[i].z > 0 && f >= 0.45 && f <= 0.75 }
@@ -280,7 +293,8 @@ export class MoodController {
       this.trunkAAt[band].z = 1
     }
     const visible = (i: number) => this.trunkAAt[i].z > 0 && Math.abs(this.trunkAAt[i].x) < half - 0.02
-    const keep = [band, all.find((i) => i !== band && seen(i))].filter((i): i is number => i !== undefined)
+    const frontOne = all.find((i) => i >= trunkIndex(front, 0) && seen(i))
+    const keep = [band, frontOne, all.find((i) => i !== band && i !== frontOne && seen(i))].filter((i, j, a): i is number => i !== undefined && a.indexOf(i) === j)
     let n = keep.length
     for (const i of all) if (!keep.includes(i) && visible(i)) { if (n < 3) n++; else this.trunkAAt[i].z = 0 }
   }
@@ -1112,7 +1126,8 @@ export class MoodController {
         const ground = smoothstep(groundTop.add(0.0025), groundTop.sub(0.0025), up)
         paintTrunks = (d: number) => {
           const trunks = ranks[d]
-          col = mix(col, fogTone.mul(this.landTone.mul(DEPTHS[d][2]).clamp(TRUNK_TONE[d][0], TRUNK_TONE[d][1])), (d === DEPTHS.length - 1 ? max(trunks, ground) : trunks).mul(L))
+          const tone = this.landTone.mul(DEPTHS[d][2]).clamp(TRUNK_TONE[d][0], TRUNK_TONE[d][1])
+          col = mix(col, fogTone.mul(d === DEPTHS.length - 1 ? tone.mul(SEQUOIA_FRONT.tone) : tone), (d === DEPTHS.length - 1 ? max(trunks, ground) : trunks).mul(L)) // (the nearest ones darker, by SEQUOIA_FRONT)
         }
         // (how a trunk widens toward its roots and narrows with height: the same for all of them)
         const taper = h.mul(-7).exp().mul(1.1).add(1).mul(h.mul(-0.16).add(1))

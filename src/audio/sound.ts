@@ -532,6 +532,19 @@ export class Sound {
       s.onended = () => { this.voices--; s.disconnect(); f.disconnect(); g.disconnect() }
     }
   }
+  /** a wooden stick dropping onto a hard floor: a hollow clack (a ringing band of noise) and a dull knock under it */
+  woodClack(hard = 1) {
+    const ctx = this.ctx
+    if (!ctx || !this.spaced('woodClack', 0.06) || !this.room(6)) return
+    const now = ctx.currentTime, k = this.mix.gifts * (0.3 + 0.7 * hard)
+    for (let i = 0; i < 2; i++) {
+      const at = now + i * 0.012, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      s.buffer = this.white; f.type = 'bandpass'; f.frequency.value = i ? 1900 + Math.random() * 400 : 700 + Math.random() * 200; f.Q.value = i ? 6 : 10
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime((i ? 0.45 : 0.9) * k, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + (i ? 0.05 : 0.12))
+      s.connect(f).connect(g).connect(this.bus.objects); this.voices++; s.start(at, Math.random() * 3); s.stop(at + 0.14)
+      s.onended = () => { this.voices--; s.disconnect(); f.disconnect(); g.disconnect() }
+    }
+  }
   /** a wooden figure bursting apart: a soft thump, a sharp crack of splitting wood, then a scatter of hollow wooden
    *  clacks as the pieces fly (all made here, no recording) */
   woodBurst() {
@@ -1415,7 +1428,8 @@ export class Sound {
   private hintVoiceUrl = ''
   stopHintVoice() { try { this.hintVoice?.stop() } catch { /* already done */ } this.hintVoice = null }
   /** a hint spoken (its recorded clip): the one before stops, so two never talk over each other */
-  async hintSay(url: string) {
+  /** say a hint's line; resolves with how long it lasts (s) once it has started, or undefined if it did not play */
+  async hintSay(url: string): Promise<number | undefined> {
     if (!this.ctx || !this.on) return
     if (this.hintVoice && this.hintVoiceUrl === url) return // already saying it: let it finish, never restart it
     const ctx = this.ctx
@@ -1428,6 +1442,7 @@ export class Sound {
     src.start()
     this.hintVoice = src; this.hintVoiceUrl = url
     src.onended = () => { if (this.hintVoice === src) this.hintVoice = null; src.disconnect() }
+    return b.duration
   }
   async voice(url: string | undefined, delay = 0) {
     if (!url || !this.ctx) return

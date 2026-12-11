@@ -6,7 +6,7 @@ import { mergeByMaterial } from '../../render/merge-by-material'
  *  the same on any screen), how far out from its middle
  *  (each side), how far behind the globe they swing, how far out they start their swing (degrees from hanging), the ropes' length, the cans' size, how much they bounce off the glass (0 … 1), how quickly their swinging
  *  dies away, and how hard they knock the globe */
-export const PAINT_CANS = { top: 0.25, spread: 0.6, behind: 0.1, rope: 1.6, swing: 110, size: 1, bounce: 0.35, damping: 0.18, clash: 0.7 }
+export const PAINT_CANS = { top: 0.25, spread: 0.12, behind: 0.1, rope: 1.6, swing: 110, size: 1, bounce: 0.35, damping: 0.18, clash: 0.7 }
 
 type Can = { side: number; th: number; w: number; mesh: THREE.Group; rope: THREE.Mesh }
 
@@ -67,7 +67,7 @@ export class PaintCans {
 
   /** each frame: the swing, the knocks together; and the cans and ropes placed */
   /** `restY`: the height (world) at which a can hanging straight down sits — worked out from the screen (PAINT_CANS.top) */
-  update(dt: number, globe: THREE.Vector3, radius: number, restY: number) {
+  update(dt: number, globe: THREE.Vector3, radius: number, restY: number, camDist = 6) {
     const C = PAINT_CANS, L = C.rope, g = 9.8 // (real gravity: they come in fast)
     // (the scene come again: they are back up, out of sight, waiting — once let go they stay down, for this visit)
     const now = performance.now() / 1000
@@ -78,7 +78,10 @@ export class PaintCans {
     const cr = 0.1 * C.size
     // they swing behind the glass, clear of it (its back, then their own size, then `behind` more): they never touch it
     const z = globe.z - radius - cr - C.behind
-    const at = (c: Can, th: number) => new THREE.Vector3(this.anchor.x + c.side * C.spread + Math.sin(th) * L, this.anchor.y + this.lift - Math.cos(th) * L, z)
+    // at rest they hang beside the glass, clear of its edge by `spread` — as seen from the camera (being behind it,
+    // they look nearer the middle than they are, so they are set out by as much more)
+    const out = (radius + cr + C.spread) * (camDist + (globe.z - z)) / camDist
+    const at = (c: Can, th: number) => new THREE.Vector3(this.anchor.x + c.side * out + Math.sin(th) * L, this.anchor.y + this.lift - Math.cos(th) * L, z)
     if (this.state === 'up') { this.lift = 4; for (const c of this.cans) c.th = c.side * this.held() }
     if (this.state === 'swinging') {
       const sub = 6, h = Math.min(0.05, dt) / sub
@@ -107,7 +110,7 @@ export class PaintCans {
     }
     // place them: the can hangs from its rope (tilted with it), the rope runs from the anchor to the bail
     for (const c of this.cans) {
-      const top = new THREE.Vector3(this.anchor.x + c.side * C.spread, this.anchor.y + this.lift, z)
+      const top = new THREE.Vector3(this.anchor.x + c.side * out, this.anchor.y + this.lift, z)
       const p = at(c, c.th)
       c.mesh.position.copy(p)
       c.mesh.rotation.set(0, 0, c.th)

@@ -49,7 +49,7 @@ export class FilmTitle {
   private aspect = CW / CH
   private t = -1
   /** the films found since the page was loaded (a reload starts again: each title shows once a visit) */
-  private found = new Set<string>()
+  readonly found = new Set<string>()
   private sparks: SparkLayer
 
   constructor() {

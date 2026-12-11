@@ -18,6 +18,9 @@ import { OzGores } from './oz-gores'
  *  the middle (degrees, + to our right), and its size */
 export const TIN_HEART = { up: 0.27, round: 0, size: 1 }
 
+/** the Tin Man opens his mouth now and then: about every `every` seconds (0 = never), `open` how wide */
+export const TIN_MOUTH = { every: 5, open: 1.6 }
+
 export function emerald(_r: Rand) {
   const g = new THREE.Group()
   const tin = tinMaterial(), tinDull = tinMaterial(0.35), dark = toon('#0b0b0c', {})
@@ -95,7 +98,12 @@ export function emerald(_r: Rand) {
   seam.position.set(0, hy + 0.038, 0)
   seam.rotation.set(Math.PI / 2, 0, 0)
   g.add(seam)
-  g.add(mesh(GEO.box, dark, [0.05, 0.007, 0.01], [0, hy + 0.052, 0.079]))
+  const mouth = mesh(GEO.box, dark, [0.05, 0.007, 0.01], [0, hy + 0.052, 0.079])
+  g.add(mouth)
+  // the jaw plate below it: it drops on its hinge now and then, the mouth slot opening dark above it
+  const jaw = mesh(GEO.box, tin, [0.064, 0.03, 0.008], [0, hy + 0.032, 0.083])
+  g.add(jaw)
+  const jawY0 = jaw.position.y, mouthY0 = mouth.position.y
   for (const sd of [-1, 1]) rivets.push(new THREE.SphereGeometry(0.008, 10, 8).translate(sd * 0.081, hy + 0.04, 0))
   // eyes: two real eyes set in tin rims — a white ball each, an iris and a pupil — always turned to look at us,
   // wherever the camera goes; and plate brows tipped up in the middle — a worried look
@@ -152,6 +160,24 @@ export function emerald(_r: Rand) {
   g.scale.setScalar(S)
   g.position.y = GLOBE.groundY + 0.08 - S * (y0 + 0.06) // (its lower band just at the snow)
   g.rotation.y = 0.18
+  // now and then he opens his mouth: a slow creak open, held a moment (sometimes working it twice, as if to speak), shut
+  let nextAt = 2 + Math.random() * TIN_MOUTH.every, t = 0, openT = -1, chomps = 1
+  g.userData.update = (dt: number) => {
+    t += dt
+    if (openT < 0 && t > nextAt && TIN_MOUTH.every > 0) { openT = 0; chomps = Math.random() < 0.45 ? 2 : 1 }
+    let o = 0
+    if (openT >= 0) {
+      openT += dt
+      const one = 0.9, u = openT % one, k = Math.floor(openT / one)
+      o = u < 0.25 ? u / 0.25 : u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.2)
+      o = o * o * (3 - 2 * o) * (k === 0 ? 1 : 0.7)
+      if (openT > one * chomps) { openT = -1; nextAt = t + TIN_MOUTH.every * (0.6 + Math.random() * 0.8); o = 0 }
+    }
+    const d = 0.017 * TIN_MOUTH.open * o
+    jaw.position.y = jawY0 - d
+    mouth.scale.y = 0.007 + d * 1.1
+    mouth.position.y = mouthY0 - d * 0.55
+  }
   g.add(new OzGores().mesh) // (balloon stripes on the far side of the glass, behind him)
   return g
 }

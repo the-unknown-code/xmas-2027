@@ -115,6 +115,8 @@ export class Globe {
   /** the scene change's wipe: which way across (±1; 0 = none), and whether it is clearing (1) or coming in (0) */
   readonly wipeDir = uniform(0)
   readonly wipeOut = uniform(0)
+  /** the change-of-scene glow kept to the rim of the glass (1) or all over it (0) */
+  readonly whiteEdge = uniform(1)
   readonly envI = uniform(1)
   /** set by the mood: HDRI strength on the glass, and the fog backlight inside */
   readonly envScale = uniform(1)
@@ -255,7 +257,12 @@ export class Globe {
     const rising = smoothstep(front.add(0.35), front.sub(0.35), u)
     const clearing = smoothstep(front.oneMinus().sub(1).sub(0.35), front.oneMinus().sub(1).add(0.35), u) // (the clear edge following on behind)
     const cover = mix(rising, clearing, this.wipeOut)
-    whiteMat.opacityNode = mix(this.storm, cover, this.wipeDir.abs()).mul(mix(float(0.55), float(0.97), facing))
+    // (a ring: how far out from the globe's middle this point is, as seen from the camera — bright toward the edge of the
+    // glass, clear in its middle)
+    const relW = positionWorld.sub(this.center), toCam = cameraPosition.sub(this.center).normalize()
+    const acrossW = relW.sub(toCam.mul(relW.dot(toCam))).length().div(relW.length().max(1e-5)) // (0 at the middle … 1 at the edge, whatever the globe's size)
+    const rim = smoothstep(0.45, 0.95, acrossW)
+    whiteMat.opacityNode = mix(this.storm, cover, this.wipeDir.abs()).mul(mix(float(0.55), float(0.97), facing)).mul(mix(float(1), rim, this.whiteEdge))
     this.whiteout = new THREE.Mesh(cutSphere(GLOBE.innerRadius - 0.005, 48, 24), whiteMat)
     this.whiteout.renderOrder = 2
     this.whiteout.visible = false

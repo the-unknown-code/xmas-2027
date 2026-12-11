@@ -43,7 +43,7 @@ export const defaultConfig = (): GlobeConfig => ({
   sky: 'limbo',
   base: 'onyx',
   glass: 'clear',
-  engraving: 'STUDIO FREIGHT',
+  engraving: 'SNOWREEL',
   to: '',
   from: '',
   message: '',

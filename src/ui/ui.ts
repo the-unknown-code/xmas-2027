@@ -50,11 +50,11 @@ export class UI {
     this.gate.replaceChildren(
       ...(isGift
         ? [
-            h('p', { class: 'eyebrow' }, 'Studio Freight — Xmas 2027'),
+            h('p', { class: 'eyebrow' }, 'Snowreel — Xmas 2027'),
             h('h1', {}, cfg.from ? `A globe from ${cfg.from}` : 'A globe for you'),
             cfg.to ? h('p', { class: 'meta' }, `For ${cfg.to}`) : '',
           ]
-        : [h('p', { class: 'eyebrow' }, 'Studio Freight — Xmas 2027'), h('h1', {}, 'Shake to snow')]),
+        : [h('p', { class: 'eyebrow' }, 'Snowreel — Xmas 2027'), h('h1', {}, 'Shake to snow')]),
       h('button', { class: 'btn btn--solid' }, isGift ? 'Tap to open' : 'Tap to enable shake'),
     )
     this.gate.classList.add('is-open')
@@ -82,8 +82,8 @@ export class UI {
       info: (open) => this.xp.toggleInfo(open),
       infoShown: () => this.xp.infoShown,
     })
-    const brand = h('a', { class: 'brand', href: 'https://studiofreight.com', target: '_blank', rel: 'noopener' },
-      h('span', { class: 'brand__name' }, 'Studio Freight'), h('span', { class: 'brand__tag' }, 'Xmas ’27'))
+    const brand = h('span', { class: 'brand' },
+      h('span', { class: 'brand__name' }, 'Snowreel'), h('span', { class: 'brand__tag' }, 'Xmas ’27'))
     const share = h('button', { class: 'btn' }, 'Share')
     share.addEventListener('click', () => this.share())
     const save = h('button', { class: 'btn' }, 'Save image')
@@ -179,7 +179,7 @@ export class UI {
   private async saveImage() {
     const blob = await this.xp.snapshot()
     if (!blob) return this.toast('Could not capture image')
-    const a = h('a', { href: URL.createObjectURL(blob), download: `studio-freight-globe-${seedLabel(this.xp.config.seed)}.png` })
+    const a = h('a', { href: URL.createObjectURL(blob), download: `snowreel-globe-${seedLabel(this.xp.config.seed)}.png` })
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     this.toast('Image saved')

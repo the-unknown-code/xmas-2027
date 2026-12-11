@@ -1,10 +1,10 @@
-/** the browser tab's icon, alive: how many times a second it is redrawn, and how fast the snowflake in the glass turns
+/** the browser tab's icon, alive: how many times a second it is redrawn, and how fast the reel in the glass turns
  *  (turns a second) */
 export const LIVING_FAVICON = { fps: 12, spin: 0.18 }
 
 /**
- * The favicon is the Snowreel mark (proposal B) — a snow globe with one big snowflake in the glass, seated on a black
- * base cut with sprocket holes like a strip of film — with the snowflake turning. A 64 px canvas redrawn `fps` times a second and handed to the tab
+ * The favicon is the Snowreel mark (proposal C) — a snow globe with a film reel in the glass, seated on a black base —
+ * with the reel turning. A 64 px canvas redrawn `fps` times a second and handed to the tab
  * as its icon.
  */
 export class LivingFavicon {
@@ -48,23 +48,15 @@ export class LivingFavicon {
     // the glass
     g.fillStyle = GLASS; g.strokeStyle = INK; g.lineWidth = 7
     g.beginPath(); g.arc(100, 92, 74, 0, Math.PI * 2); g.fill(); g.stroke()
-    // the big snowflake in the middle, turning: three long arms, and on each half-arm two short branches
-    g.lineCap = 'round'; g.lineWidth = 7
-    g.beginPath()
-    for (let k = 0; k < 3; k++) { const a = this.turn + (k * Math.PI) / 3, dx = 34 * Math.cos(a), dy = 34 * Math.sin(a); g.moveTo(100 - dx, 92 - dy); g.lineTo(100 + dx, 92 + dy) }
-    g.stroke()
-    g.lineWidth = 5
-    g.beginPath()
-    for (let k = 0; k < 6; k++) {
-      const a = this.turn + (k * Math.PI) / 3, px = 100 + 22 * Math.cos(a), py = 92 + 22 * Math.sin(a)
-      for (const d of [-0.7, 0.7]) { g.moveTo(px, py); g.lineTo(px + 10 * Math.cos(a + d), py + 10 * Math.sin(a + d)) }
-    }
-    g.stroke()
-    // the base: black, cut with sprocket holes like a strip of film
+    // a film reel in the glass, turning: a black disc with six round windows and a hub
+    g.fillStyle = INK
+    g.beginPath(); g.arc(100, 92, 50, 0, Math.PI * 2); g.fill()
+    g.fillStyle = GLASS
+    for (let k = 0; k < 6; k++) { const a = this.turn + (k * Math.PI) / 3; g.beginPath(); g.arc(100 + 28 * Math.cos(a), 92 + 28 * Math.sin(a), 12, 0, Math.PI * 2); g.fill() }
+    g.beginPath(); g.arc(100, 92, 7, 0, Math.PI * 2); g.fill()
+    // the base: plain black
     g.fillStyle = '#000000'
     g.fill(this.base)
-    g.fillStyle = GLASS
-    for (let k = 0; k < 7; k++) g.fillRect(54 + k * 14, 183.4, 8, 9)
     this.link.href = this.c.toDataURL('image/png')
   }
 }

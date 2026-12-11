@@ -473,7 +473,7 @@ export function snowman(r: Rand) {
 
 /** a little white rabbit (of its own design), small enough to sit under the snowman's top hat: a round body, a head,
  *  two tall ears and a puff of a tail. Revealed, it pops up, then looks about, its ears twitching now and then. */
-export const RABBIT = { size: 1.7, earsAfter: 0.45, earsStagger: 0.22, earsBounce: 0.7 }
+export const RABBIT = { size: 1.7, earsAfter: 0.45, earsStagger: 0.22, earsBounce: 0.7, onAppear: null as null | (() => void) }
 /** (earsAfter: seconds after it pops up that its first ear springs up, earsStagger: then the second, earsBounce: how
  *  springy — 0 stiff … 1 wobbly) */
 function rabbit() {
@@ -501,7 +501,7 @@ function rabbit() {
   const FOLD = 1.45, earA = [FOLD, FOLD], earV = [0, 0]
   return {
     group: g,
-    reveal() { g.visible = true; t = 0; g.scale.setScalar(RABBIT.size); earA[0] = earA[1] = FOLD; earV[0] = earV[1] = 0 },
+    reveal() { g.visible = true; t = 0; g.scale.setScalar(RABBIT.size); earA[0] = earA[1] = FOLD; earV[0] = earV[1] = 0; RABBIT.onAppear?.() },
     update(dt: number) {
       if (t < 0) return
       t += dt

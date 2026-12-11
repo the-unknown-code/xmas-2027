@@ -92,7 +92,7 @@ function makeNoise3D() {
   t.needsUpdate = true
   return t
 }
-const FINE = new URLSearchParams(location.search).has('finenoise') // (testing: the computed noise, to compare)
+const FINE = !import.meta.env.PROD && new URLSearchParams(location.search).has('finenoise') // (testing: the computed noise, to compare)
 export function noise3(p: any): any {
   if (QUALITY.tier === 'low') return texNoise(p)
   if (FINE) return mx_noise_float(p)

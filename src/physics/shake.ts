@@ -187,7 +187,7 @@ export class ShakeInput {
   /** a shake by hand, seen in the drag itself: the pointer turning back on itself, a long enough swing each way,
    *  `turns` times within `within` seconds sets `shookAt` (s, performance clock) */
   shookAt = -1e9
-  static SHAKE = { swing: 30, turns: 3, within: 1.2 }
+  static SHAKE = { swing: 120, turns: 3, within: 1.2 }
   private sw = { dir: 0, from: 0, peak: 0, axis: 0 as 0 | 1, at: [] as number[] }
   private countSwings(x: number, y: number) {
     const S = ShakeInput.SHAKE, w = this.sw
@@ -210,6 +210,14 @@ export class ShakeInput {
     this.dragging = false
     this.physics.holding = false
   }
+  /** how far a shake has got toward changing the scene (0 … 1: the swings made within the time allowed, of those needed) */
+  get shakeProgress() {
+    const S = ShakeInput.SHAKE, t = performance.now() / 1000
+    const n = this.sw.at.filter((s) => t - s < S.within).length
+    return Math.min(1, n / Math.max(1, S.turns))
+  }
+  /** let go of the globe now, though the button is still down (the scene has changed under the hand) */
+  release() { this.onUp() }
 
   /**
    * Real gravity from the phone. The liquid stays level with the real world when the phone is

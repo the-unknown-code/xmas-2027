@@ -409,7 +409,7 @@ export const DEFAULT_SETTINGS: any = {
         },
         "✨ Scenes and events": {
             "controllers": {
-                "Shake out of a film: each swing at least (px)": 30,
+                "Shake out of a film: each swing at least (px)": 120,
                 "Shake out of a film: swings back and forth": 3,
                 "Shake out of a film: within (s)": 1.2,
                 "Shake out of a film: white comes up in (s)": 0.08,
@@ -887,7 +887,7 @@ export const DEFAULT_SETTINGS: any = {
                         "Home Alone fan: how far its wind reaches": 4.6,
                         "Paint cans: where they hang (share of the screen, from the top)": 0.25,
                         "Paint cans: how loud they clang together": 0.7,
-                        "Paint cans: how far out from the middle (each side)": 1.25,
+                        "Paint cans: gap from the glass edge at rest": 0.12,
                         "Paint cans: how far behind the glass they swing (clear of it)": 0.1,
                         "Paint cans: window shake, each swing at least (px)": 18,
                         "Paint cans: window shake, turns it takes": 3,
@@ -1222,7 +1222,7 @@ export const DEFAULT_SETTINGS: any = {
                 "about sign: line 3": "Scroll sideways to turn it.",
                 "about sign: line 4": "Films hide in here — pull, knock, spin, listen…",
                 "about sign: line 5": "…and sometimes, shake the whole world.",
-                "about sign: line 6": "Studio Freight · Christmas 2027",
+                "about sign: line 6": "Snowreel · Christmas 2027",
                 "about sign: text size": 1
             },
             "folders": {}
