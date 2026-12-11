@@ -29,6 +29,8 @@ export function conductorCap() {
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(Rt, R, Hc, 64, 1, true).translate(0, Hc / 2, 0), cloth))
   g.add(new THREE.Mesh(new THREE.CircleGeometry(Rt, 64).rotateX(-Math.PI / 2).translate(0, Hc, 0), cloth))
   g.add(new THREE.Mesh(new THREE.TorusGeometry(Rt - 0.008, 0.014, 10, 64).rotateX(Math.PI / 2).translate(0, Hc - 0.004, 0), cloth))
+  // the lining across its open foot: closed, so as it turns over in a jump it is never seen through
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(R, 64).rotateX(Math.PI / 2).translate(0, 0.002, 0), cloth))
   // the braided band round its foot
   const braid = new THREE.MeshBasicNodeMaterial()
   {
@@ -38,6 +40,7 @@ export function conductorCap() {
     const facing = n.dot(v.negate()).abs()
     braid.colorNode = vec3(0.05).add(vec3(0.16).mul(ridges.pow(2)).mul(facing))
     braid.fog = false
+    braid.side = THREE.DoubleSide // (seen from inside too, as it turns over in a jump)
   }
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, 0.065, 64, 1, true).translate(0, 0.034, 0), braid))
   // the visor: a stiff, glossy peak, curving down in front
@@ -75,6 +78,7 @@ export function conductorCap() {
     metal.colorNode = (metal.colorNode as any).mul(1.35).add(0.12).add(slope.mul(0.45))
     metal.opacityNode = m
     metal.alphaTest = 0.5
+    metal.side = THREE.DoubleSide
     const badge = new THREE.Mesh(new THREE.CylinderGeometry(lerpR(0.6 + 0.085 / 2 / Hc) + 0.005, lerpR(0.6 - 0.085 / 2 / Hc) + 0.005, 0.085, 48, 1, true, -0.62, 1.24), metal)
     badge.position.y = Hc * 0.6
     g.add(badge)
@@ -109,7 +113,7 @@ export function foilMaterial(tex: THREE.Texture, half: number) {
   const K = normalize(vec3(-0.5, 0.65, 0.6)), Lb = normalize(vec3(0.2, 0.4, -1))
   const spec = r.dot(K).max(0).pow(40).mul(1.3).add(r.dot(Lb).max(0).pow(70).mul(1.8)).mul(FOIL.shine)
   const fres = float(0.75).add(float(0.25).mul(n.dot(v.negate()).max(0).oneMinus().pow(4)))
-  const base = vec3(smoothstep(0.12, 0.88, c.r).mul(1.2)) // (the print, its contrast lifted: gold on gold reads faint in grey)
+  const base = vec3(smoothstep(0.12, 0.88, c.r).mul(TICKET.bright)) // (the print, its contrast lifted: gold on gold reads faint in grey)
   const mirror = env.mul(1.4).mul(c.r.mul(0.6).add(0.5))
   const col = mix(base, mirror, foil.mul(FOIL.reflect)).add(vec3(bands.mul(foil).mul(FOIL.holo).mul(0.5))).add(vec3(spec).mul(foil))
   m.colorNode = col.mul(fres)
@@ -123,15 +127,49 @@ export function foilMaterial(tex: THREE.Texture, half: number) {
  * The Polar Express secret: the golden ticket standing in the snow, turning slowly to and fro — its
  * front ("Round trip") one side, its back (the engine) the other — in black and white foil.
  */
+/** the ticket: how wide (next time the scene is built), how far it turns to and fro (rad), how bright its print */
+export const TICKET = { width: 1.5, swing: 0.32, bright: uniform(1.4), believe: uniform(0), believeAt: 0.28, believeSize: 1 }
+
+const BELIEVE = 'BELIEVE'
+/** the word punched into the ticket, letter by letter (TICKET.believe 0 … 1 brings them in): each letter a hole
+ *  cut clean through the foil, a bright punched rim round it. Cut out, not blended (the inside of the globe is drawn in
+ *  a pass that skips see-through things). */
+function believeWord(Wt: number, Ht: number) {
+  const c = document.createElement('canvas'), N = BELIEVE.length
+  c.width = 1024; c.height = 192
+  const x = c.getContext('2d')!, cell = c.width / N
+  x.font = `700 132px Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
+  x.textAlign = 'center'; x.textBaseline = 'middle'
+  // green: the rim (the letters drawn fat), red: the holes themselves
+  x.fillStyle = '#00ff00'; x.strokeStyle = '#00ff00'; x.lineWidth = 16; x.lineJoin = 'round'
+  for (let i = 0; i < N; i++) { x.strokeText(BELIEVE[i], cell * (i + 0.5), c.height / 2 + 6); x.fillText(BELIEVE[i], cell * (i + 0.5), c.height / 2 + 6) }
+  x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ff0000'
+  for (let i = 0; i < N; i++) x.fillText(BELIEVE[i], cell * (i + 0.5), c.height / 2 + 6)
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.NoColorSpace
+  const m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 })
+  const p = (texture as any)(tex, uv())
+  // each letter comes as its turn comes, with a little pop of light on the rim as it is punched
+  const k = TICKET.believe.mul(N), i = uv().x.mul(N).floor()
+  const shown = smoothstep(i, i.add(0.15), k)
+  const fresh = smoothstep(i.add(1.2), i.add(0.15), k).mul(shown)
+  m.colorNode = mix(vec3(float(1.25).add(fresh.mul(1.5))), vec3(0.03), smoothstep(0.4, 0.6, p.r))
+  m.opacityNode = p.g.mul(shown)
+  m.fog = false
+  const w = Wt * 0.62 * TICKET.believeSize
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w * (192 / 1024)), m)
+  mesh.position.set(0, -Ht * TICKET.believeAt, 0.003)
+  return mesh
+}
 export function polar(_r: Rand) {
   const g = new THREE.Group()
   const tex = ktx('polar-ticket')
-  const Wt = 1.3, Ht = Wt * (353 / 958)
+  const Wt = TICKET.width, Ht = Wt * (353 / 958)
   const ticket = new THREE.Group()
   const front = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht), foilMaterial(tex, 1))
   const back = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht), foilMaterial(tex, 0))
   back.rotation.y = Math.PI
-  ticket.add(front, back)
+  ticket.add(front, back, believeWord(Wt, Ht))
   // floating in the water, in the middle of the globe
   ticket.position.set(0, 0.05, 0)
   g.add(ticket)
@@ -139,7 +177,7 @@ export function polar(_r: Rand) {
   const t0 = performance.now()
   front.onBeforeRender = () => {
     const t = (performance.now() - t0) / 1000
-    ticket.rotation.y = Math.sin(t * 0.45) * 0.6
+    ticket.rotation.y = Math.sin(t * 0.45) * TICKET.swing
     ticket.rotation.z = Math.sin(t * 0.31) * 0.06
     ticket.rotation.x = Math.sin(t * 0.37 + 1) * 0.12
     ticket.position.y = 0.05 + Math.sin(t * 0.6) * 0.05
@@ -184,7 +222,7 @@ export function festoons() {
   g.add(wire)
   for (const w of wires) w.dispose()
   const lamp = new THREE.MeshBasicNodeMaterial()
-  lamp.colorNode = vec3(1.7).mul(sin(time.mul(2.2).add(float(instanceIndex).mul(2.39))).mul(0.18).add(0.82))
+  lamp.colorNode = vec3(1.2).mul(sin(time.mul(2.2).add(float(instanceIndex).mul(2.39))).mul(0.18).add(0.82))
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 8, 6), lamp, bulbsAt.length)
   const m = new THREE.Matrix4()
   bulbsAt.forEach((p, i) => bulbs.setMatrixAt(i, m.makeTranslation(p.x, p.y - 0.008, p.z)))

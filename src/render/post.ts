@@ -10,6 +10,7 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
 import { texNoise } from './noise'
+import { drawDirt } from './dirt-draw'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
 /** the wave's travel: how far out real distance counts, and how much the sky adds per screen height */
@@ -93,6 +94,17 @@ export class Post {
   /** which film frame it is (counted at the film's 18 frames a second) */
   readonly dirtFrame = uniform(0)
   readonly vignette = uniform(0.4)
+  /** the globe on screen (set every frame): its middle (0…1 of the picture) and radius (fraction of the height) */
+  readonly focusAt = uniform(new THREE.Vector3(0.5, 0.5, 0.25))
+  /** the light pool round the globe: x = how much brighter at the globe, y = how far it reaches (× the globe's radius),
+   *  z = how dark the far edges go (0 = not at all … 1 = black) */
+  readonly focusLook = uniform(new THREE.Vector3(0.22, 2.6, 0.55))
+  /** a film's light cue on top of that (set every frame): x = brighter by, y = reaches further by (×), z = edges darker by */
+  readonly focusCue = uniform(new THREE.Vector3())
+  /** the whole picture out of focus (0 sharp … 1 soft): the opening shot starts soft and sharpens */
+  readonly soft = uniform(0)
+  /** the backdrop sunk toward black (0 … 1): only the far backdrop, never the globe or what stands before it */
+  readonly backdropDark = uniform(0)
   /** the negative: where the wave started (0…1 across and down the screen), how far it has spread, and the state it leaves behind */
   readonly waveAt = uniform(new THREE.Vector2(0.5, 0.5))
   readonly waveR = uniform(0)
@@ -114,6 +126,8 @@ export class Post {
   readonly strobe = uniform(0)
   /** 0…1: the picture is burnt out to white */
   readonly blind = uniform(0)
+  /** dreaming (the idle): the whole picture softened into a pale mist, thickest at the edges (0 none … 1 full) */
+  readonly dream = uniform(0)
   /** ink reveal: 0 = the screen is black, 1 = the whole picture has bled in */
   readonly reveal = uniform(1)
   /** where on the screen the ink starts, and how far the farthest corner is from there (in screen heights) */
@@ -322,9 +336,28 @@ export class Post {
       // The colour follows the row the tree stands in: white in the front rows, and in the far ones
       // only a little above the tree's own grey.
       const row = smoothstep(0.3, 0.7, opts.treeAt(screenUV))
+      // (the floor sinks into the dark nearly as far as the backdrop: darkened alone, the backdrop met the floor in a hard line)
+      lit = lit.mul(float(1).sub(this.backdropDark.mul(mix(float(0.8), float(1), backdropOnly))))
       lit = lit.mul(mix(float(1), this.duskLeft.max(0.05).mul(mix(float(1), this.duskBack, backdropOnly)), this.dusk)) // (never quite to nothing; the backdrop a step darker than what stands before it)
       const eyeColour = mix(lit.add(this.eyeFar.mul(mix(float(1.8), float(1), this.dusk))), vec3(1.5), row.pow(1.3)) // (in the dark, grey has to be very low to read as grey at all)
       lit = mix(lit, eyeColour, lure.add(crowd).mul(backdropOnly).min(1))
+
+      // Out of focus (the opening shot): a soft ring of reads round each point, more the softer it is
+      const lit2 = lit
+      lit = Fn(() => {
+        const o = vec3(lit2).toVar()
+        If(this.soft.greaterThan(0.001), () => {
+          const r = this.soft.mul(0.014), aspS = vec2(asp, 1)
+          let acc: any = o
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2
+            acc = acc.add(sample(screenUV.add(vec2(Math.cos(a), Math.sin(a)).mul(r).div(aspS))))
+            acc = acc.add(sample(screenUV.add(vec2(Math.cos(a + 0.39), Math.sin(a + 0.39)).mul(r.mul(0.5)).div(aspS))))
+          }
+          o.assign(mix(o, acc.div(17), this.soft.mul(3).min(1)))
+        })
+        return o
+      })()
 
       // lens: the globe stays sharp, whatever is far behind or in front melts into bokeh
       if (lens && opts.extras && opts.dof) {
@@ -350,7 +383,15 @@ export class Post {
       const turned: any = mix(dark, pow(shown.oneMinus(), vec3(2.2)), negative)
       const toned: any = mix(turned, vec3(1.25), this.blind)
       const v = screenUV.sub(0.5).length()
-      const vignette = mix(float(1), smoothstep(0.85, 0.2, v), this.vignette)
+      // the frame's light gathers on the globe: brighter round it, falling away toward the edges (an ellipse a little
+      // wider than tall, as a pool of light on the backdrop would be), so the eye goes to the globe first
+      const aspect = screenSize.x.div(screenSize.y)
+      const fq = screenUV.sub(this.focusAt.xy).mul(vec2(aspect, 1)).div(vec2(1.25, 1))
+      const fd = fq.length().div(this.focusAt.z.mul(this.focusLook.y).max(0.01))
+      const fdc = fd.div(this.focusCue.y.add(1).max(0.2))
+      const pool = float(1).add(this.focusLook.x.add(this.focusCue.x).mul(smoothstep(1, 0, fdc)))
+        .mul(mix(float(1), float(1).sub(this.focusLook.z.add(this.focusCue.z).clamp(0, 1)), smoothstep(0.6, 1.9, fdc)))
+      const vignette = mix(float(1), smoothstep(0.85, 0.2, v), this.vignette).mul(pool)
 
       // Fine grain that lives in the lit areas only — silhouettes stay pure black.
       // Integer maths on purpose: with floats the frame counter grows until the pixel's x position is
@@ -364,6 +405,13 @@ export class Post {
       // display-encoded colour, which is what FXAA's edge detection expects.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let final: any = toned.mul(vignette)
+      // dreaming: the darks lifted, the contrast eased, and a slow pale mist drifting in from the edges
+      {
+        const drift = sin(screenUV.x.mul(5.3).add(time.mul(0.21))).mul(sin(screenUV.y.mul(4.1).sub(time.mul(0.17)))).mul(0.3).add(0.7)
+        const mist = smoothstep(0.12, 0.72, v).mul(drift)
+        const soft = final.mul(0.62).add(0.24)
+        final = mix(final, mix(soft, vec3(0.86), mist.mul(0.7)), this.dream)
+      }
       if (QUALITY.fxaa) final = pow(max((fxaa(pow(max(final, 0), vec3(1 / 2.2))) as any).rgb, 0), vec3(2.2))
       // Dirt. It sits on the picture, not in the scene, the way dust sits on a painted plate: one
       // read of a small picture drawn once (red = dark marks, green = pale marks) plus two reads of
@@ -556,63 +604,26 @@ export const frameTexture = () => ktx('voyage-frame')
 function dirtTexture() {
   if (dirtTex) return dirtTex
   const N = QUALITY.tier === 'low' ? 1024 : 2048
+  // a blank square of the right size at once (so the shader is built and its size never changes), and the dirt drawn
+  // in a worker (it takes ~80 ms) and put on it when it comes back — or drawn here if the browser can't
   const c = document.createElement('canvas')
   c.width = c.height = N
   const g = c.getContext('2d')!
   g.fillStyle = '#000'
   g.fillRect(0, 0, N, N)
-  g.globalCompositeOperation = 'lighter' // the two colours add up without disturbing each other
-  let s = 20261205
-  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
-  const u = N / 2048
-  // everything is drawn nine times around the edges so the picture tiles
-  const tiled = (x: number, y: number, draw: () => void) => {
-    for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
-      g.save(); g.translate(x + ox, y + oy); draw(); g.restore()
-    }
-  }
-  const layer = (colour: string, specks: number, flecks: number, hairs: number) => {
-    g.fillStyle = g.strokeStyle = colour
-    for (let i = 0; i < specks; i++) {
-      const size = (0.7 + r() * r() * 3.2) * u
-      const a = 0.35 + r() * 0.65, lumps = 1 + Math.floor(r() * 3)
-      const parts = Array.from({ length: lumps }, () => [(r() - 0.5) * size * 1.4, (r() - 0.5) * size * 1.4, size * (0.5 + r() * 0.6)])
-      tiled(r() * N, r() * N, () => {
-        g.globalAlpha = a
-        for (const [x, y, rad] of parts) { g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill() }
-      })
-    }
-    for (let i = 0; i < flecks; i++) { // torn, flat bits
-      const len = (5 + r() * 16) * u, wide = (1.2 + r() * 3) * u, turn = r() * Math.PI, a = 0.4 + r() * 0.6
-      const pts = Array.from({ length: 7 }, (_, k) => {
-        const t = (k / 7) * Math.PI * 2, j = 0.55 + r() * 0.7
-        return [Math.cos(t) * len * 0.5 * j, Math.sin(t) * wide * j]
-      })
-      tiled(r() * N, r() * N, () => {
-        g.globalAlpha = a
-        g.rotate(turn)
-        g.beginPath()
-        pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)))
-        g.fill()
-      })
-    }
-    for (let i = 0; i < hairs; i++) { // hairs and scratches: bent, thin, fading at one end
-      const len = (18 + r() * 70) * u, bend = (r() - 0.5) * len * 0.7, turn = r() * Math.PI * 2, a = 0.25 + r() * 0.5, w = (0.6 + r() * 0.9) * u
-      tiled(r() * N, r() * N, () => {
-        g.globalAlpha = a
-        g.lineWidth = w
-        g.rotate(turn)
-        g.beginPath()
-        g.moveTo(-len / 2, 0)
-        g.quadraticCurveTo(0, bend, len / 2, bend * 0.2)
-        g.stroke()
-      })
-    }
-  }
-  layer('rgb(255,0,0)', 230, 34, 22)
-  layer('rgb(0,255,0)', 190, 22, 16)
   dirtTex = new THREE.CanvasTexture(c)
   dirtTex.wrapS = dirtTex.wrapT = THREE.RepeatWrapping
   dirtTex.colorSpace = THREE.NoColorSpace
+  const tex = dirtTex
+  const here = () => { drawDirt(g, N); tex.needsUpdate = true }
+  if (typeof OffscreenCanvas === 'undefined') here()
+  else {
+    try {
+      const w = new Worker(new URL('./dirt-worker.ts', import.meta.url), { type: 'module' })
+      w.onmessage = (e: MessageEvent<ImageBitmap>) => { g.drawImage(e.data, 0, 0); e.data.close(); tex.needsUpdate = true; w.terminate() }
+      w.onerror = () => { w.terminate(); here() }
+      w.postMessage({ N })
+    } catch { here() }
+  }
   return dirtTex
 }

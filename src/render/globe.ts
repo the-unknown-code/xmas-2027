@@ -104,15 +104,23 @@ export class Globe {
   readonly refract = uniform(0.33)
   /** extra bending toward the rim of the glass (0 = none) */
   readonly edgeRefract = uniform(0.06)
+  /** the furthest the glass may bend the view (of the screen): any further, and at the top of the glass the lens
+   *  showed the snow bed from the bottom, upside down — a ragged dark band that came and went as the water moved */
+  readonly refractMax = uniform(0.04)
   /** the reflection of a lamp circling the globe, on the rim of the glass: how bright (0 = none), and how fast it goes round (radians a second) */
   readonly lamp = uniform(1)
   readonly lampSpeed = uniform(0.14)
   /** world position of the globe centre (updated every frame) */
   readonly center = uniform(new THREE.Vector3())
+  /** the scene change's wipe: which way across (±1; 0 = none), and whether it is clearing (1) or coming in (0) */
+  readonly wipeDir = uniform(0)
+  readonly wipeOut = uniform(0)
   readonly envI = uniform(1)
   /** set by the mood: HDRI strength on the glass, and the fog backlight inside */
   readonly envScale = uniform(1)
   readonly haze = uniform(0.32)
+  /** a scene can turn the glow behind it down (1 = as set) */
+  readonly hazeScene = uniform(1)
   /** 1 = hand-drawn highlights instead of reflections */
   readonly drawn = uniform(0)
   readonly strokeGain = DRAWN_LOOK.gain
@@ -123,7 +131,10 @@ export class Globe {
   readonly grime = DRAWN_LOOK.grime
   /** backlight spilling into the bottom rim of the glass */
   /** how full the globe is: height of the water line as a fraction of the radius (1 or more = full) */
-  readonly fill = uniform(0.87)
+  readonly fill = uniform(1.2) // (past the brim: no air at the top of the glass, however the liquid bobs — seen through, it was a dark band)
+  /** a scene can ask for the glass filled at least this full (Willy Wonka: any air at the top shows its spiral's rim) */
+  readonly fillMin = uniform(0)
+  get fillNow() { return Math.max(this.fill.value, this.fillMin.value) }
   /** direction of "up" for the liquid, world space (set every frame) */
   readonly liquidUp = uniform(new THREE.Vector3(0, 1, 0))
   /** 0 = liquid at rest … 1 = strongly stirred (set every frame) */
@@ -156,7 +167,7 @@ export class Globe {
   private frost = uniform(0)
   private baseMat = glossy('#a50f17')
   /** the base and its letters */
-  private baseTurn = new THREE.Group()
+  readonly baseTurn = new THREE.Group()
   private letters: { angle: number; level: { value: number }; want: number; age: number }[] = []
   /** flat shading of the base: how much lighter the faces turned aside are, and how bright the edges between faces */
   readonly facetTone = uniform(0.035)
@@ -205,7 +216,7 @@ export class Globe {
     // middle, falling to near-darkness toward the top and the sides.
     const pool = positionLocal.x.mul(positionLocal.x).mul(2.6).add(positionLocal.y.add(0.42).pow(2).mul(1.5)).negate().exp()
     const shape = mix(smoothstep(0.9, -0.35, positionLocal.y).mul(1.6).add(0.15), pool.mul(5.5).add(0.04), this.drawn)
-    hazeMat.colorNode = interiorTint.mul(facing.pow(2).mul(this.haze)).mul(shape).mul(strokesBack)
+    hazeMat.colorNode = interiorTint.mul(facing.pow(2).mul(this.haze).mul(this.hazeScene)).mul(shape).mul(strokesBack)
     // Drawn look: the inside of the globe is its own dark space, so the pool of light reads against
     // black instead of against whatever is behind the globe.
     const darkMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide })
@@ -237,7 +248,14 @@ export class Globe {
     // ---- blizzard whiteout used to hide the scene swap ----
     const whiteMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
     whiteMat.colorNode = color('#f2f4fa')
-    whiteMat.opacityNode = this.storm.mul(mix(float(0.55), float(0.97), facing))
+    // (on a change of scene it wipes across from the side the hand shook it — `wipeDir` ±1 — and clears the same way;
+    // 0 = all over at once, as for the other whiteouts)
+    const u = positionWorld.x.sub(this.center.x).mul(this.wipeDir)
+    const front = mix(float(-1.35), float(1.35), this.storm)
+    const rising = smoothstep(front.add(0.35), front.sub(0.35), u)
+    const clearing = smoothstep(front.oneMinus().sub(1).sub(0.35), front.oneMinus().sub(1).add(0.35), u) // (the clear edge following on behind)
+    const cover = mix(rising, clearing, this.wipeOut)
+    whiteMat.opacityNode = mix(this.storm, cover, this.wipeDir.abs()).mul(mix(float(0.55), float(0.97), facing))
     this.whiteout = new THREE.Mesh(cutSphere(GLOBE.innerRadius - 0.005, 48, 24), whiteMat)
     this.whiteout.renderOrder = 2
     this.whiteout.visible = false
@@ -272,7 +290,8 @@ export class Globe {
       const Q = positionWorld.add(T.mul(max(toCenter.dot(T), 0)))
       const clip = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(Q, 1))
       const ndc = clip.xy.div(clip.w)
-      return vec2(ndc.x.mul(0.5).add(0.5), ndc.y.mul(-0.5).add(0.5)).add(shimmer)
+      const d = vec2(ndc.x.mul(0.5).add(0.5), ndc.y.mul(-0.5).add(0.5)).sub(screenUV)
+      return screenUV.add(d.mul(this.refractMax.div(d.length().max(this.refractMax)))).add(shimmer)
     }
     const ior = this.refract.add(1)
     // The water line. The globe is filled up to `fill` (as a fraction of its radius above the
@@ -284,7 +303,7 @@ export class Globe {
       .add(sin(rel.z.mul(10).add(rel.x.mul(4)).add(time.mul(7.3))).mul(0.32))
       .add(sin(rel.x.add(rel.z).mul(24).sub(time.mul(14))).mul(0.18))
     const hs = rel.dot(this.liquidUp).sub(this.fillBob).add(chop.mul(this.agitation).mul(this.rippleSize))
-    const depth = this.fill.sub(hs) // positive inside the water
+    const depth = this.fill.max(this.fillMin).sub(hs) // positive inside the water
     const inAir = smoothstep(0.004, -0.004, depth)
     const waterLine = smoothstep(0.014, 0.003, depth.abs()).mul(0.55)
       .add(smoothstep(0.05, 0.0, depth.max(0)).mul(float(1).sub(inAir)).mul(0.1)) // meniscus glow just inside the water
@@ -668,7 +687,7 @@ export class Globe {
     const size = this.bubbleSize.value
     const main = this.bubbles[0]
     // with a visible water line the air sits above it; the single bubble is for a full globe
-    main.visible = size > 0.001 && this.fill.value >= 0.99
+    main.visible = size > 0.001 && this.fillNow >= 0.99
     const R = GLOBE.innerRadius
     // flattened against the glass: wide across, shallow in depth
     const depth = size * 0.42

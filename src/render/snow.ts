@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import {
   Fn, If, Loop, abs, uint, cos, cross, exp, float, floor, hash, instanceIndex, instancedArray, max, mix, normalize, sin,
-  smoothstep, step, time, uniform, uniformArray, vec2, vec3,
+  smoothstep, step, time, uniform, uniformArray, vec2, vec3, vec4, modelViewMatrix,
 } from 'three/tsl'
 import type { SnowId } from '../core/config'
 import { GLOBE } from '../core/dims'
@@ -44,6 +44,17 @@ export class Snow {
   /** how strongly the blast sets the whole liquid turning (fraction of its speed, at the glass) */
   readonly jetSwirl = uniform(0.22)
   readonly density = uniform(0.22)
+  /** a lighthouse's beam lighting the flakes it passes through: how lit (0 … 1), from where, which way, and its cone (cos of half its spread) — in the snow's own space */
+  readonly beamOn = uniform(0)
+  readonly beamAt = uniform(new THREE.Vector3())
+  readonly beamDir = uniform(new THREE.Vector3(1, 0, 0))
+  readonly beamCos = uniform(0.98)
+  /** a clear view of the figure: the snow between it and the camera thinned (0 = none … 1 = all gone there) */
+  readonly clearFront = uniform(0.75)
+  /** how wide that clear lane is (× the glass radius, either side of the middle as seen) */
+  readonly clearWidth = uniform(0.45)
+  /** from how far in front of the middle it starts thinning (× the radius; 0 = right at the figure) */
+  readonly clearFrom = uniform(0.05)
 
   private dt = uniform(0)
   private gLocal = uniform(new THREE.Vector3(0, -GRAVITY, 0))
@@ -281,9 +292,21 @@ export class Snow {
     const flip = abs(cos(h.mul(40).add(time.mul(this.flipMax).mul(mix(0.35, 1, s))))).mul(0.85).add(0.15)
     // drawn size: from sizeMin × size (smallest) up to size (largest); the exponent bends the spread
     //   1 = even mix, above 1 = mostly small with a few large, below 1 = mostly large
-    const sz = this.size.mul(mix(this.sizeMin, float(1), s.pow(this.sizeExp))).mul(alive)
+    // the clear lane: as seen by the camera, pieces in front of the middle of the glass and across the figure
+    // are thinned (each piece kept or not by its own chance, so it reads as less snow there, not smaller snow)
+    const vp = modelViewMatrix.mul(vec4(pos.toAttribute(), 1)).xyz
+    const vc = modelViewMatrix.mul(vec4(0, 0, 0, 1)).xyz
+    const Rv = modelViewMatrix.mul(vec4(GLOBE.radius, 0, 0, 0)).xyz.length()
+    const d = vp.sub(vc).div(Rv)
+    const inFront = smoothstep(this.clearFrom, this.clearFrom.add(0.35), d.z)
+    const across = smoothstep(this.clearWidth, this.clearWidth.mul(0.55), abs(d.x))
+    const keep = step(this.clearFront.mul(inFront).mul(across), hash(instanceIndex.add(555)))
+    const sz = this.size.mul(mix(this.sizeMin, float(1), s.pow(this.sizeExp))).mul(alive).mul(keep)
     mat.scaleNode = vec2(sz.mul(mix(0.7, 1.3, hash(idf.add(9)))), sz.mul(flip))
-    mat.colorNode = LIGHT.flake.mul(1.15)
+    // a lighthouse's beam, where there is one: the flakes inside its cone catch the light
+    const bv = pos.toAttribute().sub(this.beamAt), bl = bv.length().max(1e-4)
+    const inBeam = smoothstep(this.beamCos, this.beamCos.add(0.015), bv.dot(this.beamDir).div(bl)).mul(smoothstep(1.4, 0.2, bl))
+    mat.colorNode = LIGHT.flake.mul(1.15).mul(inBeam.mul(this.beamOn).mul(2.2).add(1))
     mat.opacityNode = paperScrap(idf)
 
     this.object = new THREE.Sprite(mat)

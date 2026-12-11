@@ -59,6 +59,8 @@ export interface SceneFrame {
   turbulence: number
   /** which side the shake pushes toward: −1 left … 1 right */
   push: number
+  /** a point out in front of the globe where the pointer is (world space), or null when it has not moved for a while */
+  look: THREE.Vector3 | null
 }
 
 /** A sheet of fog standing across the globe at depth z: thicker low down, with slow drifting holes. */

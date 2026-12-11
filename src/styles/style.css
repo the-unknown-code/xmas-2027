@@ -3,8 +3,7 @@
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--sf-bg); color: var(--sf-fg); }
 body { font: var(--sf-text-sm)/1.4 var(--sf-font-display); -webkit-font-smoothing: antialiased; }
-#webgl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: grab; }
-#webgl:active { cursor: grabbing; }
+#webgl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 button, input, textarea { font: inherit; color: inherit; }
 
 /* mono label style shared across UI */
@@ -72,8 +71,19 @@ button, input, textarea { font: inherit; color: inherit; }
   *, *::before, *::after { transition-duration: 1ms !important; animation: none !important; }
 }
 
-/* the pointer is always the plain arrow — never a hand */
-html, body, body * { cursor: default !important; }
+/* the pointer: hand-cut silhouettes (see ui/cursors.ts) — the arrow everywhere, and over the globe's canvas what the
+   hand is doing; each falls back to the system's own */
+html, body, body * { cursor: url(/cursors/arrow.svg) 6 4, default !important; }
+body[data-cursor='grab'] #webgl { cursor: url(/cursors/grab.svg) 20 20, grab !important; }
+body[data-cursor='grabbing'] #webgl { cursor: url(/cursors/grabbing.svg) 20 20, grabbing !important; }
+body[data-cursor='shake'] #webgl { cursor: url(/cursors/shake.svg) 20 20, grabbing !important; }
+body[data-cursor='pull'] #webgl { cursor: url(/cursors/pull.svg) 20 20, grabbing !important; }
+body[data-cursor='moon'] #webgl { cursor: url(/cursors/moon.svg) 20 20, crosshair !important; }
 
 /* (the debug panel's "Hide UI around the globe") */
 body.hide-ui .ui, body.hide-ui .orn-debug, body.hide-ui .nes-hud { display: none !important; }
+
+/* the opening shot: the page's chrome waits until the camera has pulled back, then comes up */
+body.intro-hold .ui { opacity: 0 !important; pointer-events: none; }
+body.intro-show .ui { animation: intro-show 1.4s ease both; }
+@keyframes intro-show { from { opacity: 0; } to { opacity: 1; } }

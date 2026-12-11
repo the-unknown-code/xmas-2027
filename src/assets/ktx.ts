@@ -19,6 +19,8 @@ const URLS: Record<string, string> = {
   'polar-sprites': new URL('./textures/polar-sprites.ktx2', import.meta.url).href,
   'melies-sprites': new URL('./textures/melies-sprites.ktx2', import.meta.url).href,
   'neverending-sprites': new URL('./textures/neverending-sprites.ktx2', import.meta.url).href,
+  'western-sprites': new URL('./textures/western-sprites.ktx2', import.meta.url).href,
+  'nightmare-sprites': new URL('./textures/nightmare-sprites.ktx2', import.meta.url).href,
   'moon-craters': new URL('./textures/moon-craters.ktx2', import.meta.url).href,
   'moon-struck': new URL('./textures/moon-struck.ktx2', import.meta.url).href,
 }

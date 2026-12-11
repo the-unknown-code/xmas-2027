@@ -19,18 +19,18 @@ const WIND_URL = new URL('../assets/audio/wind.m4a', import.meta.url).href
 // renders it), 32 bars, looping exactly.
 const TRACKS = {
   // a slow, yearning ballad in the manner of a 1930s film musical (tools/oz-ballad-compose.py): its own tune
-  ballad: { url: new URL('../assets/audio/oz-ballad.m4a', import.meta.url).href, len: (32 * 4 * 60) / 66, gain: 1.2 },
-  original: { url: new URL('../assets/audio/oz-original.m4a', import.meta.url).href, len: (32 * 3 * 60) / 84, gain: 1.2 },
-  '1904': { url: new URL('../assets/audio/oz-theme.m4a', import.meta.url).href, len: 154.5, gain: 1 },
+  ballad: { url: new URL('../assets/audio/oz-ballad.m4a', import.meta.url).href, len: (32 * 4 * 60) / 66, gain: 1.2, bpm: 66, bar: 4 },
+  original: { url: new URL('../assets/audio/oz-original.m4a', import.meta.url).href, len: (32 * 3 * 60) / 84, gain: 1.2, bpm: 84, bar: 3 },
+  '1904': { url: new URL('../assets/audio/oz-theme.m4a', import.meta.url).href, len: 154.5, gain: 1, bpm: 0, bar: 4 }, // (a recording: no beat clock)
   // for Méliès' moon: a brass quintet (two trumpets, horn, trombone, tuba), as in a modern score for the
   // silent film — a sly mysterioso in D minor and a galop for the flight (tools/voyage-compose.py), 32 bars, looping exactly
-  voyage: { url: new URL('../assets/audio/voyage.m4a', import.meta.url).href, len: (32 * 4 * 60) / 112, gain: 1.2 },
+  voyage: { url: new URL('../assets/audio/voyage.m4a', import.meta.url).href, len: (32 * 4 * 60) / 112, gain: 1.2, bpm: 112, bar: 4 },
   // for Willy Wonka: a slow, dreamy 1971 film ballad in Bb — the strings' A–Bb shimmer, celesta, harp, flute, then the
   // violins with a horn — with its own tune (tools/golden-compose.py), 24 bars, looping exactly
-  golden: { url: new URL('../assets/audio/golden.m4a', import.meta.url).href, len: (24 * 4 * 60) / 66, gain: 1.2 },
+  golden: { url: new URL('../assets/audio/golden.m4a', import.meta.url).href, len: (24 * 4 * 60) / 66, gain: 1.2, bpm: 66, bar: 4 },
   // for the NeverEnding scene: mid-80s fantasy-film synth-pop in D — pad, sixteenth arpeggio through a ping-pong delay,
   // synth bass, gated drums, a saw lead with its own tune (tools/fantasia-compose.py), 32 bars at 116 bpm, looping exactly
-  fantasia: { url: new URL('../assets/audio/fantasia.m4a', import.meta.url).href, len: (32 * 4 * 60) / 116, gain: 1 },
+  fantasia: { url: new URL('../assets/audio/fantasia.m4a', import.meta.url).href, len: (32 * 4 * 60) / 116, gain: 1, bpm: 116, bar: 4 },
 }
 export type MusicTrack = keyof typeof TRACKS
 const HITS_URL = new URL('../assets/audio/bauble-hits.wav', import.meta.url).href
@@ -42,7 +42,7 @@ type Partial = [number, number, number]
 
 export class Sound {
   /** the levels (the ?debug panel edits them) */
-  readonly mix = { master: 0.8, music: 0.35, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35 }
+  readonly mix = { master: 0.8, music: 0.35, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1 }
   private on = (() => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } })()
   private ctx: AudioContext | null = null
   private master!: GainNode
@@ -249,13 +249,24 @@ export class Sound {
 
   // ── music: only in Oz ──
   private musicBufs: { [k in MusicTrack]?: { buf: AudioBuffer; from: number } } = {}
-  private music: { src: AudioBufferSourceNode; g: GainNode; track: MusicTrack } | null = null
+  private music: { src: AudioBufferSourceNode; g: GainNode; track: MusicTrack; at: number } | null = null
   /** which music is playing (set every frame from the scene: Oz's piece in Oz, the piano for the moon) */
   musicTrack: MusicTrack = 'ballad'
   /** which piece plays in Oz */
   ozTrack: MusicTrack = 'ballad'
   /** whether the music should be playing (1) or not (0): it fades in and out on its own */
   musicWant = 0
+  /** seconds until the music's next strong beat (the next half-bar), or the next beat if that is near; −1 = no music */
+  untilBeat() {
+    const mu = this.music, ctx = this.ctx
+    if (!mu || !ctx || mu.g.gain.value < 0.02) return -1
+    const tr = TRACKS[mu.track]
+    if (!tr.bpm) return -1
+    const beat = 60 / tr.bpm, pos = (ctx.currentTime - mu.at) / beat
+    const strong = Math.max(1, Math.floor(tr.bar / 2))
+    const toStrong = (Math.ceil(pos / strong) * strong - pos) * beat, toBeat = (Math.ceil(pos) - pos) * beat
+    return toStrong < 0.75 ? toStrong : toBeat
+  }
   private updateMusic(twister: number, squall: number) {
     const ctx = this.ctx!, mb = this.musicBufs[this.musicTrack], tr = TRACKS[this.musicTrack]
     // (the other piece was chosen: the one playing makes way)
@@ -274,7 +285,7 @@ export class Sound {
       g.gain.value = 0
       src.connect(lp).connect(g).connect(this.bus.music)
       src.start(0, mb.from)
-      this.music = { src, g, track: this.musicTrack }
+      this.music = { src, g, track: this.musicTrack, at: ctx.currentTime }
     }
     const mu = this.music
     if (!mu) return
@@ -300,6 +311,46 @@ export class Sound {
     this.fanChop.o.frequency.setTargetAtTime(4 * 4.5 * k, now, 0.1) // (four blades going past, about four and a half turns a second at full)
     this.fanChop.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.1)
   }
+
+  /**
+   * The wind starting to whirl (a tornado gathering while the globe is spun fast): every frame, how far it has got
+   * (0 = nothing … 1 = about to break). Air through a narrow band that climbs in pitch and swells, with a slow
+   * rising whine and a wobble in it that quickens — so it is heard that something is coming. 0 lets it die away.
+   */
+  whirl(level: number) {
+    const ctx = this.ctx
+    if (!ctx) return
+    const k = Math.max(0, Math.min(1, level)), now = ctx.currentTime
+    if (k > 0.001 && !this.whirlNodes) {
+      const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain()
+      const whine = ctx.createOscillator(), wg = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain()
+      src.buffer = this.white; src.loop = true
+      bp.type = 'bandpass'; bp.Q.value = 3
+      g.gain.value = 0
+      whine.type = 'sine'; wg.gain.value = 0
+      lfo.frequency.value = 2; lg.gain.value = 0
+      lfo.connect(lg).connect(g.gain) // (the wobble: the air swells and dips, faster as it builds)
+      src.connect(bp).connect(g).connect(this.bus.ambience)
+      whine.connect(wg).connect(this.bus.ambience)
+      src.start(); whine.start(); lfo.start()
+      this.whirlNodes = { src, bp, g, whine, wg, lfo, lg }
+    }
+    const n = this.whirlNodes
+    if (!n) return
+    const v = this.mix.wind * 1.4
+    n.g.gain.setTargetAtTime(k * k * 0.45 * v, now, 0.15)
+    n.lg.gain.setTargetAtTime(k * k * 0.18 * v, now, 0.15)
+    n.bp.frequency.setTargetAtTime(220 + 1500 * k * k, now, 0.15)
+    n.lfo.frequency.setTargetAtTime(1.5 + 7 * k, now, 0.2)
+    n.whine.frequency.setTargetAtTime(180 + 520 * k * k, now, 0.15)
+    n.wg.gain.setTargetAtTime(k * k * 0.025 * v, now, 0.15)
+    if (k <= 0.001) {
+      this.whirlQuiet += 1
+      if (this.whirlQuiet > 120) { for (const x of [n.src, n.whine, n.lfo]) { x.stop(); x.disconnect() } ; this.whirlNodes = null; this.whirlQuiet = 0 } // (gone quiet a while: let it go)
+    } else this.whirlQuiet = 0
+  }
+  private whirlNodes: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode; whine: OscillatorNode; wg: GainNode; lfo: OscillatorNode; lg: GainNode } | null = null
+  private whirlQuiet = 0
 
   applyMix() {
     if (!this.ctx) return
@@ -454,7 +505,48 @@ export class Sound {
   }
 
   /** the globe lands on its base: a soft heavy thud, and the glass rings a moment. strength 0 … 1 */
-  knock(strength: number) {
+  /** a walnut cracked in the nutcracker's jaws: a sharp crack, then the shell crunching as it breaks up */
+  crunch() {
+    const ctx = this.ctx
+    if (!ctx || !this.room(12)) return
+    const now = ctx.currentTime, k = this.mix.gifts
+    for (let i = 0; i < 7; i++) {
+      const at = now + (i === 0 ? 0 : 0.012 + Math.random() * 0.09), s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      s.buffer = this.white
+      f.type = 'bandpass'; f.frequency.value = i === 0 ? 2600 : 1400 + Math.random() * 2600; f.Q.value = i === 0 ? 0.8 : 2.5
+      const a = (i === 0 ? 0.9 : 0.25 + Math.random() * 0.3) * k
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(a, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + (i === 0 ? 0.05 : 0.025))
+      s.connect(f).connect(g).connect(this.bus.objects)
+      this.voices++
+      s.start(at, Math.random() * 3); s.stop(at + 0.07)
+      s.onended = () => { this.voices--; s.disconnect(); f.disconnect(); g.disconnect() }
+    }
+  }
+  /** a spider dropping onto the floor and scuttling off: a dry little patter of feet */
+  skitter() {
+    const ctx = this.ctx
+    if (!ctx || !this.spaced('skitter', 0.035) || !this.room(10)) return
+    const now = ctx.currentTime, k = this.mix.gifts * 0.35
+    for (let i = 0; i < 4; i++) {
+      const at = now + i * (0.018 + Math.random() * 0.02), s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      s.buffer = this.white
+      f.type = 'bandpass'; f.frequency.value = 3500 + Math.random() * 3000; f.Q.value = 3
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(k * (0.4 + Math.random() * 0.6), at + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.012)
+      s.connect(f).connect(g).connect(this.bus.objects)
+      this.voices++
+      s.start(at, Math.random() * 3); s.stop(at + 0.02)
+      s.onended = () => { this.voices--; s.disconnect(); f.disconnect(); g.disconnect() }
+    }
+  }
+  /** a tiny gold bell striking the floor and ringing (level 0 … 1) */
+  tinyBell(level: number) {
+    if (level < 0.03 || !this.spaced('tinyBell', 0.06)) return
+    this.strike([[2380, 1.4, 0.8], [3960, 0.9, 0.45], [6140, 0.55, 0.3], [8750, 0.3, 0.16]], level * this.mix.gifts * 0.8, 0, 0.08, 5200)
+  }
+
+  /** the globe set down on the floor: a thud — and the glass rings only when `ring` (lifted up and let go, not
+   *  coming back down from a shake) */
+  knock(strength: number, ring = true) {
     if (strength < 0.03 || !this.spaced('knock', 0.12)) return
     const k = clamp(strength) * this.mix.knock
     const ctx = this.ctx
@@ -471,7 +563,7 @@ export class Sound {
       o.connect(g).connect(this.bus.globe)
       this.release(o, now + 0.26)
     }
-    this.strike([[1160, 0.05, 0.9], [2710, 0.03, 0.55], [4890, 0.018, 0.3], [7300, 0.008, 0.18]], k * (0.4 + 0.6 * strength), 0, 0.12, 900)
+    if (ring) this.strike([[1160, 0.05, 0.9], [2710, 0.03, 0.55], [4890, 0.018, 0.3], [7300, 0.008, 0.18]], k * (0.4 + 0.6 * strength), 0, 0.12, 900)
   }
 
   /**
@@ -665,6 +757,193 @@ export class Sound {
     this.release(b, now + len + 0.05)
     b.onended = () => { this.voices--; b.disconnect() }
     setTimeout(() => out.disconnect(), (len + 0.5) * 1000)
+  }
+  /** the conductor's pea whistle, close by: a short blast and a long one — a shrill two-pipe tone, trilling as the pea
+   *  rattles in it, with breath through it */
+  /** the music box: Christmas carols (old ones, free to play), high and tinkling, played as a hand-cranked one is — by
+   *  the turning, note by note: `beats` is how far the crank has moved the tune on this frame, and each note sounds the
+   *  moment the turning reaches it, so it goes exactly as fast as it is turned, and stops when it stops. Turned again
+   *  after a rest (`fresh`), the next carol. The background music steps back while it plays. */
+  private mb = { pos: 0, i: 0, song: -1, ducked: false, lastAt: -9, offs: [] as number[], len: 1 }
+  /** `beats` may be negative: turned the other way the tune plays backwards, note by note */
+  musicBox(beats: number, fresh = false) {
+    if (!this.ctx) return
+    const ctx = this.ctx, now = ctx.currentTime, B = this.mb
+    if (fresh || B.song < 0) {
+      B.song = (B.song + 1) % CAROLS.length; B.i = 0; B.pos = -1e-6
+      // where each note falls in the tune (beats), and the whole round with a breath after it
+      const tune = CAROLS[B.song]; let at = 0
+      B.offs = tune.map(([, len]) => { const o = at; at += len; return o }); B.len = at + 1
+    }
+    const tune = CAROLS[B.song], n = tune.length
+    const at = (k: number) => Math.floor(k / n) * B.len + B.offs[((k % n) + n) % n] // (note k's place, rounds and all)
+    const play = (k: number) => { this.tine(1046.5 * Math.pow(2, tune[((k % n) + n) % n][0] / 12), now + 0.005, 0.16); B.lastAt = now }
+    if (beats && this.on) {
+      B.pos += beats
+      for (let c = 0; c < 8 && at(B.i) <= B.pos; c++) play(B.i++) // (forwards: each note as the turning reaches it)
+      for (let c = 0; c < 8 && at(B.i - 1) > B.pos; c++) play(--B.i) // (backwards: each note as the turning goes back over it)
+    }
+    const playing = this.on && now - B.lastAt < 1.6
+    if (playing !== B.ducked) { B.ducked = playing; this.bus.music.gain.setTargetAtTime(playing ? this.groups.music * 0.15 : this.groups.music, now, playing ? 0.3 : 1.2) }
+  }
+  /** the pirates' song: an original, slow, low dirge in D minor (no one's tune but ours) — a hummed men's chorus over a
+   *  deep drone, and a heavy drum on the first beat of each bar; `on` 0 … 1 (its loudness follows it). The background
+   *  music steps back while it plays. Every frame. */
+  private sh = { at: 0, i: 0, k: 0, ducked: false, bar: 0 }
+  shanty(on: number, dt: number) {
+    if (!this.ctx) return
+    const ctx = this.ctx, now = ctx.currentTime, S = this.sh
+    S.k += ((on ? 1 : 0) - S.k) * (1 - Math.exp(-dt * (on ? 0.7 : 0.6)))
+    const playing = this.on && S.k > 0.02
+    if (playing !== S.ducked) { S.ducked = playing; this.bus.music.gain.setTargetAtTime(playing ? this.groups.music * 0.08 : this.groups.music, now, playing ? 0.5 : 1.8) }
+    if (!playing) { S.at = 0; if (S.k < 0.005) { S.i = 0; S.bar = 0 } return }
+    const beat = 60 / 56, k = 0.07 * S.k * this.mix.shanty
+    if (S.at < now) S.at = now + 0.05
+    while (S.at < now + 0.2) {
+      const [semi, len] = DIRGE[S.i % DIRGE.length]
+      if (semi !== null) this.hum(146.83 * Math.pow(2, semi / 12), S.at, len * beat, k)
+      // the drone and the drum, by the bar (4 beats): D and A under it, the drum on the one
+      const barAt = Math.floor(S.bar)
+      S.bar += len / 4
+      if (Math.floor(S.bar) > barAt || S.i === 0) {
+        const root = [0, 0, -2, -4][Math.floor(S.bar) % 4] // (D, D, C, Bb under the tune)
+        this.hum(73.42 * Math.pow(2, root / 12), S.at, beat * 4.1, k * 0.9)
+        this.hum(73.42 * Math.pow(2, (root + 7) / 12), S.at, beat * 4.1, k * 0.5)
+        this.boom(S.at, k * 4)
+      }
+      S.at += len * beat
+      S.i++
+    }
+  }
+  /** a hummed men's voice: reedy saws, a little apart, through two vowel formants ("oh"), swelling in and out, a slow vibrato */
+  private hum(f: number, at: number, len: number, k: number) {
+    const ctx = this.ctx!, out = ctx.createGain()
+    out.gain.setValueAtTime(0, at); out.gain.linearRampToValueAtTime(k, at + Math.min(0.35, len * 0.3)); out.gain.setValueAtTime(k, at + len * 0.75); out.gain.linearRampToValueAtTime(0, at + len + 0.25)
+    out.connect(this.bus.objects)
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 4.6; vg.gain.value = 5
+    vib.connect(vg); vib.start(at); vib.stop(at + len + 0.3)
+    for (const [fc, q, a] of [[420, 5, 1], [780, 6, 0.5]] as const) {
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fc; bp.Q.value = q
+      const g = ctx.createGain(); g.gain.value = a
+      bp.connect(g).connect(out)
+      for (const det of [-9, 0, 8]) {
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det
+        vg.connect(o.detune)
+        o.connect(bp); o.start(at); o.stop(at + len + 0.3); o.onended = () => o.disconnect()
+      }
+    }
+    setTimeout(() => { out.disconnect(); vib.disconnect(); vg.disconnect() }, (at - ctx.currentTime + len + 0.6) * 1000)
+  }
+  /** a deep drum: a low thud falling in pitch, and a soft skin */
+  private boom(at: number, k: number) {
+    const ctx = this.ctx!, o = ctx.createOscillator(), g = ctx.createGain()
+    o.frequency.setValueAtTime(70, at); o.frequency.exponentialRampToValueAtTime(38, at + 0.5)
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(k, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.4)
+    o.connect(g).connect(this.bus.objects); o.start(at); o.stop(at + 1.5); o.onended = () => { o.disconnect(); g.disconnect() }
+    const n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), ng = ctx.createGain()
+    n.buffer = this.white; lp.type = 'lowpass'; lp.frequency.value = 300
+    ng.gain.setValueAtTime(k * 0.4, at); ng.gain.exponentialRampToValueAtTime(0.0001, at + 0.25)
+    n.connect(lp).connect(ng).connect(this.bus.objects); n.start(at); n.stop(at + 0.3); n.onended = () => { n.disconnect(); lp.disconnect(); ng.disconnect() }
+  }
+  /** electricity crackling (the 88): a buzzing hum under spitting, sparking crackles, for `seconds` */
+  electricCrackle(seconds: number, level = 1) {
+    if (!this.ctx || !this.on) return
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.01, k = 0.25 * level
+    const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain()
+    n.buffer = this.white; n.loop = true; hp.type = 'highpass'; hp.frequency.value = 1800
+    g.gain.value = 0; n.connect(hp).connect(g).connect(this.bus.events)
+    for (let t = 0; t < seconds; t += 0.02 + Math.random() * 0.05) {
+      const a = k * (0.3 + Math.random() * 0.7) * Math.min(1, t / 0.2 + 0.2)
+      g.gain.setValueAtTime(a, t0 + t); g.gain.exponentialRampToValueAtTime(0.0005, t0 + t + 0.015 + Math.random() * 0.02)
+    }
+    n.start(t0); n.stop(t0 + seconds + 0.1); n.onended = () => { n.disconnect(); hp.disconnect(); g.disconnect() }
+    const hum = ctx.createOscillator(), hg = ctx.createGain(), lp = ctx.createBiquadFilter()
+    hum.type = 'sawtooth'; hum.frequency.setValueAtTime(55, t0); hum.frequency.linearRampToValueAtTime(110, t0 + seconds)
+    lp.type = 'lowpass'; lp.frequency.value = 900
+    hg.gain.setValueAtTime(0, t0); hg.gain.linearRampToValueAtTime(k * 0.5, t0 + seconds * 0.8); hg.gain.linearRampToValueAtTime(0, t0 + seconds)
+    hum.connect(lp).connect(hg).connect(this.bus.events); hum.start(t0); hum.stop(t0 + seconds + 0.05); hum.onended = () => { hum.disconnect(); lp.disconnect(); hg.disconnect() }
+  }
+  /** the crack of the time jump: a sharp bang and a deep boom rolling away, with a whoosh */
+  timeBoom(level = 1) {
+    if (!this.ctx || !this.on) return
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.01, k = 0.6 * level
+    const n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain()
+    n.buffer = this.white; lp.type = 'lowpass'; lp.frequency.setValueAtTime(6000, t0); lp.frequency.exponentialRampToValueAtTime(200, t0 + 1.2)
+    g.gain.setValueAtTime(k, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 1.6)
+    n.connect(lp).connect(g).connect(this.bus.events); n.start(t0); n.stop(t0 + 1.7); n.onended = () => { n.disconnect(); lp.disconnect(); g.disconnect() }
+    const o = ctx.createOscillator(), og = ctx.createGain()
+    o.frequency.setValueAtTime(90, t0); o.frequency.exponentialRampToValueAtTime(30, t0 + 1.2)
+    og.gain.setValueAtTime(k * 1.2, t0); og.gain.exponentialRampToValueAtTime(0.0005, t0 + 1.8)
+    o.connect(og).connect(this.bus.events); o.start(t0); o.stop(t0 + 1.9); o.onended = () => { o.disconnect(); og.disconnect() }
+  }
+  /** one tine of the comb plucked: a pure ringing tone with a bright, quick overtone and a tiny click */
+  private tine(f: number, at: number, k: number) {
+    const ctx = this.ctx!
+    const out = ctx.createGain(); out.gain.value = 0
+    out.connect(this.bus.objects)
+    for (const [mul, amp, dec] of [[1, 1, 1.4], [3.98, 0.25, 0.18], [8.2, 0.08, 0.05]] as const) {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.value = f * mul
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(amp * k, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + dec)
+      o.connect(g).connect(out)
+      o.start(at); o.stop(at + dec + 0.05)
+      o.onended = () => { o.disconnect(); g.disconnect() }
+    }
+    out.gain.setValueAtTime(1, at)
+    setTimeout(() => out.disconnect(), (at - ctx.currentTime + 1.6) * 1000)
+  }
+  /** the music silenced for a beat (the cinematic title): down quickly, held, back over a moment */
+  hushMusic(seconds: number) {
+    if (!this.ctx) return
+    const g = this.bus.music.gain, now = this.ctx.currentTime
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now)
+    g.linearRampToValueAtTime(0, now + 0.18)
+    g.setValueAtTime(0, now + seconds)
+    g.linearRampToValueAtTime(this.groups.music, now + seconds + 0.6)
+  }
+  conductorWhistle(level = 1) {
+    if (!this.room(30)) return
+    const ctx = this.ctx!, t0 = ctx.currentTime + 0.02, k = level * this.mix.knock
+    const out = ctx.createGain(), hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'; hp.frequency.value = 900
+    out.gain.value = 0
+    out.connect(hp).connect(this.bus.events)
+    const blasts: [number, number][] = [[0, 0.16], [0.26, 0.85]] // (start, length): "tweet — tweeeeet"
+    for (const [at, len] of blasts) {
+      const s = t0 + at, e = s + len
+      out.gain.setValueAtTime(0, s)
+      out.gain.linearRampToValueAtTime(0.13 * k, s + 0.02)
+      out.gain.setValueAtTime(0.13 * k, e - 0.05)
+      out.gain.linearRampToValueAtTime(0, e)
+    }
+    const end = t0 + 1.15
+    // the trill: the pea rattling, about 28 times a second, a little uneven
+    const trill = ctx.createOscillator(), tg = ctx.createGain()
+    trill.frequency.setValueAtTime(26, t0); trill.frequency.linearRampToValueAtTime(31, end)
+    tg.gain.value = 0.45
+    for (const [f, a] of [[2850, 1], [3240, 0.55]] as [number, number][]) {
+      const o = ctx.createOscillator(), am = ctx.createGain(), og = ctx.createGain()
+      o.type = 'sine'
+      o.frequency.setValueAtTime(f * 0.97, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + 0.05)
+      o.frequency.setValueAtTime(f, t0 + 0.24); o.frequency.setValueAtTime(f * 0.97, t0 + 0.26); o.frequency.exponentialRampToValueAtTime(f, t0 + 0.32)
+      am.gain.value = 0.55 // (the trill swings it between about a tenth and all of it)
+      trill.connect(tg).connect(am.gain)
+      og.gain.value = a / 2
+      o.connect(am).connect(og).connect(out)
+      this.release(o, end + 0.05)
+      o.onended = () => { this.voices--; o.disconnect() }
+    }
+    this.release(trill, end + 0.05)
+    trill.onended = () => { this.voices--; trill.disconnect() }
+    // the breath through it
+    const b = ctx.createBufferSource(), bf = ctx.createBiquadFilter(), bg = ctx.createGain()
+    b.buffer = this.white
+    bf.type = 'bandpass'; bf.frequency.value = 3000; bf.Q.value = 1.2
+    bg.gain.value = 0.18
+    b.connect(bf).connect(bg).connect(out)
+    this.release(b, end + 0.05)
+    b.onended = () => { this.voices--; b.disconnect() }
+    setTimeout(() => out.disconnect(), 1600)
   }
   /** the engine's bell: a few slow strokes of a brass bell */
   bell(strokes = 3, level = 1) {
@@ -1007,12 +1286,13 @@ export class Sound {
     }
   }
 
-  chime(note: number, pan: number) {
+  /** a note ornament's chime; `loud` × its usual volume */
+  chime(note: number, pan: number, loud = 1) {
     if (!this.room(40) || !this.spaced('chime' + note, 0.05)) return
     const ctx = this.ctx!, now = ctx.currentTime, k = this.mix.clink
     const f0 = [1881, 879, 938][note] ?? 938
     const out = ctx.createGain(), p = ctx.createStereoPanner()
-    out.gain.value = 0.55 * k
+    out.gain.value = 0.55 * k * loud
     p.pan.value = clamp(pan * 0.8, -1, 1)
     out.connect(p).connect(this.bus.objects)
     // the bell: the fundamental, a partial just over the octave and one at about two octaves, as measured, the high ones dying first
@@ -1087,6 +1367,25 @@ export class Sound {
 
   /** a spoken line (a short clip), decoded once and played through the mix */
   private voiceBufs = new Map<string, AudioBuffer>()
+  /** the hint being spoken now (so it can be stopped when its caption is taken away) */
+  private hintVoice: AudioBufferSourceNode | null = null
+  private hintVoiceUrl = ''
+  stopHintVoice() { try { this.hintVoice?.stop() } catch { /* already done */ } this.hintVoice = null }
+  /** a hint spoken (its recorded clip): the one before stops, so two never talk over each other */
+  async hintSay(url: string) {
+    if (!this.ctx || !this.on) return
+    if (this.hintVoice && this.hintVoiceUrl === url) return // already saying it: let it finish, never restart it
+    const ctx = this.ctx
+    let b = this.voiceBufs.get(url)
+    if (!b) { try { b = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); this.voiceBufs.set(url, b) } catch { return } }
+    this.stopHintVoice()
+    const src = ctx.createBufferSource(), g = ctx.createGain()
+    src.buffer = b; g.gain.value = this.mix.hintVoice
+    src.connect(g).connect(this.bus.cues)
+    src.start()
+    this.hintVoice = src; this.hintVoiceUrl = url
+    src.onended = () => { if (this.hintVoice === src) this.hintVoice = null; src.disconnect() }
+  }
   async voice(url: string | undefined, delay = 0) {
     if (!url || !this.ctx) return
     const ctx = this.ctx
@@ -1113,3 +1412,25 @@ export class Sound {
     this.strike([], k, 0, 0.35, 1700)
   }
 }
+
+/** the music box's carols, all traditional (long free to play): [semitones from C, beats] */
+const CAROLS: [number, number][][] = [
+  // Jingle Bells (the chorus)
+  [[4, 1], [4, 1], [4, 2], [4, 1], [4, 1], [4, 2], [4, 1], [7, 1], [0, 1.5], [2, .5], [4, 4], [5, 1], [5, 1], [5, 1.5], [5, .5], [5, 1], [4, 1], [4, 1], [4, .5], [4, .5], [4, 1], [2, 1], [2, 1], [4, 1], [2, 2], [7, 2],
+    [4, 1], [4, 1], [4, 2], [4, 1], [4, 1], [4, 2], [4, 1], [7, 1], [0, 1.5], [2, .5], [4, 4], [5, 1], [5, 1], [5, 1.5], [5, .5], [5, 1], [4, 1], [4, 1], [4, .5], [4, .5], [7, 1], [7, 1], [5, 1], [2, 1], [0, 4]],
+  // We Wish You a Merry Christmas
+  [[-5, 1], [0, 1], [0, .5], [2, .5], [0, .5], [-1, .5], [-3, 1], [-3, 1], [-3, 1], [2, 1], [2, .5], [4, .5], [2, .5], [0, .5], [-1, 1], [-5, 1], [-5, 1], [4, 1], [4, .5], [5, .5], [4, .5], [2, .5], [0, 1], [-3, 1], [-5, .5], [-5, .5], [-3, 1], [2, 1], [-1, 1], [0, 3]],
+  // Deck the Halls
+  [[7, 1.5], [5, .5], [4, 1], [2, 1], [0, 1], [2, 1], [4, 1], [0, 1], [2, .5], [4, .5], [5, .5], [2, .5], [4, 1.5], [2, .5], [0, 1], [-1, 1], [0, 2],
+    [7, 1.5], [5, .5], [4, 1], [2, 1], [0, 1], [2, 1], [4, 1], [0, 1], [2, .5], [4, .5], [5, .5], [2, .5], [4, 1.5], [2, .5], [0, 1], [-1, 1], [0, 2]],
+  // Silent Night
+  [[7, 1.5], [9, .5], [7, 1], [4, 3], [7, 1.5], [9, .5], [7, 1], [4, 3], [14, 2], [14, 1], [11, 3], [12, 2], [12, 1], [7, 3], [9, 2], [9, 1], [12, 1.5], [11, .5], [9, 1], [7, 1.5], [9, .5], [7, 1], [4, 3],
+    [9, 2], [9, 1], [12, 1.5], [11, .5], [9, 1], [7, 1.5], [9, .5], [7, 1], [4, 3], [14, 2], [14, 1], [17, 1.5], [14, .5], [11, 1], [12, 3], [16, 3], [12, 1], [7, 1], [4, 1], [7, 1.5], [5, .5], [2, 1], [0, 6]],
+]
+
+/** the pirates' dirge (our own): from D, low; [semitones, beats] (null: a rest) — slow, rising and falling back */
+const DIRGE: [number | null, number][] = [
+  [0, 2], [3, 1], [5, 1], [7, 3], [5, 1], [3, 2], [2, 1], [0, 1], [-2, 2], [0, 2], [null, 2],
+  [7, 2], [8, 1], [7, 1], [5, 3], [3, 1], [2, 2], [3, 1], [2, 1], [-2, 2], [0, 2], [null, 2],
+  [0, 1], [0, 1], [3, 2], [5, 1], [7, 1], [10, 3], [8, 1], [7, 2], [5, 2], [3, 3], [2, 1], [0, 4], [null, 2],
+]

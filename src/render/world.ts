@@ -24,18 +24,25 @@ export class World {
   /** how far the tornado has turned the snow round, and lifted it (summed frame by frame, so it picks the flakes up where they are) */
   private readonly twistAngle = uniform(0)
   private readonly twistLift = uniform(0)
-  // Three kinds of blizzard, one picked at random each time. `wind` is ADDED to the wind (u/s), so a
-  // heavy one really is fast whatever the everyday wind is; fall, streaks, weave and veils are raised by
-  // ×(1 + value) at its height (the weave falls away: the wind takes everything flat); `density` = how
-  // much extra snow comes with it; `len` = seconds at its height; `sound` = how loud it is heard (0 … 1).
+  // One kind of blizzard (the gentle one). `wind` is ADDED to the wind (u/s); fall, streaks, weave and
+  // veils are raised by ×(1 + value) at its height (the weave falls away: the wind takes everything flat);
+  // `density` = how much extra snow comes with it; `len` = seconds at its height; `sound` = how loud (0 … 1).
+  // Each launch nudges every value by up to ±`squallVary` (a fraction), so no two visits blow quite alike.
   readonly squallTypes = {
     small: { wind: 2.5, fall: 0.4, streak: 1.4, swirl: -0.6, veils: 1.5, density: 0.35, len: 2.5, sound: 0.5 },
-    medium: { wind: 5, fall: 0.6, streak: 2.2, swirl: -0.8, veils: 2.5, density: 0.7, len: 3.5, sound: 0.8 },
-    heavy: { wind: 9, fall: 0.8, streak: 3, swirl: -0.95, veils: 4, density: 1, len: 4.5, sound: 1 },
   }
+  squallVary = 0.15
+  /** this launch's nudge for each value (−1 … 1), picked once */
+  private readonly launchJitter = Object.fromEntries(Object.keys(this.squallTypes.small).map((k) => [k, Math.random() * 2 - 1])) as Record<keyof World['squallTypes']['small'], number>
+  private readonly jit = { ...this.squallTypes.small }
   /** the kind blowing now (or last) */
   squallKind: keyof World['squallTypes'] = 'small'
-  private get sq() { return this.squallTypes[this.squallKind] }
+  /** the blizzard's values as this launch has them */
+  private get sq() {
+    const b = this.squallTypes[this.squallKind], j = this.jit
+    for (const k in b) { const key = k as keyof typeof b; j[key] = b[key] * (1 + this.launchJitter[key] * this.squallVary) }
+    return j
+  }
   /** how loud the blizzard should be heard right now (0 … 1) */
   get squallSound() { return this.squall.value * this.sq.sound }
   private readonly boost = uniform(new THREE.Vector4(3, 0.6, 2.2, -0.8))
@@ -90,8 +97,7 @@ export class World {
     if (this.squallT < 0) {
       if (this.squalls && (this.squallIn -= dt) <= 0) {
         this.squallT = 0
-        const kinds = Object.keys(this.squallTypes) as (keyof World['squallTypes'])[]
-        this.squallKind = this.nextKind ?? kinds[Math.floor(Math.random() * kinds.length)]
+        this.squallKind = this.nextKind ?? 'small'
         this.nextKind = undefined
         this.squallLen = this.sq.len * (0.85 + Math.random() * 0.3)
         this.squallPeak = 0.9 + Math.random() * 0.1
@@ -129,6 +135,20 @@ export class World {
   readonly toneFar = uniform(0.42)
   /** the darkest a piece of snow may be, however far (keeps them all white-ish) */
   readonly toneFloor = uniform(0.82)
+  /** how close to the lens the snowfall comes (z; the camera is at ~6.2, the globe at 0) */
+  readonly snowNear = uniform(3.8)
+  /** 0 = true parallax (near flakes cross the screen faster) … 1 = every depth drifts at the same gentle pace on screen */
+  readonly depthPace = uniform(0.7)
+  /** how many of the snow pieces exist at all (0 … 1 of the most): fewer is lighter to draw too */
+  private flakeSprite?: THREE.Sprite
+  private flakeMax = 0
+  private _amount = 0.55
+  get snowAmount() { return this._amount }
+  set snowAmount(v: number) { this._amount = v; if (this.flakeSprite) this.flakeSprite.count = Math.max(1, Math.round(this.flakeMax * v)) }
+  /** set by the experience: where the camera is and its shape, so the front layer fills just what is seen */
+  readonly camZ = uniform(6.2)
+  readonly camY = uniform(0)
+  readonly aspect = uniform(1.6)
   /** motion blur on the pieces as they are blown fast (0 = always crisp scraps … 1 = soft dashes at speed) */
   readonly blur = uniform(1)
   readonly veils = uniform(0.61)
@@ -152,6 +172,7 @@ export class World {
   }
 
 
+
   /**
    * Paper scraps carried on the wind, at mixed depths with a few large ones close to the lens.
    * Gusts speed everything up and down together; each scrap also rides its own slow eddy,
@@ -171,23 +192,31 @@ export class World {
     const t = time
     const gustV = float(1).add(sin(t.mul(0.5)).mul(this.gust)).add(sin(t.mul(1.3).add(1)).mul(this.gust).mul(0.35))
 
-    const speed = mix(0.6, 1.4, h3).mul(mix(float(1), float(1.8), near))
+    // one snowfall from far behind the globe to just before the lens; each flake kept within what the camera sees at its
+    // depth (so none is wasted off screen, and the nearer the more of them on screen), and the near ones slowed by
+    // `depthPace` so that close to the lens they drift as gently as the rest
+    const z = mix(h4.pow(1.6).mul(this.snowNear.add(9)).sub(9), h4.mul(2).add(2.2), near)
+    const dist = this.camZ.sub(z).max(0.3)
+    const fs = mix(float(1), dist.div(this.camZ).clamp(0.15, 1), this.depthPace)
+    const viewH = dist.mul(0.536).mul(1.15) // (2·tan 15° — the camera's 30° — with a margin)
+    const speed = mix(0.6, 1.4, h3).mul(mix(float(1), float(1.8), near)).mul(fs)
     const W = 22
     const H = 8
     const x0 = h1.mul(W).add(this.blown.mul(speed))
-    const x = mod(x0, W).sub(W / 2)
+    const Wv = viewH.mul(this.aspect).min(W)
+    const x = mod(x0, Wv).sub(Wv.div(2))
     // own eddy: slow vertical weave that depends on where the flake is along the wind
     const weaveF = mix(0.25, 0.6, h2)
     const weavePhase = x0.mul(weaveF).add(h4.mul(40))
-    const weave = sin(weavePhase).mul(mix(0.25, 0.7, h1)).mul(this.swirlE)
-    const y0 = h2.mul(H).sub(this.fallen.mul(mix(0.6, 1.3, h4))).add(this.twistLift.mul(mix(0.6, 1.4, h3)))
+    const weave = sin(weavePhase).mul(mix(0.25, 0.7, h1)).mul(this.swirlE).mul(fs)
+    const y0 = h2.mul(H).sub(this.fallen.mul(mix(0.6, 1.3, h4)).mul(fs)).add(this.twistLift.mul(mix(0.6, 1.4, h3)))
     // the wind itself curls: slow, wide waves that every flake in the same place shares, so whole
     // sheets of snow rise and dip together (two per width of the field, so it wraps without a seam)
-    const z = mix(h4.mul(11).sub(9), h4.mul(2).add(2.2), near) // far field … close to the lens
     const curlK = (Math.PI * 4) / W
     const curlPhase = x.mul(curlK).add(t.mul(0.35)).add(z.mul(0.4))
-    const curlAmt = this.swirlE.mul(0.55)
-    const y = mod(y0, H).sub(H / 2).add(weave).add(sin(curlPhase).mul(curlAmt))
+    const curlAmt = this.swirlE.mul(0.55).mul(fs)
+    const Hv = viewH.min(H)
+    const y = mod(y0, Hv).sub(Hv.div(2)).add(mix(this.camY, float(0), Hv.div(H))).add(weave).add(sin(curlPhase).mul(curlAmt))
     // The tornado: the whole field of snow is taken up — each flake from where it is — and swung
     // round a great upright axis behind the globe, the near ones racing across the picture, the far
     // ones slower, all of it drawn in toward a funnel (narrow below, wide above) and rising.
@@ -203,7 +232,7 @@ export class World {
 
     // Paper specks: small crisp scraps that tumble and flip as they drift (no blur, no soft edges).
     const vx0 = this.windE.mul(speed).mul(gustV)
-    const vy0 = cos(weavePhase).mul(weaveF).mul(vx0).mul(mix(0.25, 0.7, h1)).mul(this.swirlE).sub(this.fallE)
+    const vy0 = cos(weavePhase).mul(weaveF).mul(vx0).mul(mix(0.25, 0.7, h1)).mul(this.swirlE).sub(this.fallE.mul(fs))
       .add(cos(curlPhase).mul(curlAmt).mul(vx0.mul(curlK).add(0.35)))
     // (in the tornado they go round and up)
     const vx = mix(vx0, spinA.sin().mul(rr).mul(this.twistDir).mul(1.9), this.twister)
@@ -216,7 +245,7 @@ export class World {
     mat.rotationNode = spin.add(atan(vy, vx).mul(along))
     const flipPhase = time.mul(mix(0.8, 2.6, h3)).add(h4.mul(6.28))
     const flip = cos(flipPhase).abs().mul(0.85).add(0.15) // seen edge-on ↔ face-on
-    const size = mix(mix(float(0.018), float(0.05), h2.mul(h2)), float(0.085), near)
+    const size = mix(mix(float(0.018), float(0.05), h2.mul(h2)), float(0.085), near).mul(mix(float(1), fs.max(0.3), this.depthPace)) // (and kept from growing huge by the lens)
     // (drawn out, but only so far: a dash, never a slash across the picture — the big close ones least)
     const stretch = float(1).add(vec2(vx, vy).length().mul(this.streakE.add(this.twister.mul(1.2)))).min(mix(float(7).add(this.twister.mul(5)), float(1.8), near))
     const outside = smoothstep(1.05, 1.3, p.length()) // never inside the globe
@@ -238,6 +267,7 @@ export class World {
     s.count = N
     s.frustumCulled = false
     s.renderOrder = 5
+    this.flakeSprite = s; this.flakeMax = N; this.snowAmount = this._amount
     return s
   }
 

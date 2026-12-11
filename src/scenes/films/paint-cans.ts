@@ -2,12 +2,13 @@ import * as THREE from 'three/webgpu'
 import { toon } from '../../render/materials'
 import { mergeByMaterial } from '../../render/merge-by-material'
 
-/** the Home Alone paint cans on their ropes: how high above the globe they hang from, how far out from its middle
+/** the Home Alone paint cans on their ropes: where they hang at rest (a share of the screen's height, from its top —
+ *  the same on any screen), how far out from its middle
  *  (each side), how far behind the globe they swing, how far out they start their swing (degrees from hanging), the ropes' length, the cans' size, how much they bounce off the glass (0 … 1), how quickly their swinging
  *  dies away, and how hard they knock the globe */
-export const PAINT_CANS = { drop: 1.6, spread: 1.25, behind: 0.4, rope: 1.6, swing: 30, size: 1, bounce: 0.35, damping: 0.18, hit: 1 }
+export const PAINT_CANS = { top: 0.25, spread: 0.6, behind: 0.1, rope: 1.6, swing: 110, size: 1, bounce: 0.35, damping: 0.18, clash: 0.7 }
 
-type Can = { side: number; th: number; w: number; mesh: THREE.Group; rope: THREE.Mesh; hits: number; lastHit: number }
+type Can = { side: number; th: number; w: number; mesh: THREE.Group; rope: THREE.Mesh }
 
 /**
  * Two paint cans, one each side of the globe, each on its rope, held up out of sight. Shake the window and they drop
@@ -18,9 +19,11 @@ type Can = { side: number; th: number; w: number; mesh: THREE.Group; rope: THREE
 export class PaintCans {
   readonly group = new THREE.Group()
   /** a can has hit the globe: how hard (0 … 1+), and from which side (−1 left, 1 right) */
-  onHit: ((hard: number, side: number) => void) | null = null
+  /** the two cans have knocked into each other: how hard (0 … 1+) */
+  onClash: ((hard: number) => void) | null = null
+  private lastClash = -1
   private cans: Can[] = []
-  private state: 'up' | 'dropping' | 'swinging' = 'up'
+  private state: 'up' | 'swinging' = 'up'
   private seen = -1e9
   private t = 0
   private anchor = new THREE.Vector3()
@@ -45,7 +48,7 @@ export class PaintCans {
       can.add(body)
       const r = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 6), rope)
       this.group.add(can, r)
-      this.cans.push({ side, th: side * this.held(), w: 0, mesh: can, rope: r, hits: 0, lastHit: -1 })
+      this.cans.push({ side, th: side * this.held(), w: 0, mesh: can, rope: r })
     }
     this.group.name = 'paint-cans'
   }
@@ -53,49 +56,58 @@ export class PaintCans {
   /** shake: let them go (if they are up, waiting) */
   drop() {
     if (this.state !== 'up') return false
-    this.state = 'dropping'
+    // let go from high out to the side (above the rope's top, out of sight): gravity brings each one down round its
+    // rope's arc, so it comes into the picture already swinging, and fast
+    this.state = 'swinging'
+    this.lift = 0
     this.t = 0
-    for (const c of this.cans) { c.w = 0; c.hits = 0; c.th = c.side * this.held() }
+    for (const c of this.cans) { c.w = 0; c.th = c.side * this.held() }
     return true
   }
 
-  /** each frame: the swing, the hits against the glass, the hauling back up; and the cans and ropes placed */
-  update(dt: number, globe: THREE.Vector3, radius: number) {
-    const C = PAINT_CANS, L = C.rope, g = 9.8 * 0.55 // (a touch slow: it reads better as a swing)
+  /** each frame: the swing, the knocks together; and the cans and ropes placed */
+  /** `restY`: the height (world) at which a can hanging straight down sits — worked out from the screen (PAINT_CANS.top) */
+  update(dt: number, globe: THREE.Vector3, radius: number, restY: number) {
+    const C = PAINT_CANS, L = C.rope, g = 9.8 // (real gravity: they come in fast)
     // (the scene come again: they are back up, out of sight, waiting — once let go they stay down, for this visit)
     const now = performance.now() / 1000
     if (now - this.seen > 0.5) { this.state = 'up'; this.lift = 4; for (const c of this.cans) { c.th = c.side * this.held(); c.w = 0 } }
     this.seen = now
-    if (this.state === 'up') this.anchor.copy(globe)
+    if (this.state === 'up') { this.anchor.copy(globe); this.anchor.y = restY + L } // (the rope's top: its length above where the can rests)
     this.t += dt
     const cr = 0.1 * C.size
-    const at = (c: Can, th: number) => new THREE.Vector3(this.anchor.x + c.side * C.spread + Math.sin(th) * L, this.anchor.y + C.drop + this.lift - Math.cos(th) * L, globe.z - C.behind)
+    // they swing behind the glass, clear of it (its back, then their own size, then `behind` more): they never touch it
+    const z = globe.z - radius - cr - C.behind
+    const at = (c: Can, th: number) => new THREE.Vector3(this.anchor.x + c.side * C.spread + Math.sin(th) * L, this.anchor.y + this.lift - Math.cos(th) * L, z)
     if (this.state === 'up') { this.lift = 4; for (const c of this.cans) c.th = c.side * this.held() }
-    if (this.state === 'dropping') { // (falling into the picture, held out to its side: gravity, then the rope takes it)
-      this.lift = Math.max(0, 4 - 0.5 * 9.8 * this.t * this.t)
-      if (this.lift <= 0) { this.state = 'swinging'; this.t = 0 }
-    }
     if (this.state === 'swinging') {
       const sub = 6, h = Math.min(0.05, dt) / sub
       for (const c of this.cans) for (let i = 0; i < sub; i++) {
         c.w += (-(g / L) * Math.sin(c.th) - C.damping * c.w) * h
         c.th += c.w * h
-        // the glass: a can never goes into it — it is set back on the glass's surface, and if it was moving in, it
-        // bounces back out (its speed into the glass is what makes the knock)
-        let p = at(c, c.th), d = Math.hypot(p.x - globe.x, p.y - globe.y, p.z - globe.z)
-        if (d < radius + cr) {
-          for (let k = 0; k < 80 && d < radius + cr; k++) { c.th += c.side * 0.004; p = at(c, c.th); d = Math.hypot(p.x - globe.x, p.y - globe.y, p.z - globe.z) }
-          if (c.w * c.side < 0) { // (moving in)
-            const speed = Math.abs(c.w) * L
-            if (speed > 0.35 && this.t - c.lastHit > 0.35) { this.onHit?.(Math.min(1.2, speed / 3) * C.hit, c.side); c.lastHit = this.t; c.hits++ }
-            c.w = -c.w * C.bounce
-          }
+      }
+      // the two cans knock into each other: never through — they are set apart, and if they were closing they bounce,
+      // trading their swing (two equal weights on equal ropes)
+      const [a, b] = this.cans
+      for (let k = 0; k < 40; k++) {
+        const pa = at(a, a.th), pb = at(b, b.th)
+        if (pb.x - pa.x >= 2 * cr) break
+        a.th -= 0.003; b.th += 0.003 // (apart: a, the left one, back to the left; b to the right)
+      }
+      const pa = at(a, a.th), pb = at(b, b.th)
+      if (pb.x - pa.x < 2 * cr + 0.002) {
+        const closing = (a.w - b.w) * L // (a moving right, b moving left: closing)
+        if (closing > 0) {
+          const e = C.bounce, wa = a.w, wb = b.w
+          a.w = ((1 - e) * wa + (1 + e) * wb) / 2
+          b.w = ((1 + e) * wa + (1 - e) * wb) / 2
+          if (closing > 0.3 && this.t - this.lastClash > 0.25) { this.onClash?.(Math.min(1.2, closing / 3) * C.clash); this.lastClash = this.t }
         }
       }
     }
     // place them: the can hangs from its rope (tilted with it), the rope runs from the anchor to the bail
     for (const c of this.cans) {
-      const top = new THREE.Vector3(this.anchor.x + c.side * C.spread, this.anchor.y + C.drop + this.lift, globe.z - C.behind)
+      const top = new THREE.Vector3(this.anchor.x + c.side * C.spread, this.anchor.y + this.lift, z)
       const p = at(c, c.th)
       c.mesh.position.copy(p)
       c.mesh.rotation.set(0, 0, c.th)

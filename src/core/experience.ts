@@ -1,13 +1,16 @@
 import { FallingSword, SWORD } from '../scenes/films/falling-sword'
 import { StoneSpires } from '../scenes/films/stone-spires'
 import { FeatherFan, FEATHERS } from '../scenes/films/feather-fan'
-import { PaintCans } from '../scenes/films/paint-cans'
+import { PaintCans, PAINT_CANS } from '../scenes/films/paint-cans'
 import { PearlCirclet } from '../scenes/films/pearl-circlet'
 import { BrickRoad } from '../scenes/films/brick-road'
 import { Nutcracker } from '../scenes/films/nutcracker'
+import { HANGING_SPIDER, HangingSpider } from '../scenes/films/hanging-spider'
+import { TICKET } from '../scenes/films/polar'
 import { GiftDrop } from '../scenes/films/gift-drop'
 import { EmeraldDrop } from '../scenes/films/emerald-drop'
 import { FilmTitle, FILM_TITLES } from '../ui/film-title'
+import { CinemaTitle } from '../ui/cinema-title'
 import { Sound } from '../audio/sound'
 import { WonkaCue, WONKA_CUE, voiceUrl } from '../ui/wonka-cue'
 import { InfinityGesture, FogSymbol } from '../ui/infinity'
@@ -21,16 +24,31 @@ import { Spectre } from '../render/spectre'
 import { SECRET_SCENES, randomize, type GlobeConfig, type SceneId } from './config'
 /** scenes built ahead and kept (not thrown away when left): the films, and the House — heavy enough to build that
  *  building it at the change stopped the picture for a second; none of them changes with the seed */
-const KEPT: readonly string[] = [...SECRET_SCENES, 'cabin']
+const KEPT: readonly string[] = [...SECRET_SCENES, 'cabin', 'musicbox', 'lighthouse', 'clocktower', 'igloo']
 import { Bubbles } from '../render/bubbles'
 import { GLOBE } from './dims'
+import { Cursors } from '../ui/cursors'
+import { Hint } from '../ui/hint'
+import { SparkleCaption } from '../ui/sparkle-caption'
+import { MUSIC_BOX, type MusicBoxControl } from '../scenes/music-box'
+import { Ribbon } from '../render/ribbon'
+import { SpeedReadout } from '../render/speed-readout'
+import { Electricity } from '../render/electricity'
+import type { LighthouseBeam } from '../scenes/lighthouse'
+
+/** each hint's recorded line, if one has been put in assets/audio/hints/ — named by its key: rope, knock, light, notes,
+ *  spin, house (any of .m4a, .mp3, .wav) */
+const HINT_VOICES: Record<string, string> = Object.fromEntries(
+  Object.entries(import.meta.glob('../assets/audio/hints/*.{m4a,mp3,wav}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)
+    .map(([path, url]) => [path.split('/').pop()!.replace(/\.[^.]+$/, ''), url]),
+)
+import { SmokeWords } from '../ui/smoke-words'
 import { QUALITY } from './quality'
 import { Globe } from '../render/globe'
 import { ROCKET, buildScene, disposeScene, freightScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
 import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
 import { ShakeInput } from '../physics/shake'
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
-import { LIGHT, studioEnvironment } from '../render/materials'
+import { LIGHT } from '../render/materials'
 import { MoodController } from '../backdrop/mood'
 import { World } from '../render/world'
 import { Snow } from '../render/snow'
@@ -65,6 +83,11 @@ export const NES_SMOKE = { fill: 1 }
 /** a phone or tablet (its own motion can shake the globe); a computer's window being moved is not that */
 const TOUCH = matchMedia('(pointer: coarse)').matches
 
+/** the bottom of the globe's base, below its middle (the squash is taken from there) */
+const BASE_BOTTOM = -1.12
+/** how tall the base is (its top, where the glass sits, is this far above its bottom) */
+const BASE_HEIGHT = 0.4
+
 export class Experience {
   readonly renderer: THREE.WebGPURenderer
   readonly shake: ShakeInput
@@ -85,11 +108,13 @@ export class Experience {
   bricks!: BrickRoad
   /** the Polar Express scene's nutcracker and falling gifts, on the floor beside the globe */
   nutcracker!: Nutcracker
+  /** the Nightmare scene's spider, hanging on its thread from the top of the picture */
+  hangSpider!: HangingSpider
   gifts!: GiftDrop
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
   /** the film's title, struck in the first time its scene is found */
-  readonly filmTitle = new FilmTitle()
+  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; return f })()
   private foundWait = 0
   private filmOwed: string | null = null
   private filmSceneWas = ''
@@ -274,13 +299,32 @@ export class Experience {
   // The secret scenes (Oz, the Polar Express, Willy Wonka) are warmed one after another: each built when the
   // browser is idle, its shaders compiled off the frame, then drawn tiny for a few frames, and kept — ready — until
   // its trigger takes it. Oz's hat and the blizzard's white-out are warmed with the first.
-  private warm = { queue: ['cabin', 'emerald', 'polar', 'wonka', 'neverending', 'homealone'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
+  private warm = { queue: ['cabin', 'emerald', 'polar', 'wonka', 'neverending', 'homealone', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'nightmare'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
   private warmed = new Map<SceneId, { seed: number; group: THREE.Group }>()
+  private extrasWarm = false
+  private ribbonPrime = 0
+  private ribbonScene = ''
   /** is what is in the globe the scene itself (not the studio's mark or a film's title card)? */
   private currentIsScene = false
   private warmUp(dt: number) {
     const w = this.warm
     void dt
+    // (the effects that live outside any scene — the time jump's electricity, the ribbon, the 88 readout — compiled
+    // once, early, while nothing is happening, so none stops the picture the first time it is seen)
+    if (!this.extrasWarm && this.elapsed > w.waitUntil && this.phase === 'idle' && this.electricAdded && this.ribbonAdded && this.speedAdded) {
+      this.extrasWarm = true
+      const objs = [this.electric.object, this.ribbon.object, this.speed.object]
+      const was = objs.map((o) => o.visible)
+      objs.forEach((o) => { o.visible = true; o.traverse((c) => (c.visible = true)) })
+      // (each compiled on its own, in the scene: compiling the whole scene this way tripped over the glass's copy of the picture)
+      void Promise.all(objs.map((o) => this.renderer.compileAsync(o, this.camera, this.scene).catch(() => {}))).finally(() => objs.forEach((o, i) => (o.visible = was[i])))
+      this.ribbonPrime = 4 // (…and the ribbon drawn for a few frames, wound to nothing: a two-sided see-through thing is only
+      // fully made ready by really drawing it)
+    }
+    // (and again each time the music box comes, as it is where the ribbon is seen: drawn there for a few frames, wound
+    // to nothing — made ready in another scene, its first real showing here still stopped the picture)
+    if (this.cfg.scene !== this.ribbonScene) { this.ribbonScene = this.cfg.scene; if (this.cfg.scene === 'musicbox') this.ribbonPrime = 4 }
+    if (this.ribbonPrime > 0 && !this.ribbon.busy) { this.ribbon.object.visible = --this.ribbonPrime > 0 }
     if (!w.cur) {
       if (!w.queue.length || (!this.preloading && (this.elapsed < w.waitUntil || this.phase !== 'idle')) || this.twistT >= 0 || this.polarBusy || this.wonkaT >= 0) return
       const id = w.queue.shift()!
@@ -343,13 +387,29 @@ export class Experience {
   /** debug: raise the tornado now */
   tornadoNow() { if (!this.changing) this.startTwist(1) }
   private twistStep(dt: number) {
-    if (this.twistT < 0) {
+    if (this.twistT >= 0) this.sound.whirl(0) // (the tornado has its own roar: the gathering whirl gives way to it)
+    // (in the music box turning the globe winds the box, in the town square it is the race to 88: no tornado, no Oz hint, no whirl)
+    const noTwist = this.cfg.scene === 'musicbox' || this.cfg.scene === 'clocktower'
+    if (this.twistT < 0 && noTwist) { this.spinFastFor = 0; this.spinSlowFor = 0; this.sound.whirl(0) } // (and nothing more of the tornado below: but the rest of this — the hats, the films' backdrops — still runs)
+    if (this.twistT < 0 && !noTwist) {
       // only the globe turning fast — `twistSpeed` turns a second or more — for `twistAfter` seconds on end raises it
       // (a fifth of a second slower in between is forgiven; any longer and it starts over)
       const rate = this.physics.spinRate / (Math.PI * 2) // (turns a second, either way)
       if (Math.abs(rate) >= this.twistSpeed) { this.spinFastFor += dt; this.spinSlowFor = 0; this.spinDir = Math.sign(rate) }
-      else if ((this.spinSlowFor += dt) > 0.2) this.spinFastFor = 0
+      else if ((this.spinSlowFor += dt) > 0.2) {
+        // spun fast a good while, but let go before the tornado came: a hint, until Oz has been found
+        if (this.spinFastFor > this.spinHintAfter && !this.ozFound && this.cfg.scene !== 'emerald') this.hint.show(this.spinHintText, true, 'spin')
+        this.spinFastFor = 0
+      }
+      // after a second of it, the wind is heard starting to whirl, building until the tornado breaks
+      // the wind whirls whenever the globe is turned: louder and higher the faster it goes, and (outside Oz) building
+      // further the longer it is kept spinning fast, toward the tornado
+      const bySpeed = Math.min(1, Math.abs(rate) / Math.max(0.05, this.twistSpeed * 1.6))
+      const gathering = this.cfg.scene !== 'emerald' ? Math.max(0, (this.spinFastFor - this.whirlFrom) / Math.max(0.1, this.twistAfter - this.whirlFrom)) : 0
+      this.whirlK += (Math.max(bySpeed * this.whirlBySpeed, gathering) - this.whirlK) * (1 - Math.exp(-dt * 6))
+      this.sound.whirl(this.whirlK)
       if (this.spinFastFor >= this.twistAfter && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
+        this.ozFound = true
         this.startTwist(-this.spinDir || 1)
         this.spinFastFor = 0
       }
@@ -462,10 +522,33 @@ export class Experience {
       h.visible = k > 0
       const b = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375 }
       const land = want ? b(k) : k
-      h.position.set(0, GLOBE.radius - 0.06 + (1 - land) * 1.8, 0)
+      // (sat on the glass, never sunk into it: its foot's rim rests on the curve, lifted by how far its tilt dips one side —
+      // sunk in, its dark inside showed through the top of the glass)
+      const footR = 0.27 * this.hatSize, rest = Math.sqrt(GLOBE.radius ** 2 - footR ** 2) + footR * Math.sin(0.15)
+      h.position.set(0, rest + (1 - land) * 1.8, 0)
       const squash = want ? 1 - 0.12 * Math.max(0, Math.sin(Math.min(1, Math.max(0, (k - 0.36) / 0.2)) * Math.PI)) : 1
       h.scale.set(1 + (1 - squash) * 0.6, squash, 1 + (1 - squash) * 0.6).multiplyScalar(this.hatSize)
       h.rotation.set(-0.12, 0.28, -0.08 + (1 - land) * 0.5) // (worn a touch back and to one side)
+      // clicked: it crouches, jumps off the glass, turns a full somersault in the air, lands with a squash — and the
+      // conductor's whistle blows
+      if (this.capJumpT >= 0) {
+        const J = this.capJump, t = (this.capJumpT += dt)
+        const crouch = Math.min(1, t / J.crouch), air = Math.max(0, Math.min(1, (t - J.crouch) / J.air)), after = t - J.crouch - J.air
+        if (t < J.crouch) { const c = Math.sin(crouch * Math.PI * 0.5) * 0.18; h.scale.x *= 1 + c * 0.5; h.scale.z *= 1 + c * 0.5; h.scale.y *= 1 - c }
+        else if (after < 0) {
+          h.position.y += 4 * J.height * this.capSpin.h * air * (1 - air)
+          const e = air < 0.5 ? 2 * air * air : 1 - Math.pow(-2 * air + 2, 2) / 2
+          const S = this.capSpin, T = Math.PI * 2 * J.turns // (each jump its own: flips, spins and rolls, easing in and out)
+          h.rotation.x += e * T * S.x; h.rotation.y += e * T * S.y; h.rotation.z += e * T * S.z
+          const st = Math.min(1, air * 4) * Math.min(1, (1 - air) * 4) * 0.12 // (stretched long as it flies)
+          h.scale.y *= 1 + st; h.scale.x *= 1 - st * 0.4; h.scale.z *= 1 - st * 0.4
+        } else {
+          if (!this.capWhistled) { this.capWhistled = true; this.sound.conductorWhistle(1); this.sound.knock(0.25) }
+          const s = Math.exp(-after * 9) * Math.sin(after * 30) * 0.16 // (lands: a squash that wobbles out)
+          h.scale.y *= 1 - s; h.scale.x *= 1 + s * 0.5; h.scale.z *= 1 + s * 0.5
+          if (after > 0.6) this.capJumpT = -1
+        }
+      }
     }
     // Willy Wonka's top hat: dropped on the same way once his scene is there (after the white)
     if (this.topHat) {
@@ -486,7 +569,7 @@ export class Experience {
     // Wonka's land: lollipops for trees, and his factory far off (it changes under the white, at once)
     {
       // the films drawn from sprite sheets (Willy Wonka, Oz, the Polar Express): a new backdrop each time one appears, or the set changes
-      const set = this.cfg.scene === 'wonka' ? 'wonka' : this.cfg.scene === 'emerald' ? 'oz' : this.cfg.scene === 'polar' ? 'polar' : this.cfg.scene === 'rocket' && this.sky.struckFor >= 0.3 ? 'melies' : this.cfg.scene === 'neverending' ? 'neverending' : null
+      const set = this.cfg.scene === 'wonka' ? 'wonka' : this.cfg.scene === 'emerald' ? 'oz' : this.cfg.scene === 'polar' ? 'polar' : this.cfg.scene === 'rocket' && this.sky.struckFor >= 0.3 ? 'melies' : this.cfg.scene === 'neverending' ? 'neverending' : this.cfg.scene === 'clocktower' && this.jumped ? 'western' : this.cfg.scene === 'nightmare' ? 'nightmare' : null
       const want = set && !this.logoMode ? 1 : 0
       if (set && want && (!this.sky.wonkaLand.value || this.sky.spriteSet !== set)) this.sky.spriteShuffle(set)
       this.sky.wonkaLand.value = want
@@ -522,9 +605,220 @@ export class Experience {
   private glint!: THREE.Mesh
   private glintGlow = uniform(0)
   private glintT = -1
+  private joltV = new THREE.Vector2()
+  /** the about sign: black smoke in the globe with the words written in it */
+  private infoOpen = false
+  private infoK = 0
+  private smokeWords = new SmokeWords(() => this.globeCircle())
+  /** open or close the about sign; returns whether it is open */
+  toggleInfo(open = !this.infoOpen) {
+    if (open === this.infoOpen) return open
+    this.infoOpen = open
+    if (open) this.smokeWords.show(0.9); else this.smokeWords.hide()
+    return open
+  }
+  get infoShown() { return this.infoOpen }
+  /** the evening going on: over `minutes` the light round the globe slowly dims by `dim` and its pool wanders a little
+   *  (`wander`, in globe radii, on a slow drift); `on` off = the light stays as it is */
+  readonly evening = { on: true, minutes: 8, dim: 0.35, wander: 0.35 }
+  /** the conductor's cap, clicked: `crouch`/`air` = seconds of the crouch and of the jump, `height` = how high (globe
+   *  radii), `turns` = somersaults */
+  readonly capJump = { crouch: 0.16, air: 1.1, height: 1.05, turns: 1 }
+  /** this jump's own turns (over, round, sideways: whole turns, so it always lands as it was worn) and height */
+  private capSpin = { x: 1, y: 0, z: 0, h: 1 }
+  private capLastSpin = ''
+  /** a jump unlike the last: which ways it turns over (forward or back), spins round and rolls, and how high */
+  private pickCapSpin() {
+    const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+    const ways = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, -1], [0, 1, 1], [1, -1, 0], [0, 2, 0], [0, -2, 0]]
+    let w = pick(ways)
+    for (let i = 0; i < 6 && w.join() === this.capLastSpin; i++) w = pick(ways)
+    this.capLastSpin = w.join()
+    return { x: w[0], y: w[1], z: w[2], h: 0.8 + Math.random() * 0.45 }
+  }
+  private capJumpT = -1
+  private capWhistled = false
+  private capRay = new THREE.Raycaster()
+  private capNdc = new THREE.Vector2()
+  /** the pointer on the conductor's cap (while it sits on the glass)? */
+  private onCap(x: number, y: number) {
+    const h = this.capHat
+    if (!h || !h.visible || this.capK < 1 || this.capJumpT >= 0) return false
+    this.capRay.setFromCamera(this.capNdc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera)
+    return this.capRay.intersectObject(h, true).length > 0
+  }
+  /** a line of text at the foot of the picture */
+  readonly hint = (() => {
+    const h = new Hint()
+    // each hint speaks its own recorded line, if there is one (assets/audio/hints/<key>.m4a, .mp3 or .wav)
+    const once = new Set(['notes']), said = new Set<string>() // (these are spoken the first time only; the caption still shows)
+    h.speak = (t, key) => { if (key && once.has(key)) { if (said.has(key)) return; said.add(key) } const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); void t }
+    // a recorded line is let finish even when its caption is taken away (the second bell ring hides the caption at
+    // once, which used to cut the voice off before it was heard); a new hint still cuts it off
+    h.stopSpeaking = () => {}
+    return h
+  })()
+  /** said when a hidden ornament's rope is pulled and will not come down */
+  loopHintText = 'Some things only fall when the whole world trembles…'
+  /** said when the globe is knocked on the floor and rings, until the Polar Express has been found */
+  knockHintText = 'Three rings of a bell, they say, and the night train comes…'
+  /** said when the moon's cord is let go before it has been pulled far enough, until the moon has come down */
+  moonHintText = 'The light comes down only for those who pull with all their heart…'
+  /** said when the first chime of the three is rung, until Willy Wonka's world has been found */
+  notesHintText = 'Low, then higher, then higher still… somewhere a world of “pure imagination” is listening.'
+  /** said when the globe has been spun fast for a while but let go before the tornado, until Oz has been found */
+  spinHintText = 'The yellow brick road begins where the storm ends…'
+  /** how long it must have been spun fast (s) before letting go brings that hint */
+  spinHintAfter = 0.8
+  /** after how long spinning fast (s) the wind is heard starting to whirl (0 = at once) */
+  whirlFrom = 0
+  /** how loud the whirl is from the speed of the turn alone (0 … 1, at full speed) */
+  whirlBySpeed = 0.7
+  private whirlK = 0
+  private ozFound = false
+  /** said in the House, once a visit after `houseHintAfter` s there, until Home Alone has been found */
+  houseHintText = 'Some houses only come alive when nobody is looking…'
+  houseHintAfter = 2
+  /** Santa, when the owl is in the picture: his line, this long after it is first seen (once a backdrop) */
+  owlSayAfter = 2
+  /** Santa, when Willy Wonka's world is revealed: his line about the Oompa-Loompas, this long after (s) */
+  oompaSayAfter = 1
+  private boxSpinWas = NaN
+  /** the town hall while the globe spins: how far it may follow (degrees), how much per unit of spin, how quickly it eases */
+  readonly towerFollow = { max: 8, gain: 0.06, ease: 4 }
+  private towerYaw = 0
+  /** the speed readout that comes up on the glass as the globe is spun */
+  readonly speed = new SpeedReadout()
+  private speedAdded = false
+  /** held on 88: the time-travel secret (its effect to come) */
+  eightyEight() {
+    this.spinFastFor = 0 // (and not the tornado)
+    if (this.jumpT >= 0 || this.jumped) return
+    this.jumpT = 0
+    this.speed.hideNow()
+    this.hint.hide()
+    this.sound.electricCrackle(this.timeJump.charge + 0.2)
+    window.dispatchEvent(new CustomEvent('sf-88'))
+  }
+  /** the time jump: electricity crawling over the glass for `charge` s, then a white flash (up in `flash` s, down
+   *  over `fade` s) under which the town hall is gone and fire trails burn across the square; Santa speaks `sayAfter`
+   *  s after the flash */
+  readonly timeJump = { charge: 1.4, flash: 0.08, fade: 0.9, sayAfter: 0.6 }
+  private jumpT = -1
+  private jumped = false
+  private readonly electric = new Electricity()
+  private electricAdded = false
+  private jumpStep(dt: number) {
+    if (!this.electricAdded) { this.electricAdded = true; this.scene.add(this.electric.object) }
+    if (this.cfg.scene !== 'clocktower' || !this.currentIsScene) { this.jumped = false; if (this.jumpT >= 0) { this.jumpT = -1; this.post.blind.value = 0 } }
+    const J = this.timeJump, t = this.jumpT >= 0 ? (this.jumpT += dt) : -1
+    const charge = t >= 0 && t < J.charge ? Math.min(1, 0.25 + (t / J.charge) ** 1.5) : t >= J.charge && t < J.charge + 0.25 ? 1 - (t - J.charge) / 0.25 : 0
+    // the last moment before the flash: the great bolt from the sky onto the globe
+    const strike = t >= J.charge - 0.18 && t < J.charge + 0.12 ? 1 : 0
+    this.electric.update(dt, charge, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x, this.camera, strike)
+    // (and as it charges, the whole picture flickers with it, more and more)
+    if (t >= 0 && t < J.charge) this.post.blind.value = Math.random() < 0.06 + 0.2 * (t / J.charge) ? 0.12 + Math.random() * 0.28 * (t / J.charge) : 0
+    if (t < 0) return
+    const F = J.charge
+    if (t >= F && t - dt < F) { // the flash: the hall gone, the trails lit, the boom
+      this.sound.timeBoom()
+      ;(this.current?.userData.timeJump as { vanish(): void } | undefined)?.vanish()
+      this.jumped = true
+    }
+    if (t >= F) this.post.blind.value = t < F + J.flash ? 1 : Math.max(0, 1 - (t - F - J.flash) / J.fade)
+    if (t >= F + J.sayAfter && t - dt < F + J.sayAfter && HINT_VOICES.greatscott) void this.sound.hintSay(HINT_VOICES.greatscott)
+    if (t > F + Math.max(J.flash + J.fade, J.sayAfter) + 0.1) { this.jumpT = -1; this.post.blind.value = 0 }
+  }
+  /** the ribbon round the globe when the music box has been played well */
+  readonly ribbon = new Ribbon()
+  private ribbonAdded = false
+  private invM = new THREE.Matrix4()
+  private pirateK = 0
+  /** with the pirates about, the camera on the swell: how far it rises and falls (units), how far it rolls (rad), how fast */
+  readonly pirateSway = { rise: 0.05, roll: 0.035, speed: 1 }
+  private piratesHere = false
+  /** Santa's line as the pirate ship comes into sight: this long after it starts in (s) */
+  piratesSayAfter = 1.5
+  /** with the pirates about, how far the backdrop sinks into the dark (0 … 1) */
+  pirateDark = 0.7
+  private sceneDarkK = 0
+  private spiderPtr = new THREE.Vector3()
+  private spiderTop = new THREE.Vector3()
+  /** the hanging ornament being pulled (−1: none) */
+  private heldOrnament = -1
+  /** the music box played well: forwards, between `from` and `to` beats a second, for `for` seconds on end */
+  readonly musicGood = { from: 1.5, to: 4, for: 5 }
+  private boxPace = 0
+  private boxGoodFor = 0
+  private boxPraised = false
+  private boxTurnedAt = -99
+  private boxFresh = false
+  /** the shower of balls has been let go: Santa speaks as the first lands */
+  private ballsVoiceDue = false
+  /** Santa, when Home Alone is revealed: his line, this long after (s) */
+  homeSayAfter = 1
+  /** Santa, when the Tin Man's Oz is revealed: his line, this long after (s) */
+  ozSayAfter = 2
+  private oompaSaid = false
+  /** Santa, when the moon comes down: his line, this long after the cord is pulled (s) */
+  moonSayAfter = 0.8
+  private owlPoll = 0
+  private owlBusy = false
+  private owlSeen = { key: '', at: -1, said: '' }
+  /** every half second: is the owl there (read back once a backdrop)? Two seconds after it first is, Santa says so */
+  private owlStep(dt: number) {
+    if ((this.owlPoll -= dt) > 0 || this.owlBusy || !HINT_VOICES.owl) return
+    this.owlPoll = 0.5
+    if (this.changing || this.phase !== 'idle' || this.cfg.scene === 'wonka' || this.cfg.scene === 'cabin') { this.owlSeen.at = -1; return }
+    this.owlBusy = true
+    void this.sky.owlShown(this.renderer).then(({ key, shown }) => {
+      this.owlBusy = false
+      const S = this.owlSeen, now = this.elapsed
+      if (!shown || !key) { S.at = -1; return }
+      if (S.key !== key || S.at < 0) { S.key = key; S.at = now }
+      if (S.said !== key && now - S.at >= this.owlSayAfter) { S.said = key; void this.sound.hintSay(HINT_VOICES.owl) }
+    }).catch(() => { this.owlBusy = false })
+  }
+  private homeFound = false
+  private houseFor = 0
+  private houseHinted = false
+  private wonkaFound = false
+  private polarFound = false
+  /** the opening shot: `close` = how near it starts (× the usual distance), `time` = seconds to pull back, `soft` = how out of focus at first */
+  readonly opening = { close: 1, time: 4, soft: 0.9 }
+  private openT = -1
+  /** each film's light on arrival (see lightCue) */
+  readonly cueTime = 4
+  private cueKind: string | null = null
+  private cueT = -1
+  private cueScene = ''
+  /** the scene change's blizzard wipes across from the side the globe was shaken toward */
+  private wipe = 0
+  private eveningAt = new THREE.Vector2()
+  /** a shake out of a film waits for the music's next beat (s left; at most `beatWait`) */
+  private exitHold = 0
+  beatWait = 0.7
+  /** the pointer's look: what the hand is doing */
+  readonly cursors = new Cursors()
+  /** the scene's breathing: `amount` = how much it swells (0.01 = 1%) */
+  readonly breathe = { on: true, amount: 0.01 }
+  /** the landing squash: `amount` = how much a hard landing squashes it, `spring` = how quick (rad/s), `damp` = how soon
+   * it settles (0 rings … 1 none), `base` = how much more the base flexes than the glass (×) */
+  readonly landSquash = { amount: 0.12, spring: 38, damp: 0.32, base: 2.5 }
+  private squash = 0
+  private squashV = 0
+  /** how much shaking the globe by hand swings the hanging ornaments (0 = not at all) */
+  handJolt = 0.05
   /** how fast the rocket's engine blows (globe radii a second) */
   enginePower = 9
+  /** the engine catching while the moon is held: first puffs at `from` of the hold, coughing until `steady`, full at `full`; `coughRate` = puffs a second */
+  readonly ignition = { from: 0.08, steady: 0.55, full: 0.9, coughRate: 2.2 }
   idleWait = 30
+  /** while it is idle, the whole picture goes misty, as in a dream: how much */
+  dreamFog = 0.75
+  private yawned = false
+  /** the idle smoke may come over a film too (off: it waits for an ordinary scene) */
+  idleInFilms = false
   private idle = 0
   /** −1 = not happening; otherwise seconds into it */
   private seanceT = -1
@@ -535,7 +829,11 @@ export class Experience {
     this.idle = 0
     if (this.seanceLock || (ev.target as HTMLElement | null)?.closest?.('.lil-gui')) return // (working the debug panel does not send it away)
     // it is there: a press, a key, a scroll sends it away (moving the pointer does not)
-    if (ev.type !== 'pointermove' && this.seanceT > SEANCE.rise && this.seanceOut < 0) this.seanceOut = 0
+    if (ev.type !== 'pointermove' && this.seanceT > SEANCE.rise && this.seanceOut < 0) {
+      this.seanceOut = 0
+      // Santa, woken from a deep sleep (the first time only)
+      if (!this.yawned && HINT_VOICES.yawn) { this.yawned = true; this.hint.hide(); void this.sound.hintSay(HINT_VOICES.yawn) }
+    }
   }
   /** start it now (the debug button) */
   playSeance() {
@@ -579,6 +877,7 @@ export class Experience {
     this.post.eyeAt.value.z = 0
     this.caughtT = 0
     this.seanceT = this.seanceOut = -1 // (the idle smoke, if it is up, gives way at once: the black smoke takes the globe)
+    this.post.dream.value = 0
     this.idle = 0
   }
   /** a press on the moon (while the rocket stands ready) takes aim; it lasts until the pointer is let go */
@@ -589,6 +888,11 @@ export class Experience {
   }
   /** where the mouse last was (hover on the moon) */
   private mouseAt = { x: -1, y: -1 }
+  /** the pointer (any kind), and when it last moved — for a figure that looks at it */
+  private pointerAt = { x: -1, y: -1, t: 0 }
+  private lookRay = new THREE.Raycaster()
+  private lookAt = new THREE.Vector3()
+  private lookNdc = new THREE.Vector2()
   private moonHovered = false
   private pressMoon = (ev: PointerEvent) => {
     if (!this.rocketReady || this.launchT >= 0) return
@@ -651,7 +955,9 @@ export class Experience {
   private seance(dt: number) {
     const sp = this.spectre
     if (this.seanceT < 0) {
-      this.idle += dt
+      // (not over a film or its title card: someone sitting quietly watching one is not idle)
+      const watching = !this.idleInFilms && (SECRET_SCENES.includes(this.cfg.scene) || this.titleMode)
+      this.idle = watching ? 0 : this.idle + dt
       if (this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
     } else {
       this.seanceT += dt
@@ -667,11 +973,13 @@ export class Experience {
         if (out >= 1) {
           this.seanceT = this.seanceOut = -1
           this.idle = 0
+          this.post.dream.value = 0
         }
       }
       const on = this.seanceT >= 0
       const burstOut = 1 - (1 - Math.min(1, this.seanceT / SEANCE.rise)) ** 1.35 // steady, easing a little as it reaches the glass
       sp.smoke.value = on ? burstOut * (1 - out) : 0
+      this.post.dream.value = sp.smoke.value * this.dreamFog
       // It is never dark: the light is there from the first instant — and brightest then, a flash
       // at the heart of the globe that settles as the smoke spreads.
       sp.lit.value = on ? 1 : 0
@@ -690,6 +998,14 @@ export class Experience {
       if (this.seanceT < 0) sp.smoke.value = this.nesSmoke()
       sp.night.value = 0
     }
+    // the about sign: black smoke swells to fill the glass (no eyes in it), the words written in it; it clears when closed
+    const infoWant = this.infoOpen ? 1 : 0
+    this.infoK += (infoWant - this.infoK) * (1 - Math.exp(-dt * (infoWant ? 1.1 : 2.2)))
+    if (this.infoK > 0.002) {
+      const e = this.infoK * this.infoK * (3 - 2 * this.infoK)
+      sp.smoke.value = Math.max(sp.smoke.value, e)
+      sp.lit.value = 1; sp.burst = 0; sp.night.value = 1; sp.eyes.value = 0; sp.dim.value = 1
+    } else sp.eyes.value = 1
     // while the smoke fills the glass there is nothing else in it: the scene, the snow and the
     // bubbles are put away (the smoke hides the moment they go and the moment they come back)
     const clear = sp.smoke.value < 0.85 || sp.amount.value < 0.999 // (unless the smoke leaves gaps: then they are what shows through)
@@ -767,7 +1083,6 @@ export class Experience {
   titleTime = 2.5
   private dramaT = -1
   /** camera lunge toward the globe, 1 → 0 */
-  private punch = 0
   private rebuild = false
   private anaglyph = false
   /** strength of the 3-D effect (distance between the two eyes; 1 = normal) */
@@ -777,6 +1092,8 @@ export class Experience {
   /** how far back the backdrop sits: 0 = on the screen, 1 = as far as it can go */
   far3d = 0.9
 
+  /** is the red/cyan 3-D picture on */
+  get anaglyphOn() { return this.anaglyph }
   /** red/cyan 3-D picture on or off; returns the new state */
   toggleAnaglyph() {
     this.anaglyph = !this.anaglyph
@@ -789,7 +1106,6 @@ export class Experience {
     return this.anaglyph
   }
   private tmpV = new THREE.Vector3()
-  private xAxis = new THREE.Vector3(1, 0, 0)
   private clock = new THREE.Timer()
   private elapsed = 0
   paused = false
@@ -827,24 +1143,56 @@ export class Experience {
   /** Scrooge: the idle smoke's visit that brings him (the third) */
   scroogeVisits = 3
   private seanceVisits = 0
-  private polarHit(hit: number) {
+  /** when the window was last shaken up and down (s, performance clock): the globe it knocks about is not a bell */
+  windowShookAt = -1e9
+  /** the hidden ornaments let go by shaking the window: Santa, surprised (his recorded line, if there is one) */
+  ropesFell() {
+    this.hint.hide()
+    const url = HINT_VOICES.shake
+    if (url) void this.sound.hintSay(url)
+  }
+  /** a landing on the floor; true when it was a clean knock (lifted and brought straight down — the glass rings) */
+  /** BELIEVE being punched into the ticket: seconds since it began (−1: not) */
+  private believeT = -1
+  /** how long the word takes to be punched in (s) */
+  believeTime = 2.4
+  private believeStep(dt: number) {
+    if (this.cfg.scene !== 'polar') { this.believeT = -1; TICKET.believe.value = 0; return } // (left: a clean ticket next time)
+    if (this.believeT < 0) return
+    const before = TICKET.believe.value
+    this.believeT += dt
+    const k = Math.min(1, Math.max(0, (this.believeT - 0.5) / this.believeTime)) // (after a beat: the bell has dropped)
+    TICKET.believe.value = k
+    if (Math.floor(k * 7) > Math.floor(before * 7)) this.sound.knock(0.22, false) // (a punch for each letter)
+  }
+  private polarHit(hit: number): boolean {
     const ph = this.physics, now = this.elapsed
+    // (a knock that comes of the browser window being shaken about is not a ring of the bell: no hint, no count)
+    const t = performance.now() / 1000
+    if (t - this.shake.windowMovedAt < 1.5 || t - this.windowShookAt < 1.5) { this.polarTimes = []; ph.peakSinceLand = 0; return false }
     const lift = ph.peakSinceLand, side = ph.landedSide
     ph.peakSinceLand = 0
-    if (hit < 0.12) return // (a real knock on the floor, not a settle)
+    if (hit < 0.12) return false // (a real knock on the floor, not a settle)
     // only a clean knock counts: brought straight down (little sideways speed) after being lifted
     // clearly off the floor, and not a bounce of the last one. Anything else — a shake — starts over.
     const last = this.polarTimes[this.polarTimes.length - 1] ?? -1e9
-    if (side > hit * 1.2 * this.polarStraight || lift < this.polarLift) { this.polarTimes = []; return }
-    if (now - last < 0.25) return
+    if (side > hit * 1.2 * this.polarStraight || lift < this.polarLift) { this.polarTimes = []; return false }
+    if (now - last < 0.25) return true
     this.polarTimes = this.polarTimes.filter((t) => now - t < this.polarWindow)
     this.polarTimes.push(now)
+    // the glass rings as it is knocked down: a hint, every time, until the train has been found
+    // (on the first ring only: the second takes it away again, so it never comes back a third time)
+    if (!this.polarFound && this.polarTimes.length === 1) this.hint.show(this.knockHintText, true, 'knock')
+    else if (!this.polarFound && this.polarTimes.length === 2) this.hint.hide()
     if (this.polarTimes.length >= this.polarHits && this.cfg.scene !== 'polar' && this.phase === 'idle' && this.twistT < 0 && this.polarT < 0 && this.wonkaT < 0) {
       this.polarTimes = []
       this.polarT = 0
+      this.polarFound = true
+      { this.hint.hide(); const url = HINT_VOICES.train; if (url) void this.sound.hintSay(url) } // (Santa: the train is coming!)
       this.prepare('polar') // (built and compiled while the fog rolls in, so the swap costs nothing)
       this.prepareOz() // (and the hats, the conductor's cap among them)
     }
+    return true
   }
   /**
    * The Polar Express arriving: dry-ice fog rolls in over the floor from both sides; far off behind
@@ -859,6 +1207,10 @@ export class Experience {
   // ---- Willy Wonka: the three chiming ornaments, low, middle, high, played well three times over ----
   /** how many times the three notes must be played in order */
   wonkaRounds = 3
+  /** each round of the three notes played right rings louder: this much more each time (0.6 = +60%) */
+  wonkaLouder = 0.6
+  /** how loud a note rings now: louder for every round already played right, when it is the right next note */
+  private wonkaLoud(c: number) { return c === this.wonkaSeq && this.cfg.scene !== 'wonka' ? 1 + this.wonkaDone * this.wonkaLouder : 1 }
   private wonkaSeq = 0
   private wonkaDone = 0
   private wonkaCue: WonkaCue | null = null
@@ -870,6 +1222,9 @@ export class Experience {
     // (no hurry: only the order counts, however long between the notes)
     if (c === this.wonkaSeq) this.wonkaSeq++
     else { this.wonkaDone = 0; this.wonkaSeq = c === 0 ? 1 : 0 } // (a wrong note: start again — from it, if it is the first)
+    // the right first note, at the very start: a hint of what the right order opens, until Wonka has been found
+    if (this.wonkaSeq === 1 && this.wonkaDone === 0 && !this.wonkaFound && this.cfg.scene !== 'wonka' && this.sky.allRevealed) // (not before the hidden ornaments have come down)
+      this.hint.show(this.notesHintText, true, 'notes')
     if (this.wonkaSeq < 3) return
     this.wonkaSeq = 0
     // the first rounds, outside his scene: a line of the film comes up, in a burst of dust (and is spoken, if its clip is there)
@@ -883,7 +1238,8 @@ export class Experience {
     }
     if (++this.wonkaDone >= this.wonkaRounds && this.wonkaT < 0 && this.cfg.scene !== 'wonka' && this.phase === 'idle' && !this.changing) {
       this.wonkaDone = 0
-      this.wonkaT = 0
+      this.wonkaT = 0; this.oompaSaid = false
+      this.wonkaFound = true
       this.wonkaSwapped = false
       this.prepare('wonka') // (built while the white comes up)
       this.prepareOz()
@@ -898,6 +1254,7 @@ export class Experience {
   /** debug: the Tin Man's scene (Oz) now, without the tornado */
   ozNow() {
     if (this.cfg.scene === 'emerald' || this.changing) return // (never over another scene's change: they would swap back and forth)
+    this.ozFound = true
     this.prepareOz(); this.prepare('emerald')
     Promise.all([this.preparedReady, this.hatReady]).then(() => { if (this.changing) return; this.logoMode = this.titleMode = false; this.swapNow('emerald') })
   }
@@ -915,6 +1272,7 @@ export class Experience {
   filmExitNow() {
     if (!(SECRET_SCENES.includes(this.cfg.scene) || this.titleMode) || this.filmExitT >= 0) return
     this.filmExitT = 0
+    this.exitHold = Math.min(this.beatWait, Math.max(0, this.sound.untilBeat())) // (the cut lands on the music's beat)
     // (a film's sequence still running ends here, or it would pull its scene back: the Polar Express runs on for a while after its change)
     if (this.polarT >= 0) { this.polarT = -1; this.world.steamT.value = -1; this.sky.trainOn.value = this.sky.trainGlow.value = 0; this.trainShakeK = 0 }
   }
@@ -930,8 +1288,45 @@ export class Experience {
     if (t0 < IN && t >= IN && this.flashTo) { this.logoMode = this.titleMode = false; this.swapNow(this.flashTo); this.snow.scatter() }
     if (t >= IN + OUT) { this.flashToT = -1; this.flashTo = null; this.post.blind.value = 0 }
   }
+  /**
+   * Each film's light, on arrival: the pool round the globe changes for a few seconds and settles back. The Polar Express
+   * comes in cold (a tighter, paler pool, the edges falling darker); the House warm (a brighter pool that flickers like
+   * a fire); Home Alone with a stronger flicker; Wonka sweet (bright and wide); Oz opens out; the NeverEnding Story
+   * draws in; Méliès' moon brightens when it is struck.
+   */
+  private lightCue(dt: number) {
+    const s = this.cfg.scene
+    if (s !== this.cueScene) {
+      this.cueScene = s
+      // Santa, as Home Alone is revealed: his line, `homeSayAfter` s after (if the House is still Home Alone by then)
+      if (s === 'homealone' && HINT_VOICES.homealone) setTimeout(() => { if (this.cfg.scene === 'homealone') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.homealone) } }, this.homeSayAfter * 1000)
+      // …and as the Tin Man's Oz is revealed, `ozSayAfter` s after
+      if (s === 'emerald' && HINT_VOICES.oz) setTimeout(() => { if (this.cfg.scene === 'emerald') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.oz) } }, this.ozSayAfter * 1000)
+      if (['polar', 'cabin', 'homealone', 'wonka', 'emerald', 'neverending'].includes(s)) { this.cueKind = s; this.cueT = 0 }
+    }
+    const cue = this.post.focusCue.value
+    // the evening: dimmer and narrower as the minutes go by (to a floor), the pool wandering slowly about the globe
+    const E = this.evening, ev = E.on ? Math.min(1, this.elapsed / (E.minutes * 60)) : 0
+    const evX = -E.dim * ev, evZ = E.dim * 0.5 * ev
+    this.eveningAt.set(Math.sin(this.elapsed / 47) * E.wander * (0.4 + 0.6 * ev), Math.sin(this.elapsed / 61 + 1) * E.wander * 0.5 * (0.4 + 0.6 * ev))
+    if (this.cueT < 0 || !this.cueKind) { cue.set(evX, 0, evZ); return }
+    const t = (this.cueT += dt), T = this.cueTime
+    const env = Math.min(1, t / 0.6) * (t > T - 1.6 ? Math.max(0, (T - t) / 1.6) : 1)
+    const fl = Math.sin(t * 11) * 0.5 + Math.sin(t * 17.3 + 1) * 0.3 + (Math.sin(t * 5.1) > 0.8 ? -0.6 : 0)
+    const k = this.cueKind
+    if (k === 'polar') cue.set(-0.06, -0.3, 0.18)
+    else if (k === 'cabin') cue.set(0.12 + 0.06 * fl, 0.12, 0)
+    else if (k === 'homealone') cue.set(0.16 + 0.12 * fl, 0.15, 0.05)
+    else if (k === 'wonka') cue.set(0.2, 0.4, -0.1)
+    else if (k === 'emerald') cue.set(0.12, 0.65, -0.15)
+    else if (k === 'neverending') cue.set(0.08, -0.25, 0.3)
+    else if (k === 'melies') { cue.set(0.05, 0.1, 0.1); this.sky.moonLit.value = Math.max(this.sky.moonLit.value, 0.7 * env) }
+    cue.multiplyScalar(env).add(this.tmpV.set(evX, 0, evZ))
+    if (t >= T) { this.cueT = -1; this.cueKind = null; cue.set(evX, 0, evZ) }
+  }
   private filmExitStep(dt: number) {
     if (this.filmExitT < 0) return
+    if (this.exitHold > 0) { this.exitHold -= dt; return }
     const t0 = this.filmExitT
     const t = (this.filmExitT += dt), IN = Math.max(0.01, this.filmExitIn), OUT = Math.max(0.05, this.filmExitOut)
     this.post.blind.value = t < IN ? t / IN : Math.max(0, 1 - (t - IN) / OUT)
@@ -948,7 +1343,7 @@ export class Experience {
     if (t >= IN + OUT) { this.filmExitT = -1; this.post.blind.value = 0 }
   }
   get changing() { return this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.nesT >= 0 || this.filmExitT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 }
-  wonkaNow() { if (this.wonkaT < 0 && this.twistT < 0 && !this.polarBusy && this.nesT < 0 && this.cfg.scene !== 'wonka') { this.wonkaT = 0; this.wonkaSwapped = false; this.prepare('wonka'); this.prepareOz() } }
+  wonkaNow() { if (this.wonkaT < 0 && this.twistT < 0 && !this.polarBusy && this.nesT < 0 && this.cfg.scene !== 'wonka') { this.wonkaT = 0; this.wonkaFound = true; this.wonkaSwapped = false; this.oompaSaid = false; this.prepare('wonka'); this.prepareOz() } }
   private wonkaStep(dt: number) {
     if (this.wonkaT < 0) return
     const t = (this.wonkaT += dt)
@@ -962,7 +1357,10 @@ export class Experience {
       this.baubles.scatterGobs(this.camera, this.globe.group.position)
       this.gobsOut = true
     }
-    if (t > 1.5) { this.wonkaT = -1; this.post.blind.value = 0 }
+    // Santa, on the Oompa-Loompas: `oompaSayAfter` s after the world is revealed
+    if (this.wonkaSwapped && !this.oompaSaid && t > 0.35 + this.oompaSayAfter) { this.oompaSaid = true; this.hint.hide(); const url = HINT_VOICES.oompa; if (url) void this.sound.hintSay(url) }
+    if (t > 1.5 && (this.oompaSaid || !HINT_VOICES.oompa)) { this.wonkaT = -1; this.post.blind.value = 0 }
+    else if (t > 1.5) this.post.blind.value = 0
   }
   /** The NeverEnding Story: an ∞ drawn on the glass with the pointer — found in the line left on it */
   private infinity = new InfinityGesture()
@@ -1007,7 +1405,7 @@ export class Experience {
     }
     if (t > F + 1.5) { this.nesT = -1; this.post.blind.value = 0 }
   }
-  polarNow() { if (this.polarT < 0 && this.twistT < 0 && this.wonkaT < 0 && this.cfg.scene !== 'polar') { this.polarT = 0; this.prepare('polar'); this.prepareOz() } }
+  polarNow() { if (this.polarT < 0 && this.twistT < 0 && this.wonkaT < 0 && this.cfg.scene !== 'polar') { this.polarT = 0; this.polarFound = true; this.prepare('polar'); this.prepareOz() } }
   /** how fast the far train runs (backdrop widths per second) */
   trainSpeed = 1.1
   /** seconds from the polar trigger to the scene change (the train comes, runs by and the white takes it in this time) */
@@ -1079,21 +1477,10 @@ export class Experience {
     this.onProgress?.(0.5, 'Studio light')
     this.isWebGPU = (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true
 
-    // real studio HDRI for reflections and lighting; procedural softboxes if it fails to load
-    let env: THREE.Texture
-    try {
-      const hdr = await new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}hdr/christmas_photo_studio_01_512.hdr`)
-      hdr.mapping = THREE.EquirectangularReflectionMapping
-      const pmrem = new THREE.PMREMGenerator(this.renderer)
-      env = pmrem.fromEquirectangular(hdr).texture
-      pmrem.dispose()
-      hdr.dispose()
-    } catch (err) {
-      console.warn('HDRI not loaded, using procedural studio', err)
-      env = studioEnvironment(this.renderer)
-    }
-    this.scene.environment = env
-    this.scene.environmentIntensity = 1
+    // no studio HDRI: the mood keeps env at 0, so it added nothing on screen. A tiny black map stands in for the glass's reflections.
+    const env = new THREE.DataTexture(new Uint8Array(8), 2, 1)
+    env.mapping = THREE.EquirectangularReflectionMapping
+    env.needsUpdate = true
 
     this.sky = new MoodController(this.scene)
     this.sky.onClink = (s, pan, i) => this.sound.farClink(s, pan, i)
@@ -1122,12 +1509,7 @@ export class Experience {
     this.scene.add(this.feathers.group)
     this.cans = new PaintCans()
     this.cans.group.visible = false
-    this.cans.onHit = (hard, side) => {
-      // the globe is knocked aside, away from the can that hit it, and stirred; a clang
-      this.physics.vel.x += -side * hard * 0.7
-      if (hard > 0.4) this.physics.shake(0.25 * hard)
-      this.sound.swordStrike(Math.min(1, hard), side * 0.6)
-    }
+    this.cans.onClash = (hard) => this.sound.swordStrike(Math.min(1, hard), 0)
     this.scene.add(this.cans.group)
     this.bricks = new BrickRoad()
     this.bricks.mesh.visible = false
@@ -1136,12 +1518,25 @@ export class Experience {
     this.circlet.group.visible = false
     this.globe.group.add(this.circlet.group)
     this.nutcracker = new Nutcracker()
+    this.hangSpider = new HangingSpider()
+    this.hangSpider.group.visible = false
+    this.scene.add(this.hangSpider.group)
+    // its thread creaks as it is pulled, twangs when let go; the swarm patters down
+    this.hangSpider.onLand = () => this.sound.skitter()
+    this.nutcracker.walnuts.onCrunch = () => this.sound.crunch()
+    this.nutcracker.walnuts.onBell = (l) => this.sound.tinyBell(l)
+    // the third walnut's bell: BELIEVE is punched into the ticket, letter by letter
+    this.nutcracker.walnuts.onFound = () => { this.believeT = 0 }
     this.gifts = new GiftDrop()
     this.gifts.onLand = (hard, pan) => this.sound.giftThud(hard, pan)
     this.emeralds = new EmeraldDrop()
     this.emeralds.onLand = (hard, pan) => this.sound.gemClink(hard, pan)
     for (const o of [this.nutcracker.group, this.gifts.group, this.emeralds.group]) { o.visible = false; this.scene.add(o) }
-    this.baubles.onClink = (s, size, pan, on, key, size2) => this.sound.clink(s, size, pan, on, key, size2)
+    this.baubles.onClink = (s, size, pan, on, key, size2) => {
+      this.sound.clink(s, size, pan, on, key, size2)
+      // Santa, the moment the first of the shower lands on the floor
+      if (this.ballsVoiceDue && on === 'floor') { this.ballsVoiceDue = false; this.hint.hide(); if (HINT_VOICES.balls) void this.sound.hintSay(HINT_VOICES.balls) }
+    }
     // the glint the rocket vanishes in: a four-pointed star of light, facing the camera
     {
       const m = new THREE.MeshBasicNodeMaterial()
@@ -1307,17 +1702,10 @@ export class Experience {
     }, { passive: false })
 
     // Easter egg: typing a letter of the studio's name lights that letter on its face of the base
-    let typed = ''
     addEventListener('keydown', (ev) => {
       if (ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey) return
       if ((ev.target as HTMLElement).closest?.('input, textarea, select')) return
       if (ev.key.length !== 1) return
-      // Easter egg: "hohoho" sends a sleigh across the sky behind the trees
-      typed = (typed + ev.key.toLowerCase()).slice(-6)
-      if (typed === 'hohoho') {
-        typed = ''
-        this.sky.rideSleigh()
-      }
       const at = this.globe.lightLetter(ev.key.toLowerCase())
       if (at === null) return
       this.sound.tap()
@@ -1340,24 +1728,35 @@ export class Experience {
       let fromY = 0
       let fired = false
       let pullK = 0
+      let loop = -1
       this.shake.onTap = (ev) => {
         // a Christmas ball on the floor can be picked up and dragged about
         if (this.feathers.tap(ev.clientX, ev.clientY, this.camera)) return true // (the Home Alone fan: on, or off)
+        if (this.nutcracker.overMouth(ev.clientX, ev.clientY, this.camera)) { this.nutcracker.bite(); return true } // (the nutcracker's mouth: it cracks its walnut)
+        if (this.onCap(ev.clientX, ev.clientY)) { this.capJumpT = 0; this.capWhistled = false; this.capSpin = this.pickCapSpin(); return true } // (the conductor's cap: a jump, a somersault, the whistle)
         if (this.baubles.grab(ev.clientX, ev.clientY, this.camera) || this.gifts.grab(ev.clientX, ev.clientY, this.camera) || this.emeralds.grab(ev.clientX, ev.clientY, this.camera)) {
-          this.canvas.style.cursor = 'grabbing'
+          this.cursors.set('grabbing')
           return true
         }
         // every ornament can be pulled: one rains the balls down, three chime
         ball = this.sky.ballAt(ev.clientX, ev.clientY, slack(ev))
-        if (ball < 0) return false
+        // a hidden ornament's rope loop at the top can be pulled too — it stretches and springs back, nothing more
+        if (ball < 0) {
+          loop = this.sky.loopHit(ev.clientX, ev.clientY, slack(ev) * 1.5)
+          if (loop < 0) return false
+          fromY = ev.clientY
+          this.cursors.set('pull')
+          return true
+        }
         fromY = ev.clientY
         fired = false
-        this.canvas.style.cursor = 'grabbing'
+        this.cursors.set('pull')
         return true
       }
       let lastX = NaN
       addEventListener('pointermove', (ev) => {
         if (ev.pointerType === 'mouse') { this.mouseAt.x = ev.clientX; this.mouseAt.y = ev.clientY }
+        this.pointerAt.x = ev.clientX; this.pointerAt.y = ev.clientY; this.pointerAt.t = performance.now()
         // brushing a thread or an ornament sets it swinging
         if (!Number.isNaN(lastX) && ball < 0) this.sky.brushBalls(lastX, ev.clientX, ev.clientY)
         this.baubles.point(ev.clientX, ev.clientY, this.camera)
@@ -1368,25 +1767,34 @@ export class Experience {
           return
         }
         lastX = ev.clientX
+        if (loop >= 0) {
+          pullK = this.sky.pullLoop(loop, ev.clientY - fromY)
+          this.sound.stretch(pullK, this.sky.panOf(loop))
+          return
+        }
         if (ball < 0) {
           if (ev.pointerType === 'mouse') {
-            const hot = this.sky.ballAt(ev.clientX, ev.clientY) >= 0 || this.overGlobe(ev.clientX, ev.clientY) || !!this.baubles.over(ev.clientX, ev.clientY, this.camera)
-            this.canvas.style.cursor = this.physics.holding ? 'grabbing' : hot ? 'grab' : ''
+            const hot = this.sky.ballAt(ev.clientX, ev.clientY) >= 0 || this.sky.loopHit(ev.clientX, ev.clientY) >= 0 || this.onCap(ev.clientX, ev.clientY) || this.nutcracker.overMouth(ev.clientX, ev.clientY, this.camera) || this.overGlobe(ev.clientX, ev.clientY) || !!this.baubles.over(ev.clientX, ev.clientY, this.camera)
+            this.cursors.set(this.physics.holding ? 'grabbing' : hot ? 'grab' : 'arrow')
           }
           return
         }
         const pulled = this.sky.pullBall(ball, ev.clientY - fromY)
         pullK = pulled
+        this.heldOrnament = ball
         this.sound.stretch(pulled, this.sky.panOf(ball)) // (the elastic creaks as it stretches)
         if (pulled > 0.62 && !fired) {
           fired = true
           // the secret is found: Christmas balls rain down onto the floor, and stay
-          if (this.sky.isSecret(ball)) { if (!this.ballsFell) { this.ballsFell = true; this.baubles.scatter(this.camera, this.globe.group.position); this.sky.retire(ball) } } // (once only: after the shower, that ornament does nothing more)
-          else if (this.sky.isMoonCord(ball)) this.sky.moonWanted = true // (the moon drops into the sky, and stays)
+          if (this.sky.isSecret(ball)) { if (!this.ballsFell) { this.ballsFell = true; this.baubles.scatter(this.camera, this.globe.group.position); this.sky.retire(ball); this.ballsVoiceDue = true } } // (once only: after the shower, that ornament does nothing more)
+          else if (this.sky.isMoonCord(ball)) { // (the moon drops into the sky, and stays)
+            if (!this.sky.moonWanted && this.cfg.scene !== 'lighthouse') { this.hint.hide(); const url = HINT_VOICES.moon; if (url) setTimeout(() => void this.sound.hintSay(url), this.moonSayAfter * 1000) } // (Santa, in wonder)
+            this.sky.moonWanted = true
+          }
           else {
             // a chime: its note — and played in the right order, low, middle, high, three times over, Wonka
-            const c = this.sky.chimeOf(ball)
-            if (c >= 0) { this.sound.chime(c, this.sky.panOf(ball)); this.wonkaNote(c) }
+            const c = ball === this.sky.spiderOrn ? -1 : this.sky.chimeOf(ball) // (the spider's thread plays no note)
+            if (c >= 0) { this.sound.chime(c, this.sky.panOf(ball), this.wonkaLoud(c)); this.wonkaNote(c) }
           }
         }
       })
@@ -1395,15 +1803,28 @@ export class Experience {
           this.baubles.release()
           this.gifts.release()
           this.emeralds.release()
-          this.canvas.style.cursor = ''
+          this.cursors.set('arrow')
+        }
+        if (loop >= 0) {
+          // it would not come: a hint that it wants something else
+          this.sound.stretchEnd()
+          if (pullK > 0.25) this.hint.show(this.loopHintText, true, 'rope') // (every time, for as long as the ropes hang there unshaken)
+          this.sky.releaseLoop(); loop = -1; pullK = 0
+          this.cursors.set('arrow')
+          return
         }
         if (ball < 0) return
+        // the moon's cord pulled, but not far enough: a hint, until the moon has come down
+        if (this.sky.isMoonCord(ball) && !fired && pullK > 0.08 && !this.sky.moonWanted && this.sky.moonOut.value < 0.5) this.hint.show(this.moonHintText, true, 'light')
         this.sound.stretchEnd()
         if (pullK > 0.04 && (this.sky.isSecret(ball) || this.sky.isMoonCord(ball))) this.sound.boing(pullK, this.sky.panOf(ball), this.sky.isRetiring(ball)) // (the snap — only the balls' and the moon's: the note ornaments let their note ring)
+        // the spider's thread, pulled far enough and let go: it twangs, and the sky rains spiders
+        if (ball === this.sky.spiderOrn && this.cfg.scene === 'nightmare') { if (pullK > 0.04) this.sound.boing(pullK, this.sky.panOf(ball)); if (pullK >= HANGING_SPIDER.pullFor) this.hangSpider.swarmNow() }
+        this.heldOrnament = -1
         pullK = 0
         ball = -1
         this.sky.releaseBall()
-        this.canvas.style.cursor = ''
+        this.cursors.set('arrow')
       }
       addEventListener('pointerup', drop)
       addEventListener('pointercancel', drop)
@@ -1440,6 +1861,12 @@ export class Experience {
   }
 
   /** Changing scene/seed goes through the blizzard; everything else applies live. */
+  /** a scene's build settings changed: the copy made ready ahead is thrown away, and if it is the one in the globe it
+   *  is built again now (so a change to its trees or size shows at once, not only some visit later) */
+  rebuildOf(id: SceneId) {
+    this.warmed.delete(id)
+    if (this.cfg.scene === id && this.currentIsScene && !this.changing) this.rebuildScene()
+  }
   set(patch: Partial<GlobeConfig>) {
     const next = { ...this.cfg, ...patch }
     if (WORLD_KEYS.some((k) => patch[k] !== undefined && patch[k] !== this.cfg[k])) {
@@ -1462,6 +1889,8 @@ export class Experience {
   }
 
   playIntro() {
+    this.openT = 0
+    document.body.classList.add('intro-hold') // (the page's chrome waits for the end of the opening shot)
     this.inkIn = 0.0001
     const ink = this.inkSpots()
     ;[this.post.inkAt, this.post.inkAt2, this.post.inkAt3].forEach((at, i) => at.value.set(...ink.spots[i]))
@@ -1505,6 +1934,12 @@ export class Experience {
   private transitionTo(next: GlobeConfig) {
     if (this.phase === 'settling' && this.hold <= 0) return // mid-reveal: ignore
     this.pending = next
+    // the blizzard comes in from the way the hand was shaking it (the last push), and blows the snow outside that way too
+    if (this.phase === 'idle') {
+      const ph = this.physics, sx = Math.abs(ph.vel.x) > 0.05 ? ph.vel.x : ph.slosh.x
+      this.wipe = sx > 0 ? 1 : sx < 0 ? -1 : Math.random() < 0.5 ? -1 : 1
+      this.world.windSign.value = this.wipe
+    }
     if (this.phase === 'idle') this.phase = 'rising'
     navigator.vibrate?.(30)
   }
@@ -1561,7 +1996,10 @@ export class Experience {
     this.elapsed += dt
     const ph = this.physics
     this.shake.windowMotion(dt)
-    this.sky.jolt(this.shake.windowPush, dt)
+    // the hanging ornaments are jolted by the window being shaken, and a little by the globe being shaken by hand
+    this.joltV.copy(this.shake.windowPush)
+    if (this.handJolt > 0) this.joltV.x += ph.acc.x * this.handJolt
+    this.sky.jolt(this.joltV, dt)
     this.baubles.jolt(ph.deviceAcc, dt)
     // The launch. It is aimed by hand: press on the moon and hold. While the hold lasts, the globe
     // turns until the rocket on its ramp faces the moon, its engine lights and it shakes harder and harder (the
@@ -1606,7 +2044,7 @@ export class Experience {
       this.post.moonSurge.value = this.lit * this.holdSurge
       // the pointer over the moon, while the rocket waits: a soft glow round it, and a hand
       const hov = ready && !flying && !this.aiming && this.mouseAt.x >= 0 && this.onMoon(this.mouseAt.x, this.mouseAt.y, true)
-      if (hov !== this.moonHovered) { this.moonHovered = hov; if (!this.physics.holding) this.canvas.style.cursor = hov ? 'pointer' : '' }
+      if (hov !== this.moonHovered) { this.moonHovered = hov; if (!this.physics.holding) this.cursors.set(hov ? 'moon' : 'arrow') }
       this.sky.moonHover.value += ((hov ? 1 : 0) - this.sky.moonHover.value) * (1 - Math.exp(-dt * 6))
       const flight = flying ? 0.2 * tf + 2.6 * tf * tf : 0
       const capsule = ready && !this.gone ? this.globe.contents.getObjectByName('rocket-capsule') : undefined
@@ -1669,8 +2107,11 @@ export class Experience {
         if (this.glintT > 2.5) this.glintT = -1
       } else this.glint.visible = false
       // the engine: a jet out of its tail that blows the snow away behind it, flickering as an engine does
-      const lit = capsule && (flying || a > 0.25) ? 1 : 0
-      this.burn += (lit - this.burn) * (1 - Math.exp(-dt * (lit ? 5 : 2.5)))
+      // (it catches like an old engine: a cough, a puff, another, then it builds to a roar — see IGNITION)
+      const IG = this.ignition, ramp = THREE.MathUtils.smoothstep(a, IG.from, IG.full)
+      const cough = a < IG.steady ? (Math.sin(this.elapsed * IG.coughRate * Math.PI * 2) > 0.35 ? 1 : 0.08) : 1
+      const lit = capsule ? (flying ? 1 : a > IG.from ? Math.max(0.12, ramp) * cough : 0) : 0
+      this.burn += (lit - this.burn) * (1 - Math.exp(-dt * (lit > this.burn ? 9 : 3)))
       if (this.burn > 0.001) {
         const dir = ROCKET.dir
         const tail = this.snow.jetAt.value.copy(this.rocketAt).addScaledVector(dir, flight - ROCKET.half - 0.02)
@@ -1726,12 +2167,10 @@ export class Experience {
         this.shakeNow(1.2)
         navigator.vibrate?.([60, 40, 120])
       }
-      this.punch = t < SWAP ? 0 : Math.exp(-(t - SWAP) * 1.7)
       if (t > 4) {
         this.dramaT = -1
         this.cooldown = Math.max(this.cooldown, 2) // (and the stir it left dies down before a shake can swap the mark away)
         this.post.blind.value = this.post.strobe.value = 0
-        this.punch = 0
       }
     }
 
@@ -1763,6 +2202,8 @@ export class Experience {
         }
       }
     }
+    this.globe.wipeDir.value = this.phase === 'idle' ? 0 : this.wipe
+    this.globe.wipeOut.value = this.phase === 'settling' ? 1 : 0
     const stormEased = this.storm * this.storm * (3 - 2 * this.storm)
     this.globe.setStorm(stormEased * 0.92)
     this.snow.storm.value = stormEased
@@ -1784,7 +2225,12 @@ export class Experience {
     this.spinNow += (this.spinTo - this.spinNow) * (1 - Math.exp(-dt * this.spinEase))
     ph.spinRate = dt > 0 ? (this.spinNow - before) / dt : 0
     this.twistStep(dt)
+    this.jumpStep(dt)
+    // the speed readout on the glass as it is spun — only in the town square with the clock tower; held on 88: the secret
+    if (!this.speedAdded) { this.speedAdded = true; this.scene.add(this.speed.object); this.speed.onTarget = () => this.eightyEight() }
+    this.speed.update(dt, this.physics.spinRate / (Math.PI * 2), this.cfg.scene === 'clocktower' && this.currentIsScene && !this.jumped && this.jumpT < 0 && this.twistT < 0 && !this.changing && this.phase === 'idle', this.globe.group.position, GLOBE.radius * this.globe.group.scale.x, this.camera)
     this.polarStep(dt)
+    this.believeStep(dt)
     this.wonkaStep(dt)
     this.nesStep(dt)
     // (leaving Wonka's scene, his gobstoppers go with it)
@@ -1795,6 +2241,7 @@ export class Experience {
       const ok = this.homeForced || (this.cfg.scene === 'cabin' && !this.logoMode && !this.titleMode)
       this.homeForced = false
       if (ok) {
+      this.homeFound = true
       this.logoMode = this.titleMode = false
       if (this.cfg.scene !== 'homealone' && this.flashToT < 0) { this.prepare('homealone'); this.flashToT = 0; this.flashTo = 'homealone' } // (in a white flash, as the other films come: the one warmed ahead, if it is ready)
       }
@@ -1802,6 +2249,14 @@ export class Experience {
     this.warmUp(dt)
     this.spinQ.setFromAxisAngle(this.yAxis, this.spinNow)
     g.quaternion.copy(this.spinQ).multiply(ph.quat).multiply(this.swayQ)
+    // the town hall stays facing us while the globe is spun round it: it only leans round a few degrees the way it is
+    // turning (more the faster, eased, never past `max`), and settles back to the front
+    if (this.current && this.currentIsScene) {
+      const T = this.towerFollow, hold = this.cfg.scene === 'clocktower'
+      const want = hold ? THREE.MathUtils.clamp(ph.spinRate * T.gain, -T.max * Math.PI / 180, T.max * Math.PI / 180) : 0
+      this.towerYaw += (want - this.towerYaw) * (1 - Math.exp(-dt * T.ease))
+      if (hold) this.current.rotation.y = -this.spinNow + this.towerYaw // (other scenes' own turn is left alone)
+    }
     let y = 0
     if (this.intro > 0) {
       this.intro = Math.min(1, this.intro + dt / 1.1)
@@ -1837,13 +2292,28 @@ export class Experience {
       this.spinTo += this.twistDir * gf.spin * dt
     }
 
+    // The landing: the globe squashes on its base for a few frames and springs back with a little stretch, the base
+    // flexing more than the glass — a cartoon thud without a cartoon look. (Squashed from the bottom, so it stays put.)
+    {
+      const L = this.landSquash
+      if (ph.landed > 0) this.squashV -= ph.landed * L.amount * 40
+      this.squashV += (-L.spring * L.spring * this.squash - 2 * L.spring * L.damp * this.squashV) * Math.min(dt, 1 / 30)
+      this.squash += this.squashV * Math.min(dt, 1 / 30)
+      // (only the base squashes: the glass stays round — its refraction is worked out for a sphere, and a squashed one
+      // showed black through it for a frame or two — and sinks with the base's top as it gives)
+      const s = this.squash, b = this.globe.baseTurn, by = 1 + s * L.base, bxz = 1 - s * L.base * 0.5
+      const drop = (1 - by) * BASE_HEIGHT
+      g.position.y -= drop
+      b.scale.set(bxz, by, bxz)
+      b.position.y = BASE_BOTTOM * (1 - by) + drop // (its foot stays on the floor)
+    }
     this.globe.center.value.copy(g.position)
     // Contact shadow: the dark patch under the base. It follows the globe, and it shrinks and fades
     // as the globe is lifted — the cue that it has been picked up. Landing squashes it out for a moment.
     if (ph.landed > 0) {
-      this.polarHit(ph.landed)
+      const clean = this.polarHit(ph.landed)
       this.thud = Math.max(this.thud, ph.landed)
-      this.sound.knock(ph.landed)
+      this.sound.knock(ph.landed, clean) // (back down from a shake: a thud, no ring)
       ph.landed = 0
     }
     this.thud *= Math.exp(-dt * 7)
@@ -1857,12 +2327,102 @@ export class Experience {
     this.globe.liquidUp.value.copy(ph.surfaceUp).applyQuaternion(g.quaternion)
     this.globe.fillBob.value = ph.surfaceBob
     this.globe.agitation.value = Math.min(1, ph.ripple + ph.slosh.length() * 0.3 + ph.coreRelLocal.length() * 0.1)
-    this.snow.setSurface(ph.surfaceUp, this.globe.fill.value + ph.surfaceBob)
-    this.bubbles.update(dt, ph, this.globe.fill.value)
+    this.globe.fillMin.value = 1.2 // (brim full in every scene: air at the top of the glass, seen up through the water, showed a ragged dark band as the liquid bobbed)
+    this.snow.setSurface(ph.surfaceUp, this.globe.fillNow + ph.surfaceBob)
+    this.bubbles.update(dt, ph, this.globe.fillNow)
     // let the scene live (the figure reacts to shaking)
+    // Moving hold: nothing in the globe is ever quite still — the scene breathes, a slow swell of about 1% up from where
+    // it stands, each scene at its own pace (2–4 s)
+    if (this.current && this.currentIsScene) {
+      const B = this.breathe, cur = this.current
+      const rest = (cur.userData.rest ??= { y: cur.position.y, s: cur.scale.y }) as { y: number; s: number }
+      const per = 2 + 2 * ((this.cfg.scene.length * 0.618 + this.cfg.scene.charCodeAt(0) * 0.137) % 1)
+      const b = B.on ? Math.sin((this.elapsed / per) * Math.PI * 2) * B.amount : 0
+      cur.scale.set(rest.s * (1 - b * 0.4), rest.s * (1 + b), rest.s * (1 - b * 0.4))
+      cur.position.y = rest.y + (GLOBE.groundY - rest.y) * -b // (from the snow bed up: its foot stays put)
+    }
+    this.lightCue(dt)
+    // the music box's tune, as wound as it is (nothing anywhere else)
+    // a lighthouse's beam lights the snow it passes through (in the snow's own space)
+    {
+      const beam = this.currentIsScene ? (this.current?.userData.beam as LighthouseBeam | undefined) : undefined
+      // …and with its beam lit and the moon out, the pirates come: a shanty, the backdrop sinks into the dark, a ship
+      // (once they have come they stay, for as long as the lighthouse is there — and its lamp stays lit)
+      if (!beam) { this.piratesHere = false; this.pirateK = 0 } // (another scene: all back to normal at once)
+      else if (!this.piratesHere && beam.on > 0.5 && this.sky.moonOut.value > 0.5 && this.phase === 'idle' && !this.changing) {
+        this.piratesHere = true
+        // Santa, frightened, as the ship comes into sight
+        if (HINT_VOICES.pirates) setTimeout(() => { if (this.piratesHere) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.pirates) } }, this.piratesSayAfter * 1000)
+      }
+      const pirates = this.piratesHere
+      if (beam) beam.pirates = pirates ? 1 : 0
+      this.pirateK += ((pirates ? 1 : 0) - this.pirateK) * (1 - Math.exp(-dt * (pirates ? 0.8 : 1.2)))
+      // (a scene may darken the room round it too: the pumpkin's)
+      const sceneDark = (this.currentIsScene && !this.changing ? (this.current?.userData.backdropDark as (() => number) | undefined)?.() : undefined) ?? 0
+      this.sceneDarkK += (sceneDark - this.sceneDarkK) * (1 - Math.exp(-dt * 1.5))
+      this.post.backdropDark.value = Math.max(this.pirateK * this.pirateDark, this.sceneDarkK)
+      // (a scene may dim the glow behind it: the igloo's night sky needs it low, or stirred snow flares white in it)
+      this.globe.hazeScene.value = (this.currentIsScene ? (this.current?.userData.backGlow as (() => number) | undefined)?.() : undefined) ?? 1
+      this.sound.shanty(pirates ? 1 : 0, dt)
+      const S = this.snow
+      S.beamOn.value = beam?.on ?? 0
+      if (beam && this.current) {
+        this.current.updateWorldMatrix(true, false); S.object.updateWorldMatrix(true, false)
+        const at = this.tmpV.copy(beam.at).applyMatrix4(this.current.matrixWorld)
+        S.beamAt.value.copy(S.object.worldToLocal(at))
+        const d = beam.dir.clone().transformDirection(this.current.matrixWorld)
+        S.beamDir.value.copy(d.transformDirection(this.invM.copy(S.object.matrixWorld).invert()))
+        S.beamCos.value = beam.cos
+      }
+    }
+    // the music box: the globe is its crank — how far it turned this frame plays the tune on, a beat every few degrees
+    // (either way round); after a rest, the next carol
+    {
+      const box = this.cfg.scene === 'musicbox' && this.currentIsScene ? (this.current?.userData.musicBox as MusicBoxControl | undefined) : undefined
+      let turned = box && Number.isFinite(this.boxSpinWas) ? this.spinNow - this.boxSpinWas : 0
+      if (Math.abs(turned) > 0.6) turned = 0 // (not a turn by hand: the globe set back to face front as a scene comes)
+      this.boxSpinWas = box ? this.spinNow : NaN
+      if (box && turned) box.crank(turned)
+      const deg = Math.abs(turned) * 180 / Math.PI
+      if (deg > 0.01) { this.boxFresh = this.elapsed - this.boxTurnedAt > 3; this.boxTurnedAt = this.elapsed } else this.boxFresh = false
+      // Santa, pleased: the carol played forwards at a good pace (beats a second, smoothed) for `musicGood.for` seconds on end —
+      // once a visit to the music box
+      {
+        const G = this.musicGood, bps = dt > 0 ? (Math.sign(turned) * deg) / MUSIC_BOX.degPerBeat / dt : 0
+        this.boxPace += (bps - this.boxPace) * (1 - Math.exp(-dt * 4))
+        this.boxGoodFor = box && this.boxPace >= G.from && this.boxPace <= G.to ? this.boxGoodFor + dt : 0
+        if (!box) this.boxPraised = false
+        if (!this.ribbonAdded) { this.ribbonAdded = true; this.globe.group.add(this.ribbon.object) }
+        if (this.boxGoodFor >= G.for && !this.boxPraised) { this.boxPraised = true; this.ribbon.show(); if (HINT_VOICES.musicbox) void this.sound.hintSay(HINT_VOICES.musicbox) } // (and a ribbon spirals round the globe)
+        if (!box && this.ribbon.object.visible) this.ribbon.hide()
+        this.ribbon.update(dt)
+      }
+      // (turned to the left — scrolled left — it plays forwards; to the right, backwards)
+      this.sound.musicBox(deg > 0.01 ? (Math.sign(turned) * deg) / MUSIC_BOX.degPerBeat : 0, this.boxFresh)
+    }
+    // no captions while a film comes or goes (or its title is up)
+    SparkleCaption.block(this.changing || this.phase !== 'idle' || this.twistT >= 0 || this.polarT >= 0 || this.wonkaT >= 0 || this.nesT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 || this.filmExitT >= 0 || !!this.filmOwed || this.filmTitle.showing)
+    this.sky.noOwl.value = this.cfg.scene === 'cabin' ? 1 : 0 // (no owl in the House)
+    if (!this.logoMode && !this.titleMode) this.owlStep(dt)
+    if (this.cfg.scene === 'cabin' && this.phase === 'idle' && !this.logoMode && !this.titleMode && !this.homeFound) {
+      this.houseFor += dt
+      if (this.houseFor > this.houseHintAfter && !this.houseHinted) { this.houseHinted = true; this.hint.show(this.houseHintText, true, 'house') }
+    } else if (this.cfg.scene !== 'cabin') { this.houseFor = 0; this.houseHinted = false }
+    {
+      const c = this.cursors.state
+      if (ph.holding && this.cursors.down && c !== 'pull' && c !== 'moon') this.cursors.set(ph.turbulence > 0.45 ? 'shake' : 'grabbing')
+      else if (!this.cursors.down && (c === 'grabbing' || c === 'shake')) this.cursors.set('arrow')
+      else if (this.aiming) this.cursors.set('moon')
+    }
+    let look: THREE.Vector3 | null = null
+    if (this.pointerAt.x >= 0 && performance.now() - this.pointerAt.t < 20000) {
+      this.lookRay.setFromCamera(this.lookNdc.set((this.pointerAt.x / innerWidth) * 2 - 1, 1 - (this.pointerAt.y / innerHeight) * 2), this.camera)
+      look = this.lookRay.ray.at(this.camera.position.distanceTo(g.position) * 0.6, this.lookAt) // (out in front of the glass, toward the viewer)
+    }
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
       push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
+      look,
     })
     if (this.scene.visible) this.snow.update(dt, ph)
     // the squall blows on what is outside the globe: the balls on the floor and the hanging ornaments
@@ -1888,9 +2448,36 @@ export class Experience {
       for (const o of this.cans.group.children) o.frustumCulled = false
       void this.renderer.compileAsync(this.cans.group, this.camera, this.scene).catch(() => {})
     }
-    if (this.cans.group.visible) this.cans.update(dt, g.position, GLOBE.radius * g.scale.x)
+    if (this.cans.group.visible) {
+      // where on screen they hang: PAINT_CANS.top down from the top edge, at the depth they swing at (the camera at rest)
+      const zc = g.position.z - PAINT_CANS.behind, cam = this.camHome
+      const dir = this.tmpV.set(0, 1 - 2 * PAINT_CANS.top, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
+      const restY = cam.y + dir.y * ((zc - cam.z) / dir.z)
+      this.cans.update(dt, g.position, GLOBE.radius * g.scale.x, restY)
+    }
     this.circlet.group.visible = this.sword.group.visible
     this.nutcracker.group.visible = this.gifts.group.visible = this.cfg.scene === 'polar' && !this.logoMode
+    {
+      const hs = this.hangSpider, on = this.cfg.scene === 'nightmare' && !this.logoMode
+      if (on !== hs.group.visible) { hs.reset(); if (!on) this.sky.spiderOrnament(false) }
+      hs.group.visible = on
+      if (on) {
+        // it hangs on one of the ornaments' threads in place of its ball: drawn where that ball would be, at a depth
+        // just behind the globe (so the swarm falls round it), turned along the thread
+        this.sky.spiderOrnament(true)
+        const i = this.sky.spiderOrn
+        hs.body.visible = i >= 0
+        const zc = g.position.z - 0.2
+        const onPlane = (px: number, py: number, out: THREE.Vector3) => {
+          const d = this.tmpV.set((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2, 0.5).unproject(this.camera).sub(this.camera.position).normalize()
+          return out.copy(this.camera.position).addScaledVector(d, (zc - this.camera.position.z) / d.z)
+        }
+        const o = i >= 0 ? this.sky.ornamentOnScreen(i) : { x: 0, y: 0, r: 0, lean: 0 }
+        const at = onPlane(o.x, o.y, this.spiderPtr), r = onPlane(o.x, o.y - o.r, this.spiderTop).distanceTo(at)
+        const topY = onPlane(innerWidth / 2, 0, this.spiderTop).y
+        hs.place(dt, at, r, -o.lean, this.heldOrnament === i && i >= 0, topY, g.position)
+      }
+    }
     this.nutcracker.globe.copy(g.position)
     this.gifts.globe.copy(g.position)
     this.gifts.pointer = this.baubles.pointer
@@ -1899,13 +2486,16 @@ export class Experience {
       const s = this.cfg.scene
       if (s !== this.filmSceneWas) { this.filmSceneWas = s; this.filmOwed = s === 'rocket' ? null : s }
       const struck = s === 'rocket' && this.sky.struckFor >= 0.3
-      if (struck && !this.rocketStruckWas) this.filmOwed = 'rocket'
+      if (struck && !this.rocketStruckWas) { this.filmOwed = 'rocket'; this.cueKind = 'melies'; this.cueT = 0 }
       this.rocketStruckWas = struck
       this.foundWait = this.filmOwed && this.post.blind.value < 0.02 ? this.foundWait + dt : 0
       if (this.filmOwed && this.foundWait > 0.5) { this.filmTitle.discover(this.filmOwed); this.filmOwed = null }
       this.filmTitle.update(dt)
     }
     this.gifts.cameraZ = this.camera.position.z
+    // (the snow outside is laid out from where the camera rests, never where it is this moment: the flakes' drift is
+    // scaled by that distance, so following the camera's small moves while the globe is dragged made them stall and jump)
+    this.world.camZ.value = this.camHome.z; this.world.camY.value = this.camHome.y
     this.gifts.balls = this.gifts.group.visible ? this.baubles.onFloor : []
     // the emeralds: the gifts' kind of thing on the floor, in the Tin Man's scene
     this.emeralds.group.visible = this.cfg.scene === 'emerald' && !this.logoMode
@@ -2000,6 +2590,10 @@ export class Experience {
     this.post.saturation.value = fx.sat
     this.post.grain.value = fx.grain
     this.post.vignette.value = fx.vig
+    {
+      const c = this.globeCircle()
+      if (c) this.post.focusAt.value.set((c.x + this.eveningAt.x * c.r) / innerWidth, (c.y + this.eveningAt.y * c.r) / innerHeight, c.r / innerHeight) // (the picture is read from its top; the pool wanders with the evening)
+    }
     this.scene.environmentIntensity = fx.env
     this.globe.envScale.value = fx.env
     this.globe.haze.value = fx.haze
@@ -2079,11 +2673,8 @@ export class Experience {
     }
   }
 
-  /** how far the viewpoint moves around the globe with the phone's tilt (0 = fixed) */
-  lookAround = 1
   private camHome = new THREE.Vector3()
   private camLook = new THREE.Vector3()
-  private lookNow = new THREE.Vector2()
   /** ink reveal on load: 0 → 1 */
   private inkIn = 0
 
@@ -2093,13 +2684,33 @@ export class Experience {
    * highlights slide, the way a real object does when you move your head.
    */
   private window(dt: number) {
-    this.lookNow.lerp(this.shake.look, 1 - Math.exp(-dt * 5))
-    const yaw = this.lookNow.x * 0.3 * this.lookAround
-    const pitch = this.lookNow.y * 0.18 * this.lookAround
-    const v = this.camHome.clone().sub(this.camLook).multiplyScalar(1 - this.punch * 0.13)
-    v.applyAxisAngle(this.xAxis, -pitch).applyAxisAngle(this.yAxis, yaw)
+    // (the camera never moves on its own — no drift, no tilt, no arrival moves, no push: only the opening shot's ease in)
+    // the opening shot: soft, sharpening over a few seconds
+    const O = this.opening
+    let open = 1
+    if (this.openT >= 0) {
+      this.openT += dt
+      const k = Math.min(1, this.openT / O.time)
+      open = k * k * (3 - 2 * k)
+      this.post.soft.value = (1 - Math.min(1, this.openT / (O.time * 0.8))) * O.soft
+      if (this.openT >= O.time && document.body.classList.contains('intro-hold')) {
+        document.body.classList.remove('intro-hold'); document.body.classList.add('intro-show')
+      }
+      if (this.openT >= O.time + 1.5) { this.openT = -1; this.post.soft.value = 0 }
+    }
+    const zoom = THREE.MathUtils.lerp(O.close, 1, open)
+    const v = this.camHome.clone().sub(this.camLook).multiplyScalar(zoom)
     this.camera.position.copy(this.camLook).add(v)
+    // …except with the pirates about: the camera rides the swell like a ship's deck — rising and falling, drifting a
+    // little side to side and rolling — eased in as they come, gone the moment the scene changes
+    const k = this.pirateK, W = this.pirateSway
+    if (k > 0.001) {
+      const t = this.elapsed * W.speed
+      this.camera.position.y += Math.sin(t * 0.9) * W.rise * k
+      this.camera.position.x += Math.sin(t * 0.55 + 1.1) * W.rise * 0.6 * k
+    }
     this.camera.lookAt(this.camLook)
+    if (k > 0.001) this.camera.rotateZ(Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * k)
   }
 
   /** is this point of the window (in pixels) on the globe — its glass or its base? */
@@ -2143,6 +2754,7 @@ export class Experience {
     this.renderer.setSize(w, h)
     const aspect = w / h
     this.camera.aspect = aspect
+    if (this.world) this.world.aspect.value = aspect
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     const portrait = aspect < 0.9
     // frame the whole object: glass and base — and, on a screen that is not a phone's, room enough each side for the

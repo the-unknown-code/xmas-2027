@@ -303,7 +303,9 @@ export class GiftDrop {
         n.scale(-imp, j)
         g.wakeUp()
         g.applyImpulse(j, r)
-        if (imp / mb > 1.2 && gf0(this.gifts, g)?.rang !== undefined) { const gf = gf0(this.gifts, g)!; if (gf.rang <= 0) { gf.rang = 0.12; this.onLand?.(Math.min(1, imp / mb / 7), THREE.MathUtils.clamp((g.position.x - this.globe.x) / 2.5, -1, 1)) } }
+        // (a knock only when the ball really comes at it: a ball pressed against a gift — following the pointer —
+        // touches it every frame, and knocked on and on)
+        if (-vrel > 0.9 && imp / mb > 1.2 && gf0(this.gifts, g)?.rang !== undefined) { const gf = gf0(this.gifts, g)!; if (gf.rang <= 0) { gf.rang = 0.3; this.onLand?.(Math.min(1, imp / mb / 7), THREE.MathUtils.clamp((g.position.x - this.globe.x) / 2.5, -1, 1)) } }
       }
       // and apart: the ball moved out (the lighter one gives way)
       if (depth > 0) { ball.x += n.x * depth * 0.8; ball.y += Math.max(0, n.y) * depth * 0.8; ball.z += n.z * depth * 0.8 }

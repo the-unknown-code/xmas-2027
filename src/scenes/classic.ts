@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import { attribute, color, float, hash, min, mix, sin, smoothstep, step, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { attribute, color, cos, float, hash, instanceIndex, min, mix, sin, smoothstep, step, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import type { SceneFrame } from './shared'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mergeByMaterial } from '../render/merge-by-material'
 import { GLOBE, groundHeight } from '../core/dims'
@@ -23,8 +24,10 @@ function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
   const g = new THREE.Group()
   // a pane of window glass, its picture coordinates baked for the shadows behind it: across, where it is along the whole
   // house (0 its left end … 1 its right); up, within the window (0 … 1); and which floor it is on (its lane)
+  let paneN = 0
   const pane = (cx: number, cy: number, z: number, w: number, h: number, lane: number) => {
     const geo = new THREE.BoxGeometry(w, h, 0.004)
+    geo.setAttribute('pane', new THREE.Float32BufferAttribute(new Array(geo.attributes.position.count).fill(paneN++), 1)) // (each window its own number: they light one by one)
     const pos = geo.attributes.position, uvA = geo.attributes.uv
     for (let i = 0; i < pos.count; i++) uvA.setXY(i, (cx + pos.getX(i)) / (2 * HOUSE_HALF) + 0.5, pos.getY(i) / h + 0.5)
     geo.setAttribute('lane', new THREE.Float32BufferAttribute(new Array(pos.count).fill(lane), 1))
@@ -149,6 +152,7 @@ function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
   for (const m of panes) g.remove(m)
   mergeByMaterial(g)
   g.add(new THREE.Mesh(glassGeo, glass))
+  g.userData.panes = paneN
   return g
 }
 
@@ -243,8 +247,89 @@ export function homeAlone(r: Rand) {
   return g
 }
 
+/**
+ * The House on arrival: its windows dark, then lit one at a time in no order, each catching with a flicker or two
+ * like an old bulb before it holds. `delay` = seconds before the first (the blizzard is still clearing);
+ * `spread` = seconds over which they all come on; `flicker` = seconds each one stutters; `dark` = an unlit window's glow.
+ */
+export const HOUSE_LIGHTS = { delay: uniform(0.9), spread: uniform(2.4), flicker: uniform(0.35), dark: uniform(0.05) }
+/**
+ * The House notices: after the globe has been shaken, one window goes dark a moment later — someone inside looking out —
+ * and comes back on with a flicker. `wait` = seconds after the shake; `off` = seconds it stays dark. The chimney smokes,
+ * and the smoke curls the way the liquid moves: `amount` = how much smoke (0 none), `rise` = how high a puff goes,
+ * `curl` = how much the stirred liquid bends and twists it, `size` = puff size.
+ */
+export const HOUSE_REACT = { wait: 0.5, off: uniform(1.4), amount: uniform(0.5), rise: uniform(0.42), curl: 1, size: uniform(0.05) }
 export function cabin(r: Rand) {
-  return houseScene(r)
+  const since = uniform(0), noticeId = uniform(-9), noticeT = uniform(99)
+  const m = new THREE.MeshBasicNodeMaterial()
+  const id = attribute('pane', 'float')
+  const L = HOUSE_LIGHTS
+  const at = L.delay.add(hash(id.mul(1.37).add(3.1)).mul(L.spread)) // (when this window comes on)
+  const local = since.sub(at)
+  const stutter = step(0.45, hash(since.mul(22).floor().add(id.mul(13.1)))) // (on, off, on… while it catches)
+  const lit0 = step(0, local).mul(mix(float(1), stutter, step(local, L.flicker)))
+  // the window that noticed: dark for a while, then catching again
+  const mine = step(noticeId.sub(0.5), id).mul(step(id, noticeId.add(0.5)))
+  const offFor = HOUSE_REACT.off
+  const dark = step(0, noticeT).mul(step(noticeT, offFor))
+  const backOn = step(offFor, noticeT).mul(step(noticeT, offFor.add(0.3))).mul(step(0.5, hash(noticeT.mul(24).floor().add(7.7))).oneMinus())
+  const lit = lit0.mul(float(1).sub(mine.mul(dark.add(backOn).min(1))))
+  m.colorNode = color('#ffbf5e').mul(3.2).mul(mix(L.dark, float(1), lit))
+  const g = houseScene(r, m)
+  const smoke = chimneySmoke(g.userData.house as THREE.Object3D)
+  const panes = (g.userData.house as THREE.Object3D).userData.panes as number
+  g.userData.notice = { id: noticeId, t: noticeT } // (for checking)
+  // (kept between visits: a gap in the frames means it has just come back, so the lights start over)
+  let last = -1, lastTurb = 0, sinceRise = 9, peak = 0
+  g.userData.update = (dt: number, f: SceneFrame) => {
+    const now = performance.now()
+    if (now - last > 400) { since.value = 0; noticeT.value = 99 }
+    last = now
+    since.value += dt
+    // a shake has just ended (the stir stopped being pushed up a moment ago, and it was a real one): a window notices
+    const rising = f.turbulence - lastTurb > 0.25 * dt
+    lastTurb = f.turbulence
+    if (rising) { sinceRise = 0; peak = Math.max(peak, f.turbulence) } else sinceRise += dt
+    if (sinceRise > HOUSE_REACT.wait && peak > 0.3 && since.value > 4) {
+      noticeId.value = Math.floor(Math.random() * panes); noticeT.value = 0; peak = 0
+    } else if (sinceRise > HOUSE_REACT.wait) peak = 0
+    noticeT.value += dt
+    smoke(dt, f)
+  }
+  return g
+}
+
+/** smoke from the right-hand chimney: puffs that rise, widen and thin, bent and curled by the stirred liquid */
+function chimneySmoke(house: THREE.Object3D) {
+  const N = 22
+  const R = HOUSE_REACT
+  const lean = uniform(0), swirl = uniform(0)
+  const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false })
+  const i = instanceIndex.toFloat()
+  const age = time.mul(0.22).add(i.div(N)).fract() // (each puff its own place in the rise, all going up together)
+  const h = hash(i.add(31))
+  const up = age.mul(R.rise)
+  // bent over by the slosh (more the higher it is), and curled into loops by the stirring
+  const bend = lean.mul(age.pow(1.4)).mul(0.12)
+  const loop = sin(age.mul(9).add(time.mul(1.3)).add(h.mul(6))).mul(swirl.mul(0.02).add(0.006)).mul(age)
+  const loopZ = cos(age.mul(7).add(time.mul(1.1)).add(h.mul(4))).mul(swirl.mul(0.016)).mul(age)
+  mat.positionNode = vec3(float(0.25).add(bend).add(loop), float(0.43).add(up), loopZ) // (the chimney's top, in the house's own units)
+  const sz = R.size.mul(age.mul(1.8).add(0.4)).mul(mix(0.8, 1.2, h))
+  mat.scaleNode = vec2(sz, sz)
+  const fade = smoothstep(0, 0.12, age).mul(smoothstep(1, 0.55, age))
+  const c = uv().sub(0.5).mul(2).length()
+  mat.opacityNode = smoothstep(1, 0.35, c).mul(fade).mul(R.amount).mul(0.28)
+  mat.colorNode = vec3(0.6) // (a pale grey, faint: overlapping puffs must not add up to white)
+  const s = new THREE.Sprite(mat)
+  s.count = N
+  s.frustumCulled = false
+  s.renderOrder = 3
+  house.add(s)
+  return (dt: number, f: SceneFrame) => {
+    lean.value += (f.push * R.curl - lean.value) * (1 - Math.exp(-dt * 2.5))
+    swirl.value += (Math.min(1, f.turbulence) * R.curl - swirl.value) * (1 - Math.exp(-dt * 1.5))
+  }
 }
 
 function houseScene(r: Rand, glass?: THREE.Material) {
@@ -267,6 +352,7 @@ function houseScene(r: Rand, glass?: THREE.Material) {
   // (added after the fit: under the snow it never reaches the glass)
   hh.add(mesh(GEO.box, toon('#3a1a14', { snow: 0.6, snowMode: 'up', ao: true }), [1.04, 0.3, 0.26], [0, -0.15, -0.01]))
   g.add(hh)
+  g.userData.house = hh
   const light = new THREE.PointLight('#ffb35c', 1.6, 1.4, 2)
   light.position.set(0, groundHeight(0, 0) + 0.2, 0.4)
   g.add(light)
@@ -279,7 +365,9 @@ export function snowman(r: Rand) {
   const body = new THREE.Group()
   // three balls of packed snow, each a little squashed under the one above and a little lumpy, sitting into each other
   const sizes = [0.3, 0.22, 0.155]
+  const arms: THREE.Group[] = []
   const at: number[] = []
+  const headParts: THREE.Object3D[] = []
   let y = y0 - 0.06
   sizes.forEach((s, i) => {
     y += i === 0 ? s * 0.9 : sizes[i - 1] * 0.78 + s * 0.82
@@ -288,23 +376,25 @@ export function snowman(r: Rand) {
     ball.scale.set(s * (1 + (r() - 0.5) * 0.06), s * (0.92 - i * 0.02), s * (1 + (r() - 0.5) * 0.06))
     ball.rotation.y = r() * 6
     body.add(ball)
+    if (i === 2) headParts.push(ball)
   })
   const [, mid, head] = at, [, sm, sh] = sizes
   // coal buttons down the middle ball, on its curve
   for (const a of [0.55, 0.25, -0.05]) body.add(mesh(GEO.sphere, MAT.coal, 0.019, [0, mid + Math.sin(a) * sm * 0.9, Math.cos(a) * sm * 0.97]))
   // the face: coal eyes, a carrot nose, a smile of coal pieces
-  for (const sd of [-1, 1]) body.add(mesh(GEO.sphere, MAT.coal, 0.017, [sd * sh * 0.34, head + sh * 0.28, sh * 0.9]))
+  const eyes = [-1, 1].map((sd) => mesh(GEO.sphere, MAT.coal, 0.017, [sd * sh * 0.34, head + sh * 0.28, sh * 0.9]))
   const nose = mesh(GEO.cone, MAT.carrot, [0.024, 0.15, 0.024], [0, head + sh * 0.05, sh + 0.06])
   nose.rotation.set(Math.PI / 2 - 0.12, 0, 0.08)
-  body.add(nose)
+  headParts.push(...eyes, nose)
   for (let k = 0; k < 7; k++) {
     const a = -0.55 + (k / 6) * 1.1, sy = -0.22 - 0.12 * Math.cos(a * 2.6)
-    body.add(mesh(GEO.sphere, MAT.coal, 0.011, [Math.sin(a) * sh * 0.72, head + sh * sy, Math.cos(a) * sh * 0.72 + sh * 0.2]))
+    headParts.push(mesh(GEO.sphere, MAT.coal, 0.011, [Math.sin(a) * sh * 0.72, head + sh * sy, Math.cos(a) * sh * 0.72 + sh * 0.2]))
   }
   // twig arms out of the middle ball, each with a forked hand
   const twig = toon('#2a1f17', { ao: true })
   for (const sd of [-1, 1]) {
     const arm = new THREE.Group()
+    arms.push(arm)
     arm.position.set(sd * sm * 0.85, mid + sm * 0.25, 0)
     arm.rotation.set(0, 0, -sd * (Math.PI / 2 - 0.5 - r() * 0.2)) // (pointing out and a little up, away from the body)
     const bone = (len: number, rad: number, x: number, y: number, rz: number) => {
@@ -337,11 +427,167 @@ export function snowman(r: Rand) {
   hat.add(mesh(GEO.cyl, MAT.coal, [0.19, 0.014, 0.19], [0, 0, 0]))
   hat.add(mesh(GEO.cyl, MAT.coal, [0.12, 0.16, 0.12], [0, 0.085, 0]))
   hat.add(mesh(GEO.cyl, scarfMat, [0.122, 0.032, 0.122], [0, 0.028, 0]))
-  body.add(hat)
+  headParts.push(hat)
+  // the head (face, hat and all) on a pivot at the neck, so it can turn
+  const headG = new THREE.Group()
+  headG.position.set(0, neck, 0)
+  for (const o of headParts) { o.position.y -= neck; headG.add(o) }
+  body.add(headG)
   body.rotation.y = (r() - 0.5) * 0.4
   g.add(body)
+  const look = snowmanLook(body, headG, eyes, head - neck)
+  const react = snowmanReact(body, headG, arms, hat)
+  g.userData.update = (dt: number, f: SceneFrame) => { look(dt, f); react(dt, f) }
   ring(g, r, 7, 0.62, [0.12, 0.2])
   return g
+}
+
+/**
+ * The snowman glances at the pointer: the eyes lead (a quick blink as he looks), the head follows on a spring that
+ * overshoots a touch and settles; leave the pointer still and after a while he looks back out at you.
+ * `turn`/`tilt` = how far the head may go (rad); `speed` = how quick (spring); `bounce` = overshoot (0 none … 1 loose);
+ * `forget` = seconds of a still pointer before he looks back; `blink` = average seconds between blinks.
+ */
+export const SNOWMAN_LOOK = { turn: 0.6, tilt: 0.22, speed: 9, bounce: 0.35, forget: 3, blink: 4 }
+function snowmanLook(body: THREE.Object3D, headG: THREE.Object3D, eyes: THREE.Object3D[], eyeY: number) {
+  const S = SNOWMAN_LOOK, v = new THREE.Vector3(), eyeH = eyes[0].scale.y
+  let yaw = 0, pitch = 0, vy = 0, vp = 0, blinkIn = 2, blinkT = -1, lastYaw = 0, still = 0
+  return (dt: number, f: SceneFrame) => {
+    dt = Math.min(dt, 1 / 30)
+    let ty = 0, tp = 0
+    if (f.look) {
+      body.updateWorldMatrix(true, false)
+      body.worldToLocal(v.copy(f.look)).sub(headG.position); v.y -= eyeY
+      ty = THREE.MathUtils.clamp(Math.atan2(v.x, Math.max(0.05, v.z)), -S.turn, S.turn)
+      tp = THREE.MathUtils.clamp(-Math.atan2(v.y, Math.hypot(v.x, v.z)), -S.tilt, S.tilt)
+    }
+    still = Math.abs(ty - lastYaw) > 0.02 ? 0 : still + dt
+    lastYaw = ty
+    if (still > S.forget) { ty = 0; tp = 0 }
+    // a damped spring: stiffness from `speed`, damping from `bounce` (1 − bounce of critical)
+    const k = S.speed * S.speed, c = 2 * S.speed * (1 - S.bounce * 0.8)
+    vy += (k * (ty - yaw) - c * vy) * dt; yaw += vy * dt
+    vp += (k * (tp - pitch) - c * vp) * dt; pitch += vp * dt
+    headG.rotation.set(pitch, yaw, -yaw * 0.12) // (a little cock of the head as it turns; snowmanReact adds to it)
+    // blink: now and then, and always when the head sets off quickly
+    blinkIn -= dt
+    if (blinkT < 0 && (blinkIn <= 0 || Math.abs(vy) > 2.2)) { blinkT = 0; blinkIn = S.blink * (0.5 + Math.random()) }
+    let open = 1
+    if (blinkT >= 0) { blinkT += dt; open = Math.min(1, Math.abs(blinkT - 0.07) / 0.07); if (blinkT > 0.14) blinkT = -1 }
+    for (const e of eyes) e.scale.y = eyeH * Math.max(0.12, open)
+  }
+}
+
+/**
+ * The snowman feels the shaking. While the globe is shaken his twig arms are flung about on springs (left behind by
+ * each push, then whipping back), and a sharp jolt pops his hat up off his head to drop back with a bounce. After a
+ * hard shake he shivers for a moment — little fast trembles, dying away. Shaken for a long time, he is dizzy when it
+ * stops: his head rolls round in loose circles for a few beats before it steadies.
+ * `arms` = how far the arms are flung (rad per push); `armSpring` = how quick they swing; `hat` = how high a jolt pops
+ * the hat (× the jolt); `shiver` = how much he trembles; `shiverFor` = seconds it lasts; `dizzyAfter` = seconds of
+ * shaking before he gets dizzy; `dizzy` = how far his head rolls (rad); `dizzyFor` = seconds it lasts.
+ */
+export const SNOWMAN_REACT = { arms: 0.9, armSpring: 11, hat: 0.4, shiver: 1, shiverFor: 1.6, dizzyAfter: 2.2, dizzy: 0.16, dizzyFor: 2.6 }
+function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.Object3D[], hat: THREE.Object3D) {
+  const R = SNOWMAN_REACT
+  const armRest = arms.map((a) => a.rotation.z), armA = arms.map(() => 0), armV = arms.map(() => 0)
+  const hatY0 = hat.position.y, hatRot0 = hat.rotation.z, bodyX0 = body.position.x
+  let hatUp = 0, hatV = 0, lastTurb = 0, lastPush = 0, peak = 0, bout = 0, sinceRise = 9, shiverT = -1, dizzyT = -1, t = 0
+  return (dt: number, f: SceneFrame) => {
+    dt = Math.min(dt, 1 / 30); t += dt
+    const turb = f.turbulence, jolt = Math.max(0, turb - lastTurb) / Math.max(dt, 1e-3), dPush = (f.push - lastPush) / Math.max(dt, 1e-3)
+    lastTurb = turb; lastPush = f.push
+    // arms: left behind by each push, on a spring that overshoots (the far tip lags most)
+    const k = R.armSpring * R.armSpring, c = 2 * R.armSpring * 0.28
+    arms.forEach((a, i) => {
+      const sd = i ? 1 : -1
+      // (pushed sideways by the slosh, and flung up or down by each jolt of the stir — the two arms not quite together)
+      armV[i] += (-k * armA[i] - c * armV[i] - dPush * R.arms * 0.08 * (1 + 0.25 * sd) + jolt * R.arms * 9 * sd * (Math.sin(t * 9.7 + i) > 0 ? 1 : -0.6)) * dt
+      armA[i] = THREE.MathUtils.clamp(armA[i] + armV[i] * dt, -0.9, 0.9)
+      a.rotation.z = armRest[i] + armA[i]
+    })
+    // hat: popped up by a sudden jolt, falls back under gravity and bounces once or twice on the head
+    if (jolt > 0.6 && hatUp <= 0.001 && hatV <= 0) hatV = Math.min(1.2, (0.4 + jolt) * R.hat * 1.5)
+    hatV -= 9.8 * dt; hatUp += hatV * dt
+    if (hatUp < 0) { hatUp = 0; hatV = hatV < -0.25 ? -hatV * 0.35 : 0 }
+    hat.position.y = hatY0 + hatUp
+    hat.rotation.z = hatRot0 + hatUp * 1.6 * (lastPush >= 0 ? 1 : -1) // (it tips as it lifts)
+    // shiver after a hard shake; dizzy after a long one
+    // a bout of shaking: it lasts while the stir keeps being pushed up; it is over half a second after the last push
+    const shaking = jolt > 0.25 || Math.abs(dPush) > 1.5
+    if (shaking) { if (sinceRise > 0.6) { bout = 0; peak = 0 } sinceRise = 0 } else sinceRise += dt
+    if (sinceRise < 0.6) { bout += dt; peak = Math.max(peak, turb) }
+    else if (bout > 0) {
+      // it has just stopped: long → dizzy, hard → a shiver
+      if (bout > R.dizzyAfter) dizzyT = 0
+      else if (peak > 0.5) shiverT = 0
+      bout = 0
+    }
+    let sx = 0, wobX = 0, wobZ = 0
+    if (shiverT >= 0) {
+      shiverT += dt
+      const e = Math.max(0, 1 - shiverT / R.shiverFor) ** 2
+      sx = Math.sin(t * 62) * 0.004 * e * R.shiver
+      body.rotation.z = Math.sin(t * 47 + 1) * 0.012 * e * R.shiver
+      if (shiverT > R.shiverFor) { shiverT = -1; body.rotation.z = 0 }
+    }
+    body.position.x = bodyX0 + sx
+    if (dizzyT >= 0) {
+      dizzyT += dt
+      const e = Math.sin(Math.min(1, dizzyT / R.dizzyFor) * Math.PI) ** 0.6 // (rolls in, then out)
+      wobX = Math.sin(dizzyT * 5.2) * R.dizzy * e
+      wobZ = Math.cos(dizzyT * 5.2) * R.dizzy * e
+      if (dizzyT > R.dizzyFor) dizzyT = -1
+    }
+    headG.rotation.x += wobX
+    headG.rotation.z += wobZ
+  }
+}
+
+/**
+ * The woods feel a shake: every pine is set swaying from its foot by the stirring and the slosh, and each settles at
+ * its own pace — the tall ones slow and wide, the small ones quick — the big tree in the middle slowest of all.
+ * `amount` = how far a shake bends them (rad); `pace` = how quick (×); `settle` = how soon they come to rest (0 rings … 1 none).
+ */
+export const TREES_SETTLE = { amount: 0.05, pace: 1, settle: 0.12 }
+function treesSettle(hero: THREE.Object3D, pines: THREE.InstancedMesh[], pose: { pos: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[][], star: THREE.Object3D) {
+  const starOff = star.position.clone().sub(hero.position) // (the star rides the top of the tree)
+  const T = TREES_SETTLE
+  const heroQ = hero.quaternion.clone(), heroH = hero.scale.y
+  // one spring for each tree: lean across (x) and toward us (z), and how fast it is going
+  const all = [{ h: heroH }, ...pose.flat().map((p) => ({ h: p.s.y }))].map((t, i) => ({ h: t.h, ax: 0, az: 0, vx: 0, vz: 0, w: 7 / Math.sqrt(Math.max(0.12, t.h)), k: 0.7 + ((i * 0.618) % 1) * 0.6 }))
+  const tilt = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), qq = new THREE.Quaternion()
+  let lastTurb = 0, lastPush = 0, moving = false
+  return (dt: number, f: SceneFrame) => {
+    dt = Math.min(dt, 1 / 30)
+    const jolt = Math.max(0, f.turbulence - lastTurb) / Math.max(dt, 1e-3), dPush = (f.push - lastPush) / Math.max(dt, 1e-3)
+    lastTurb = f.turbulence; lastPush = f.push
+    const kick = (jolt > 0.2 || Math.abs(dPush) > 0.5) ? 1 : 0
+    let energy = 0
+    for (const t of all) {
+      const w = t.w * T.pace, c = 2 * w * T.settle
+      if (kick) { t.vx += (-dPush * 0.02 + (Math.random() - 0.5) * jolt * 0.06) * T.amount * 20 * t.k * dt * 60 / Math.max(1, w * 0.3); t.vz += (Math.random() - 0.5) * jolt * 0.03 * T.amount * 20 * t.k * dt * 60 / Math.max(1, w * 0.3) }
+      t.vx += (-w * w * t.ax - c * t.vx) * dt; t.ax = THREE.MathUtils.clamp(t.ax + t.vx * dt, -0.35, 0.35)
+      t.vz += (-w * w * t.az - c * t.vz) * dt; t.az = THREE.MathUtils.clamp(t.az + t.vz * dt, -0.35, 0.35)
+      energy += Math.abs(t.ax) + Math.abs(t.az) + Math.abs(t.vx) * 0.05
+    }
+    if (energy < 1e-4 && !moving) return
+    moving = energy >= 1e-4
+    // the big tree
+    const H = all[0]
+    hero.quaternion.copy(tilt.setFromEuler(e.set(H.az, 0, -H.ax))).multiply(heroQ)
+    star.position.copy(starOff).applyQuaternion(tilt).add(hero.position)
+    // the pines: their own lean on top of how they stand
+    let n = 1
+    pines.forEach((im, k) => {
+      pose[k].forEach((p, i) => {
+        const t = all[n++]
+        qq.setFromEuler(e.set(t.az, 0, -t.ax)).multiply(p.q)
+        im.setMatrixAt(i, m.compose(p.pos, qq, p.s))
+      })
+      im.instanceMatrix.needsUpdate = true
+    })
+  }
 }
 
 /**
@@ -355,7 +601,9 @@ export function woods(r: Rand) {
   const y0 = groundHeight(0, 0)
 
   const treeH = 1.22
-  const hero = new THREE.Mesh(raggedPineGeometry(r), new THREE.MeshBasicNodeMaterial({ color: '#000000', side: THREE.DoubleSide }))
+  const heroMat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
+  heroMat.colorNode = vec3(0)
+  const hero = new THREE.Mesh(raggedPineGeometry(r), heroMat)
   hero.scale.setScalar(treeH)
   hero.position.set(0, y0 - 0.02, -0.12)
   hero.rotation.y = r() * 6.28
@@ -384,6 +632,7 @@ export function woods(r: Rand) {
   const N = 34
   const kinds = [0, 1, 2, 3].map(() => raggedPineGeometry(r, 8))
   const at: THREE.Matrix4[][] = kinds.map(() => [])
+  const pose: { pos: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[][] = kinds.map(() => [])
   const mt = new THREE.Matrix4(), qt = new THREE.Quaternion(), et = new THREE.Euler()
   for (let i = 0; i < N; i++) {
     const a = ((i + r() * 0.7) / N) * Math.PI * 2 // angle round the tree; 0 = straight in front
@@ -398,13 +647,17 @@ export function woods(r: Rand) {
     qt.setFromEuler(et.set((r() - 0.5) * 0.06, r() * 6.28, -Math.sin(a) * (0.01 + r() * 0.03))) // leaning a touch outward
     // (as wide as it is tall allows: a Christmas tree's proportions at every height)
     at[i % kinds.length].push(mt.clone().compose(new THREE.Vector3(x, foot, z), qt, new THREE.Vector3(h * 0.85, h, h * 0.85)))
+    pose[i % kinds.length].push({ pos: new THREE.Vector3(x, foot, z), q: qt.clone(), s: new THREE.Vector3(h * 0.85, h, h * 0.85) })
   }
+  const pines: THREE.InstancedMesh[] = []
   kinds.forEach((geo, k) => {
     const im = new THREE.InstancedMesh(geo, trunkMat, at[k].length)
     at[k].forEach((m, i) => im.setMatrixAt(i, m))
     im.instanceMatrix.needsUpdate = true
     g.add(im)
+    pines.push(im)
   })
+  g.userData.update = treesSettle(hero, pines, pose, star)
 
   // low grass along the mound (one merged mesh)
   const blades: THREE.BufferGeometry[] = []

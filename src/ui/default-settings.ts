@@ -1,4 +1,4 @@
-// The panel's values as exported on 10 December 2026 (23:20): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 11 December 2026 (17:31): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 /* eslint-disable */
 export const DEFAULT_SETTINGS: any = {
@@ -19,11 +19,7 @@ export const DEFAULT_SETTINGS: any = {
         },
         "⏱ Performance": {
             "controllers": {
-                "frames per second": 105,
-                "resolution scale": "100% · pixel ratio 1.00",
-                "quality tier": "WebGPU · 90k snow",
-                "adaptive resolution": true,
-                "stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)": 0
+                "adaptive resolution": true
             },
             "folders": {}
         },
@@ -101,7 +97,6 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Camera": {
                     "controllers": {
-                        "look around (phone tilt)": 0.83,
                         "scroll to turn: amount per pixel": 0.0016,
                         "room kept each side of the globe (narrow windows)": 1.75,
                         "scroll to turn: easing (higher = snappier)": 1.8
@@ -129,9 +124,7 @@ export const DEFAULT_SETTINGS: any = {
                 "Shake": {
                     "controllers": {
                         "swap scene on shake": true,
-                        "swap threshold": 1.3,
-                        "turbulence (live)": 0,
-                        "typical sink speed": "4.74 mm/s"
+                        "swap threshold": 1.3
                     },
                     "folders": {}
                 },
@@ -142,7 +135,7 @@ export const DEFAULT_SETTINGS: any = {
                         "tilt stiffness": 90,
                         "tilt damping": 7,
                         "wrist twist": 0.2,
-                        "lift when picked up": 0.16
+                        "lift when picked up": 0.015
                     },
                     "folders": {}
                 },
@@ -189,6 +182,9 @@ export const DEFAULT_SETTINGS: any = {
                         "Amount and size": {
                             "controllers": {
                                 "amount": 0.1,
+                                "clear view of the figure: snow thinned in front": 0.75,
+                                "clear view: lane width (× radius)": 0.45,
+                                "clear view: starts this far in front (× radius)": 0.05,
                                 "size (largest)": 0.028,
                                 "smallest ÷ largest": 0.26,
                                 "size spread exponent": 1.1
@@ -232,6 +228,7 @@ export const DEFAULT_SETTINGS: any = {
                             "controllers": {
                                 "glass refraction (n−1)": 0.035,
                                 "glass refraction: extra at the rim": 0.19,
+                                "glass refraction: furthest it bends (of the screen)": 0.04,
                                 "backdrop refraction": 0.3,
                                 "backdrop distance": 7.4,
                                 "backdrop: lens strength (n−1)": 0.195
@@ -284,7 +281,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 70.54775606063734,
+                        "backdrop seed": 3.0522201984299446,
                         "backdrop swap: takes (s)": 3.2,
                         "backdrop: mist between layers": 1,
                         "light pool height": 0.295
@@ -330,6 +327,10 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "hanging ornaments: how many carry a point, spike or beads": 0.16,
                         "ornament ropes: swing strength": 0.09,
+                        "ornaments: react one after another (s)": 0.3,
+                        "ornaments: each swung differently": 0.35,
+                        "ornaments: come to rest (lower = swing longer)": 0.035,
+                        "ornaments: swung by shaking the globe": 0.05,
                         "elastic rope: stretch on pull": 0.19,
                         "elastic rope: springiness": 174,
                         "note ornaments: stretch on pull": 0.065,
@@ -356,70 +357,49 @@ export const DEFAULT_SETTINGS: any = {
             }
         },
         "❄ Snow outside": {
-            "controllers": {},
+            "controllers": {
+                "snowfall: comes this close to the lens (z)": 3,
+                "snowfall: amount (pieces)": 0.37,
+                "snowfall: near flakes as gentle as far (0 = true parallax)": 0.63
+            },
             "folders": {
                 "Everyday snowfall": {
                     "controllers": {
-                        "wind speed": 2.5,
-                        "gusts": 0,
-                        "fall speed": 1.35,
+                        "wind speed": 1.25,
+                        "gusts": 0.34,
+                        "fall speed": 0.86,
                         "weave": 1.33,
-                        "streaks (drawn out along the wind)": 1.09,
+                        "streaks (drawn out along the wind)": 0.52,
                         "middle layer brightness": 0.38,
                         "far layer brightness": 0.5,
-                        "snow outside: never darker than": 0.82,
-                        "snow outside: motion blur at speed": 1,
-                        "snow veils": 0.49,
+                        "snow outside: never darker than": 0.57,
+                        "snow outside: motion blur at speed": 0.66,
+                        "snow veils": 0.59,
                         "snow veils: size": 2.25,
                         "snow veils: clear air between (higher = fewer)": -0.21
                     },
                     "folders": {}
                 },
-                "Blizzards (small · medium · heavy, at random)": {
+                "Blizzards (gentle, a little different each launch)": {
                     "controllers": {
                         "blizzards now and then": true,
                         "blizzard: every (s) — from": 35,
                         "blizzard: every (s) — to": 45,
                         "blizzard: ornaments blown ×": 1,
-                        "blizzard: balls on the floor rolled ×": 1
+                        "blizzard: balls on the floor rolled ×": 1,
+                        "blizzard: differs per launch ±": 0.15
                     },
                     "folders": {
                         "Small": {
                             "controllers": {
-                                "small: wind added (u/s)": 2.5,
+                                "small: wind added (u/s)": 1.6,
                                 "small: fall ×(1+…)": 0.4,
                                 "small: streaks ×(1+…)": 1.4,
                                 "small: weave ×(1+…) (−1 = none)": -0.6,
                                 "small: veils ×(1+…)": 1.5,
-                                "small: extra snow": 0.35,
+                                "small: extra snow": 0.17,
                                 "small: seconds at its height": 2.5,
-                                "small: loudness": 0.5
-                            },
-                            "folders": {}
-                        },
-                        "Medium": {
-                            "controllers": {
-                                "medium: wind added (u/s)": 5,
-                                "medium: fall ×(1+…)": 0.6,
-                                "medium: streaks ×(1+…)": 2.2,
-                                "medium: weave ×(1+…) (−1 = none)": -0.8,
-                                "medium: veils ×(1+…)": 2.5,
-                                "medium: extra snow": 0.7,
-                                "medium: seconds at its height": 3.5,
-                                "medium: loudness": 0.8
-                            },
-                            "folders": {}
-                        },
-                        "Heavy": {
-                            "controllers": {
-                                "heavy: wind added (u/s)": 9,
-                                "heavy: fall ×(1+…)": 0.8,
-                                "heavy: streaks ×(1+…)": 3,
-                                "heavy: weave ×(1+…) (−1 = none)": -0.95,
-                                "heavy: veils ×(1+…)": 4,
-                                "heavy: extra snow": 1,
-                                "heavy: seconds at its height": 4.5,
-                                "heavy: loudness": 1
+                                "small: loudness": 0.31
                             },
                             "folders": {}
                         }
@@ -433,8 +413,7 @@ export const DEFAULT_SETTINGS: any = {
                 "Shake out of a film: swings back and forth": 3,
                 "Shake out of a film: within (s)": 1.2,
                 "Shake out of a film: white comes up in (s)": 0.08,
-                "Shake out of a film: white clears in (s)": 0.7,
-                "🎵 Film music: volume (all films)": 0.1
+                "Shake out of a film: white clears in (s)": 0.7
             },
             "folders": {
                 "Go to a scene": {
@@ -443,6 +422,7 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "🎬 Film titles (first time a film scene is found)": {
                     "controllers": {
+                        "Title style": "cinema",
                         "Every time a scene comes (not only the first)": false,
                         "Shrinks from start to end (of its size)": 0.22,
                         "Letters imperfect (0 clean … 3 rough)": 0.7,
@@ -453,14 +433,20 @@ export const DEFAULT_SETTINGS: any = {
                         "Goes over (s)": 2.45,
                         "Size (of the screen)": 0.085,
                         "Up from the bottom": 0.125,
-                        "Sparks a second": 305,
-                        "Corners round it": true,
-                        "Corners: arm length (of the letter size)": 0.7,
-                        "Corners: gap from the lettering": 0.75,
-                        "Corners: line weight": 0.025,
-                        "Corners: come (0 first … 1 after the letters)": 0.6
+                        "Sparks a second": 305
                     },
-                    "folders": {}
+                    "folders": {
+                        "Title frame": {
+                            "controllers": {
+                                "Bars: height (of the screen)": 0.13,
+                                "Bars: come in over (s)": 0.45,
+                                "Silent beat before the title (s)": 0.5,
+                                "Bars: go over (s)": 0.7,
+                                "Picture dimmed while it is up": 0.35
+                            },
+                            "folders": {}
+                        }
+                    }
                 },
                 "🚂 The Polar Express": {
                     "controllers": {
@@ -479,7 +465,11 @@ export const DEFAULT_SETTINGS: any = {
                                 "Height": 1.58,
                                 "Turn (°)": 23,
                                 "Brightness": 0.16,
-                                "Jaw snaps a minute": 12.5
+                                "Jaw snaps a minute": 12.5,
+                                "Walnuts: cracks until the gold bell": 3,
+                                "Walnuts: how hard the shell bursts": 1,
+                                "Walnuts: bounce (pieces and bell)": 0.45,
+                                "Gold bell: size": 1
                             },
                             "folders": {}
                         },
@@ -533,7 +523,8 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "🍫 Willy Wonka": {
                     "controllers": {
-                        "Times the three chimes are played in order": 3
+                        "Times the three chimes are played in order": 3,
+                        "Each round of the chimes louder by (0.6 = +60%)": 0.6
                     },
                     "folders": {
                         "Trigger caption": {
@@ -775,7 +766,6 @@ export const DEFAULT_SETTINGS: any = {
                             "controllers": {
                                 "tornado: spin for (s)": 2.5,
                                 "tornado: at least this fast (turns a second)": 0.6,
-                                "globe turning now": "0.00 turns/s · fast for 0.0 s",
                                 "tornado: settle after (s)": 2.6,
                                 "tornado: how hard things fall": 7,
                                 "tornado: globe bounce": 0.3
@@ -895,17 +885,17 @@ export const DEFAULT_SETTINGS: any = {
                         "Home Alone fan: head swings each way (°)": 20,
                         "Home Alone fan: how hard it blows": 6.55,
                         "Home Alone fan: how far its wind reaches": 4.6,
-                        "Paint cans: hung from how high": 2.13,
+                        "Paint cans: where they hang (share of the screen, from the top)": 0.25,
+                        "Paint cans: how loud they clang together": 0.7,
                         "Paint cans: how far out from the middle (each side)": 1.25,
-                        "Paint cans: how far behind the globe they swing": 0.4,
+                        "Paint cans: how far behind the glass they swing (clear of it)": 0.1,
                         "Paint cans: window shake, each swing at least (px)": 18,
                         "Paint cans: window shake, turns it takes": 3,
                         "Paint cans: start of the swing, out to the side (°)": 30,
                         "Paint cans: rope length": 1,
                         "Paint cans: size": 2.15,
-                        "Paint cans: bounce off the glass": 0.4,
+                        "Paint cans: bounce off each other": 0.4,
                         "Paint cans: swing dies away": 0.18,
-                        "Paint cans: how hard they knock the globe": 0.5,
                         "Home Alone: how often someone passes (each floor)": 0.11,
                         "Home Alone: shadow darkness": 0.89,
                         "Home Alone: how brisk they are": 1.25,
@@ -914,11 +904,66 @@ export const DEFAULT_SETTINGS: any = {
                         "The House: share of lights lit (next time)": 1,
                         "Scrooge: idle smoke visit no.": 3
                     },
-                    "folders": {}
+                    "folders": {
+                        "Character beats": {
+                            "controllers": {
+                                "House lights: first one after (s)": 0.9,
+                                "House lights: all on within (s)": 2.4,
+                                "House lights: each flickers for (s)": 0.35,
+                                "House lights: unlit window glow": 0.05,
+                                "House notices: window goes dark after shake (s)": 0.5,
+                                "House notices: dark for (s)": 1.4,
+                                "House chimney: smoke": 0.5,
+                                "House chimney: smoke rises": 0.42,
+                                "House chimney: curled by the liquid": 1,
+                                "House chimney: puff size": 0.05,
+                                "Conductor cap clicked: jump height": 1.05,
+                                "Conductor cap clicked: in the air (s)": 1.1,
+                                "Conductor cap clicked: crouch (s)": 0.16,
+                                "Conductor cap clicked: somersaults": 1,
+                                "Woods shaken: trees sway by": 0.05,
+                                "Woods shaken: sway speed ×": 1,
+                                "Woods shaken: settles (0 rings … 1 none)": 0.12,
+                                "Snowman look: head turn (rad)": 0.6,
+                                "Snowman look: head tilt (rad)": 0.22,
+                                "Snowman look: speed": 9,
+                                "Snowman look: overshoot": 0.35,
+                                "Snowman look: looks back after still (s)": 3,
+                                "Snowman look: blink every (s)": 4,
+                                "Snowman shaken: arms flung": 0.9,
+                                "Snowman shaken: arm spring speed": 11,
+                                "Snowman shaken: hat pops up": 0.4,
+                                "Snowman shaken: shiver": 1,
+                                "Snowman shaken: shiver lasts (s)": 1.6,
+                                "Snowman shaken: dizzy after shaking (s)": 2.2,
+                                "Snowman shaken: dizzy head roll (rad)": 0.16,
+                                "Snowman shaken: dizzy lasts (s)": 2.6,
+                                "Breathing: scenes never quite still": true,
+                                "Breathing: swell": 0.01,
+                                "Landing: squash": 0.12,
+                                "Landing: spring speed": 38,
+                                "Landing: settles (0 rings … 1 none)": 0.32,
+                                "Landing: base flexes ×": 1.8,
+                                "Rocket engine: first puff at (of the hold)": 0.08,
+                                "Rocket engine: coughs until": 0.55,
+                                "Rocket engine: full roar at": 0.9,
+                                "Rocket engine: puffs a second": 2.2
+                            },
+                            "folders": {}
+                        }
+                    }
                 },
                 "🖼 Film backdrop sprites": {
                     "controllers": {
-                        "Size": 1.37,
+                        "Size": 1.48,
+                        "Old West (88): its own size ×": 1.21,
+                        "Old West (88): front tone": 0.26,
+                        "Old West (88): middle tone": 0.54,
+                        "Old West (88): back tone": 0.85,
+                        "Halloween hills: their own size ×": 1.1,
+                        "Halloween hills: front tone": 0.05,
+                        "Halloween hills: middle tone": 0.18,
+                        "Halloween hills: back tone": 0.4,
                         "Feet sunk into the snow": 0.012,
                         "Clear middle": 0.01,
                         "Blur": 1.5,
@@ -945,7 +990,8 @@ export const DEFAULT_SETTINGS: any = {
                 "Idle smoke (after stillness)": {
                     "controllers": {
                         "lock: keep it on screen": false,
-                        "seconds of stillness before it comes": 75
+                        "seconds of stillness before it comes": 35,
+                        "dream: whole picture misty while idle": 0.86
                     },
                     "folders": {
                         "Smoke": {
@@ -969,6 +1015,217 @@ export const DEFAULT_SETTINGS: any = {
                     }
                 }
             }
+        },
+        "🗼 Lighthouse": {
+            "controllers": {
+                "Size": 1.45,
+                "A shake this hard lights it": 0.35,
+                "Stays lit after the last shake (s)": 25,
+                "Beam: turns a second": 0.22,
+                "Beam: reach": 1.15,
+                "Beam: spread (rad)": 0.16,
+                "Beam: width where it leaves the lamp": 0.07,
+                "Beam: brightness": 1.6,
+                "Sea: swell at rest": 0.012,
+                "Waves: how hard they crash": 1,
+                "Waves: spray": 1,
+                "Pirates (beam + moon): backdrop darkens by": 0.7,
+                "Pirates: ship size": 1.05,
+                "Pirates: ship sails in (speed)": 0.18,
+                "Pirates: ship rocks": 0.08,
+                "Pirates: shanty volume": 1,
+                "Pirates: Santa speaks after (s)": 1.5,
+                "Pirates: camera rises and falls": 0.05,
+                "Pirates: camera rolls (rad)": 0.035,
+                "Pirates: swell speed": 1
+            },
+            "folders": {}
+        },
+        "🕰 Clock tower": {
+            "controllers": {
+                "Colour: stone": "#a3a3a3",
+                "Colour: snow on the ledges": "#040401",
+                "Colour: brick": "#8a8a8a",
+                "Colour: dark trim": "#636363",
+                "Colour: lamppost": "#616194",
+                "Faces shaded (0 flat … 1 strong)": 1,
+                "Clock stopped at: hour": 10,
+                "Clock stopped at: minute": 4,
+                "Town hall size": 1.3,
+                "Snow on the roofs": 0.61,
+                "Cable sags": 0.11,
+                "Fire trails: angle across the square (°)": 7,
+                "Trees round the square": 0,
+                "Spun: the hall follows at most (°)": 8,
+                "Spun: how much it follows": 0.06,
+                "Spun: how quickly it eases": 4
+            },
+            "folders": {}
+        },
+        "⚡ 88 (speed readout)": {
+            "controllers": {
+                "Readout: per turn a second": 64,
+                "Readout: climbs (lower = slower)": 0.3,
+                "Readout: size": 0.31,
+                "Readout: brightness": 2.9,
+                "Readout: up / down (− is up)": -0.55,
+                "Readout: left / right": 0,
+                "Secret: the number (the most it reads)": 88,
+                "Secret: held on it for (s)": 1,
+                "Jump: electricity before the flash (s)": 1.4,
+                "Jump: flash held white (s)": 0.08,
+                "Jump: flash fades over (s)": 0.9,
+                "Jump: Santa speaks after the flash (s)": 0.6,
+                "Electricity: arcs at once": 6,
+                "Electricity: stands off the glass": 0.05,
+                "Electricity: core thickness": 0.006,
+                "Electricity: glow round it (× core)": 6,
+                "Electricity: forks off each arc": 2,
+                "Electricity: blinks out (how often)": 0.3,
+                "Electricity: re-strikes a second": 16,
+                "Electricity: brightness": 2.6
+            },
+            "folders": {}
+        },
+        "🎃 Nightmare Before Christmas": {
+            "controllers": {
+                "Candle: brightness": 0.85,
+                "Candle: flicker": 0.24,
+                "Candle: glows through the skin": 0,
+                "Candle: gutters (times a minute)": 3,
+                "Candle: leaps when shaken": 1.85,
+                "Pumpkin: colour": "#090401",
+                "Pumpkin: colour on the lobes": "#ca8c49",
+                "Pumpkin: waxy shine": 0.5,
+                "Pumpkin: wall thickness": 0.19,
+                "Pumpkin: breathes in and out": 0.024,
+                "Pumpkin: sits crooked (°)": 6,
+                "The room around it: sinks into the dark": 0.33,
+                "Spider on the ornament thread: size (× the ball)": 1,
+                "Spider: pull its thread this far for the swarm (of the full stretch)": 0.5,
+                "Swarm: how many spiders": 100,
+                "Swarm: falls over (s)": 2.5,
+                "Swarm: spider size": 1,
+                "Swarm: how fast they run off": 1.4,
+                "Spiders: frames a second (stop-motion)": 12
+            },
+            "folders": {}
+        },
+        "🧊 Igloo": {
+            "controllers": {
+                "Igloo: size": 1.51,
+                "Glow behind the igloo": 0.1,
+                "Trees round it": 0,
+                "Night sky behind the lights: how dark": 1,
+                "Northern lights: a shake this hard stirs them": 0.32,
+                "Northern lights: how strongly a shake ripples them": 1.6,
+                "Northern lights: fade back over (s)": 8.1,
+                "Northern lights: ripple speed": 2.05,
+                "Northern lights: speed-up on any shake": 10,
+                "Northern lights: fastest they ever run": 2.5,
+                "Stars": 2,
+                "Lamp inside: glow": 2,
+                "Northern lights: shake ripple height": 0.06
+            },
+            "folders": {}
+        },
+        "🩰 Music box": {
+            "controllers": {
+                "Trees round the stage": 6,
+                "Dancer: size": 1.35,
+                "Tune: a beat every … degrees of turning": 8,
+                "Santa pleased: at least … beats a second": 1.5,
+                "Santa pleased: at most … beats a second": 4,
+                "Santa pleased: played well for (s)": 5,
+                "Ribbon: times round": 3.2,
+                "Ribbon: width": 0.07,
+                "Ribbon: out from the glass": 0.06,
+                "Ribbon: winds on over (s)": 2.6,
+                "Ribbon: stays (s)": 6,
+                "Ribbon: unwinds over (s)": 2,
+                "Ribbon: turns a second": 0.06
+            },
+            "folders": {}
+        },
+        "🔦 Light on the globe": {
+            "controllers": {
+                "pool: brighter at the globe": 0.22,
+                "pool: reaches (× globe radius)": 2.6,
+                "edges: darker by": 0.55
+            },
+            "folders": {}
+        },
+        "🎬 Cinema": {
+            "controllers": {
+                "opening shot: starts this close (×)": 0.92,
+                "opening shot: pull back over (s)": 5,
+                "opening shot: out of focus at first": 0.53,
+                "film light cue: lasts (s)": 4,
+                "shake out of a film: wait for the beat up to (s)": 0.8,
+                "evening: light dims and wanders over time": true,
+                "evening: over (minutes)": 8,
+                "evening: dims by": 0.35,
+                "evening: pool wanders (× radius)": 0.35
+            },
+            "folders": {}
+        },
+        "👁 Films: readability": {
+            "controllers": {
+                "Oz: calm light behind the Tin Man": 0.45,
+                "Oz: its size": 0.44,
+                "Oz: its brightness": 0.68,
+                "Polar: ticket width (next visit)": 1.5,
+                "Polar: ticket turns to and fro (rad)": 0.32,
+                "Polar: ticket brightness": 1.4,
+                "Polar: BELIEVE on the ticket, down from the middle (next visit)": 0.28,
+                "Polar: BELIEVE size (next visit)": 1,
+                "Polar: BELIEVE punched in over (s)": 2.4,
+                "idle smoke may come over a film": false
+            },
+            "folders": {}
+        },
+        "💬 Captions (hints and lines)": {
+            "controllers": {
+                "position: up from the bottom (% of height)": 6.5,
+                "position: left / right (% of width)": 0,
+                "text: hidden rope pulled": "Some things only fall when the whole world trembles…",
+                "text: globe knocked on the floor": "Three rings of a bell, they say, and the night train comes…",
+                "text: light cord not pulled far enough": "Not every star falls for a gentle hand…",
+                "text: first chime rung": "Low, then higher, then higher still… somewhere a world of “pure imagination” is listening.",
+                "text: globe spun, but not long enough": "The yellow brick road begins where the storm ends…",
+                "…after spinning fast for (s)": 0.8,
+                "spinning: wind builds toward the tornado after (s)": 0,
+                "spinning: wind from the speed of the turn": 0.7,
+                "text: in the House (Home Alone)": "Some houses only come alive when nobody is looking…",
+                "…after this long in the House (s)": 5,
+                "Santa sees the owl: after it has been there (s)": 2,
+                "Santa sees the moon: after the pull (s)": 0.8,
+                "Santa on the Oompa-Loompas: after the reveal (s)": 1,
+                "Santa on Home Alone: after the reveal (s)": 1,
+                "Santa on the Tin Man (Oz): after the reveal (s)": 2,
+                "text: Wonka line, round 1": "Hurry, Violet!",
+                "text: Wonka line, round 2": "This way, Grandpa!",
+                "hint: stays (s)": 3.2,
+                "hint: not again for (s)": 25,
+                "hint: dust": 190,
+                "hint: size": 0.9,
+                "hint: writes in faster ×": 2.15,
+                "hint: line waves (0 = no line)": 0.8,
+                "hint: line sweeps across in (s)": 1.4,
+                "hint: letters follow the line after (s)": 0.35,
+                "hint: line thickness (px, tapered)": 9.8,
+                "hint: line ripple speed": 10.1,
+                "hint: line ripple size": 0.58,
+                "recorded hint voices: volume": 1,
+                "about sign: line 1": "Snowreel",
+                "about sign: line 2": "Drag the globe to shake it.",
+                "about sign: line 3": "Scroll sideways to turn it.",
+                "about sign: line 4": "Films hide in here — pull, knock, spin, listen…",
+                "about sign: line 5": "…and sometimes, shake the whole world.",
+                "about sign: line 6": "Studio Freight · Christmas 2027",
+                "about sign: text size": 1
+            },
+            "folders": {}
         },
         "🎞 Picture (post)": {
             "controllers": {},

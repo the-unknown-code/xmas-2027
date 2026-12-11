@@ -1,3 +1,4 @@
+import { IconBar } from './icon-bar'
 import { WindowShake, CAN_SHAKE } from './window-shake'
 import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
 import type { Experience } from '../core/experience'
@@ -72,6 +73,15 @@ export class UI {
   // ---------------- chrome ----------------
 
   private buildChrome() {
+    // the few controls that always show: sound, 3-D, about (tiny snow globes in the mark's shape)
+    new IconBar({
+      sound: () => this.xp.sound.enabled,
+      setSound: (on) => this.xp.sound.setEnabled(on),
+      deep: () => this.xp.anaglyphOn,
+      toggleDeep: () => this.xp.toggleAnaglyph(),
+      info: (open) => this.xp.toggleInfo(open),
+      infoShown: () => this.xp.infoShown,
+    })
     const brand = h('a', { class: 'brand', href: 'https://studiofreight.com', target: '_blank', rel: 'noopener' },
       h('span', { class: 'brand__name' }, 'Studio Freight'), h('span', { class: 'brand__tag' }, 'Xmas ’27'))
     const share = h('button', { class: 'btn' }, 'Share')
@@ -84,13 +94,23 @@ export class UI {
       deep.setAttribute('aria-pressed', String(on))
       deep.classList.toggle('btn--solid', on)
     })
-    // shaking the browser window itself side to side turns the 3-D on, and the same again turns it off
-    new WindowShake().start().onShake = () => { if (!this.xp.cans.group.visible) deep.click() } // (not in Home Alone: there the window lets the paint cans go)
+    // shaking the browser window itself (side to side or up and down): first it lets the two hidden ornaments fall; only
+    // once they have, a shake turns the 3-D on (and the same again off). Never both from one shake. (Not in Home Alone:
+    // there the window lets the paint cans go.)
+    let fellAt = -1e9
+    const windowShaken = () => {
+      const now = performance.now() / 1000
+      this.xp.windowShookAt = now
+      if (this.xp.cans.group.visible) return
+      if (!this.xp.sky.allRevealed) { if (this.xp.sky.dropHidden()) { fellAt = now; this.xp.ropesFell() } return }
+      if (now - fellAt < 2.5) return // (the same shake, still going: it brought the ornaments down, it does not also turn on the 3-D)
+      deep.click()
+    }
+    new WindowShake('x').start().onShake = windowShaken
+    new WindowShake('y').start().onShake = windowShaken
     // in Home Alone a small shake of the window, either way, lets the paint cans go
     new WindowShake('x', CAN_SHAKE).start().onShake = () => this.xp.dropCans()
     new WindowShake('y', CAN_SHAKE).start().onShake = () => this.xp.dropCans()
-    // shaking it up and down lets the two hidden ornaments fall
-    new WindowShake('y').start().onShake = () => this.xp.sky.dropHidden()
     const sound = h('button', { class: 'btn' + (this.xp.sound.enabled ? ' btn--solid' : ''), 'aria-pressed': String(this.xp.sound.enabled), title: 'Sound on / off' }, 'Sound')
     sound.addEventListener('click', () => {
       const on = !this.xp.sound.enabled

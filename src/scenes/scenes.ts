@@ -4,26 +4,36 @@ import { BAUBLES, PINE_MAT, PROP_SHARED } from './props'
 import { type Rand, MAT, GEO } from './shared'
 import { cabin, homeAlone, snowman, woods } from './classic'
 import { rocket } from './films/rocket'
+import { musicBox } from './music-box'
+import { lighthouse } from './lighthouse'
+import { clockTower } from './clock-tower'
+import { igloo } from './igloo'
 import { emerald } from './films/oz'
 import { polar } from './films/polar'
 import { wonka } from './films/wonka'
 import { neverending } from './films/neverending'
+import { nightmare } from './films/nightmare'
 
 export const SCENE_LABEL: Record<SceneId, string> = {
   woods: 'Dark Woods',
   cabin: 'The House',
   snowman: 'Snowman',
   rocket: 'Rocket',
+  musicbox: 'Music Box',
+  lighthouse: 'Lighthouse',
+  clocktower: 'Clock Tower',
+  igloo: 'Igloo',
   emerald: 'Oz ★',
   scrooge: 'Scrooge ★',
   polar: 'Polar Express ★',
   homealone: 'Home Alone ★',
   wonka: 'Willy Wonka ★',
   neverending: 'The NeverEnding Story ★',
+  nightmare: 'Nightmare Before Christmas ★',
 }
 
 export const empty = () => new THREE.Group()
-export const BUILDERS: Record<SceneId, (r: Rand) => THREE.Group> = { woods, cabin, snowman, rocket, emerald, scrooge: empty, polar, homealone: homeAlone, wonka, neverending }
+export const BUILDERS: Record<SceneId, (r: Rand) => THREE.Group> = { woods, cabin, snowman, rocket, musicbox: musicBox, lighthouse, clocktower: clockTower, igloo, emerald, scrooge: empty, polar, homealone: homeAlone, wonka, neverending, nightmare }
 
 export function buildScene(id: SceneId, seed: number) {
   return (BUILDERS[id] ?? woods)(rng(seed))
@@ -50,6 +60,7 @@ export function disposeScene(g: THREE.Object3D) {
 export { type SceneFrame, setReflections, TIN } from './shared'
 export { freightScene, titleCardScene, TITLE_CARD, TITLE_TEXT } from './title-card'
 export { ROCKET, placeRocket } from './films/rocket'
+export { MUSIC_BOX, type MusicBoxControl } from './music-box'
 export { witchHat } from './films/oz'
 export { conductorCap, FOIL, FESTOON } from './films/polar'
 export { wonkaHat, WONKA_BAR, OOMPAS, OOMPA_TWIST } from './films/wonka'

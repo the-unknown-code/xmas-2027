@@ -1,15 +1,15 @@
 import * as THREE from 'three/webgpu'
 import { Fn, If, hash, mix, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
+import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
 
 /** the film's title shown the first time its scene is found: shown every time (testing), how much it shrinks from
  *  start to end (of its size: it keeps moving the whole time), how imperfect its letters are
  *  (0 clean … 1 as set … 3 very rough), letter spacing and line height (of the letters' size), how long it takes to strike in (s), how long it holds
  *  once lit (s), how long it takes to go (s), its size (of the screen's height), how high off the bottom it sits
- *  (of the screen's height), and how many sparks fly off its burning edge a second; the corners framing it: shown,
- *  their arms' length and their gap from the lettering (of the letter size), their line weight, and when they come
- *  (0 with the first letters … 1 after the last) */
-export const FILM_TITLE = { always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 1.22, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120, corners: true, cornerLen: 0.7, cornerPad: 0.75, cornerWeight: 0.025, cornerWhen: 0.6 }
+ *  (of the screen's height), and how many sparks fly off its burning edge a second.
+ *  style: 'cinema' (the title framed: black bars, a dimmed picture, a silent beat) or 'burn' (the title alone, as it was) */
+export const FILM_TITLE = { style: 'cinema', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 1.22, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
 
 /** the title of each film scene ('/' breaks it onto a second, smaller line) */
 export const FILM_TITLES: Record<string, string> = {
@@ -20,6 +20,7 @@ export const FILM_TITLES: Record<string, string> = {
   emerald: 'The Wizard of Oz',
   homealone: 'Home Alone',
   scrooge: 'Scrooge',
+  nightmare: 'The Nightmare/Before Christmas',
 }
 
 const CW = 2048, CH = 512 // (the lettering's picture)
@@ -36,6 +37,10 @@ export class FilmTitle {
   /** where it is on the screen (centre x, centre y from the bottom, width, height: all of the screen), and whether it is up */
   private rect = uniform(new THREE.Vector4(0.5, 0.15, 0.5, 0.1))
   private on = uniform(0)
+  /** the picture dimmed under the title (the cinematic frame) */
+  private dim = uniform(0)
+  /** the black bars of the cinematic frame: how far each has come in (of the screen's height) */
+  private bars = uniform(0)
   private rough = uniform(FILM_TITLE.rough)
   private canvas = document.createElement('canvas')
   private tex: THREE.CanvasTexture
@@ -62,7 +67,8 @@ export class FilmTitle {
    */
   composite(input: any): any {
     return Fn(() => {
-      const out = vec4(input).toVar()
+      const inBar = screenUV.y.lessThan(this.bars).or(screenUV.y.greaterThan(this.bars.oneMinus())).and(this.bars.greaterThan(0.0005))
+      const out = vec4(input.rgb.mul(this.dim.oneMinus()).mul(inBar.select(0, 1)), input.a).toVar()
       If(this.on.greaterThan(0.5), () => {
         const R = this.rect
         const p = vec2(screenUV.x.sub(R.x).div(R.z).add(0.5), screenUV.y.oneMinus().sub(R.y).div(R.w).add(0.5)).toVar() // (y up)
@@ -100,15 +106,26 @@ export class FilmTitle {
     this.show(FILM_TITLES[scene])
   }
 
+  /** the title (or its frame) is up */
+  get showing() { return this.t >= 0 || (this.cinema?.busy ?? false) }
   /** take the title away at once (leaving its film) */
-  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0 }
+  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide() }
 
   /** forget which have been found (debug) */
   forget() { this.found.clear() }
 
   /** the lettering, drawn once, by hand as it were: Didot, each letter set a little imperfectly — leaning a touch,
    *  a hair high or low, a shade big or small — widely spaced, both lines the same size (fitted to the longer) */
+  /** the cinematic way of showing it (FILM_TITLE.style 'cinema') */
+  cinema: CinemaTitle | null = null
   show(text: string) {
+    if (FILM_TITLE.style === 'cinema' && this.cinema) { const C = FILM_TITLE; this.cinema.frame(C.strike + C.hold + C.out, () => this.burn(text)); return }
+    this.burn(text)
+  }
+  /** shown inside the frame: in the bottom bar, in the middle of it, top to bottom */
+  private framed = false
+  private burn(text: string) {
+    this.framed = FILM_TITLE.style === 'cinema' && !!this.cinema
     // (painted ahead, while the browser was idle, if it could be: painting it here — every letter three times, soft
     // edged, on a big canvas — stopped the picture just as the film's scene came)
     const C = FILM_TITLE
@@ -153,11 +170,10 @@ export class FilmTitle {
     m.font = font(px)
     const widthOf = (s: string) => [...s].reduce((w, ch) => w + m.measureText(ch).width, 0) + Math.max(0, s.length - 1) * SP * px
     const widest = Math.max(...lines.map(widthOf))
-    // (with corners, room is left round the lettering for them)
-    const fitW = C.corners ? 0.94 / (1 + (2 * C.cornerPad * px) / Math.max(1, widest)) : 0.94
+    const fitW = 0.94
     if (widest > W * fitW) px *= (W * fitW) / widest
     const tall = px * (1 + (lines.length - 1) * C.lineHeight) // (and the lines must fit the picture's height)
-    const fitH = C.corners ? 0.9 / (1 + (2 * C.cornerPad * px) / tall) : 0.9
+    const fitH = 0.9
     if (tall > H * fitH) px *= (H * fitH) / tall
     m.font = font(px)
     const lineH = px * C.lineHeight, top = H / 2 - (lineH * (lines.length - 1)) / 2
@@ -196,52 +212,15 @@ export class FilmTitle {
         g.restore()
       })
     }
-    if (C.corners && all.length) this.corners(m, all, px)
     m.globalCompositeOperation = 'source-over'
     return cv
   }
 
-  /** elegant corners framing the lettering, drawn into the same picture so they soak in and burn like the letters: at
-   *  each corner a fine double bracket (a heavier outer line, a hairline inside it) and a small diamond on the point,
-   *  each inking out from its corner along its arms */
-  private corners(m: CanvasRenderingContext2D, all: { x: number; y: number; w: number }[], px: number) {
-    const C = FILM_TITLE, W = CW, H = CH
-    const pad = C.cornerPad * px, len = C.cornerLen * px, lw = Math.max(1.5, C.cornerWeight * px)
-    const x0 = Math.max(lw * 2, Math.min(...all.map((l) => l.x - l.w / 2)) - pad), x1 = Math.min(W - lw * 2, Math.max(...all.map((l) => l.x + l.w / 2)) + pad)
-    const y0 = Math.max(lw * 2, Math.min(...all.map((l) => l.y)) - px * 0.5 - pad), y1 = Math.min(H - lw * 2, Math.max(...all.map((l) => l.y)) + px * 0.5 + pad)
-    const when = Math.round(Math.min(1, Math.max(0, C.cornerWhen)) * 255)
-    for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]] as const) {
-      const i = lw * 2.6
-      const outer = (g: CanvasRenderingContext2D) => { // (a long arm along, a shorter one down)
-        g.beginPath(); g.moveTo(cx + sx * len, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + sy * len * 0.55)
-      }
-      const inner = (g: CanvasRenderingContext2D) => { // (the hairline inside it)
-        g.beginPath(); g.moveTo(cx + sx * len * 0.7, cy + sy * i); g.lineTo(cx + sx * i, cy + sy * i); g.lineTo(cx + sx * i, cy + sy * len * 0.38)
-      }
-      const diamond = (g: CanvasRenderingContext2D) => {
-        const d = lw * 2.2, ox = cx - sx * d * 1.6, oy = cy - sy * d * 1.6
-        g.beginPath(); g.moveTo(ox, oy - d); g.lineTo(ox + d, oy); g.lineTo(ox, oy + d); g.lineTo(ox - d, oy); g.closePath()
-      }
-      ;[0, 1, 2].forEach((k) => {
-        const g = m
-        g.save()
-        g.setTransform(1, 0, 0, 1, 0, 0)
-        g.lineCap = 'round'; g.lineJoin = 'miter'
-        let style: string | CanvasGradient
-        if (k === 0) { style = '#f00'; g.shadowColor = 'rgba(255,0,0,0.8)'; g.shadowBlur = px * 0.02 }
-        else if (k === 1) style = `rgb(0,${when},0)`
-        else { const rad = g.createRadialGradient(cx, cy, 0, cx, cy, len); rad.addColorStop(0, '#000'); rad.addColorStop(1, '#00f'); style = rad } // (inking out from the corner)
-        g.strokeStyle = style; g.fillStyle = style
-        outer(g); g.lineWidth = lw; g.stroke()
-        inner(g); g.lineWidth = lw * 0.45; g.stroke()
-        diamond(g); g.fill()
-        g.restore()
-      })
-    }
-  }
-
   /** each frame: the strike, the hold and the going; the sheet kept at the bottom centre of the camera's view */
   update(dt: number) {
+    this.cinema?.update(dt)
+    this.dim.value = this.cinema?.dimNow ?? 0
+    this.bars.value = this.cinema?.barsNow ?? 0
     if (this.t < 0) { this.sparks.update(dt, null); return }
     const C = FILM_TITLE
     this.t += dt
@@ -253,10 +232,12 @@ export class FilmTitle {
     // at the bottom centre of the screen, never still: from a little too big it keeps on drawing back, slowly and evenly,
     // all the while it comes, holds and goes
     const shrink = 1 + C.drift / 2 - C.drift * Math.min(1, t / E)
-    const hh = C.size * 2 * shrink
-    this.rect.value.set(0.5, C.up + hh / 2, (hh * this.aspect * innerHeight) / innerWidth, hh)
+    const bar = CINEMA_TITLE.bars
+    const hh = this.framed ? Math.min(C.size * 2, bar * 1.6) * shrink : C.size * 2 * shrink // (framed: fitted to the bar)
+    const up = this.framed ? bar / 2 - hh / 2 : C.up // (framed: centred in the bottom bar)
+    this.rect.value.set(0.5, up + hh / 2, (hh * this.aspect * innerHeight) / innerWidth, hh)
     // the sparks fly from the burning edge, on screen
-    const pxH = innerHeight * hh, cy = innerHeight * (1 - C.up) - pxH / 2
+    const pxH = innerHeight * hh, cy = innerHeight * (1 - up) - pxH / 2
     this.sparks.update(dt, t < S ? { cx: innerWidth / 2, cy, rx: r * (pxH * this.aspect) * 0.5, ry: pxH * 0.35, rate: C.sparks } : null)
     if (t > E) { this.t = -1; this.reveal.value = 0; this.on.value = 0 }
   }

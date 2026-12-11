@@ -181,6 +181,8 @@ export class MoodController {
   readonly ozCity = uniform(0)
   /** Willy Wonka's scene: the trees give way to his candy land, drawn from the sprite sheet (0 … 1) */
   readonly wonkaLand = uniform(0)
+  /** 1: no owl on its limb (in the House) */
+  readonly noOwl = uniform(0)
   /** how far the candy land's feet sink into the snow line */
   private spriteSink = uniform(WONKA_SPRITES.sink)
   /** the pieces of Willy Wonka's backdrop: (x, foot up the sprite, height, signed width), the atlas rect, the tone */
@@ -203,6 +205,8 @@ export class MoodController {
   private balloonClock = 0
   /** how soft the film backdrop pieces are drawn (mip levels of blur added) */
   readonly spriteBlur = uniform(1.5)
+  /** 1: the backdrop set's own tones, not held paler than the farthest sequoias (the Old West) */
+  readonly spriteOwnTone = uniform(0)
   /** a new backdrop for a film, drawn at random from its sprite set (each time its scene appears) */
   spriteShuffle(name: SpriteSetName) {
     const set = SPRITE_SETS[name]
@@ -210,6 +214,7 @@ export class MoodController {
     if (this.spriteTex) this.spriteTex.value = ktx(set.texture)
     this.spriteSink.value = WONKA_SPRITES.sink
     const placed = layoutSprites(set, this.aspect.value)
+    this.spriteOwnTone.value = set.tone !== undefined ? 1 : 0
     for (let k = 0; k < SPRITE_SLOTS; k++) {
       const pl = placed[k]
       if (!pl) { this.spriteAt[k].value.set(99, 0, 0.1, 0.1); continue }
@@ -256,6 +261,21 @@ export class MoodController {
       this.trunkAAt[i].x = side * (inner + h(99, 3) * (half - 0.06 - inner))
       this.trunkAAt[i].z = 1
     }
+    // …and one stands between 45% and 75% of the way across the picture from the left (a far or middle one moved
+    // there if none does); and never more than three are seen in all — the side one and that one kept first
+    const A = this.aspect.value, inBand = (i: number) => { const f = 0.5 + this.trunkAAt[i].x / A; return this.trunkAAt[i].z > 0 && f >= 0.45 && f <= 0.75 }
+    const all = DEPTHS.flatMap(([places], d) => Array.from({ length: places }, (_, k) => trunkIndex(d, k)))
+    let band = all.find(inBand)
+    if (band === undefined) {
+      const sideOne = all.find(seen)
+      band = all.filter((i) => i !== sideOne && i < trunkIndex(2, 0))[Math.floor(h(98, 1) * 3) % 5] ?? all.find((i) => i !== sideOne)!
+      this.trunkAAt[band].x = (0.45 + h(98, 2) * 0.3 - 0.5) * A
+      this.trunkAAt[band].z = 1
+    }
+    const visible = (i: number) => this.trunkAAt[i].z > 0 && Math.abs(this.trunkAAt[i].x) < half - 0.02
+    const keep = [band, all.find((i) => i !== band && seen(i))].filter((i): i is number => i !== undefined)
+    let n = keep.length
+    for (const i of all) if (!keep.includes(i) && visible(i)) { if (n < 3) n++; else this.trunkAAt[i].z = 0 }
   }
   private placeBalls() {
     const key = `${this.seed.value}|${this.aspect.value.toFixed(2)}|${this.ballVariety}`
@@ -338,6 +358,7 @@ export class MoodController {
         this.ballsAt[i].y = HIDE_Y
         const hh = Math.sin(this.seed.value * 13.1 + i * 7.7) * 43758.5453
         this.loopAt[i].set(this.ballsAt[i].x, 0.09 + (hh - Math.floor(hh)) * 0.07, 0.028 + (hh * 7 - Math.floor(hh * 7)) * 0.02, 1)
+        this.loopBase[i] = this.loopAt[i].y; this.loopPull[i] = this.loopVel[i] = 0
       }
     }
   }
@@ -379,6 +400,30 @@ export class MoodController {
     return i === this.secret
   }
 
+  /** the ornament whose ball is taken away, a spider hung on its thread instead (the Nightmare scene), or −1 */
+  readonly hideBall = uniform(-1)
+  get spiderOrn() { return this.hideBall.value }
+  /** hang the spider on one of the ornaments (a plain one if there is one in sight, else a note) — or give it back */
+  spiderOrnament(on: boolean) {
+    if (!on) { this.hideBall.value = -1; return }
+    const h = this.hideBall.value
+    if (h >= 0 && this.ballsAt[h].x < 50 && this.ballsAt[h].y < 1 && h !== this.secret && h !== this.moonCord) return // (kept, while it still hangs in sight and is still a plain one)
+    const info = this.ornamentInfo()
+    const inSight = (o: (typeof info)[number]) => o.shown && o.y > 0 && o.y < innerHeight // (not one still hidden up above the picture)
+    let i = info.findIndex((o) => inSight(o) && o.role === 'none')
+    if (i < 0) i = info.findIndex((o) => inSight(o) && o.role === 'chime')
+    this.hideBall.value = i
+  }
+  /** ornament i on screen: where its ball hangs (pixels), its radius (pixels), and the way its thread leans (radians) */
+  ornamentOnScreen(i: number) {
+    const b = this.ballsAt[i], o = i * (ROPE + 1)
+    const [cx, cy] = this.ballCentre(i)
+    const tie = b.y + b.z + CAP
+    const m = (this.ropeAt[o + ROPE] - this.ropeAt[o + ROPE - 1]) / ((PIVOT - tie) / ROPE)
+    const n = Math.hypot(m, 1), reach = b.z + CAP, kx = cx - (m / n) * reach, ky = cy + reach / n // (where the thread ties on)
+    return { x: (kx / this.aspect.value + 0.5) * innerWidth, y: (1 - ky) * innerHeight, r: b.z * innerHeight, lean: Math.atan2(m, 1) }
+  }
+
   /** debug: each hanging ornament — where it is on screen (pixels) and what it does */
   ornamentInfo() {
     return this.ballsAt.map((b, i) => {
@@ -416,6 +461,8 @@ export class MoodController {
    *  showing only as a loop hanging down in a U from the top; shaking the browser window up and down lets them fall
    *  to their places. Once fallen, they stay (until the page is loaded again). */
   private hiddenOrn = new Array<boolean>(BALLS).fill(false)
+  /** every ornament hanging in sight (none still hidden up out of the picture on its rope) */
+  get allRevealed() { return !this.hiddenOrn.some(Boolean) }
   private fallingOrn = new Array<boolean>(BALLS).fill(false)
   private ornRevealed = false
   /** which note's ornament hides (0 low, 1 middle, 2 high), drawn once when the page loads */
@@ -423,6 +470,30 @@ export class MoodController {
   /** each hidden ornament's rope loop: (x of its middle, how far it hangs down, half its width, how much it shows) */
   private loopAt = Array.from({ length: BALLS }, () => new THREE.Vector4(99, 0, 0.03, 0))
   private loops = uniformArray(this.loopAt, 'vec4')
+  /** a hidden ornament's rope loop under this point of the window (pixels), or −1: it can be pulled, but it will not come down */
+  loopHit(clientX: number, clientY: number, slack = 0.018) {
+    const x = (clientX / innerWidth - 0.5) * this.aspect.value, up = 1 - clientY / innerHeight
+    return this.loopAt.findIndex((l, i) => {
+      if (!this.hiddenOrn[i] || l.w < 0.5) return false
+      const lx = (x - l.x) / l.z
+      if (Math.abs(lx) > 1.15) return false
+      const ly = PIVOT - (l.y + this.loopPull[i]) * (1 - Math.min(1, lx * lx))
+      return Math.abs(up - ly) < slack + 0.01
+    })
+  }
+  /** pulling a loop down by `pixels`: it stretches, harder and harder (it is tied up there); returns how far, 0 … 1 */
+  pullLoop(i: number, pixels: number) {
+    const max = 0.09, want = Math.max(0, pixels / innerHeight)
+    this.loopPull[i] = max * (1 - Math.exp(-want / max))
+    this.loopVel[i] = 0
+    this.loopHeld = i
+    return this.loopPull[i] / max
+  }
+  releaseLoop() { this.loopHeld = -1 }
+  private loopPull = new Array<number>(BALLS).fill(0)
+  private loopVel = new Array<number>(BALLS).fill(0)
+  private loopBase = new Array<number>(BALLS).fill(0)
+  private loopHeld = -1
   /** the two hidden ornaments fall to their places (a shake of the window up and down); says whether any were hidden */
   dropHidden() {
     let any = false
@@ -499,14 +570,27 @@ export class MoodController {
    * `push` is the jolt in screen heights a second², x to the right and y up.
    */
   jolt(push: THREE.Vector2, dt: number) {
-    if (push.x === 0 && push.y === 0) return
     const h = Math.min(dt, 1 / 30)
     for (let i = 0; i < BALLS; i++) {
+      // each ornament feels the jolt a moment after the last and by its own amount, so they never swing as one:
+      // a lag (how late it catches up with the push) and a gain, both fixed for each ornament
+      const g = (i * 0.618034) % 1, lag = 0.02 + this.swingStagger * (0.25 + 0.75 * g)
+      const gain = 1 + this.swingSpread * (((i * 0.3819 + 0.27) % 1) * 2 - 1)
+      const lp = this.joltLP[i], k1 = 1 - Math.exp(-h / lag)
+      lp.x += (push.x - lp.x) * k1; lp.y += (push.y - lp.y) * k1
+      if (Math.abs(lp.x) < 1e-5 && Math.abs(lp.y) < 1e-5) continue
       const o = i * (ROPE + 1)
-      for (let k = 1; k <= ROPE; k++) this.ropeVel[o + k] -= push.x * h * (k / ROPE) * 1.3 * this.ropeSwing
-      if (i !== this.held) this.ballVel[i] += push.y * h * 1.5 * this.ropeSwing
+      for (let k = 1; k <= ROPE; k++) this.ropeVel[o + k] -= lp.x * gain * h * (k / ROPE) * 1.3 * this.ropeSwing
+      if (i !== this.held) this.ballVel[i] += lp.y * gain * h * 1.5 * this.ropeSwing
     }
   }
+  private joltLP = Array.from({ length: BALLS }, () => new THREE.Vector2())
+  /** how far apart in time the ornaments react to a jolt (s): 0 = all at once */
+  swingStagger = 0.3
+  /** how differently hard each is swung by it (0 = all the same … 1 = from none to double) */
+  swingSpread = 0.35
+  /** how quickly a swinging ornament comes to rest (lower = it keeps swinging longer) */
+  swingDamp = 0.035
 
   /** the squall's push this moment (set every frame: the snow's sideways wind beyond the steady one) */
   windPush = 0
@@ -544,7 +628,14 @@ export class MoodController {
         if (this.ballRest[i] - b.z > PIVOT + 0.02) { b.set(99, 0.9, 0.01, 0); this.ballRest[i] = 0.9; this.ballDrop[i] = this.ballVel[i] = 0 }
       } else
       if (this.hiddenOrn[i]) {
-        // hidden up out of the picture, waiting: only its rope's loop shows
+        // hidden up out of the picture, waiting: only its rope's loop shows — pulled down by hand it stretches, and
+        // let go it springs back up, bouncing (it is tied up there: it will not come down that way)
+        if (i !== this.loopHeld) {
+          const h = Math.min(dt, 1 / 30)
+          this.loopVel[i] += (-260 * this.loopPull[i] - 9 * this.loopVel[i]) * h
+          this.loopPull[i] += this.loopVel[i] * h
+        }
+        this.loopAt[i].y = this.loopBase[i] + this.loopPull[i]
         this.ballVel[i] = 0
         this.ballsAt[i].y = HIDE_Y
         continue
@@ -590,7 +681,7 @@ export class MoodController {
         const blow = this.windPush * this.windSway * 0.22 * (1 + 0.5 * Math.sin(t * 2.3 + i * 1.7) + 0.3 * Math.sin(t * 5.9 + i * 2.9))
         for (let k = 1; k < ROPE; k++) v[o + k] += (700 * (d[o + k - 1] - 2 * d[o + k] + d[o + k + 1]) - 3.2 * v[o + k] + blow) * h
         v[o + ROPE] += blow * 0.35 * h // (the ornament itself catches the wind too)
-        v[o + ROPE] += (w * w * ROPE * (d[o + ROPE - 1] - d[o + ROPE]) - 2 * 0.07 * w * v[o + ROPE]) * h
+        v[o + ROPE] += (w * w * ROPE * (d[o + ROPE - 1] - d[o + ROPE]) - 2 * this.swingDamp * w * v[o + ROPE]) * h
         for (let k = 1; k <= ROPE; k++) d[o + k] = THREE.MathUtils.clamp(d[o + k] + v[o + k] * h, -0.3, 0.3)
       }
     }
@@ -641,6 +732,26 @@ export class MoodController {
       }
     }
     return false
+  }
+
+  private owlKey = ''
+  private owlHere = false
+  /** is the owl in the picture (on a limb of a near trunk)? Read back from the painted picture once a backdrop (its
+   *  seed and shape), then remembered: `key` names the backdrop it is about */
+  async owlShown(renderer: THREE.WebGPURenderer) {
+    const key = `${this.seed.value}|${this.aspect.value.toFixed(3)}|${this.noOwl.value}`
+    if (key === this.owlKey) return { key, shown: this.owlHere }
+    const rt = this.baked?.renderTarget as THREE.RenderTarget | undefined
+    if (!rt) return { key: '', shown: false }
+    const px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, rt.width, rt.height)) as unknown as ArrayLike<number>
+    let shown = false
+    for (let i = 3; i < px.length && !shown; i += 8) {
+      const v = px[i]
+      const a = px instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(v) : px instanceof Uint8Array ? v / 255 : v
+      if (a >= 3.5) shown = true
+    }
+    this.owlKey = key; this.owlHere = shown
+    return { key, shown }
   }
 
   async treeSpots(renderer: THREE.WebGPURenderer) {
@@ -1049,7 +1160,7 @@ export class MoodController {
               has = max(has, ok)
             }
             const o = O(OWL)
-            const m = puppet(OWL, perch, float(1), o.w.mul(has))
+            const m = puppet(OWL, perch, float(1), o.w.mul(has).mul(this.noOwl.oneMinus()))
             col = mix(col, tone, m.mul(L).mul(noBeasts))
             owlMark = m.mul(noBeasts)
           }
@@ -1133,7 +1244,8 @@ export class MoodController {
           const inside = step(0, su).mul(step(su, 1)).mul(step(0, sv)).mul(step(sv, 1))
           const a = this.spriteTex.sample(r.xy.add(vec2(su, sv).clamp(0, 1).mul(r.zw))).bias(this.spriteBlur).r // (a little soft, never pixelated: a blurrier mip)
           // (never darker than the farthest sequoias, which stand in front of them all)
-          col = mix(col, spriteFog.mul(this.spriteTone[k].max(farTrunkTone.add(0.03)).min(0.98)), a.mul(inside).mul(this.wonkaLand).mul(L))
+          // (…unless the set has tones of its own: the Old West's town has to read, whatever the sequoias are set to)
+          col = mix(col, spriteFog.mul(mix(this.spriteTone[k].max(farTrunkTone.add(0.03)), this.spriteTone[k], this.spriteOwnTone).min(0.98)), a.mul(inside).mul(this.wonkaLand).mul(L))
         }
         { // the NeverEnding rider, high in the sky, in front of the film's lands, soft, in a pale tone of the mist
           const ra = this.riderAt
@@ -1287,12 +1399,14 @@ export class MoodController {
         const pick = (w: any, k: number, was: any) => mix(was, w, step(k - 0.5, kind))
         const width = pick(strung, 4, pick(beaded, 3, pick(finial, 2, pick(drop, 1, round))))
         const soft = float(0.012).div(rr)
-        const disc = smoothstep(soft, soft.negate(), across.sub(width))
+        // (the ornament the spider hangs on instead shows only its thread)
+        const kept = float(1).sub(step(this.hideBall.sub(i).abs(), 0.25))
+        const disc = smoothstep(soft, soft.negate(), across.sub(width)).mul(kept)
         const along = here.sub(knot).dot(down).clamp(0, CAP + 0.006)
-        const cap = smoothstep(0.012, 0.004, here.sub(knot).sub(down.mul(along)).length())
+        const cap = smoothstep(0.012, 0.004, here.sub(knot).sub(down.mul(along)).length()).mul(kept)
         // a faint breath of light behind each one, so it still reads where the backdrop is dark
         const shown = smoothstep(this.ballFade.x, this.ballFade.y, p.x.abs())
-        paint(smoothstep(rr.mul(3.0), rr.mul(0.8), here.sub(centre).length()).mul(shown), 1.0, 0.2)
+        paint(smoothstep(rr.mul(3.0), rr.mul(0.8), here.sub(centre).length()).mul(shown).mul(kept), 1.0, 0.2)
         // Its surface, in tones of its own grey: worked out on the ball as if round (u across it, −1 … 1, wrapping round
         // its curve; v down it), each ornament its own kind — stripes, a band of tiny dots, frosted below, mirror-bright
         // (a sharp light and the backdrop's horizon caught in it), or glitter that sparkles as it turns.
@@ -1358,9 +1472,8 @@ export class MoodController {
     baked.autoUpdate = false // (repainted from update(): every frame, or every few on a device that is struggling)
     this.baked = baked
     // A new backdrop spreads in exactly as the page opens (render/post.ts, the ink): a pool opens behind the globe
-    // with a hard black rim that advances in fingers — long ones with finer ones on them — roughened by small blots,
-    // a band of diluted ink just inside it; the new picture inside, the old one (kept in a copy) outside. At rest it
-    // reads the same.
+    // with a hard edge that advances in fingers — long ones with finer ones on them — roughened by small blots; the new
+    // picture inside, the old one (kept in a copy) outside, nothing shaded between. At rest it reads the same.
     const prevRT = new THREE.RenderTarget(bw, bh, { type: baked.renderTarget.texture.type })
     this.prevRT = prevRT
     const prevTex = texture(prevRT.texture)
@@ -1379,9 +1492,8 @@ export class MoodController {
       const eased = this.swap.oneMinus().pow(1.4).oneMinus()
       const far = vec2(this.aspect.mul(0.5), 0.58).length()
       const rim = eased.mul(far).mul(1.72)
-      const open = smoothstep(rim, rim.sub(0.012), reach) // hard edge
-      const wash = smoothstep(rim.sub(0.16), rim, reach).pow(2).mul(0.45).mul(open) // diluted ink just inside it
-      return mix(was, now, open).mul(wash.oneMinus())
+      const open = smoothstep(rim, rim.sub(0.004), reach) // a clean, hard edge: no shading inside it, as in Limbo
+      return mix(was, now, open)
     }
     this.treeAt = (at: any) => { const a = baked.sample(vec2(at.x, at.y.oneMinus())).a, owl = step(3.5, a); return a.sub(owl.mul(4)).max(owl).min(1) }
     // In red/cyan 3-D each eye must see the backdrop slightly shifted, or it would sit flat on the

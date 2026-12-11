@@ -1,6 +1,6 @@
 /** shaking the browser window side to side (or up and down): how many changes of direction it takes, how far each swing must go (px),
  *  within how long (s), and the rest after one is caught before the next can be (s) */
-export const WINDOW_SHAKE = { turns: 4, swing: 40, within: 1.2, rest: 1.5 }
+export const WINDOW_SHAKE = { turns: 3, swing: 30, within: 1.5, rest: 1.5 }
 /** the same, for letting the Home Alone paint cans go: a small shake is enough */
 export const CAN_SHAKE = { turns: 2, swing: 15, within: 1, rest: 1 }
 
@@ -33,17 +33,19 @@ export class WindowShake {
 
   stop() { cancelAnimationFrame(this.raf) }
 
+  /** the swing under way has already been counted */
+  private counted = false
   private step(t: number) {
     const C = this.C, x = this.pos()
     if (x === this.peak) return
     const d = Math.sign(x - this.peak)
-    if (this.dir === 0 || d === this.dir) { this.dir = d; this.peak = x; return } // (still swinging the same way)
-    // it has turned: the swing that just ended counts if it went far enough
-    const swing = Math.abs(this.peak - this.from)
-    this.from = this.peak
-    this.peak = x
+    if (this.dir !== 0 && d !== this.dir) { this.from = this.peak; this.counted = false } // (it has turned: a new swing)
     this.dir = d
-    if (swing < C.swing) return
+    this.peak = x
+    // a swing counts the moment it has gone far enough (not when it turns back: so the last one needs no turn after it,
+    // and a quick, simple shake — over, back, over — is enough)
+    if (this.counted || Math.abs(this.peak - this.from) < C.swing) return
+    this.counted = true
     this.turnsAt = this.turnsAt.filter((s) => t - s < C.within)
     this.turnsAt.push(t)
     if (this.turnsAt.length >= C.turns && t > this.quietUntil) {

@@ -74,16 +74,16 @@ export const WONKA_SPIRAL = { speed: 0.3, turns: 3.5, light: 0.26, dark: 0.1, st
 function wonkaSpiral() {
   const S = WONKA_SPIRAL
   const turnU = uniform(0), turnsU = uniform(S.turns), lightU = uniform(S.light), darkU = uniform(S.dark)
-  // (cut out, not blended: the inside of the globe is drawn in a pass that skips transparent things)
-  const mat = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 })
+  // (solid: the inside of the globe is drawn in a pass that skips transparent things. No cut-out rim either — its
+  // ragged edge, seen edge-on at the top of the glass as the spiral turned, was a glitch: the bands fade out instead)
+  const mat = new THREE.MeshBasicNodeMaterial()
   mat.fog = false
-  const RS = 0.94 // (just inside the glass)
+  const RS = 0.985 // (right inside the glass: no gap round it)
   const q = vec2(positionLocal.x, positionLocal.y).div(RS) as any // (the shell seen straight on: a flat disc)
   const r = q.length(), a = atan(q.y, q.x).div(Math.PI * 2)
   const s = r.mul(turnsU).sub(a).add(turnU).fract()
-  const band = smoothstep(0.46, 0.5, s).mul(smoothstep(1, 0.96, s)).add(smoothstep(0.04, 0, s)).mul(smoothstep(0.04, 0.12, r))
+  const band = smoothstep(0.46, 0.5, s).mul(smoothstep(1, 0.96, s)).add(smoothstep(0.04, 0, s)).mul(smoothstep(0.04, 0.12, r)).mul(smoothstep(0.97, 0.85, r))
   mat.colorNode = vec3(mix(darkU, lightU, band))
-  mat.opacityNode = smoothstep(1, 0.98, r) as any
   mat.side = THREE.BackSide // (we see the inside of the far half)
   // the far half of a sphere: a hemisphere round +y, turned to lie round −z (away from us)
   const disc = new THREE.Mesh(new THREE.SphereGeometry(RS, 96, 32, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), mat)
@@ -395,7 +395,8 @@ export function oompaLoompas(r: Rand) {
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
   let time = 0, beats = 0
   // where on the rim each pops in (0 is the top): top, the sides high and low, low down near the snow
-  const RIM = [0, -0.9, 0.9, -1.6, 1.6, -2.25, 2.25]
+  // (none at the very top: hanging head-down there, half cut off by the top of the glass, it read as a glitch)
+  const RIM = [-0.8, 0.8, -1.5, 1.5, -2.2, 2.2, Math.PI]
   const B = new THREE.Matrix4(), q2 = new THREE.Quaternion(), upV = new THREE.Vector3(), fwd = new THREE.Vector3(), rgt = new THREE.Vector3()
   const camW = new THREE.Vector3(0, 0, 10), sR = new THREE.Vector3(), sU = new THREE.Vector3()
   const vT = new THREE.Vector3(), qT = new THREE.Quaternion(), axT = new THREE.Vector3()

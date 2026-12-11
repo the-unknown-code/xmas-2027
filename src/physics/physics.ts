@@ -48,7 +48,7 @@ export class GlobePhysics {
   /** how fast the globe is being turned round by hand (scrolling sideways), radians per second: the liquid feels it */
   spinRate = 0
   /** how high the globe is carried while held, in globe radii */
-  lift = 0.16
+  lift = 0.04
   /** set to 0…1 (how hard) when the globe lands on the ground; the reader resets it */
   landed = 0
   /** sideways speed at that landing (same units as `landed`) */

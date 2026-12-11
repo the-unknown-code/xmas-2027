@@ -39,6 +39,8 @@ export class Spectre {
   readonly turn = uniform(1)
   /** 0 = lit smoke … 1 = its negative: black smoke, with two white eyes of smoke in it */
   readonly night = uniform(0)
+  /** the black smoke's two white eyes: there (1) or not (0 — the black smoke the about card is written on) */
+  readonly eyes = uniform(1)
   /** the small white puffs through the black smoke (only in the 3-D picture; see update) */
   private motes = uniform(0)
   /** how far the whole picture is dimmed after this is drawn (1 = not): the black smoke is drawn that much lighter, so its folds and its eyes survive the dimming instead of sinking into one flat black */
@@ -114,14 +116,14 @@ export class Spectre {
       const c = vec2(q0.x.sub(eye.mul(SHEET - 0.1)), q0.y).add(sway.mul(0.8)).sub(vec2(0.27 * side, 0.1))
       return smoothstep(1.2, 0.25, c.length().div(0.15))
     }
-    const whites = eyeShape(-1).max(eyeShape(1)).mul(this.night)
+    const whites = eyeShape(-1).max(eyeShape(1)).mul(this.night).mul(this.eyes)
     // white smoke keeps rising off them
     const upQ = vec2(mx_noise_float(vec3(q0.x.mul(5), q0.y.mul(3).sub(time.mul(0.25)), 7.0)).mul(0.035), -0.075)
     const wisps = (side: number) => {
       const c = vec2(q0.x.sub(eye.mul(SHEET - 0.1)), q0.y).add(sway.mul(0.8)).add(upQ).sub(vec2(0.27 * side, 0.1))
       return smoothstep(1.2, 0.2, c.length().div(0.12))
     }
-    const trail = wisps(-1).max(wisps(1)).mul(0.5).mul(this.night)
+    const trail = wisps(-1).max(wisps(1)).mul(0.5).mul(this.night).mul(this.eyes)
 
     // Against the glass at the sides the globe is shallow, and the smoke there would be too thin to
     // see: from a little above the middle down to the base it is thickened toward the rim, so the

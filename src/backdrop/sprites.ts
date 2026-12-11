@@ -35,6 +35,10 @@ export type SpriteSet = {
   kinds: Record<string, Range & { layer: Layer }>
   /** how a backdrop is made up: groups of kinds, each with its share of the pieces (far groups first) */
   mix: { kinds: string[]; share: number; max?: number }[]
+  /** the set's own scale on top of everything else (1 = as the other films) */
+  scale?: number
+  /** the set's own tones, front / middle / back (0 black … 1 the mist) — used as they are, not held paler than the trees */
+  tone?: { front: number; mid: number; bg: number }
 }
 
 const WONKA: Sprite[] = [
@@ -318,7 +322,100 @@ const NEVERENDING: Sprite[] = [
   ["rock", 0.61816, 0.23378, 0.18359, 0.09065, 1.979, 0.06],
 ]
 
-export const SPRITE_SETS: Record<'wonka' | 'oz' | 'polar' | 'melies' | 'neverending', SpriteSet> = {
+/** the Old West (the time jump, 88): desert mesas, buttes and arches; a frontier town — saloons, a church, a barn, a water
+ *  tower (western-sprites.png, 4096 × 2048: each piece at the full size it was drawn, so none is blown up and blurred) */
+const WESTERN: Sprite[] = [
+  ["building", 0.00000, 0.81299, 0.12231, 0.18701, 1.308, 0.0100],
+  ["building", 0.12476, 0.81592, 0.13892, 0.18408, 1.509, 0.0100],
+  ["church", 0.26611, 0.81641, 0.08301, 0.18359, 0.904, 0.0100],
+  ["rock", 0.35156, 0.82471, 0.13159, 0.17529, 1.501, 0.0100],
+  ["tower", 0.48560, 0.82764, 0.06885, 0.17236, 0.799, 0.0100],
+  ["rock", 0.55688, 0.82959, 0.13403, 0.17041, 1.573, 0.0100],
+  ["rock", 0.69336, 0.82959, 0.13037, 0.17041, 1.530, 0.0100],
+  ["building", 0.82617, 0.83789, 0.09375, 0.16211, 1.157, 0.0100],
+  ["building", 0.00000, 0.66846, 0.12793, 0.13965, 1.832, 0.0100],
+  ["building", 0.13037, 0.66895, 0.12427, 0.13916, 1.786, 0.0100],
+  ["barn", 0.25708, 0.66895, 0.13696, 0.13916, 1.968, 0.0100],
+  ["rock", 0.39648, 0.67139, 0.14136, 0.13672, 2.068, 0.0100],
+  ["building", 0.54028, 0.67236, 0.11890, 0.13574, 1.752, 0.0100],
+  ["rock", 0.66162, 0.68848, 0.14038, 0.11963, 2.347, 0.0100],
+  ["rock", 0.80444, 0.69141, 0.16675, 0.11670, 2.858, 0.0100],
+  ["building", 0.00000, 0.55029, 0.11987, 0.11328, 2.116, 0.0100],
+  ["rock", 0.12231, 0.55420, 0.12012, 0.10938, 2.196, 0.0100],
+  ["building", 0.24487, 0.55908, 0.14941, 0.10449, 2.860, 0.0100],
+  ["arch", 0.39673, 0.56055, 0.12378, 0.10303, 2.403, 0.0100],
+  ["shack", 0.52295, 0.57129, 0.11865, 0.09229, 2.571, 0.0100],
+  ["arch", 0.64404, 0.57568, 0.14893, 0.08789, 3.389, 0.0100],
+  ["rock", 0.79541, 0.58984, 0.15454, 0.07373, 4.192, 0.0100],
+  ["rock", 0.00000, 0.47754, 0.16284, 0.06787, 4.799, 0.0100],
+  ["rock", 0.16528, 0.48877, 0.13818, 0.05664, 4.879, 0.0100],
+]
+
+/** Halloween town (nightmare-sprites.png, 4096 × 2048): spiral hills curled at the top, hills breaking like waves,
+ *  spiky spires, crooked rock towers, arches and ledges; the graveyard — graves, crosses, angels, crypts, gates and
+ *  fences; and the street — curled lamps and props (a cauldron, a bench, a bell, a cart…) — black silhouettes */
+export const NIGHTMARE_HILLS: Sprite[] = [
+  ["lamp", 0.00000, 0.87891, 0.01782, 0.12109, 0.294, 0.0100],
+  ["prop", 0.01978, 0.87891, 0.03760, 0.12109, 0.621, 0.0100],
+  ["spiral", 0.05933, 0.80469, 0.10327, 0.19531, 1.058, 0.0100],
+  ["crypt", 0.16455, 0.87891, 0.04395, 0.12109, 0.726, 0.0100],
+  ["tower", 0.21045, 0.80469, 0.05640, 0.19531, 0.578, 0.0100],
+  ["curl", 0.26880, 0.80469, 0.07861, 0.19531, 0.805, 0.0100],
+  ["grave", 0.34937, 0.87939, 0.06396, 0.12061, 1.061, 0.0100],
+  ["curl", 0.41528, 0.80469, 0.09204, 0.19531, 0.943, 0.0100],
+  ["grave", 0.50928, 0.87891, 0.07593, 0.12109, 1.254, 0.0100],
+  ["grave", 0.58716, 0.87939, 0.06055, 0.12061, 1.004, 0.0100],
+  ["grave", 0.64966, 0.87891, 0.07153, 0.12109, 1.181, 0.0100],
+  ["crypt", 0.72314, 0.87939, 0.04370, 0.12061, 0.725, 0.0100],
+  ["fence", 0.76880, 0.87891, 0.08228, 0.12109, 1.359, 0.0100],
+  ["grave", 0.85303, 0.87891, 0.06982, 0.12109, 1.153, 0.0100],
+  ["curl", 0.00000, 0.60547, 0.11792, 0.19531, 1.208, 0.0100],
+  ["tower", 0.11987, 0.60547, 0.05786, 0.19531, 0.593, 0.0100],
+  ["spire", 0.17969, 0.60547, 0.10815, 0.19531, 1.107, 0.0100],
+  ["grave", 0.28979, 0.67969, 0.07739, 0.12109, 1.278, 0.0100],
+  ["spire", 0.36914, 0.60693, 0.13037, 0.19385, 1.345, 0.0100],
+  ["grave", 0.50146, 0.67969, 0.05469, 0.12109, 0.903, 0.0100],
+  ["lamp", 0.55811, 0.67969, 0.01489, 0.12109, 0.246, 0.0100],
+  ["prop", 0.57495, 0.67969, 0.07129, 0.12109, 1.177, 0.0100],
+  ["grave", 0.64819, 0.68018, 0.06689, 0.12061, 1.109, 0.0100],
+  ["spiral", 0.71704, 0.61084, 0.10571, 0.18994, 1.113, 0.0100],
+  ["prop", 0.82471, 0.67969, 0.04736, 0.12109, 0.782, 0.0100],
+  ["grave", 0.87402, 0.67969, 0.07275, 0.12109, 1.202, 0.0100],
+  ["curl", 0.00000, 0.41455, 0.14209, 0.18701, 1.520, 0.0100],
+  ["prop", 0.14404, 0.48047, 0.09521, 0.12109, 1.573, 0.0100],
+  ["fence", 0.24121, 0.48047, 0.08984, 0.12109, 1.484, 0.0100],
+  ["grave", 0.33301, 0.48047, 0.07788, 0.12109, 1.286, 0.0100],
+  ["grave", 0.41284, 0.48047, 0.06934, 0.12109, 1.145, 0.0100],
+  ["grave", 0.48413, 0.48047, 0.07031, 0.12109, 1.161, 0.0100],
+  ["fence", 0.55640, 0.48047, 0.10449, 0.12109, 1.726, 0.0100],
+  ["prop", 0.66284, 0.48096, 0.08862, 0.12061, 1.470, 0.0100],
+  ["prop", 0.75342, 0.48047, 0.04956, 0.12109, 0.819, 0.0100],
+  ["curl", 0.80493, 0.42920, 0.12354, 0.17236, 1.433, 0.0100],
+  ["prop", 0.93042, 0.48047, 0.05029, 0.12109, 0.831, 0.0100],
+  ["spiral", 0.00000, 0.24609, 0.13696, 0.16455, 1.665, 0.0100],
+  ["spire", 0.13892, 0.25439, 0.15308, 0.15625, 1.959, 0.0100],
+  ["grave", 0.29395, 0.28955, 0.05127, 0.12109, 0.847, 0.0100],
+  ["fence", 0.34717, 0.29004, 0.08862, 0.12061, 1.470, 0.0100],
+  ["curl", 0.43774, 0.25537, 0.13452, 0.15527, 1.733, 0.0100],
+  ["fence", 0.57422, 0.28955, 0.11816, 0.12109, 1.952, 0.0100],
+  ["fence", 0.69434, 0.28955, 0.10962, 0.12109, 1.810, 0.0100],
+  ["fence", 0.80591, 0.28955, 0.10181, 0.12109, 1.681, 0.0100],
+  ["prop", 0.90967, 0.28955, 0.06934, 0.12109, 1.145, 0.0100],
+  ["fence", 0.00000, 0.12109, 0.13306, 0.12109, 2.198, 0.0100],
+  ["grave", 0.13501, 0.12109, 0.04785, 0.12109, 0.790, 0.0100],
+  ["spiral", 0.18481, 0.10742, 0.09985, 0.13477, 1.482, 0.0100],
+  ["fence", 0.28662, 0.12109, 0.12988, 0.12109, 2.145, 0.0100],
+  ["curl", 0.41846, 0.11133, 0.13623, 0.13086, 2.082, 0.0100],
+  ["curl", 0.55664, 0.11670, 0.14282, 0.12549, 2.276, 0.0100],
+  ["prop", 0.70142, 0.13672, 0.13062, 0.10547, 2.477, 0.0100],
+  ["arch", 0.83398, 0.14844, 0.15283, 0.09375, 3.260, 0.0100],
+  ["arch", 0.00000, 0.01270, 0.12207, 0.09082, 2.688, 0.0100],
+  ["curl", 0.12402, 0.01318, 0.12134, 0.09033, 2.686, 0.0100],
+  ["ledge", 0.24731, 0.01855, 0.15210, 0.08496, 3.580, 0.0100],
+  ["ledge", 0.40137, 0.01953, 0.13843, 0.08398, 3.297, 0.0100],
+]
+
+export const SPRITE_SETS: Record<'wonka' | 'oz' | 'polar' | 'melies' | 'neverending' | 'western' | 'nightmare', SpriteSet> = {
   // Willy Wonka's candy land: trees tall and far, lollipops and mushrooms in the middle, stalks and bushes small and near
   wonka: {
     texture: 'wonka-sprites', sprites: WONKA,
@@ -369,6 +466,39 @@ export const SPRITE_SETS: Record<'wonka' | 'oz' | 'polar' | 'melies' | 'neverend
     kinds: { tower: TIER.far, rock: TIER.far, tree: TIER.mid, plant: TIER.near },
     mix: [{ kinds: ['tower'], share: 0.2, max: 2 }, { kinds: ['rock'], share: 0.3 }, { kinds: ['tree'], share: 0.3 }, { kinds: ['plant'], share: 0.2 }],
   },
+  // the Old West, where the time jump lands: mesas, buttes and arches of the desert far off, the frontier town in the
+  // middle — saloons, a church, a barn — and in front a water tower and a tumbledown shack
+  western: {
+    texture: 'western-sprites', sprites: WESTERN,
+    // (weighted: the desert a calm line of mesas behind, not too big; a handful of the town's buildings in the middle;
+    // one water tower or shack at most in front)
+    kinds: {
+      rock: { h: [0.06, 0.08], d: [0, 1], layer: 'bg' }, arch: { h: [0.06, 0.075], d: [0, 1], layer: 'bg' },
+      building: { h: [0.12, 0.15], d: [0, 1], layer: 'mid' }, church: { h: [0.14, 0.16], d: [0, 1], layer: 'mid' }, barn: { h: [0.11, 0.13], d: [0, 1], layer: 'mid' },
+      tower: { h: [0.16, 0.19], d: [0, 1], layer: 'front' }, shack: { h: [0.12, 0.15], d: [0, 1], layer: 'front' },
+    },
+    // (the desert a few low mesas, a water tower or shack, and the rest the town: the last group takes what is left)
+    mix: [{ kinds: ['rock', 'arch'], share: 0.3, max: 4 }, { kinds: ['tower', 'shack'], share: 0.12, max: 2 }, { kinds: ['building', 'church', 'barn'], share: 0.58 }],
+    scale: 0.5,
+    tone: { front: 0.35, mid: 0.5, bg: 0.68 },
+  },
+  // Halloween town, behind the pumpkin: a spiral hill or two standing up big in the middle distance, hills curling over
+  // like waves round them, spires and crooked towers far off, low arches and ledges in front
+  nightmare: {
+    texture: 'nightmare-sprites', sprites: NIGHTMARE_HILLS,
+    // (the hills big and far behind, a spiral hill or two standing up among them; the graveyard in the middle; a lamp,
+    // a gate or a prop or two in front)
+    kinds: {
+      spire: { h: [0.1, 0.14], d: [0, 1], layer: 'bg' }, tower: { h: [0.12, 0.16], d: [0, 1], layer: 'bg' },
+      spiral: { h: [0.2, 0.26], d: [0, 1], layer: 'bg' }, curl: { h: [0.13, 0.18], d: [0, 1], layer: 'bg' },
+      arch: { h: [0.08, 0.1], d: [0, 1], layer: 'bg' }, ledge: { h: [0.07, 0.09], d: [0, 1], layer: 'bg' },
+      grave: { h: [0.07, 0.1], d: [0, 1], layer: 'mid' }, crypt: { h: [0.11, 0.14], d: [0, 1], layer: 'mid' },
+      fence: { h: [0.07, 0.09], d: [0, 1], layer: 'front' }, lamp: { h: [0.16, 0.2], d: [0, 1], layer: 'front' }, prop: { h: [0.06, 0.09], d: [0, 1], layer: 'front' },
+    },
+    mix: [{ kinds: ['spiral'], share: 0.15, max: 2 }, { kinds: ['curl', 'spire', 'tower', 'arch', 'ledge'], share: 0.3 }, { kinds: ['fence', 'lamp', 'prop'], share: 0.17, max: 2 }, { kinds: ['grave', 'crypt'], share: 0.38 }],
+    scale: 1.1,
+    tone: { front: 0.05, mid: 0.18, bg: 0.4 },
+  },
 }
 export type SpriteSetName = keyof typeof SPRITE_SETS
 
@@ -404,7 +534,7 @@ export function layoutSprites(set: SpriteSet, aspect: number, r = Math.random): 
     const li = ['front', 'mid', 'bg'].indexOf(K.layer), Ly = SPRITE_LAYERS[K.layer]
     const sk = r(), size = Ly.from + (Math.max(Ly.from, Ly.to) - Ly.from) * sk
     const d = (li + sk * 0.9) / 3
-    const h = lerp(K.h, r()) * S.scale * size
-    return { i, x: xs[k], foot, h, w: h * a * (r() < 0.5 ? -1 : 1), tone: Math.min(0.98, Ly.tone + sk * 0.03), d }
+    const h = lerp(K.h, r()) * S.scale * size * (set.scale ?? 1)
+    return { i, x: xs[k], foot, h, w: h * a * (r() < 0.5 ? -1 : 1), tone: Math.min(0.98, (set.tone ? set.tone[K.layer] : Ly.tone) + sk * 0.03), d }
   }).sort((p, q) => q.d - p.d)
 }

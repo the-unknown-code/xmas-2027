@@ -9,8 +9,8 @@ import { drawnReflection } from '../render/globe'
 /** the floor the globe stands on, and how wide the foot of its base is */
 export const FLOOR = -1.126
 const BASE_R = 0.93
-const MAX = 13
-const MIN = 8
+const MAX = 26
+const MIN = 16
 /** Willy Wonka's Everlasting Gobstoppers: how many rain onto the floor (at most `GOB_MAX`), their size, how hard they fall */
 export const GOBS = { count: 26, size: 1, fall: 1 }
 const GOB_MAX = 40
@@ -245,7 +245,7 @@ export class Baubles {
 
   private drop(ids: number[], camera: THREE.PerspectiveCamera, globe: THREE.Vector3, size: () => number) {
     const placed: Ball[] = this.balls.filter((b) => b.on)
-    const zFar = -1.2
+    const zFar = -2.4 // (room for the whole shower: some land further back)
     const zNear = Math.min(2.3, camera.position.z - 4.4)
     for (const i of ids) {
       const b = this.balls[i]
@@ -253,7 +253,7 @@ export class Baubles {
       for (let tries = 0; tries < 120; tries++) {
         // where it will come down: more of them near the globe than far from it
         const a = Math.random() * Math.PI * 2
-        const d = BASE_R + b.r + 0.08 + Math.random() ** 1.4 * 3
+        const d = BASE_R + b.r + 0.08 + Math.random() ** 1.4 * 4
         const x = globe.x + Math.sin(a) * d
         const z = globe.z + Math.cos(a) * d
         if (z < zFar || z > zNear || Math.abs(x) > this.side(camera, z) - b.r) continue
