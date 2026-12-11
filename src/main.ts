@@ -31,7 +31,9 @@ xp.onProgress = (k, what) => preloader.set(k, what)
 try {
   await xp.init()
   preloader.set(0.6, 'Scenes')
-  await xp.warmAll() // (the secret scenes built and compiled while the preloader holds the screen)
+  // (every scene built and compiled while the preloader holds the screen, and Santa's lines fetched — in production the
+  // loader waits for all of it, so nothing compiles or loads mid-play; in dev it gives up after 5 s)
+  await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), xp.prefetchVoices()])
   await preloader.done()
   xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
 } catch (err) {

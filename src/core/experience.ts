@@ -331,7 +331,7 @@ export class Experience {
   // The secret scenes (Oz, the Polar Express, Willy Wonka) are warmed one after another: each built when the
   // browser is idle, its shaders compiled off the frame, then drawn tiny for a few frames, and kept — ready — until
   // its trigger takes it. Oz's hat and the blizzard's white-out are warmed with the first.
-  private warm = { queue: ['cabin', 'emerald', 'polar', 'wonka', 'neverending', 'homealone', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'nightmare'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
+  private warm = { queue: ['cabin', 'emerald', 'polar', 'wonka', 'neverending', 'homealone', 'snowman', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'nightmare', 'scrooge', 'rocket'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
   private warmed = new Map<SceneId, { seed: number; group: THREE.Group }>()
   private extrasWarm = false
   private ribbonPrime = 0
@@ -1511,6 +1511,8 @@ export class Experience {
     this.onChange(this.config)
   }
 
+  /** fetch all of Santa's recorded lines now (while loading) */
+  prefetchVoices() { return this.sound.prefetchVoices(Object.values(HINT_VOICES)) }
   async init() {
     // Home Alone: leaving — another tab (the page is hidden) or another window or app (the page loses
     // focus) — and coming back after `homeAway` s. If something is under way just then (a scene change,

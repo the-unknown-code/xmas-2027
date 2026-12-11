@@ -1423,6 +1423,12 @@ export class Sound {
 
   /** a spoken line (a short clip), decoded once and played through the mix */
   private voiceBufs = new Map<string, AudioBuffer>()
+  /** Santa's recorded lines, fetched while the loader is up (bytes only: decoded when first said), so none waits on the network */
+  private voiceBytes = new Map<string, Promise<ArrayBuffer | null>>()
+  prefetchVoices(urls: string[]) {
+    for (const u of urls) if (!this.voiceBytes.has(u)) this.voiceBytes.set(u, fetch(u).then((r) => r.arrayBuffer()).catch(() => null))
+    return Promise.all(this.voiceBytes.values())
+  }
   /** the hint being spoken now (so it can be stopped when its caption is taken away) */
   private hintVoice: AudioBufferSourceNode | null = null
   private hintVoiceUrl = ''
@@ -1434,7 +1440,7 @@ export class Sound {
     if (this.hintVoice && this.hintVoiceUrl === url) return // already saying it: let it finish, never restart it
     const ctx = this.ctx
     let b = this.voiceBufs.get(url)
-    if (!b) { try { b = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); this.voiceBufs.set(url, b) } catch { return } }
+    if (!b) { try { const pre = await this.voiceBytes.get(url); b = await ctx.decodeAudioData(pre ? pre.slice(0) : await (await fetch(url)).arrayBuffer()); this.voiceBufs.set(url, b) } catch { return } }
     this.stopHintVoice()
     const src = ctx.createBufferSource(), g = ctx.createGain()
     src.buffer = b; g.gain.value = this.mix.hintVoice
@@ -1448,7 +1454,7 @@ export class Sound {
     if (!url || !this.ctx) return
     const ctx = this.ctx
     let b = this.voiceBufs.get(url)
-    if (!b) { try { b = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); this.voiceBufs.set(url, b) } catch { return } }
+    if (!b) { try { const pre = await this.voiceBytes.get(url); b = await ctx.decodeAudioData(pre ? pre.slice(0) : await (await fetch(url)).arrayBuffer()); this.voiceBufs.set(url, b) } catch { return } }
     const src = ctx.createBufferSource(), g = ctx.createGain()
     src.buffer = b; g.gain.value = 1.1
     src.connect(g).connect(this.bus.cues)

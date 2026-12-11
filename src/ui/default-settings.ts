@@ -1,4 +1,4 @@
-// The panel's values as exported on 11 December 2026 (17:31): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 11 December 2026 (23:39): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 /* eslint-disable */
 export const DEFAULT_SETTINGS: any = {
@@ -19,7 +19,12 @@ export const DEFAULT_SETTINGS: any = {
         },
         "⏱ Performance": {
             "controllers": {
-                "adaptive resolution": true
+                "frames per second": 120,
+                "resolution scale": "100% · pixel ratio 1.00",
+                "quality tier": "WebGPU · 90k snow",
+                "adaptive resolution": true,
+                "pixel budget (megapixels; bigger windows drawn smaller)": 4,
+                "stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)": 0
             },
             "folders": {}
         },
@@ -41,6 +46,7 @@ export const DEFAULT_SETTINGS: any = {
         },
         "🔊 Sound": {
             "controllers": {
+                "Scene music: fades in / out over (s)": 1,
                 "sound on": true,
                 "volume": 0.9,
                 "Film music: volume (every film scene's song)": 0.1,
@@ -124,7 +130,13 @@ export const DEFAULT_SETTINGS: any = {
                 "Shake": {
                     "controllers": {
                         "swap scene on shake": true,
-                        "swap threshold": 1.3
+                        "swap threshold": 0.8,
+                        "swap: flash brightness": 1.32,
+                        "swap: flash fades in (s)": 0.9,
+                        "swap: rim glows up as you shake (share of the flash)": 0.23,
+                        "swap: flash only round the edge (1) … all over (0)": 0.84,
+                        "turbulence (live)": 0.02179958533693546,
+                        "typical sink speed": "4.74 mm/s"
                     },
                     "folders": {}
                 },
@@ -281,8 +293,10 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 3.0522201984299446,
+                        "backdrop seed": 45.42126776130178,
                         "backdrop swap: takes (s)": 3.2,
+                        "front sequoias: darkness (share of their usual tone)": 0.55,
+                        "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
                         "backdrop: mist between layers": 1,
                         "light pool height": 0.295
                     },
@@ -409,7 +423,7 @@ export const DEFAULT_SETTINGS: any = {
         },
         "✨ Scenes and events": {
             "controllers": {
-                "Shake out of a film: each swing at least (px)": 120,
+                "Shake out of a film: each swing at least (px)": 30,
                 "Shake out of a film: swings back and forth": 3,
                 "Shake out of a film: within (s)": 1.2,
                 "Shake out of a film: white comes up in (s)": 0.08,
@@ -427,7 +441,7 @@ export const DEFAULT_SETTINGS: any = {
                         "Shrinks from start to end (of its size)": 0.22,
                         "Letters imperfect (0 clean … 3 rough)": 0.7,
                         "Letter spacing (of the letter size)": 0.03,
-                        "Line height (of the letter size)": 0.95,
+                        "Line height (of the letter size)": 0.86,
                         "Strikes in over (s)": 2.75,
                         "Held once lit (s)": 1.1,
                         "Goes over (s)": 2.45,
@@ -465,6 +479,13 @@ export const DEFAULT_SETTINGS: any = {
                                 "Height": 1.58,
                                 "Turn (°)": 23,
                                 "Brightness": 0.16,
+                                "Northern lights: always": 0.35,
+                                "Northern lights: brighten when a whistle blows": 1.4,
+                                "Northern lights: fade back over (s)": 2.5,
+                                "Nutcracker: Santa's line after it bursts (s)": 0.8,
+                                "Nutcracker: falls to pieces after this many walnuts (0 = never)": 10,
+                                "Nutcracker: pieces fly apart": 1,
+                                "Nutcracker: pieces bounce": 0.3,
                                 "Jaw snaps a minute": 12.5,
                                 "Walnuts: cracks until the gold bell": 3,
                                 "Walnuts: how hard the shell bursts": 1,
@@ -668,7 +689,7 @@ export const DEFAULT_SETTINGS: any = {
                         },
                         "Falling sword": {
                             "controllers": {
-                                "Left/right of the globe": -1.42,
+                                "Left/right of the globe": -0.86,
                                 "Back/front of the globe": 2.77,
                                 "Size": 2.6,
                                 "Falls from (height)": 3,
@@ -766,6 +787,7 @@ export const DEFAULT_SETTINGS: any = {
                             "controllers": {
                                 "tornado: spin for (s)": 2.5,
                                 "tornado: at least this fast (turns a second)": 0.6,
+                                "globe turning now": "0.00 turns/s · fast for 0.0 s",
                                 "tornado: settle after (s)": 2.6,
                                 "tornado: how hard things fall": 7,
                                 "tornado: globe bounce": 0.3
@@ -773,6 +795,8 @@ export const DEFAULT_SETTINGS: any = {
                             "folders": {
                                 "Tin Man (material)": {
                                     "controllers": {
+                                        "Tin Man: opens his mouth about every (s, 0 = never)": 5,
+                                        "Tin Man: mouth opens how wide": 1.6,
                                         "Tin Man: reflection": 0.63,
                                         "Tin Man: dull grey under it": 0.14,
                                         "Tin Man: brightness": 0.81,
@@ -924,20 +948,6 @@ export const DEFAULT_SETTINGS: any = {
                                 "Woods shaken: trees sway by": 0.05,
                                 "Woods shaken: sway speed ×": 1,
                                 "Woods shaken: settles (0 rings … 1 none)": 0.12,
-                                "Snowman look: head turn (rad)": 0.6,
-                                "Snowman look: head tilt (rad)": 0.22,
-                                "Snowman look: speed": 9,
-                                "Snowman look: overshoot": 0.35,
-                                "Snowman look: looks back after still (s)": 3,
-                                "Snowman look: blink every (s)": 4,
-                                "Snowman shaken: arms flung": 0.9,
-                                "Snowman shaken: arm spring speed": 11,
-                                "Snowman shaken: hat pops up": 0.4,
-                                "Snowman shaken: shiver": 1,
-                                "Snowman shaken: shiver lasts (s)": 1.6,
-                                "Snowman shaken: dizzy after shaking (s)": 2.2,
-                                "Snowman shaken: dizzy head roll (rad)": 0.16,
-                                "Snowman shaken: dizzy lasts (s)": 2.6,
                                 "Breathing: scenes never quite still": true,
                                 "Breathing: swell": 0.01,
                                 "Landing: squash": 0.12,
@@ -983,7 +993,8 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "eyes on far trees: lift above the tree": 0.285,
                         "eyes caught: scene brightness": 0.4,
-                        "eyes caught: backdrop darker than the rest": 0.7
+                        "eyes caught: backdrop darker than the rest": 0.7,
+                        "eyes caught: eyes follow the pointer": 0.04
                     },
                     "folders": {}
                 },
@@ -1089,32 +1100,82 @@ export const DEFAULT_SETTINGS: any = {
         },
         "🎃 Nightmare Before Christmas": {
             "controllers": {
+                "Spider on the ornament: from (share across, next visit)": 0.15,
+                "Spider on the ornament: to (share across, next visit)": 0.35,
+                "Spider on the ornament: down from the top (next visit)": 0.2,
+                "Santa's line: after the scene appears (s)": 1,
                 "Candle: brightness": 0.85,
                 "Candle: flicker": 0.24,
                 "Candle: glows through the skin": 0,
                 "Candle: gutters (times a minute)": 3,
-                "Candle: leaps when shaken": 1.85,
+                "Candle: leaps when shaken": 1.75,
                 "Pumpkin: colour": "#090401",
                 "Pumpkin: colour on the lobes": "#ca8c49",
-                "Pumpkin: waxy shine": 0.5,
-                "Pumpkin: wall thickness": 0.19,
+                "Pumpkin: waxy shine": 0.33,
+                "Pumpkin: wall thickness": 0.15,
+                "Pumpkin: size": 0.97,
+                "Stop-motion: frames a second (0 = smooth)": 12,
+                "Stop-motion: whole scene smooth while the spider swarm runs": false,
                 "Pumpkin: breathes in and out": 0.024,
-                "Pumpkin: sits crooked (°)": 6,
-                "The room around it: sinks into the dark": 0.33,
-                "Spider on the ornament thread: size (× the ball)": 1,
+                "Pumpkin: sits crooked (°)": -4.5,
+                "The room around it: sinks into the dark": 0.36,
+                "Railings: behind the globe (× its radius)": 1.67,
+                "Railings: reach out each side (× its radius)": 4.25,
+                "Railings: height (×)": 2.07,
+                "Railings: sunk into the floor (× the radius)": 0.035,
+                "Crosses: colour": "#121212",
+                "Crosses: size": 1.85,
+                "Crosses: sunk into the floor (× their size)": 0.09,
+                "Crosses: left / right (× the radius)": -1.91,
+                "Crosses: back / front (× the radius)": 0.92,
+                "Edge light: from (°, 0 = behind, 90 = right)": 62,
+                "Edge light: up (°)": 38,
+                "Edge light: brightness": 1.04,
+                "Spider on the ornament: size (× the ball)": 0.65,
                 "Spider: pull its thread this far for the swarm (of the full stretch)": 0.5,
                 "Swarm: how many spiders": 100,
                 "Swarm: falls over (s)": 2.5,
                 "Swarm: spider size": 1,
-                "Swarm: how fast they run off": 1.4,
-                "Spiders: frames a second (stop-motion)": 12
+                "Swarm: how fast they run off": 1.1,
+                "Spiders: leg frames a second (they move every frame)": 12
             },
-            "folders": {}
+            "folders": {
+                "Dead tree": {
+                    "controllers": {
+                        "left / right (× radius)": 2.73,
+                        "back / front (× radius)": -0.28,
+                        "height (× radius)": 2.88,
+                        "bark: brightness": 0.07,
+                        "ornaments: size": 1.35,
+                        "ornaments: rattle when shaken": 2.1,
+                        "ornaments: settle speed": 3.25
+                    },
+                    "folders": {}
+                },
+                "Wind-up bats": {
+                    "controllers": {
+                        "how many": 3,
+                        "how far out (glass radii)": 1.8,
+                        "down from the top of the globe": 0.23,
+                        "turns a second": 0.17,
+                        "size": 2.6,
+                        "wing poses a second": 6,
+                        "bats: brightness": 0.04
+                    },
+                    "folders": {}
+                }
+            }
         },
         "🧊 Igloo": {
             "controllers": {
                 "Igloo: size": 1.51,
                 "Glow behind the igloo": 0.1,
+                "Eyes: door faces the camera within (±°)": 10,
+                "Eyes: after facing it for (s)": 3,
+                "Eyes: each pair after the last (s)": 0.8,
+                "Eyes: size": 1,
+                "Eyes: brightness": 1.8,
+                "Eyes: lamp inside dims by": 0.85,
                 "Trees round it": 0,
                 "Night sky behind the lights: how dark": 1,
                 "Northern lights: a shake this hard stirs them": 0.32,
@@ -1179,6 +1240,8 @@ export const DEFAULT_SETTINGS: any = {
                 "Polar: ticket brightness": 1.4,
                 "Polar: BELIEVE on the ticket, down from the middle (next visit)": 0.28,
                 "Polar: BELIEVE size (next visit)": 1,
+                "Polar: BELIEVE turned (°, next visit)": -7,
+                "Polar: BELIEVE punched-hole size (next visit)": 1,
                 "Polar: BELIEVE punched in over (s)": 2.4,
                 "idle smoke may come over a film": false
             },
@@ -1223,7 +1286,69 @@ export const DEFAULT_SETTINGS: any = {
                 "about sign: line 4": "Films hide in here — pull, knock, spin, listen…",
                 "about sign: line 5": "…and sometimes, shake the whole world.",
                 "about sign: line 6": "Snowreel · Christmas 2026",
-                "about sign: text size": 1
+                "about sign: text size": 1,
+                "about sign: room round the globe goes dark": 1
+            },
+            "folders": {}
+        },
+        "🎞 Film reel (hold the globe still)": {
+            "controllers": {
+                "on (hold the globe to open)": false,
+                "hold for (s)": 0.15,
+                "how far out the six stand (× radius)": 0.47,
+                "little globe size (× radius)": 0.17,
+                "reel turns (a second)": 0.02,
+                "found: backlight": 0.85,
+                "snow swirl on shake": 1,
+                "piece sways (rad)": 0.5
+            },
+            "folders": {}
+        },
+        "⛄ Snowman (rim light, sleep, hat, rabbit, hockey stick)": {
+            "controllers": {
+                "Snowman: rim of light — brightness": 0.9,
+                "Snowman: falls asleep after (s left alone)": 3,
+                "Snowman: takes (s) to fall asleep": 3.5,
+                "Snowman asleep: room dims by": 0.6,
+                "Snowman asleep: eyes glow (×)": 1.8,
+                "Snowman asleep: head nods (rad)": 0.22,
+                "Snowman asleep: arms sink (rad)": 1.25,
+                "Snowman asleep: Z's a second": 0.7,
+                "Snowman: rim of light — thinness": 2.55,
+                "Snowman: rim of light — more on his tops": 0.65,
+                "Snowman look: head turn (rad)": 0.6,
+                "Snowman look: head tilt (rad)": 0.22,
+                "Snowman look: speed": 9,
+                "Snowman look: overshoot": 0.35,
+                "Snowman look: looks back after still (s)": 3,
+                "Snowman look: blink every (s)": 4,
+                "Snowman shaken: arms flung": 0.8,
+                "Snowman shaken: arm spring speed": 11,
+                "Snowman shaken: hat pops up": 0.4,
+                "Snowman: shake that knocks his hat off (0 = never)": 0.3,
+                "Snowman: rabbit under the hat — size": 1.5,
+                "Snowman: rabbit — first ear springs up after (s)": 0.45,
+                "Snowman: rabbit — second ear after that (s)": 0.22,
+                "Snowman: rabbit — ears springiness": 0.7,
+                "Snowman: rabbit — Santa's line after (s)": 0.9,
+                "Snowman: hockey stick drops before his line ends (s)": 1,
+                "Snowman: hockey stick — left / right (× radius)": 1.15,
+                "Snowman: hockey stick — back / front (× radius)": 0.35,
+                "Snowman: hockey stick — length (× radius)": 1.7,
+                "Snowman: hockey stick — colour": "#525252",
+                "Snowman: hockey stick — tape colour": "#d9d9d9",
+                "Snowman: hockey stick — falls from (× radius)": 2.6,
+                "Snowman: hockey stick — gravity": 6,
+                "Snowman: hockey stick — bounce off the floor": 0.2,
+                "Snowman: hockey stick — bounce off the glass": 0.15,
+                "Snowman: hockey stick — glass grip (friction)": 0.45,
+                "Snowman: hockey stick — floor holds its blade (friction)": 1,
+                "Snowman: hat hops back on after (s calm, 0 = never)": 0,
+                "Snowman shaken: shiver": 1,
+                "Snowman shaken: shiver lasts (s)": 1.6,
+                "Snowman shaken: dizzy after shaking (s)": 2.2,
+                "Snowman shaken: dizzy head roll (rad)": 0.16,
+                "Snowman shaken: dizzy lasts (s)": 2.6
             },
             "folders": {}
         },
