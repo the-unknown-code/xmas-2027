@@ -1,11 +1,13 @@
 import { FallingSword, SWORD } from '../scenes/films/falling-sword'
 import { StoneSpires } from '../scenes/films/stone-spires'
+import { IGLOO_EYES } from '../scenes/igloo-eyes'
 import { FeatherFan, FEATHERS } from '../scenes/films/feather-fan'
 import { PaintCans, PAINT_CANS } from '../scenes/films/paint-cans'
 import { PearlCirclet } from '../scenes/films/pearl-circlet'
 import { BrickRoad } from '../scenes/films/brick-road'
 import { Nutcracker } from '../scenes/films/nutcracker'
 import { HANGING_SPIDER, HangingSpider } from '../scenes/films/hanging-spider'
+import { HalloweenGate } from '../scenes/films/halloween-gate'
 import { TICKET } from '../scenes/films/polar'
 import { GiftDrop } from '../scenes/films/gift-drop'
 import { EmeraldDrop } from '../scenes/films/emerald-drop'
@@ -71,6 +73,7 @@ const flag = (name: string) => {
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const QUERY = new URLSearchParams(location.search)
+const GPU_TIME = QUERY.has('gputime')
 const PIVOT = new THREE.Vector3(0, -1.12, 0) // the globe turns about the foot of its base
 const TURNED = new THREE.Vector3()
 const FORCE_WEBGL = QUERY.has('webgl') || (IOS && !QUERY.has('webgpu'))
@@ -110,6 +113,8 @@ export class Experience {
   nutcracker!: Nutcracker
   /** the Nightmare scene's spider, hanging on its thread from the top of the picture */
   hangSpider!: HangingSpider
+  /** the Nightmare scene's gate behind the globe, and its crosses */
+  gate!: HalloweenGate
   gifts!: GiftDrop
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
@@ -994,6 +999,12 @@ export class Experience {
       sp.burst = 0
       sp.night.value = 1
       sp.dim.value = 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)) // (the same floor as the dimming itself)
+      // the owl's eyes follow the pointer (a little behind it, as eyes do)
+      if (this.pointerAt.x >= 0) {
+        const want = this.glassAt(this.pointerAt.x, this.pointerAt.y, this.owlLook)
+        if (want.length() > 1) want.normalize()
+        sp.look.value.lerp(want, 1 - Math.exp(-dt * 7))
+      }
     } else {
       if (this.seanceT < 0) sp.smoke.value = this.nesSmoke()
       sp.night.value = 0
@@ -1115,7 +1126,7 @@ export class Experience {
     this.renderer = new THREE.WebGPURenderer({
       canvas,
       antialias: QUALITY.antialias,
-      trackTimestamp: new URLSearchParams(location.search).has('gputime'), // (testing: GPU time per frame)
+      trackTimestamp: GPU_TIME, // (testing: GPU time per frame)
       forceWebGL: FORCE_WEBGL,
     })
     this.renderer.setPixelRatio(this.basePixelRatio())
@@ -1501,6 +1512,7 @@ export class Experience {
     this.sword.onFall = (secs) => this.sound.swordFall(secs, SWORD.x / 2)
     this.sword.onStrike = (hard) => this.sound.swordStrike(hard, SWORD.x / 2)
     this.scene.add(this.sword.group)
+    IGLOO_EYES.onAppear = () => { if (HINT_VOICES.igloo) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.igloo) } } // (eyes in the igloo's tunnel)
     this.spires = new StoneSpires()
     this.spires.group.visible = false
     this.scene.add(this.spires.group)
@@ -1523,6 +1535,9 @@ export class Experience {
     this.scene.add(this.hangSpider.group)
     // its thread creaks as it is pulled, twangs when let go; the swarm patters down
     this.hangSpider.onLand = () => this.sound.skitter()
+    this.gate = new HalloweenGate()
+    this.gate.group.visible = false
+    this.scene.add(this.gate.group)
     this.nutcracker.walnuts.onCrunch = () => this.sound.crunch()
     this.nutcracker.walnuts.onBell = (l) => this.sound.tinyBell(l)
     // the third walnut's bell: BELIEVE is punched into the ticket, letter by letter
@@ -2459,7 +2474,9 @@ export class Experience {
     this.nutcracker.group.visible = this.gifts.group.visible = this.cfg.scene === 'polar' && !this.logoMode
     {
       const hs = this.hangSpider, on = this.cfg.scene === 'nightmare' && !this.logoMode
-      if (on !== hs.group.visible) { hs.reset(); if (!on) this.sky.spiderOrnament(false) }
+      if (on !== hs.group.visible) { hs.reset(); this.gate.reset(); if (!on) this.sky.spiderOrnament(false) }
+      this.gate.group.visible = on
+      if (on) this.gate.update(g.position, GLOBE.radius * g.scale.x)
       hs.group.visible = on
       if (on) {
         // it hangs on one of the ornaments' threads in place of its ball: drawn where that ball would be, at a depth
@@ -2621,7 +2638,21 @@ export class Experience {
     }
     this.post.reveal.value = this.inkIn
     this.post.render()
+    // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
+    // (a read-back covers every frame since the last one: one at a time, divided by the frames it covers)
+    if (GPU_TIME) {
+      this.gpuFrames++
+      if (!this.gpuReading) {
+        const n = this.gpuFrames; this.gpuFrames = 0; this.gpuReading = true
+        this.renderer.resolveTimestampsAsync('render').then((ms) => { if (ms) this.gpuMs = ms / n; this.gpuReading = false })
+      }
+    }
   }
+
+  /** GPU ms per frame, only with ?gputime (for tests/performance). */
+  gpuMs = 0
+  private gpuFrames = 0
+  private gpuReading = false
 
   /** World units per CSS pixel at the globe's depth. */
   private unitsPerPixel() {
@@ -2724,6 +2755,14 @@ export class Experience {
     const rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5
     return { x: (c.x * 0.5 + 0.5) * innerWidth, y: (0.5 - c.y * 0.5) * innerHeight, r: rim * innerHeight }
   }
+  /** where a point on the page is from the middle of the glass, in glass radii (x right, y up) */
+  private glassAt(clientX: number, clientY: number, out: THREE.Vector2) {
+    const g = this.globe.group.position, c = this.tmpV.copy(g).project(this.camera)
+    const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), dist = this.camera.position.distanceTo(g)
+    const rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5
+    return out.set(((clientX / innerWidth - (c.x * 0.5 + 0.5)) * (innerWidth / innerHeight)) / rim, -(clientY / innerHeight - (0.5 - c.y * 0.5)) / rim)
+  }
+  private owlLook = new THREE.Vector2()
   overGlobe(clientX: number, clientY: number) {
     if (!this.globe) return false // (still loading)
     const g = this.globe.group.position
@@ -2740,9 +2779,12 @@ export class Experience {
   }
 
   /** pixel ratio for the current window: the device's, capped by the tier and by a total pixel budget */
-  private basePixelRatio() {
+  basePixelRatio() {
     // the screen's own pixel ratio, up to the tier's cap (1.75 on desktop, 1 on phones)
-    return Math.min(devicePixelRatio, QUALITY.maxPixelRatio)
+    const pr = Math.min(devicePixelRatio, QUALITY.maxPixelRatio)
+    // a very large window (4K, ultrawide) is drawn at most maxMegapixels and stretched: the GPU's cost grows with pixels
+    const mp = (innerWidth * innerHeight * pr * pr) / 1e6
+    return mp > QUALITY.maxMegapixels ? pr * Math.sqrt(QUALITY.maxMegapixels / mp) : pr
   }
 
   /** how much room to keep each side of the globe in view (in globe radii, at the globe), so the films' side props are never cut off in a narrower window */

@@ -1,3 +1,4 @@
+import { QUALITY } from '../core/quality'
 import { CAN_SHAKE } from './window-shake'
 import { PAINT_CANS } from '../scenes/films/paint-cans'
 import { FEATHERS } from '../scenes/films/feather-fan'
@@ -8,7 +9,7 @@ import { SMOKE_WORDS } from './smoke-words'
 import { CAPTION_PLACE } from './sparkle-caption'
 import { TICKET } from '../scenes/films/polar'
 import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE } from '../scenes/classic'
-import { BACKDROP_SWAP } from '../backdrop/mood'
+import { BACKDROP_SWAP, BACKDROP_SOFT } from '../backdrop/mood'
 import { LIVING_FAVICON } from './living-favicon'
 import { FESTOON, FOIL, OOMPAS, TIN, WONKA_BAR } from '../scenes/scenes'
 import { WONKA_SPIRAL, OOMPA_TWIST } from '../scenes/films/wonka'
@@ -39,8 +40,10 @@ import { FILM_TITLE } from './film-title'
 import { CINEMA_TITLE } from './cinema-title'
 import { MUSIC_BOX } from '../scenes/music-box'
 import { IGLOO } from '../scenes/igloo'
+import { IGLOO_EYES } from '../scenes/igloo-eyes'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { HANGING_SPIDER } from '../scenes/films/hanging-spider'
+import { GATE } from '../scenes/films/halloween-gate'
 import { RIBBON } from '../render/ribbon'
 import { SPRITE_SETS } from '../backdrop/sprites'
 import { SPEED_READOUT } from '../render/speed-readout'
@@ -168,6 +171,7 @@ export function initDebug(xp: Experience, visible = true) {
   fp.add(perf, 'resolution').name('resolution scale').listen().disable()
   fp.add(perf, 'tier').name('quality tier').listen().disable()
   fp.add(xp, 'adaptive').name('adaptive resolution')
+  fp.add(QUALITY, 'maxMegapixels', 1, 10, 0.1).name('pixel budget (megapixels; bigger windows drawn smaller)').onChange(() => dispatchEvent(new Event('resize')))
   fp.add(xp, 'degrade').name('stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)').listen().disable()
   setInterval(() => {
     perf.fps = Math.round(xp.fps)
@@ -356,6 +360,7 @@ export function initDebug(xp: Experience, visible = true) {
   fbk.add(xp.sky.seed, 'value', 0, 100, 0.01).name('backdrop seed').listen()
   fbk.add({ go: () => xp.sky.swapBackdrop(xp.renderer as any) }, 'go').name('▶ new backdrop, soaking in like ink')
   fbk.add(BACKDROP_SWAP, 'time', 0.2, 8, 0.05).name('backdrop swap: takes (s)')
+  fbk.add(BACKDROP_SOFT.amount, 'value', 0, 10, 0.1).name('film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)')
   fbk.add(xp.sky.depthHaze, 'value', 0, 3, 0.01).name('backdrop: mist between layers')
   fbk.add(xp.sky.spotY, 'value', 0.2, 0.8, 0.005).name('light pool height')
   const fsq = fwo.addFolder('Sequoias')
@@ -588,10 +593,23 @@ export function initDebug(xp: Experience, visible = true) {
   fNm.addColor({ c: '#' + NIGHTMARE.crown.value.getHexString() }, 'c').name('Pumpkin: colour on the lobes').onChange((c: string) => NIGHTMARE.crown.value.set(c))
   fNm.add(NIGHTMARE.sheen, 'value', 0, 2, 0.01).name('Pumpkin: waxy shine')
   fNm.add(NIGHTMARE, 'wall', 0.05, 0.35, 0.01).name('Pumpkin: wall thickness').onFinishChange(() => xp.rebuildOf('nightmare'))
+  fNm.add(NIGHTMARE, 'size', 0.7, 1.1, 0.005).name('Pumpkin: size')
   fNm.add(NIGHTMARE, 'breathe', 0, 0.05, 0.001).name('Pumpkin: breathes in and out')
   fNm.add(NIGHTMARE, 'tilt', -15, 15, 0.5).name('Pumpkin: sits crooked (°)')
   fNm.add(NIGHTMARE, 'dark', 0, 1, 0.01).name('The room around it: sinks into the dark')
-  fNm.add(HANGING_SPIDER, 'size', 0.3, 3, 0.05).name('Spider on the ornament thread: size (× the ball)')
+  fNm.add(GATE, 'behind', 0.8, 4, 0.01).name('Railings: behind the globe (× its radius)')
+  fNm.add(GATE, 'reach', 1, 6, 0.01).name('Railings: reach out each side (× its radius)')
+  fNm.add(GATE, 'height', 0.3, 2.5, 0.01).name('Railings: height (×)')
+  fNm.add(GATE, 'sink', 0, 1.5, 0.005).name('Railings: sunk into the floor (× the radius)')
+  fNm.addColor({ c: '#' + GATE.crossColor.value.getHexString() }, 'c').name('Crosses: colour').onChange((c: string) => GATE.crossColor.value.set(c))
+  fNm.add(GATE, 'crossSize', 0.3, 4, 0.01).name('Crosses: size')
+  fNm.add(GATE, 'crossSink', 0, 0.6, 0.005).name('Crosses: sunk into the floor (× their size)')
+  fNm.add(GATE, 'crossX', -3, 3, 0.01).name('Crosses: left / right (× the radius)')
+  fNm.add(GATE, 'crossZ', -2, 2.5, 0.01).name('Crosses: back / front (× the radius)')
+  fNm.add(GATE, 'lightAround', -180, 180, 1).name('Edge light: from (°, 0 = behind, 90 = right)')
+  fNm.add(GATE, 'lightUp', -10, 90, 1).name('Edge light: up (°)')
+  fNm.add(GATE.rim, 'value', 0, 2.5, 0.01).name('Edge light: brightness')
+  fNm.add(HANGING_SPIDER, 'size', 0.2, 5, 0.05).name('Spider on the ornament: size (× the ball)')
   fNm.add(HANGING_SPIDER, 'pullFor', 0.05, 1, 0.01).name('Spider: pull its thread this far for the swarm (of the full stretch)')
   fNm.add(HANGING_SPIDER, 'swarm', 10, 200, 1).name('Swarm: how many spiders')
   fNm.add(HANGING_SPIDER, 'swarmOver', 0.5, 8, 0.1).name('Swarm: falls over (s)')
@@ -601,6 +619,12 @@ export function initDebug(xp: Experience, visible = true) {
   const fIgloo = gui.addFolder('🧊 Igloo')
   fIgloo.add(IGLOO, 'size', 0.6, 2, 0.01).name('Igloo: size').onFinishChange(() => xp.rebuildOf('igloo'))
   fIgloo.add(IGLOO, 'backGlow', 0, 1, 0.01).name('Glow behind the igloo')
+  fIgloo.add(IGLOO_EYES, 'range', 2, 45, 1).name('Eyes: door faces the camera within (±°)')
+  fIgloo.add(IGLOO_EYES, 'wait', 0, 10, 0.1).name('Eyes: after facing it for (s)')
+  fIgloo.add(IGLOO_EYES, 'gap', 0, 3, 0.05).name('Eyes: each pair after the last (s)')
+  fIgloo.add(IGLOO_EYES, 'size', 0.3, 3, 0.05).name('Eyes: size')
+  fIgloo.add(IGLOO_EYES.bright, 'value', 0.2, 4, 0.05).name('Eyes: brightness')
+  fIgloo.add(IGLOO_EYES, 'dim', 0, 1, 0.01).name('Eyes: lamp inside dims by')
   fIgloo.add(IGLOO, 'trees', 0, 10, 1).name('Trees round it').onFinishChange(() => xp.rebuildOf('igloo'))
   fIgloo.add(IGLOO.night, 'value', 0, 1, 0.01).name('Night sky behind the lights: how dark')
   fIgloo.add(IGLOO, 'stirAt', 0, 1.5, 0.01).name('Northern lights: a shake this hard stirs them')
@@ -913,6 +937,8 @@ export function initDebug(xp: Experience, visible = true) {
   fRead.add(TICKET.bright, 'value', 0.6, 2.5, 0.01).name('Polar: ticket brightness')
   fRead.add(TICKET, 'believeAt', -0.5, 0.5, 0.01).name('Polar: BELIEVE on the ticket, down from the middle (next visit)')
   fRead.add(TICKET, 'believeSize', 0.3, 1.5, 0.01).name('Polar: BELIEVE size (next visit)')
+  fRead.add(TICKET, 'believeTilt', -30, 30, 0.5).name('Polar: BELIEVE turned (°, next visit)')
+  fRead.add(TICKET, 'believeDot', 0.6, 1.6, 0.01).name('Polar: BELIEVE punched-hole size (next visit)').onFinishChange(() => xp.rebuildOf('polar'))
   fRead.add(xp, 'believeTime', 0.5, 8, 0.1).name('Polar: BELIEVE punched in over (s)')
   fRead.add(xp, 'idleInFilms').name('idle smoke may come over a film')
   fCine.add(xp.evening, 'on').name('evening: light dims and wanders over time')
@@ -1076,6 +1102,7 @@ export function initDebug(xp: Experience, visible = true) {
   fey.add(xp.post.eyeFar, 'value', 0, 0.6, 0.005).name('eyes on far trees: lift above the tree')
   fey.add(xp.post.duskLeft, 'value', 0.05, 1, 0.01).name('eyes caught: scene brightness')
   fey.add(xp.post.duskBack, 'value', 0.1, 1, 0.01).name('eyes caught: backdrop darker than the rest')
+  if (xp.spectre) fey.add(xp.spectre.follow, 'value', 0, 0.15, 0.005).name('eyes caught: eyes follow the pointer')
 
   const fs = fev.addFolder('Idle smoke (after stillness)')
   fs.add({ play: () => xp.playSeance() }, 'play').name('▶ play it now')

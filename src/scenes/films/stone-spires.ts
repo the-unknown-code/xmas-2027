@@ -111,8 +111,9 @@ export class StoneSpires {
       h.scale.set(C.width / 0.32, C.height, C.width / 0.32)
       h.rotation.z = (s * C.lean * Math.PI) / 180 // (the tops lean in toward the globe)
     }
-    const from = this.anchor.y + C.beamFrom
-    this.beam.position.set(this.anchor.x, from, this.anchor.z)
+    // (the spires stay where they stood; the light follows the globe wherever it is moved)
+    const from = this.globe.y + C.beamFrom
+    this.beam.position.set(this.globe.x, from, this.globe.z)
     this.beam.scale.set(C.beamWidth, Math.max(0.1, C.beamTop - from), C.beamWidth)
     this.beam.visible = C.beam > 0
     this.strength.value = C.beam

@@ -44,6 +44,8 @@ import { QUALITY } from '../core/quality'
 /** a new backdrop spreading in like the ink the page opens with (on a shake's new scene): how long it takes (s) — its
  *  edge, fingers and wash are the opening's own */
 export const BACKDROP_SWAP = { time: 3.2 }
+/** the films' backdrop pieces (sprite atlas only: never the ornaments, trees or sequoias) softened by this many atlas pixels (0 = sharp) */
+export const BACKDROP_SOFT = { amount: uniform(2) }
 
 export interface Mood {
   top: string; horizon: string; glow: string; glowI: number; bokeh: string; bokehI: number; aurora: number
@@ -1237,12 +1239,17 @@ export class MoodController {
         // and would make the tall, far pieces darker than the small near ones)
         const spriteFog = (this.horizon as any).add(this.glow.mul(this.fog).mul(0.7).mul(L))
         const farTrunkTone = this.landTone.mul(DEPTHS[0][2]).clamp(TRUNK_TONE[0][0], TRUNK_TONE[0][1])
+        const sOff = vec2(BACKDROP_SOFT.amount.mul(0.5 / 2048)) // (half the softness each side, in atlas units)
         for (let k = 0; k < SPRITE_SLOTS; k++) {
           const at = this.spriteAt[k], r = this.spriteUV[k]
           const foot = groundAt(at.x).sub(this.spriteSink)
           const su = p.x.sub(at.x).div(at.w).add(0.5), sv = up.sub(foot).div(at.z).add(at.y)
           const inside = step(0, su).mul(step(su, 1)).mul(step(0, sv)).mul(step(sv, 1))
-          const a = this.spriteTex.sample(r.xy.add(vec2(su, sv).clamp(0, 1).mul(r.zw))).bias(this.spriteBlur).r // (a little soft, never pixelated: a blurrier mip)
+          // (a little soft, never pixelated: a blurrier mip, and four taps round the point — each held inside this piece's
+          // own rectangle, so a neighbour in the atlas never bleeds in as a line)
+          const c0 = r.xy.add(vec2(su, sv).clamp(0, 1).mul(r.zw)), lo = r.xy.add(sOff), hi = r.xy.add(r.zw).sub(sOff)
+          const tap = (dx: number, dy: number) => this.spriteTex.sample(c0.add(sOff.mul(vec2(dx, dy))).clamp(lo, hi)).bias(this.spriteBlur).r
+          const a = tap(-1, -1).add(tap(1, -1)).add(tap(-1, 1)).add(tap(1, 1)).mul(0.25)
           // (never darker than the farthest sequoias, which stand in front of them all)
           // (…unless the set has tones of its own: the Old West's town has to read, whatever the sequoias are set to)
           col = mix(col, spriteFog.mul(mix(this.spriteTone[k].max(farTrunkTone.add(0.03)), this.spriteTone[k], this.spriteOwnTone).min(0.98)), a.mul(inside).mul(this.wonkaLand).mul(L))

@@ -3,6 +3,7 @@ import { abs, attribute, cameraPosition, cos, float, fract, length, mix, mx_nois
 import { groundHeight } from '../core/dims'
 import { LIGHT, toon } from '../render/materials'
 import type { SceneFrame } from './shared'
+import { IglooEyes, IGLOO_EYES } from './igloo-eyes'
 import { type Rand, GEO, mesh, ring } from './shared'
 
 /** the igloo: its size, how many trees stand round it, how much of the globe's glow shows behind it, how hard a shake must be to stir the northern lights
@@ -97,7 +98,9 @@ export function igloo(r: Rand) {
       B.add(archMap, s0 + (k ? gs : 0), s1 - (k < cuts.length - 2 ? gs : 0), tz[c] + gap / 2, tz[c + 1] - gap / 2, tR - 0.032, tR + (r() - 0.5) * 0.003, bulge, 0.94 + r() * 0.08, 4, 3)
     }
   }
-  const glow = S.glow, lamp = S.lamp
+  // (the lamp dims while eyes look out of the tunnel)
+  const lampK = uniform(1), eyes = new IglooEyes()
+  const glow = S.glow, lamp = S.lamp.mul(lampK)
   // the blocks: packed snow, soft light from the key, the arrises worn round, darker low down; the rims lit cold by
   // the northern lights behind
   const snowMat = new THREE.MeshBasicNodeMaterial()
@@ -133,6 +136,8 @@ export function igloo(r: Rand) {
   const lit = new THREE.Mesh(new THREE.CircleGeometry(tR - 0.033, 24, 0, Math.PI), doorway)
   lit.position.z = 0.2
   house.add(lit)
+  lit.onBeforeRender = (_r, _s, cam) => eyes.seen(cam)
+  house.add(eyes.group)
   // lamplight spilling out of the tunnel over the snow
   const spillMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
   spillMat.colorNode = vec3(1, 0.88, 0.7)
@@ -204,6 +209,8 @@ export function igloo(r: Rand) {
     k = want > k ? k + (want - k) * (1 - Math.exp(-dt * 1.5)) : Math.max(0, k - dt / S.fade)
     glow.value = k * S.bright
     S.phase.value += dt * Math.min(S.topSpeed, S.ripple * (0.3 + Math.min(1, stir) * S.stirSpeed + k * 2))
+    eyes.update(dt)
+    lampK.value = 1 - eyes.amount * IGLOO_EYES.dim
   }
   g.userData.backGlow = () => S.backGlow
   g.userData.dispose = () => { glow.value = 0 }

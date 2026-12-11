@@ -1,0 +1,27 @@
+{
+ "date": "2026-12-11T18:40+07:00",
+ "commit": "c5dccf9 (+4 uncommitted files)",
+ "branch": "main",
+ "os": "macOS (Apple Silicon, Metal 3)",
+ "browser": "Chromium 156.0.8078.129 (Claude desktop built-in browser)",
+ "adapter": {
+  "vendor": "apple",
+  "architecture": "metal-3",
+  "isFallbackAdapter": false
+ },
+ "hardwareAccelerated": true,
+ "cpuThreads": 12,
+ "deviceMemoryGB": "16 (navigator.deviceMemory, capped value)",
+ "viewport": [
+  930,
+  967
+ ],
+ "dpr": 2,
+ "canvas": [
+  930,
+  967
+ ],
+ "maxPixelRatio": 1,
+ "refresh": "60 Hz (measured median rAF 16.7 ms)",
+ "timestampQuery": "supported by adapter, not enabled in renderer"
+}

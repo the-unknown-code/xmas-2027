@@ -12,7 +12,7 @@ import type { Rand, SceneFrame } from '../shared'
 export const NIGHTMARE = {
   glow: uniform(1.4), flicker: uniform(0.35), through: uniform(0.35), gutter: 3, flare: 1.5, sheen: uniform(0.5),
   deep: uniform(new THREE.Color('#c74d0d')), crown: uniform(new THREE.Color('#fa9429')), wall: 0.16,
-  breathe: 0.012, tilt: 5, dark: 0.55,
+  breathe: 0.012, tilt: 5, size: 0.96, dark: 0.55,
   /** (the candle's state, worked out each frame: guttering and flaring) */
   flame: uniform(1),
 }
@@ -131,7 +131,9 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
     const grain = mx_noise_float(positionLocal.mul(220 / R * 0.27)).mul(0.12).add(0.92)
     m.colorNode = mix(vec3(0.95, 0.74, 0.38), vec3(1, 0.62, 0.22), k).mul(flame.mul(0.35 + 0.25 * k).add(0.18)).mul(grain)
     m.opacityNode = cut.oneMinus()
-    walls.add(new THREE.Mesh(pumpkinShape(R * (1 - S.wall * k * 0.98), 64, lobes, squash, dimple), m))
+    // (the same number of segments as the skin: coarser, a layer's surface cut straight across the skin's narrow
+    // grooves — and showed through them, a pale strip outside)
+    walls.add(new THREE.Mesh(pumpkinShape(R * (1 - S.wall * k * 0.98), 96, lobes, squash, dimple), m))
   }
   // the hollow: scraped out — stringy fibres hanging down, gouges of the spoon, a few seeds left clinging — filled with
   // the candle's light, brightest low down round the flame
@@ -146,7 +148,7 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
     inner.colorNode = mix(base, vec3(1, 0.95, 0.75), seeds.mul(0.6)).mul(flame).mul(smoothstep(0.35, -0.5, dir.y).mul(0.75).add(0.35))
   }
   const pumpkin = new THREE.Group()
-  pumpkin.add(new THREE.Mesh(pumpkinShape(R, 96, lobes, squash, dimple), skin), walls, new THREE.Mesh(pumpkinShape(R * (1 - S.wall), 48, lobes, squash, dimple), inner))
+  pumpkin.add(new THREE.Mesh(pumpkinShape(R, 96, lobes, squash, dimple), skin), walls, new THREE.Mesh(pumpkinShape(R * (1 - S.wall), 96, lobes, squash, dimple), inner))
   // the candle: a stub of wax, a flame on it, swaying
   const candle = new THREE.Group()
   const wax = new THREE.MeshBasicNodeMaterial(); wax.colorNode = vec3(1, 0.9, 0.7).mul(flame.mul(0.4).add(0.3))
@@ -194,7 +196,7 @@ export function nightmare(_r: Rand) {
     const t = performance.now() / 1000
     made.sway()
     // breathing, and sitting crooked
-    made.pumpkin.scale.setScalar(1 + Math.sin(t * 0.9) * S.breathe)
+    made.pumpkin.scale.setScalar(S.size * (1 + Math.sin(t * 0.9) * S.breathe))
     made.pumpkin.rotation.set(0, -0.08, (S.tilt * Math.PI) / 180)
     // now and then the flame gutters: it shrinks nearly to nothing, hangs there, and catches again
     if (gutterT < 0 && Math.random() < (S.gutter / 60) * dt) gutterT = 0

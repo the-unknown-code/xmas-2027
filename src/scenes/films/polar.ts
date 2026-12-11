@@ -128,7 +128,7 @@ export function foilMaterial(tex: THREE.Texture, half: number) {
  * front ("Round trip") one side, its back (the engine) the other — in black and white foil.
  */
 /** the ticket: how wide (next time the scene is built), how far it turns to and fro (rad), how bright its print */
-export const TICKET = { width: 1.5, swing: 0.32, bright: uniform(1.4), believe: uniform(0), believeAt: 0.28, believeSize: 1 }
+export const TICKET = { width: 1.5, swing: 0.32, bright: uniform(1.4), believe: uniform(0), believeAt: 0, believeSize: 1.3, believeDot: 1, believeTilt: -7 }
 
 const BELIEVE = 'BELIEVE'
 /** the word punched into the ticket, letter by letter (TICKET.believe 0 … 1 brings them in): each letter a hole
@@ -138,27 +138,56 @@ function believeWord(Wt: number, Ht: number) {
   const c = document.createElement('canvas'), N = BELIEVE.length
   c.width = 1024; c.height = 192
   const x = c.getContext('2d')!, cell = c.width / N
-  x.font = `700 132px Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
-  x.textAlign = 'center'; x.textBaseline = 'middle'
-  // green: the rim (the letters drawn fat), red: the holes themselves
-  x.fillStyle = '#00ff00'; x.strokeStyle = '#00ff00'; x.lineWidth = 16; x.lineJoin = 'round'
-  for (let i = 0; i < N; i++) { x.strokeText(BELIEVE[i], cell * (i + 0.5), c.height / 2 + 6); x.fillText(BELIEVE[i], cell * (i + 0.5), c.height / 2 + 6) }
+  // each letter is a single stroke of punched holes, like a conductor's hole-punch: paths in a 1-tall box
+  // (x from 0 to the letter's width), dots set at even steps along them, each a little off true by hand
+  const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => (t: number) => { const a = a0 + (a1 - a0) * t; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.92] }
+  const line = (x0: number, y0: number, x1: number, y1: number) => (t: number) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]
+  const LET: Record<string, { w: number; paths: [(t: number) => number[], number][] }> = {
+    B: { w: 0.62, paths: [[line(0, 0, 0, 1), 1], [line(0, 0, 0.32, 0), 0.32], [arc(0.32, 0.24, 0.24, -Math.PI / 2, Math.PI / 2), 0.75], [line(0.32, 0.48, 0, 0.48), 0.32], [line(0.36, 0.48, 0.02, 0.48), 0], [arc(0.36, 0.74, 0.26, -Math.PI / 2, Math.PI / 2), 0.82], [line(0.36, 1, 0, 1), 0.36]] },
+    E: { w: 0.55, paths: [[line(0, 0, 0, 1), 1], [line(0, 0, 0.55, 0), 0.55], [line(0, 0.5, 0.45, 0.5), 0.45], [line(0, 1, 0.55, 1), 0.55]] },
+    L: { w: 0.52, paths: [[line(0, 0, 0, 1), 1], [line(0, 1, 0.52, 1), 0.52]] },
+    I: { w: 0.05, paths: [[line(0, 0, 0, 1), 1]] },
+    V: { w: 0.66, paths: [[line(0, 0, 0.33, 1), 1.05], [line(0.33, 1, 0.66, 0), 1.05]] },
+  }
+  const H = 132, top = (c.height - H) / 2, step = 0.2 * TICKET.believeDot, rad = H * 0.082 * TICKET.believeDot
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5)
+  const holes: number[][] = []
+  for (let i = 0; i < N; i++) {
+    const L = LET[BELIEVE[i]], x0 = cell * (i + 0.5) - (L.w * H) / 2
+    const placed: number[][] = []
+    for (const [f, len] of L.paths) {
+      if (len <= 0) continue
+      const n = Math.max(1, Math.round(len / step))
+      for (let j = 0; j <= n; j++) {
+        const [u, v] = f(j / n), px = x0 + u * H, py = top + v * H
+        if (placed.some(([qx, qy]) => Math.hypot(qx - px, qy - py) < step * H * 0.7)) continue // (corners: no double punch)
+        placed.push([px + rnd() * rad * 0.35, py + rnd() * rad * 0.35])
+      }
+    }
+    holes.push(...placed)
+  }
+  // when each hole appears (0 … 1, in blue): a sweep from left to right, loosened a little, so they come in as if by magic
+  const order = holes.map(([px]) => Math.min(1, Math.max(0, (px / c.width) * 0.85 + (rnd() + 0.5) * 0.15)))
+  // green: the rim (a little wider than each hole), red: the holes themselves
+  holes.forEach(([px, py], h) => { x.fillStyle = `rgb(0,255,${Math.round(order[h] * 255)})`; x.beginPath(); x.arc(px, py, rad * 1.3, 0, Math.PI * 2); x.fill() })
   x.globalCompositeOperation = 'lighter'; x.fillStyle = '#ff0000'
-  for (let i = 0; i < N; i++) x.fillText(BELIEVE[i], cell * (i + 0.5), c.height / 2 + 6)
+  for (const [px, py] of holes) { x.beginPath(); x.arc(px, py, rad, 0, Math.PI * 2); x.fill() }
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.NoColorSpace
   const m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 })
   const p = (texture as any)(tex, uv())
-  // each letter comes as its turn comes, with a little pop of light on the rim as it is punched
-  const k = TICKET.believe.mul(N), i = uv().x.mul(N).floor()
-  const shown = smoothstep(i, i.add(0.15), k)
-  const fresh = smoothstep(i.add(1.2), i.add(0.15), k).mul(shown)
-  m.colorNode = mix(vec3(float(1.25).add(fresh.mul(1.5))), vec3(0.03), smoothstep(0.4, 0.6, p.r))
+  // each hole appears on its own turn (blue): it flares bright as it opens, the hole lit through, then settles dark
+  const ord = p.b, k = TICKET.believe.mul(1.06)
+  const shown = smoothstep(ord, ord.add(0.03), k)
+  const fresh = smoothstep(ord.add(0.16), ord.add(0.02), k).mul(shown)
+  m.colorNode = mix(vec3(float(1.25).add(fresh.mul(3))), vec3(float(0.03).add(fresh.mul(2.2))), smoothstep(0.4, 0.6, p.r))
   m.opacityNode = p.g.mul(shown)
   m.fog = false
   const w = Wt * 0.62 * TICKET.believeSize
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w * (192 / 1024)), m)
   mesh.position.set(0, -Ht * TICKET.believeAt, 0.003)
+  mesh.rotation.z = (TICKET.believeTilt * Math.PI) / 180
   return mesh
 }
 export function polar(_r: Rand) {

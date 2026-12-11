@@ -31,14 +31,16 @@ export interface Quality {
   fxaa: boolean
   /** lowest the resolution may be scaled to when the frame rate drops (fraction of maxPixelRatio) */
   minScale: number
+  /** most megapixels drawn per frame: a bigger window (4K, ultrawide) is drawn smaller and stretched to fit */
+  maxMegapixels: number
 }
 
 const LOW: Quality = {
-  tier: 'low', maxPixelRatio: 1, adaptive: false, snowCount: [24_000, 14_000], snowSubsteps: 1, outsideCount: 700,
+  tier: 'low', maxPixelRatio: 1, maxMegapixels: 4, adaptive: false, snowCount: [24_000, 14_000], snowSubsteps: 1, outsideCount: 700,
   frontVeil: false, extras: false, backdropSize: [640, 640], backdropEvery: 3, antialias: false, fxaa: false, minScale: 0.6,
 }
 const HIGH: Quality = {
-  tier: 'high', maxPixelRatio: 1, adaptive: false, snowCount: [90_000, 36_000], snowSubsteps: 2, outsideCount: 2400,
+  tier: 'high', maxPixelRatio: 1, maxMegapixels: 4, adaptive: false, snowCount: [90_000, 36_000], snowSubsteps: 2, outsideCount: 2400,
   frontVeil: true, extras: true, backdropSize: [960, 600], backdropEvery: 1, antialias: true, fxaa: false, minScale: 0.7,
 }
 
