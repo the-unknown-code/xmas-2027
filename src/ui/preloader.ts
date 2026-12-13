@@ -1,13 +1,19 @@
 /**
- * The preloader: a dark screen with only a small count in an elegant serif, held until everything
- * the experience needs is in — every picture, the studio light, and the secret scenes (Oz, the Polar Express,
- * Willy Wonka) built and their shaders compiled — so nothing has to load or stop once it is open. Then it fades.
+ * The preloader: on black, a small snow globe drawn in a single fine line, drawn on as it loads, snow settling in it,
+ * the band of its plinth the loading bar; at the end a gentle shake — then the opening title, SNOWREEL in
+ * weathered iron (see preloader-title) — and the screen fades into the experience.
+ * It is drawn in a worker, on a canvas handed over to it, so it stays smooth while the page is busy loading and
+ * compiling; only where a worker cannot draw on a canvas is it drawn here.
  */
+import { GlobeDrawer } from './preloader-draw'
+import { TITLE } from './preloader-title'
+
 export class Preloader {
   private root = document.createElement('div')
-  private count = document.createElement('div')
-  private shown = 0
-  private target = 0
+  private cv = document.createElement('canvas')
+  private titleCv = document.createElement('canvas')
+  private worker: Worker | null = null
+  private drawer: GlobeDrawer | null = null
   private raf = 0
 
   constructor() {
@@ -15,44 +21,68 @@ export class Preloader {
     style.textContent = CSS
     document.head.append(style)
     this.root.className = 'preloader'
-    this.count.className = 'preloader__count'
-    this.count.textContent = '0'
-    this.root.append(this.count)
+    this.titleCv.className = 'preloader__title'
+    this.root.append(this.cv, this.titleCv)
     document.body.append(this.root)
-    // (the count runs smoothly toward where loading has got to, never backwards)
-    const t0 = performance.now()
-    const tick = () => {
-      // (it never stands still: while the files come in all at once — slowly, on a first visit — the count keeps
-      // creeping on, toward 90 at most, so the page never looks stuck; real progress overtakes it)
-      const creep = 0.9 * (1 - Math.exp(-(performance.now() - t0) / 14000))
-      const goal = Math.max(this.target, creep)
-      this.shown += (goal - this.shown) * 0.12
-      if (goal - this.shown < 0.002) this.shown = goal
-      this.count.textContent = String(Math.floor(this.shown * 100))
+    const W = innerWidth, H = innerHeight
+    try {
+      if (!('transferControlToOffscreen' in this.cv)) throw 0
+      const off = this.cv.transferControlToOffscreen(), offT = this.titleCv.transferControlToOffscreen()
+      this.worker = new Worker(new URL('./preloader-worker.ts', import.meta.url), { type: 'module' })
+      this.worker.postMessage({ canvas: off, titleCanvas: offT, W, H }, [off, offT])
+      addEventListener('resize', this.resize)
+    } catch {
+      this.worker = null
+      this.drawer = new GlobeDrawer(this.cv.getContext('2d')!)
+      const tick = (now: number) => { this.drawer!.W = innerWidth; this.drawer!.H = innerHeight; this.drawer!.frame(now); this.raf = requestAnimationFrame(tick) }
       this.raf = requestAnimationFrame(tick)
     }
-    this.raf = requestAnimationFrame(tick)
   }
 
-  /** how far loading has got (0 … 1) (what it is doing is no longer shown) */
+  private resize = () => this.worker?.postMessage({ size: true, W: innerWidth, H: innerHeight })
+
+  /** how far loading has got (0 … 1) */
   set(k: number, _what = '') {
-    this.target = Math.max(this.target, Math.min(1, k))
+    this.worker?.postMessage({ k })
+    this.drawer?.set(k)
   }
 
-  /** all in: the count reaches 100, and the screen fades away */
+  /** all in: a gentle shake, the snow lifting and swirling — then the screen fades away */
   async done() {
-    this.set(1, '')
-    await new Promise((r) => setTimeout(r, 450))
+    this.set(1)
+    await new Promise((r) => setTimeout(r, 400))
+    this.worker?.postMessage({ shake: true })
+    this.drawer?.shake()
+    await new Promise((r) => setTimeout(r, 1300))
+    // the opening title (drawn in the worker; a click or a key cuts it short)
+    if (this.worker && TITLE.on) {
+      const w = this.worker
+      this.root.classList.add('is-title')
+      const skip = () => w.postMessage({ skip: true })
+      addEventListener('pointerdown', skip); addEventListener('keydown', skip)
+      await new Promise<void>((r) => {
+        const end = setTimeout(r, (TITLE.long + 2) * 1000) // (in case the worker never answers)
+        w.addEventListener('message', (e) => { if (e.data?.introDone) { clearTimeout(end); r() } })
+        w.postMessage({ intro: true, W: innerWidth, H: innerHeight })
+      })
+      removeEventListener('pointerdown', skip); removeEventListener('keydown', skip)
+    }
     this.root.classList.add('is-done')
     await new Promise((r) => setTimeout(r, 900))
+    this.worker?.postMessage({ stop: true })
+    this.worker?.terminate()
     cancelAnimationFrame(this.raf)
+    removeEventListener('resize', this.resize)
     this.root.remove()
   }
 }
 
 const CSS = `
-.preloader { position: fixed; inset: 0; z-index: 100; background: #0b0b0b; color: #ededed; display: flex;
-  align-items: center; justify-content: center; transition: opacity .9s ease; }
+.preloader { position: fixed; inset: 0; z-index: 100; background: #0b0b0b; transition: opacity .9s ease; }
+.preloader canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .preloader.is-done { opacity: 0; pointer-events: none; }
-.preloader__count { font: 400 22px/1 Didot, "Bodoni 72", "Bodoni Moda", "Playfair Display", Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: .12em; opacity: .85; }
+.preloader canvas { transition: opacity .6s ease; }
+.preloader__title { opacity: 0; }
+.preloader.is-title canvas { opacity: 0; }
+.preloader.is-title .preloader__title { opacity: 1; transition: none; }
 `

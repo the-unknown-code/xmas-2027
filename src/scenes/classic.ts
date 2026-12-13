@@ -10,6 +10,7 @@ import { barbedTrunkGeometry, raggedPineGeometry, starMesh } from './props'
 import { BattleMap } from './films/battle-map'
 import { SnowmanSleep } from './snowman-sleep'
 import { type Rand, MAT, GEO, mesh, spot, ring, behindMiddle, fogSheet } from './shared'
+import { IS_SAFARI } from '../core/util'
 
 /** Gable house with snow-covered roof and glowing windows. */
 /** the house scene: how big the house is in the globe, how far back it stands, and how many lights it wears */
@@ -356,7 +357,10 @@ function houseScene(r: Rand, glass?: THREE.Material) {
   g.userData.house = hh
   const light = new THREE.PointLight('#ffb35c', 1.6, 1.4, 2)
   light.position.set(0, groundHeight(0, 0) + 0.2, 0.4)
-  g.add(light)
+  // (Safari: not added — a light coming and going makes every lit material's shader be rebuilt, and Safari does it
+  // inside the frame, ~110 ms each time the House comes; the experience's one standing lamp plays this one instead)
+  if (IS_SAFARI) g.userData.lamp = light
+  else g.add(light)
   return g
 }
 
@@ -573,7 +577,7 @@ function snowmanLook(body: THREE.Object3D, headG: THREE.Object3D, eyes: THREE.Ob
  * the hat (× the jolt); `shiver` = how much he trembles; `shiverFor` = seconds it lasts; `dizzyAfter` = seconds of
  * shaking before he gets dizzy; `dizzy` = how far his head rolls (rad); `dizzyFor` = seconds it lasts.
  */
-export const SNOWMAN_REACT = { arms: 0.9, armSpring: 11, hat: 0.4, shiver: 1, shiverFor: 1.6, dizzyAfter: 2.2, dizzy: 0.16, dizzyFor: 2.6, hatFall: 0.3, hatBack: 0 }
+export const SNOWMAN_REACT = { arms: 0.9, armSpring: 11, hat: 0.4, shiver: 1, shiverFor: 1.6, dizzyAfter: 2.2, dizzy: 0.16, dizzyFor: 2.6, hatFall: 0.07, hatBack: 0 }
 /** (hatFall: how hard a shake (the stir) knocks his hat right off; hatBack: seconds of calm before it hops back on, 0 = never) */
 function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.Object3D[], hat: THREE.Object3D, scene: THREE.Object3D, bunny: ReturnType<typeof rabbit>) {
   const R = SNOWMAN_REACT
@@ -583,12 +587,14 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
   let hatUp = 0, hatV = 0, lastTurb = 0, lastPush = 0, peak = 0, bout = 0, sinceRise = 9, shiverT = -1, dizzyT = -1, t = 0
   // the hat only comes off to a shake of yours once he is here: the stir he arrives in (the shake that swapped the
   // scene) has to settle first — so each time the scene comes back, it waits for calm again
-  let armed = false, lastSeen = 0
+  let armed = false, lastSeen = 0, seenFor = 0
   return (dt: number, f: SceneFrame) => {
     const nowS = performance.now() / 1000
-    if (nowS - lastSeen > 0.5) armed = false
+    if (nowS - lastSeen > 0.5) { armed = false; seenFor = 0 }
     lastSeen = nowS
-    if (f.turbulence < R.hatFall * 0.5) armed = true
+    seenFor += Math.min(dt, 0.1)
+    // (armed once the stir he arrived in has settled — or, if the shaking simply goes on, after a couple of seconds anyway)
+    if (f.turbulence < R.hatFall * 0.5 || seenFor > 2) armed = true
     dt = Math.min(dt, 1 / 30); t += dt
     const turb = f.turbulence, jolt = Math.max(0, turb - lastTurb) / Math.max(dt, 1e-3), dPush = (f.push - lastPush) / Math.max(dt, 1e-3)
     lastTurb = turb; lastPush = f.push

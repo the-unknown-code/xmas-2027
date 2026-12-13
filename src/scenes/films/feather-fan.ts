@@ -2,12 +2,15 @@ import * as THREE from 'three/webgpu'
 import { FLOOR } from '../../physics/baubles'
 import { toon } from '../../render/materials'
 import { mergeByMaterial } from '../../render/merge-by-material'
+import { noiseAny, fineEnough } from '../../render/noise'
+import { abs, float, hash, instanceIndex, max, mix, pow, sin, smoothstep, uv, vec3 } from 'three/tsl'
 
 /** the Home Alone feathers and the desk fan beside the globe: how many feathers, how long after the scene comes they
  *  start to fall (s), the smallest and biggest of them (each somewhere between, at random), how fast they drift down (units a second), how much they sway as they fall; where the fan stands
  *  (to the side of the globe, and forward), its size, how far its head swings each way while it runs (degrees), how
  *  hard it blows and how far its wind reaches */
-export const FEATHERS = { count: 55, delay: 2.5, sizeMin: 1.6, sizeMax: 3.2, fall: 0.32, flutter: 1, fanX: -1.25, fanZ: 0.45, fanSize: 2.6, sweep: 25, blow: 2.4, reach: 2.4 }
+export const FEATHERS = { count: 55, delay: 2.5, sizeMin: 1.6, sizeMax: 3.2, fall: 0.32, flutter: 1, fanX: -1.25, fanZ: 0.45, fanSize: 2.6, sweep: 25, blow: 2.4, reach: 2.4, width: 1.2 }
+/** (width: how wide the fan's wind is, × the fan's own cage: it blows straight ahead in a column that size, not a cone) */
 
 type Feather = { p: THREE.Vector3; v: THREE.Vector3; yaw: number; spin: number; ph: number; at: number; down: boolean; tilt: number; size: number }
 
@@ -18,9 +21,48 @@ type Feather = { p: THREE.Vector3; v: THREE.Vector3; yaw: number; spin: number; 
  * feathers in front of it and blows them away across the floor. The tornado takes them up and round as it does the rest.
  * The feathers are one instanced mesh, moved by a few lines of their own (no physics engine): one draw.
  */
+/**
+ * A feather's look, all in its shader: the quill (bare and thicker at the base, tapering to the tip), two vanes of
+ * unequal width made of fine barbs swept toward the tip, the barbs parting here and there into splits and their ends
+ * wisping at the edge, and at the base the soft down, thin and see-through. Warm white, a little darker in the grooves
+ * between barbs and toward its edges, the quill a soft grey line, each feather its own shade; unlit (a feather is white from either side).
+ */
+function featherLook() {
+  const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false })
+  const id = float(instanceIndex), h = hash(id.mul(7.1))
+  const x = uv().x.sub(0.5).mul(2), y = uv().y // (across: -1 … 1; along: 0 at the quill's end … 1 at the tip)
+  const side = x.sign(), ax = abs(x)
+  // the vanes: from a little above the base to the tip, one side wider; rounded at the tip
+  const along = y.sub(0.1).div(0.9).clamp(0, 1)
+  const width = pow(sin(along.mul(3.1416)).max(0), 0.55).mul(mix(float(0.78), float(0.98), side.mul(0.5).add(0.5))).mul(smoothstep(1, 0.9, y).mul(0.4).add(0.6))
+  // the barbs: fine lines leaning toward the tip; where they part, a split; at the edge, their ends wisping
+  const s = y.sub(ax.mul(0.5))
+  const split = smoothstep(0.55, 0.66, noiseAny(vec3(s.mul(11), side.mul(3), h.mul(9))).mul(0.5).add(0.5)).mul(smoothstep(0.15, 0.7, ax.div(width.max(0.01))))
+  const edge = width.mul(noiseAny(vec3(s.mul(90), side, h.mul(5))).mul(0.1).add(0.93))
+  const vane = smoothstep(edge, edge.sub(0.12), ax).mul(float(1).sub(split)).mul(smoothstep(0.05, 0.12, y))
+  const lines = sin(s.mul(420).add(noiseAny(vec3(s.mul(30), ax.mul(4), h)).mul(3)))
+  const groove = lines.mul(0.5).add(0.5).mul(fineEnough(s.mul(67))).mul(0.38)
+  // the down at the base: wide, soft, see-through wisps
+  const downW = smoothstep(0.4, 0.05, y).mul(0.95)
+  const wisp = noiseAny(vec3(x.mul(6), y.mul(40), h.mul(3))).mul(0.5).add(0.5)
+  const down = smoothstep(downW, downW.sub(0.3), ax).mul(smoothstep(0.45, 0.75, wisp)).mul(smoothstep(0.4, 0.15, y)).mul(0.55)
+  // the quill: bare below the vanes, thicker there, tapering to the tip
+  const qw = mix(float(0.06), float(0.012), y).mul(smoothstep(1, 0.93, y))
+  const quill = smoothstep(qw, qw.mul(0.4), ax)
+  const a = max(max(vane, down), quill)
+  const white = vec3(0.9, 0.88, 0.84).mul(smoothstep(0, 1, ax.div(width.max(0.01))).mul(-0.12).add(1)).mul(h.mul(0.08).add(0.94))
+  mat.colorNode = mix(white.mul(float(1).sub(groove)), vec3(0.74, 0.72, 0.68), quill)
+  mat.opacityNode = a
+  mat.alphaTest = 0.02
+  return mat
+}
+
 export class FeatherFan {
+  static MAX = 600
   readonly group = new THREE.Group()
   readonly globe = new THREE.Vector3()
+  /** the glass's radius (as the globe stands now): the feathers drift round it, never through it */
+  globeR = 1
   twister = 0
   twistDir = 1
   /** the fan's running (clicked on) */
@@ -62,17 +104,18 @@ export class FeatherFan {
   constructor() {
     this.buildFan()
     this.group.add(this.fan)
-    // a feather: a long soft blade, rounded at the tip, a little narrower at the quill
-    const s = new THREE.Shape()
-    s.moveTo(0, -0.05)
-    s.quadraticCurveTo(0.02, -0.02, 0.016, 0.03)
-    s.quadraticCurveTo(0.008, 0.055, 0, 0.06)
-    s.quadraticCurveTo(-0.012, 0.045, -0.015, 0.02)
-    s.quadraticCurveTo(-0.014, -0.02, 0, -0.05)
-    const geo = new THREE.ShapeGeometry(s, 4)
+    // a feather, as a real one: a fine plane bent along its length and cupped a little across, the whole of it drawn by
+    // its shader (featherLook) — the quill, the vanes of fine barbs, their splits and wisps, the down at its base
+    const geo = new THREE.PlaneGeometry(0.05, 0.12, 6, 18)
+    const pos = geo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i) + 0.005, v = (y + 0.06) / 0.12
+      pos.setXYZ(i, x, y, 0.06 * (v - 0.35) ** 2 - 4 * x * x + 0.004 * Math.sin(v * 7) * (x > 0 ? 1 : -1)) // (bent, cupped, a little twisted)
+    }
+    geo.computeVertexNormals()
     geo.rotateX(-Math.PI / 2) // (lying flat when it lies still)
-    const mat = new THREE.MeshBasicNodeMaterial({ color: '#ece8e0', side: THREE.DoubleSide }) // (unlit: a feather is white from either side)
-    this.mesh = new THREE.InstancedMesh(geo, mat, 120)
+    const mat = featherLook()
+    this.mesh = new THREE.InstancedMesh(geo, mat, FeatherFan.MAX)
     this.mesh.count = 1 // (one, until the scene first comes: so its shader is built with the rest, at load)
     this.mesh.frustumCulled = false
     this.group.add(this.mesh)
@@ -154,7 +197,7 @@ export class FeatherFan {
   }
 
   private reset() {
-    const C = FEATHERS, n = Math.min(120, Math.round(C.count))
+    const C = FEATHERS, n = Math.min(FeatherFan.MAX, Math.round(C.count))
     this.feathers = []
     for (let i = 0; i < n; i++) {
       this.feathers.push({
@@ -196,16 +239,21 @@ export class FeatherFan {
       if (this.t < f.at) continue
       shown++
       const p = f.p, v = f.v
-      // the fan's wind: in a widening cone in front of it, weaker the further it goes
+      // the fan's wind: straight ahead of it, in a column a little wider than its cage (soft at its edge), weaker the
+      // further it goes; a feather in it is carried along with it, lifting a little in the gusts
       let pushed = false
       if (wind > 0.02) {
-        const rx = p.x - ox, rz = p.z - oz, along = rx * fx + rz * fz
+        const rx = p.x - ox, ry = p.y - oy, rz = p.z - oz, along = rx * fx + rz * fz
         if (along > 0 && along < C.reach) {
-          const side = Math.abs(rx * fz - rz * fx), width = 0.25 + along * 0.35
-          if (side < width && p.y < oy + 0.4 + along * 0.3) {
-            const k = C.blow * wind * (1 - along / C.reach) * (1 - side / width)
-            v.x += fx * k * dt * 3; v.z += fz * k * dt * 3
-            v.y += (0.9 * k - v.y * 0.5) * dt * 2
+          const ax = rx - fx * along, az = rz - fz * along, off = Math.sqrt(ax * ax + ry * ry + az * az)
+          const Rw = 0.17 * C.fanSize * C.width
+          const side = Math.hypot(ax, az)
+          // (in the column; or on the floor right under it, where some of its air spills along the boards, weaker)
+          const inCol = off < Rw, under = !inCol && side < Rw && ry < 0
+          if (inCol || under) {
+            const k = C.blow * wind * (1 - along / C.reach) * (inCol ? Math.min(1, (1 - off / Rw) * 3) : 0.35 * Math.min(1, (1 - side / Rw) * 3))
+            v.x += fx * k * dt * 4; v.z += fz * k * dt * 4
+            v.y += (0.35 * k * (0.6 + 0.4 * Math.sin(this.t * 7 + f.ph)) - v.y * 0.5) * dt * 2
             pushed = k > 0.05
           }
         }
@@ -230,6 +278,25 @@ export class FeatherFan {
       p.y += v.y * dt
       f.yaw += (f.spin + v.x * 2) * dt
       f.tilt = Math.sin(this.t * 3 + f.ph) * 0.7 * C.flutter
+      // the globe: a feather meeting the glass (or the base under it) is turned aside along it, not through it — it
+      // slides over the curve, and one landing on top slips off
+      {
+        const gx = p.x - this.globe.x, gy = p.y - this.globe.y, gz = p.z - this.globe.z, R = this.globeR * 1.03
+        const d = Math.sqrt(gx * gx + gy * gy + gz * gz)
+        if (d < R && d > 1e-4) {
+          const nx = gx / d, ny = gy / d, nz = gz / d
+          p.x = this.globe.x + nx * R; p.y = this.globe.y + ny * R; p.z = this.globe.z + nz * R
+          const vn = v.x * nx + v.y * ny + v.z * nz
+          if (vn < 0) { v.x -= nx * vn * 1.3; v.y -= ny * vn * 1.3; v.z -= nz * vn * 1.3 } // (a little bounce off the glass)
+          if (ny > 0.2) { v.x += nx * dt * 0.8; v.z += nz * dt * 0.8 } // (resting on top: it slips off down the curve)
+        }
+        const bR = this.globeR * 0.95, hx = p.x - this.globe.x, hz = p.z - this.globe.z, hr = Math.hypot(hx, hz)
+        if (p.y < this.globe.y - this.globeR * 0.55 && hr < bR && hr > 1e-4) { // (the base)
+          p.x = this.globe.x + (hx / hr) * bR; p.z = this.globe.z + (hz / hr) * bR
+          const vn = (v.x * hx + v.z * hz) / hr
+          if (vn < 0) { v.x -= (hx / hr) * vn * 1.3; v.z -= (hz / hr) * vn * 1.3 }
+        }
+      }
       if (p.y <= FLOOR + 0.006 && v.y <= 0) { p.y = FLOOR + 0.006; v.set(0, 0, 0); f.down = true; f.tilt = 0 } // (settled, flat)
     }
     // the matrices: only for the ones that have come

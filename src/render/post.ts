@@ -9,7 +9,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
-import { texNoise } from './noise'
+import { texNoise, texNoiseXYZ } from './noise'
 import { drawDirt } from './dirt-draw'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
@@ -36,6 +36,10 @@ export interface PostOptions {
  * scene → [depth of field] → [bloom] → grade → vignette → grain → ink reveal
  * The picture is shown as rendered: no paint filter.
  */
+/** the NeverEnding Story's dream edge: how strong (0 … 1), where the rippling starts toward the frame (0 the middle … 1
+ *  the edge), how many waves, how fast, how far they push the picture, and a pale haze in them */
+export const DREAM_EDGE = { amount: 1, from: uniform(0.38), waves: 22, speed: 1.2, size: uniform(0.012), haze: uniform(0.16) }
+
 export class Post {
   readonly pipeline: THREE.RenderPipeline
   readonly blur = uniform(1.6) // background bokeh size
@@ -128,6 +132,8 @@ export class Post {
   readonly blind = uniform(0)
   /** dreaming (the idle): the whole picture softened into a pale mist, thickest at the edges (0 none … 1 full) */
   readonly dream = uniform(0)
+  /** the NeverEnding Story: the edges of the picture rippling like a dream (0 … 1) */
+  readonly dreamEdge = uniform(0)
   /** ink reveal: 0 = the screen is black, 1 = the whole picture has bled in */
   readonly reveal = uniform(1)
   /** where on the screen the ink starts, and how far the farthest corner is from there (in screen heights) */
@@ -267,6 +273,22 @@ export class Post {
         }).Else(() => {
           out.assign(sample(screenUV))
         })
+        // (the dream's edge, the NeverEnding Story only: toward the frame the picture melts — it wavers in slow
+        //  rings, goes soft, and a pale haze breathes in it, as if remembered rather than seen)
+        If(this.dreamEdge.greaterThan(0.001), () => {
+          const p = screenUV.sub(0.5).mul(vec2(asp, 1))
+          const rr = p.length()
+          const edge = smoothstep(DREAM_EDGE.from, DREAM_EDGE.from.add(0.45), rr).mul(this.dreamEdge)
+          const t = time.mul(DREAM_EDGE.speed)
+          const ring = sin(rr.mul(DREAM_EDGE.waves).sub(t.mul(2))).add(sin(p.x.mul(DREAM_EDGE.waves * 0.6).add(t)).mul(0.5)).add(sin(p.y.mul(DREAM_EDGE.waves * 0.7).sub(t.mul(1.3))).mul(0.5))
+          const dir = p.div(rr.max(0.001)).div(vec2(asp, 1))
+          const w = dir.mul(ring).mul(DREAM_EDGE.size).mul(edge)
+          const s = edge.mul(DREAM_EDGE.size).mul(2.5) // (softening: four taps round the wavering point)
+          const uv0 = screenUV.add(w)
+          const soft = sample(uv0.add(vec2(s, 0))).add(sample(uv0.sub(vec2(s, 0)))).add(sample(uv0.add(vec2(0, s)))).add(sample(uv0.sub(vec2(0, s)))).mul(0.25)
+          const breathe = sin(time.mul(0.7)).mul(0.3).add(0.7)
+          out.assign(mix(out, soft, edge.min(1)).add(edge.mul(edge).mul(DREAM_EDGE.haze).mul(breathe)))
+        })
         return out
       })()
 
@@ -338,7 +360,7 @@ export class Post {
       const row = smoothstep(0.3, 0.7, opts.treeAt(screenUV))
       // (the floor sinks into the dark nearly as far as the backdrop: darkened alone, the backdrop met the floor in a hard line)
       lit = lit.mul(float(1).sub(this.backdropDark.mul(mix(float(0.8), float(1), backdropOnly))))
-      lit = lit.mul(mix(float(1), this.duskLeft.max(0.05).mul(mix(float(1), this.duskBack, backdropOnly)), this.dusk)) // (never quite to nothing; the backdrop a step darker than what stands before it)
+      lit = lit.mul(mix(float(1), this.duskLeft.max(0.05).mul(mix(float(1), this.duskBack, backdropOnly)), this.dusk).max(0.02)) // (never quite to nothing; the backdrop a step darker than what stands before it)
       const eyeColour = mix(lit.add(this.eyeFar.mul(mix(float(1.8), float(1), this.dusk))), vec3(1.5), row.pow(1.3)) // (in the dark, grey has to be very low to read as grey at all)
       lit = mix(lit, eyeColour, lure.add(crowd).mul(backdropOnly).min(1))
 
@@ -461,7 +483,7 @@ export class Post {
           }
           const rad = q0.length()
           const dir = q0.div(rad.max(0.0001)) // the direction from the pool's middle, without the seam an angle would have
-          const n2 = (x: any, y: any, z: any) => texNoise(vec3(x, y, z))
+          const n2 = texNoiseXYZ
           // fingers: they change with direction and hardly at all with distance, so they point outward
           const fingers = n2(dir.x.mul(2.2), dir.y.mul(2.2), rad.mul(0.5).add(iSeed)).mul(0.5)
             .add(n2(dir.x.mul(6.5).add(4), dir.y.mul(6.5), rad.mul(1.2).add(2)).mul(0.3))

@@ -80,6 +80,17 @@ export class World {
   // the wind and fall speeds can change smoothly (time × speed would leap when the speed moved).
   private readonly blown = uniform(0)
   private readonly fallen = uniform(0)
+  /** the snow told to stop: no new flakes — each one already falling falls on to the bottom of the picture and is gone
+   *  (where the fall had got to when it was told, and how far it is stopped: 0 … 1, easing back when it may snow again) */
+  private readonly ceaseFallen = uniform(0)
+  private readonly cease = uniform(0)
+  private ceasing = false
+  /** stop the snow (it finishes falling), or let it snow again (it comes back gently) */
+  ceaseSnow(on: boolean) {
+    if (on === this.ceasing) return
+    this.ceasing = on
+    if (on) { this.ceaseFallen.value = this.fallen.value; this.cease.value = 1 }
+  }
   private readonly drifted = uniform(0)
   private clock = 0
   /** how strongly the wind is blowing this moment, against its steady speed (1 = steady): its gusts */
@@ -125,6 +136,7 @@ export class World {
     const wind = (this.wind.value + q * b.wind) * calm * this.windSign.value
     this.blown.value += wind * (1 + Math.sin(t * 0.5) * g + Math.sin(t * 1.3 + 1) * g * 0.35) * dt
     this.fallen.value += this.fall.value * (1 + q * b.fall) * calm * dt
+    if (!this.ceasing && this.cease.value > 0) this.cease.value = Math.max(0, this.cease.value - dt / 1.5) // (back, over a second and a half)
     this.drifted.value += wind * dt
   }
   readonly swirl = uniform(1)
@@ -216,6 +228,9 @@ export class World {
     const curlPhase = x.mul(curlK).add(t.mul(0.35)).add(z.mul(0.4))
     const curlAmt = this.swirlE.mul(0.55).mul(fs)
     const Hv = viewH.min(H)
+    // (stopped: a flake that has come round past the bottom since then is not drawn again)
+    const y0s = h2.mul(H).sub(this.ceaseFallen.mul(mix(0.6, 1.3, h4)).mul(fs)).add(this.twistLift.mul(mix(0.6, 1.4, h3)))
+    const gone = y0.div(Hv).floor().notEqual(y0s.div(Hv).floor()).select(this.cease, float(0))
     const y = mod(y0, Hv).sub(Hv.div(2)).add(mix(this.camY, float(0), Hv.div(H))).add(weave).add(sin(curlPhase).mul(curlAmt))
     // The tornado: the whole field of snow is taken up — each flake from where it is — and swung
     // round a great upright axis behind the globe, the near ones racing across the picture, the far
@@ -250,7 +265,7 @@ export class World {
     const stretch = float(1).add(vec2(vx, vy).length().mul(this.streakE.add(this.twister.mul(1.2)))).min(mix(float(7).add(this.twister.mul(5)), float(1.8), near))
     const outside = smoothstep(1.05, 1.3, p.length()) // never inside the globe
     const out = step(hash(i.add(99)), mix(float(1 / 3), float(1), this.thick)) // (two thirds of them only in a squall)
-    mat.scaleNode = vec2(size.mul(mix(0.6, 1.3, h1)).mul(stretch), size.mul(flip)).mul(outside).mul(out)
+    mat.scaleNode = vec2(size.mul(mix(0.6, 1.3, h1)).mul(stretch), size.mul(flip)).mul(outside).mul(out).mul(gone.oneMinus())
 
     // Motion blur: the faster a piece goes (the harder the blizzard blows), the more it is a soft dash
     // than a crisp scrap — its ends feathered, a little fainter for being spread out (`blur` scales it)

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { abs, attribute, cameraPosition, cos, float, fract, length, mix, mx_noise_float, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { abs, attribute, cameraPosition, cos, float, fract, length, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { noiseAny } from '../render/noise'
 import { groundHeight } from '../core/dims'
 import { LIGHT, toon } from '../render/materials'
 import type { SceneFrame } from './shared'
@@ -159,15 +160,15 @@ export function igloo(r: Rand) {
     const Rs = 0.9, a = uv().x.mul(Math.PI * 2), ca = cos(a), sa = sin(a), e = positionLocal.y.div(Rs), ph = S.phase
     const ring3 = (k: number, z: THREE.Node<'float'>) => vec3(ca.mul(k), sa.mul(k), z)
     // the fine vertical rays, shimmering along, and where along the sky the curtains are lit (slowly changing)
-    const rayN = mx_noise_float(ring3(42, time.mul(0.25))) // (their shimmer keeps its own calm pace: no flicker when shaken)
-    const litN = mx_noise_float(ring3(1.1, ph.mul(0.05).add(11)))
+    const rayN = noiseAny(ring3(42, time.mul(0.25))) // (their shimmer keeps its own calm pace: no flicker when shaken)
+    const litN = noiseAny(ring3(1.1, ph.mul(0.05).add(11)))
     let aur = vec3(0, 0, 0) as unknown as THREE.Node<'vec3'>
     let lum = float(0) as unknown as THREE.Node<'float'>
     // [foot height, how tall, sideways wave, where it is lit]
     const bands = [[0.1, 0.62, 3, 0.1], [0.26, 0.52, 4, 0.4], [0.44, 0.42, 5, -0.15]] as const
     bands.forEach(([foot, tall, k, lit], i) => {
       // the curtain's path folds and swirls slowly; a shake sends ripples running along it
-      const fold = mx_noise_float(ring3(1.7, ph.mul(0.11).add(i * 7.3)))
+      const fold = noiseAny(ring3(1.7, ph.mul(0.11).add(i * 7.3)))
       const path = fold.mul(0.13).add(sin(a.mul(k).add(ph.mul(0.5 + i * 0.17)).add(i * 2)).mul(0.035))
         .add(sin(a.mul(7).sub(ph.mul(0.9)).add(i)).mul(glow.min(1.5).mul(S.billow)))
       const d = e.sub(path.add(foot))

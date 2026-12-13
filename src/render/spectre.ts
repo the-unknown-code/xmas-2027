@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import {
-  cameraPosition, float, Fn, If, mix, mx_noise_float, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4,
-} from 'three/tsl'
+import { cameraPosition, float, Fn, If, mix, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { noiseAny } from './noise'
 
 /** where the light inside the smoke sits (in globe radii; 0 = the middle) */
 const LIGHT_Y = -0.12
@@ -95,12 +94,12 @@ export class Spectre {
     // and here they sway as a whole with the air, shed wisps upward, and have their edges eaten by
     // the smoke around them. It hangs at one depth in the cloud, a little in front of the middle,
     // and each eye of the 3-D picture sees it from its own side like everything else.
-    const sway = vec2(mx_noise_float(vec3(q0.x.mul(1.6), q0.y.mul(1.6), churn.mul(3))), mx_noise_float(vec3(q0.x.mul(1.6).add(5.2), q0.y.mul(1.6), churn.mul(3)))).mul(0.05)
+    const sway = vec2(noiseAny(vec3(q0.x.mul(1.6), q0.y.mul(1.6), churn.mul(3))), noiseAny(vec3(q0.x.mul(1.6).add(5.2), q0.y.mul(1.6), churn.mul(3)))).mul(0.05)
     const wx = q0.x.sub(eye.mul(float(SHEET).sub(this.wordDepth))) // (its depth in the 3-D picture has its own control)
     // it is never still: slow currents carry its puffs about, larger ones bending whole letters,
     // smaller ones working along the strokes
-    const flow = vec2(mx_noise_float(vec3(q0.x.mul(3.4), q0.y.mul(3.4), time.mul(0.07))), mx_noise_float(vec3(q0.x.mul(3.4).add(9.1), q0.y.mul(3.4), time.mul(0.07).add(4)))).mul(0.03)
-      .add(vec2(mx_noise_float(vec3(q0.x.mul(8), q0.y.mul(8).sub(time.mul(0.05)), time.mul(0.11))), mx_noise_float(vec3(q0.x.mul(8).add(3.3), q0.y.mul(8).sub(time.mul(0.05)), time.mul(0.11).add(7)))).mul(0.012))
+    const flow = vec2(noiseAny(vec3(q0.x.mul(3.4), q0.y.mul(3.4), time.mul(0.07))), noiseAny(vec3(q0.x.mul(3.4).add(9.1), q0.y.mul(3.4), time.mul(0.07).add(4)))).mul(0.03)
+      .add(vec2(noiseAny(vec3(q0.x.mul(8), q0.y.mul(8).sub(time.mul(0.05)), time.mul(0.11))), noiseAny(vec3(q0.x.mul(8).add(3.3), q0.y.mul(8).sub(time.mul(0.05)), time.mul(0.11).add(7)))).mul(0.012))
     // It fills the globe, and it is seen the way a ball of glass shows what is inside it: large and
     // open in the middle, drawn together and bent round toward the rim, so the word wraps the
     // inside of the sphere instead of lying flat across it.
@@ -108,10 +107,10 @@ export class Spectre {
     const bent = flat.div(flat.dot(flat).mul(this.wordBulge).mul(this.wordBulge).oneMinus().max(0.02).sqrt())
     const tu = vec2(bent.x.div(this.wordSize).add(0.5), bent.y.div(this.wordSize.mul(0.5 * WORD.tall)).add(0.5)).add(sway).add(flow)
     // and it thins and thickens: gaps open in the strokes, drift, and close again
-    const gaps = mx_noise_float(vec3(q0.x.mul(5.5).add(time.mul(0.04)), q0.y.mul(5.5).sub(time.mul(0.07)), time.mul(0.09)))
+    const gaps = noiseAny(vec3(q0.x.mul(5.5).add(time.mul(0.04)), q0.y.mul(5.5).sub(time.mul(0.07)), time.mul(0.09)))
     const inWord = (at: any) => step(0, at.x).mul(step(at.x, 1)).mul(step(0, at.y)).mul(step(at.y, 1))
     const puffs = (at: any) => (texture(wordTexture(), at) as any).r.mul(inWord(at))
-    const rise = vec2(mx_noise_float(vec3(q0.x.mul(4), q0.y.mul(2).sub(time.mul(0.12)), 3.0)).mul(0.03), -0.09)
+    const rise = vec2(noiseAny(vec3(q0.x.mul(4), q0.y.mul(2).sub(time.mul(0.12)), 3.0)).mul(0.03), -0.09)
     const shape = puffs(tu).add(puffs(tu.add(rise)).mul(0.3)).add(puffs(tu.add(rise.mul(2.1))).mul(0.12))
     const swell = mix(float(1.9), float(1.0), this.smoke.pow(0.7)) // how much smaller than full size the cloud still is
     // The eyes of the black smoke: two round balls of white smoke hanging in the middle of the
@@ -124,7 +123,7 @@ export class Spectre {
     }
     const whites = eyeShape(-1).max(eyeShape(1)).mul(this.night).mul(this.eyes)
     // white smoke keeps rising off them
-    const upQ = vec2(mx_noise_float(vec3(q0.x.mul(5), q0.y.mul(3).sub(time.mul(0.25)), 7.0)).mul(0.035), -0.075)
+    const upQ = vec2(noiseAny(vec3(q0.x.mul(5), q0.y.mul(3).sub(time.mul(0.25)), 7.0)).mul(0.035), -0.075)
     const wisps = (side: number) => {
       const c = vec2(q0.x.sub(eye.mul(SHEET - 0.1)), q0.y).add(sway.mul(0.8)).add(upQ).sub(vec2(0.27 * side, 0.1)).sub(gazeOff)
       return smoothstep(1.2, 0.2, c.length().div(0.12))
@@ -170,9 +169,9 @@ export class Spectre {
         const hz = z.mul(swell)
         // this point of the globe, turned about the upright axis
         const p = vec3(hx.mul(ca).add(hz.mul(sa)), hy, hz.mul(ca).sub(hx.mul(sa)))
-        const big = mx_noise_float(vec3(p.x.mul(1.35), p.y.mul(1.35).sub(churn), p.z.mul(1.35).add(churn.mul(0.6))))
+        const big = noiseAny(vec3(p.x.mul(1.35), p.y.mul(1.35).sub(churn), p.z.mul(1.35).add(churn.mul(0.6))))
         const w = p.add(big.mul(0.22)) // folds within folds
-        const med = mx_noise_float(vec3(w.x.mul(2.9), w.y.mul(2.9).sub(churn.mul(2)), w.z.mul(2.9)))
+        const med = noiseAny(vec3(w.x.mul(2.9), w.y.mul(2.9).sub(churn.mul(2)), w.z.mul(2.9)))
         const thick = smoothstep(-0.18, 0.62, big.mul(0.72).add(med.mul(0.28))).add(pooled.mul(0.55)).min(1) // soft: no hard edges, no fine texture
         // only the steps near its depth carry the word, its edge eaten by the smoke there — so
         // whatever drifts in front of it hides it

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import * as CANNON from 'cannon-es'
-import { float, hash, instanceIndex, reflectVector, vec3 } from 'three/tsl'
+import { abs, cameraPosition, cos, dFdx, dFdy, exp, float, floor, hash, instanceIndex, instancedBufferAttribute, max, normalWorld, positionWorld, reflectVector, refract, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { GiftDrop, type DropConfig, type Gift } from './gift-drop'
 import { NeverBook } from './never-book'
@@ -11,6 +11,13 @@ import { LIGHT } from '../../render/materials'
  *  them (s), the height they fall from, gravity, bounce, grip on the floor, how much the pointer pushes them, and how
  *  heavy a Christmas ball is to them */
 export const EMERALDS: DropConfig = { min: 30, max: 40, size: 1, bright: 0.9, near: 1.3, far: 3.0, delay: 0.8, gap: 0.05, height: 4, gravity: 9.8, bounce: 0.35, grip: 0.45, nudge: 1, ballMass: 0.6 }
+
+/** the stones' fire: rainbow light split by the facets (how much), and the star flares when a facet turns the light
+ *  straight at us (how bright, how big × the stone, how sharply a facet has to face us for one) */
+export const GEM_FIRE = { fire: uniform(1), flare: uniform(0.55), size: 3.5, sharp: 16, inner: uniform(0.7), edges: uniform(0.6), darkShare: uniform(0.4), dark: uniform(0.15) }
+/** (inner: the faces seen through a stone — light bounced inside it, a mosaic of facets behind facets; edges: its
+ *  facet edges catching the light, fine bright lines; darkShare: how many of the stones are a darker shade, dark: how
+ *  much darker) */
 
 type P = [number, number, number]
 /** a ring of n points round the y axis, radius rx × rz, at height y, turned by `turn` of a step */
@@ -43,9 +50,16 @@ const CUTS: { name: string; weight: number; points: () => P[] }[] = [
  * them up. Each catches the light as it turns. One instanced mesh for each cut; the physics the gifts' own, each stone
  * a box body (cheap to test against the others).
  */
+/** facets each stone is tried on for a flare (in its own frame): its table, and two slanted crown facets */
+const FACETS = [[0, 1, 0], [0.5, 0.75, 0.3], [-0.45, 0.7, -0.5], [0.6, 0.5, -0.6], [-0.6, 0.55, 0.55], [0, -1, 0], [0.8, -0.3, 0.5]].map(([x, y, z]) => new THREE.Vector3(x, y, z).normalize())
+
 export class EmeraldDrop extends GiftDrop {
   protected C = EMERALDS
   private cuts: { mesh: THREE.InstancedMesh; half: CANNON.Vec3; order: Gift[] }[] = []
+  // the flares: one star per stone, where it catches the light (xyz: where; w: how bright)
+  private flareAt = new THREE.InstancedBufferAttribute(new Float32Array(48 * 4), 4) // (EmeraldDrop.MAX stones)
+  private flares!: THREE.Sprite
+  private cam = new THREE.Vector3()
   static MAX = 48
 
   constructor() {
@@ -55,7 +69,27 @@ export class EmeraldDrop extends GiftDrop {
     // a glint as a facet turns the light to us, each stone a little its own shade
     const glint = reflectVector.dot(vec3(LIGHT.keyDir as any)).max(0).pow(24).mul(1.8)
     const shade = hash(float(instanceIndex).mul(3.7)).mul(0.3).add(0.85)
-    mat.colorNode = (mat.colorNode as any).mul(shade).add(glint)
+    // fire: the facets split the light into its colours — a rainbow edge on each glint, its hue changing with the
+    // angle of the facet (so every stone, every turn, shows a different colour)
+    const r = reflectVector, L = vec3(LIGHT.keyDir as any)
+    const near = r.dot(L).max(0)
+    const hue = r.dot(vec3(0.62, 0.35, 0.7)).mul(4.5).add(hash(float(instanceIndex).mul(1.3)).mul(6.28))
+    const spectrum = vec3(cos(hue), cos(hue.sub(2.09)), cos(hue.sub(4.19))).mul(0.5).add(0.5)
+    const fire = spectrum.mul(near.pow(7).sub(near.pow(30)).max(0)).mul(2.2).mul(GEM_FIRE.fire)
+    // the faces inside: looking into the stone, the light is bent and bounced off its far facets, so every facet shows
+    // a different patchwork of lit and dark faces behind it (the bent view direction, cut into cells, each its own
+    // brightness) — seen most head-on, less at grazing angles where the surface mirrors
+    const V = positionWorld.sub(cameraPosition).normalize(), N = normalWorld
+    const bent = refract(V, N, 0.62)
+    const id = float(instanceIndex).mul(17.31)
+    const cell = floor(bent.mul(3.2).add(vec3(id.mul(0.13), id.mul(0.29), id.mul(0.07))))
+    const face = hash(cell.x.mul(1.7).add(cell.y.mul(13.1)).add(cell.z.mul(7.3)).add(id)).pow(2.5)
+    const facing = N.dot(V.negate()).max(0)
+    const inner = face.mul(facing.pow(0.6)).mul(GEM_FIRE.inner)
+    // its facet edges: fine bright lines where one flat face meets the next
+    const edge = smoothstep(0.08, 0.5, dFdx(N).length().add(dFdy(N).length())).mul(GEM_FIRE.edges)
+    const darker = float(1).sub(GEM_FIRE.dark.mul(hash(float(instanceIndex).mul(5.17).add(0.3)).lessThan(GEM_FIRE.darkShare).select(1, 0)))
+    mat.colorNode = (mat.colorNode as any).mul(shade).add(glint).add(fire).add(inner).add(edge).mul(darker)
     for (const cut of CUTS) {
       const geo = new ConvexGeometry(cut.points().map(([x, y, z]) => new THREE.Vector3(x, y, z)))
       geo.computeBoundingBox()
@@ -72,6 +106,25 @@ export class EmeraldDrop extends GiftDrop {
       this.group.add(mesh)
       this.cuts.push({ mesh, half, order: [] })
     }
+    // the star flares: a bright core, four long thin rays and two short ones, the rays' ends split into colour
+    const fm = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+    const at = instancedBufferAttribute(this.flareAt) as any
+    fm.positionNode = at.xyz
+    fm.scaleNode = vec2(at.w.min(1.6).mul(1))
+    const q = uv().sub(0.5).mul(2), ax = abs(q.x), ay = abs(q.y), d = q.length()
+    const ray = (a: any, b: any, w: number) => exp(a.mul(-w)).mul(exp(b.mul(-6.5)))
+    const d2 = vec2(q.x.add(q.y), q.x.sub(q.y)).mul(0.7071)
+    const star = max(ray(ay, ax, 90), ray(ax, ay, 90)).add(max(ray(abs(d2.x), abs(d2.y).mul(2.2), 120), ray(abs(d2.y), abs(d2.x).mul(2.2), 120)).mul(0.45))
+    const core = exp(d.mul(-14)).mul(0.6).add(exp(d.mul(-34)))
+    const tint = vec3(cos(d.mul(9)), cos(d.mul(9).sub(2.09)), cos(d.mul(9).sub(4.19))).mul(0.5).add(0.5)
+    fm.colorNode = vec3(1, 0.98, 0.95).mul(core).add(tint.mul(0.55).add(0.45).mul(star)).mul(GEM_FIRE.flare)
+    fm.opacityNode = float(1)
+    this.flares = new THREE.Sprite(fm)
+    this.flares.count = 0
+    this.flares.frustumCulled = false
+    this.flares.renderOrder = 3
+    this.flares.onBeforeRender = (_r, _s, c) => this.cam.copy(c.position)
+    this.group.add(this.flares)
   }
 
   /** one stone: a cut chosen by weight, its size; an invisible holder (its cut's instanced mesh draws it), a body of its shape */
@@ -105,6 +158,36 @@ export class EmeraldDrop extends GiftDrop {
       c.mesh.count = n
       c.mesh.instanceMatrix.needsUpdate = true
     }
+    this.flare()
+  }
+
+  /** where a facet of a stone turns the key light straight at us, a star: each stone tried on a few of its facets
+   *  (its top and two slanted ones), the brightest taken; it twinkles a little, and flashes as the stone turns */
+  private flare() {
+    const L = (LIGHT.keyDir as any).value as THREE.Vector3, a = this.flareAt.array as Float32Array
+    const n = new THREE.Vector3(), rf = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3()
+    const t = performance.now() / 1000
+    let k = 0
+    for (const gf of this.gifts) {
+      if (!gf.on || k >= EmeraldDrop.MAX) continue
+      const p = gf.mesh.position
+      v.copy(this.cam).sub(p).normalize()
+      let best = 0
+      for (const f of FACETS) {
+        n.copy(f).applyQuaternion(gf.mesh.quaternion)
+        rf.copy(n).multiplyScalar(2 * n.dot(L)).sub(L) // (the light, turned by this facet)
+        best = Math.max(best, rf.dot(v))
+      }
+      const ph = gf.size * 913.7
+      const g = Math.pow(Math.max(0, best), GEM_FIRE.sharp) * (0.75 + 0.25 * Math.sin(t * 2.3 + ph))
+      if (g < 0.02) continue
+      up.copy(v).multiplyScalar(gf.size * 0.6) // (a little toward us, so the stone itself does not hide it)
+      a[k * 4] = p.x + up.x; a[k * 4 + 1] = p.y + up.y + gf.size * 0.15; a[k * 4 + 2] = p.z + up.z
+      a[k * 4 + 3] = gf.size * GEM_FIRE.size * Math.min(1, g * 1.4)
+      k++
+    }
+    this.flares.count = k
+    this.flareAt.needsUpdate = true
   }
 
   /** the stone under the pointer: the nearest hit on any cut's instanced mesh */

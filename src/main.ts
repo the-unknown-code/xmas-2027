@@ -1,7 +1,80 @@
 // (debug aid: the last errors and warnings, readable from the console as window.__logs)
 { const logs: string[] = ((window as any).__logs = []); for (const k of ['error', 'warn'] as const) { const f = console[k].bind(console); console[k] = (...a: unknown[]) => { logs.push(k + ': ' + a.map(String).join(' ').slice(0, 600)); if (logs.length > 40) logs.shift(); f(...a) } } }
 import './styles/style.css'
+// dev only (?report): every error, then what this browser can do and whether it got going, sent to the dev server
+if (import.meta.hot && new URLSearchParams(location.search).has('report')) {
+  const send = (kind: string, d: object) => import.meta.hot!.send('browser-report', { kind, ua: navigator.userAgent, ...d })
+  addEventListener('error', (e) => send('error', { msg: String(e.message), at: `${e.filename}:${e.lineno}` }))
+  addEventListener('unhandledrejection', (e) => send('rejection', { msg: String((e.reason as Error)?.stack || e.reason).slice(0, 800) }))
+  // a profiler: every method of the experience and of the objects it holds is timed; calls over 8 ms are kept
+  const slow: [string, number][] = []
+  const wrapAll = (obj: any, label: string) => {
+    if (!obj || typeof obj !== 'object') return
+    let proto = Object.getPrototypeOf(obj)
+    while (proto && proto !== Object.prototype) {
+      for (const k of Object.getOwnPropertyNames(proto)) {
+        const d = Object.getOwnPropertyDescriptor(proto, k)
+        if (k === 'constructor' || !d || typeof d.value !== 'function' || Object.prototype.hasOwnProperty.call(obj, k)) continue
+        const f = d.value
+        obj[k] = function (this: unknown, ...args: unknown[]) {
+          const t = performance.now(), r = f.apply(this, args), ms = performance.now() - t
+          if (ms > 8) slow.push([`${label}.${k}`, Math.round(ms)])
+          return r
+        }
+      }
+      proto = Object.getPrototypeOf(proto)
+    }
+  }
+  const profile = () => {
+    const xp = (window as any).xp
+    if (!xp || xp.__wrapped) return
+    xp.__wrapped = true
+    for (const [k, v] of Object.entries(xp)) if (v && typeof v === 'object' && !(v as any).isObject3D && !ArrayBuffer.isView(v) && !Array.isArray(v) && k !== 'renderer' && k !== 'scene') wrapAll(v, k)
+    wrapAll(xp, 'xp')
+    const r = xp.renderer
+    for (const k of ['_pipelines', '_textures', '_bindings', '_nodes', '_geometries', '_attributes', 'backend']) wrapAll(r?.[k], 'three' + k)
+  }
+  // a command from the dev server: a tour of the scenes, each held `hold` s, its frames timed separately
+  import.meta.hot.on('report-cmd', async (c: { tour?: string[]; hold?: number; id?: number }) => {
+    const xp = (window as any).xp
+    if (!xp || !c.tour) return
+    // (first, every scene warmed — as production waits for before it opens)
+    const w0 = performance.now()
+    while ((xp.warm?.queue?.length || xp.warm?.cur) && performance.now() - w0 < 120000) await new Promise((r) => setTimeout(r, 250))
+    send('tour-start', { id: c.id, scenes: c.tour, warmWaitMs: Math.round(performance.now() - w0), rehearsal: (window as any).__rehearsal ?? null, warmLeft: (xp.warm?.queue?.length ?? -1) })
+    profile()
+    for (const scene of c.tour) {
+      const d: number[] = []; let l = performance.now(), on = true
+      const f = (t: number) => { d.push(t - l); l = t; if (on) requestAnimationFrame(f) }
+      const t0 = performance.now()
+      slow.length = 0
+      xp.set({ scene }); requestAnimationFrame(f)
+      await new Promise((r) => setTimeout(r, (c.hold ?? 6) * 1000)); on = false
+      const s = [...d].sort((a, b) => a - b), n = s.length
+      const big = d.map((x, i) => [i, x]).filter(([, x]) => x > 50).map(([i, x]) => [Math.round(d.slice(0, i).reduce((a, b) => a + b, 0)), Math.round(x)])
+      send('tour-scene', { id: c.id, scene, got: xp.cfg.scene, fps: Math.round(1000 * n / d.reduce((a, b) => a + b, 0)), p50: +s[n >> 1].toFixed(1), p95: +s[Math.floor(n * 0.95)].toFixed(1), stalls: big.slice(0, 8), stallMs: Math.round(d.filter((x) => x > 50).reduce((a, b) => a + b, 0)), ms: Math.round(performance.now() - t0), slowCalls: [...slow].sort((a, b) => b[1] - a[1]).slice(0, 10) })
+    }
+    send('tour-end', { id: c.id })
+  })
+  // every 5 s: how the frames went (and when the experience became ready)
+  const dts: number[] = []; let last = performance.now(), readyAt = 0
+  const tick = (t: number) => { dts.push(t - last); last = t; if (!readyAt && (window as any).xp?.phase === 'idle') { readyAt = t; send('ready', { ms: Math.round(t) }) } requestAnimationFrame(tick) }
+  requestAnimationFrame(tick)
+  setInterval(() => {
+    if (!dts.length) return
+    const d = dts.splice(0), s = [...d].sort((a, b) => a - b), n = s.length, sum = d.reduce((a, b) => a + b, 0)
+    const xp = (window as any).xp
+    send('frames', { scene: xp?.cfg?.scene, phase: xp?.phase, fps: Math.round(1000 * n / sum), p50: +s[n >> 1].toFixed(1), p95: +s[Math.floor(n * 0.95)].toFixed(1), worst: s.slice(-3).map((x) => Math.round(x)), over50: d.filter((x) => x > 50).length, canvas: [xp?.renderer?.domElement?.width, xp?.renderer?.domElement?.height], dpr: devicePixelRatio })
+  }, 5000)
+  setTimeout(async () => {
+    const xp = (window as any).xp, a = await (navigator as any).gpu?.requestAdapter?.().catch(() => null)
+    let fr = 0; const t0 = performance.now(); await new Promise<void>((r) => { const f = () => { fr++; performance.now() - t0 < 2000 ? requestAnimationFrame(f) : r() }; requestAnimationFrame(f) })
+    send('status', { webgpu: !!a, backend: xp?.renderer?.backend?.isWebGPUBackend ? 'webgpu' : xp?.renderer ? 'webgl2' : 'none', phase: xp?.phase, scene: xp?.cfg?.scene, fps: Math.round(fr / 2), logs: ((window as any).__logs || []).slice(-15), fallback: !!document.querySelector('.fallback'), initError: (window as any).__initError?.slice(0, 600) ?? null })
+  }, 25000)
+}
 import { passwordGate } from './ui/password-gate'
+import { prefetchTextures } from './assets/ktx'
+import { IS_SAFARI } from './core/util'
 import { defaultConfig, readFromUrl } from './core/config'
 import { Experience } from './core/experience'
 import { UI } from './ui/ui'
@@ -10,7 +83,9 @@ import { MouseTrail } from './ui/mouse-trail'
 import { LivingFavicon } from './ui/living-favicon'
 
 // production: nothing loads until the password is given (remembered in this browser afterwards)
-if (import.meta.env.PROD) await passwordGate()
+// (`npm run build:nopass`: a production build without the password, for testing)
+if (import.meta.env.PROD && !import.meta.env.VITE_NO_PASSWORD) await passwordGate()
+prefetchTextures() // (the pictures start downloading now, while the graphics engine starts)
 
 const canvas = document.querySelector<HTMLCanvasElement>('#webgl')!
 // A visit always opens on the dark woods. Only a gift link (one carrying a message) opens its own globe.
@@ -22,6 +97,7 @@ if (location.hash) history.replaceState(null, '', location.pathname + location.s
 const preloader = new Preloader()
 const trail = new MouseTrail()
 const xp = new Experience(canvas, cfg)
+const audioReady = xp.prefetchAudio() // (voices and music too, behind the pictures)
 trail.overGlobe = (x, y) => xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
 trail.globeCircle = () => xp.globeCircle()
 trail.onStroke = (s) => xp.drawnOnGlass(s) // (an ∞ drawn on the glass: The NeverEnding Story)
@@ -33,7 +109,9 @@ try {
   preloader.set(0.6, 'Scenes')
   // (every scene built and compiled while the preloader holds the screen, and Santa's lines fetched — in production the
   // loader waits for all of it, so nothing compiles or loads mid-play; in dev it gives up after 5 s)
-  await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), xp.prefetchVoices()])
+  await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), audioReady])
+  if (IS_SAFARI) xp.filmTitle.preload(xp.renderer) // (Safari only: every film's title uploaded now, not when it comes)
+  if (IS_SAFARI) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
   await preloader.done()
   xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
 } catch (err) {

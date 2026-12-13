@@ -7,7 +7,7 @@ import { mergeByMaterial } from '../../render/merge-by-material'
 /** the NeverEnding rock spires either side of the globe and the shaft of light falling on it from above: how far out
  *  to each side, forward/back, the spires' height and width, how far they lean in (degrees), the stone's tone; the
  *  light's strength, its width, how high it starts and how far above the globe's middle it fades out */
-export const SPIRES = { side: 1.8, z: -0.5, height: 3.2, width: 0.45, lean: 7, tone: 0.1, beam: 2.2, beamWidth: 0.5, beamTop: 7, beamFrom: 0.55 }
+export const SPIRES = { stones: false, side: 1.8, z: -0.5, height: 3.2, width: 0.45, lean: 7, tone: 0.1, beam: 2.2, beamWidth: 0.5, beamTop: 7, beamFrom: 0.55 }
 
 /**
  * Two jagged stone spires rising from the floor either side of the globe, leaning in as though holding it between
@@ -110,6 +110,7 @@ export class StoneSpires {
       h.position.set(this.anchor.x + s * C.side, FLOOR, this.anchor.z + C.z)
       h.scale.set(C.width / 0.32, C.height, C.width / 0.32)
       h.rotation.z = (s * C.lean * Math.PI) / 180 // (the tops lean in toward the globe)
+      h.visible = C.stones // (the stones themselves are put away; the light stays)
     }
     // (the spires stay where they stood; the light follows the globe wherever it is moved)
     const from = this.globe.y + C.beamFrom

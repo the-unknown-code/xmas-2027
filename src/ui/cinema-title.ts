@@ -1,3 +1,4 @@
+import { ease } from '../core/util'
 /** the cinematic frame round a film's title: black bars close in from top and bottom, the picture dims a little and the
  *  music drops out for a beat; then the title burns in (as it always has), and when it has gone the bars pull away
  *  and the music comes back.
@@ -26,12 +27,13 @@ export class CinemaTitle {
   }
 
   get busy() { return this.t >= 0 }
+  /** seconds since the bars came in and the title began (−1: not showing) */
+  get since() { const C = CINEMA_TITLE; return this.t < 0 ? -1 : this.t - (C.barsIn + C.beat) }
   hide() { this.t = -1; this.onTitle = null; this.dimNow = 0; this.barsNow = 0 }
 
   update(dt: number) {
     if (this.t < 0) return
     const C = CINEMA_TITLE, t = (this.t += dt)
-    const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
     const FL = C.barsIn + C.beat, H = FL + this.hold, E = H + C.out
     if (t >= FL && this.onTitle) { const f = this.onTitle; this.onTitle = null; f() }
     const bars = t < H ? ease(t / C.barsIn) : 1 - ease((t - H) / C.out)

@@ -1,9 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { ktx } from '../assets/ktx'
-import {
-  cameraPosition, dFdx, dFdy, exp, float, floor, fract, hash, max, mix, mx_noise_float, rtt, screenUV, sin, uv,
-  smoothstep, step, texture, time, uniform, uniformArray, vec2, vec3, vec4, Fn, If,
-} from 'three/tsl'
+import { cameraPosition, dFdx, dFdy, exp, float, floor, fract, hash, max, mix, rtt, screenUV, sin, uv, smoothstep, step, texture, time, uniform, uniformArray, vec2, vec3, vec4, Fn, If } from 'three/tsl'
 import type { SkyId } from '../core/config'
 import { Beasts, BEAST_SEGS, RUNNER, OWL, NEAR, MID } from './beasts'
 import { SPRITE_SETS, SPRITE_SLOTS, WONKA_SPRITES, layoutSprites, type SpriteSetName } from './sprites'
@@ -40,7 +37,7 @@ import { SkyRider, SKY_RIDER } from '../scenes/films/sky-rider'
 import { OzBalloons, OZ_BALLOONS } from '../scenes/films/oz-balloons'
 import { softCutout } from '../render/soft-cutout'
 import { time as rTime, sin as rSin, texture as rTex, vec2 as rVec2, step as rStep } from 'three/tsl'
-import { texNoise } from '../render/noise'
+import { texNoise, texNoiseXYZ, noiseAny } from '../render/noise'
 import { QUALITY } from '../core/quality'
 
 /** a new backdrop spreading in like the ink the page opens with (on a shake's new scene): how long it takes (s) — its
@@ -846,8 +843,8 @@ export class MoodController {
 
       // painterly gradient + brush streaks
       const grad = mix(this.horizon, this.top, smoothstep(0.3, 1.0, up))
-      const brush = mx_noise_float(vec3(uv.x.mul(3).add(up.mul(1.5)), up.mul(5), 0.0)).mul(0.05)
-        .add(mx_noise_float(vec3(uv.x.mul(14), up.mul(9), 3.0)).mul(0.015))
+      const brush = noiseAny(vec3(uv.x.mul(3).add(up.mul(1.5)), up.mul(5), 0.0)).mul(0.05)
+        .add(noiseAny(vec3(uv.x.mul(14), up.mul(9), 3.0)).mul(0.015))
       let col: any = grad.mul(brush.add(1))
 
       // big soft glow behind the globe
@@ -856,8 +853,8 @@ export class MoodController {
 
       // soft diagonal light shafts through fog, slowly drifting
       const sx = uv.x.mul(aspect).add(up.mul(0.45))
-      const shaft = mx_noise_float(vec3(sx.mul(3.2), 0.5, time.mul(0.04)))
-        .add(mx_noise_float(vec3(sx.mul(9), 2.5, time.mul(0.07))).mul(0.4))
+      const shaft = noiseAny(vec3(sx.mul(3.2), 0.5, time.mul(0.04)))
+        .add(noiseAny(vec3(sx.mul(9), 2.5, time.mul(0.07))).mul(0.4))
       col = col.add(this.glow.mul(smoothstep(-0.1, 0.8, shaft).mul(smoothstep(0.15, 0.9, up)).mul(this.shafts)))
 
       // bokeh fairy lights
@@ -903,7 +900,7 @@ export class MoodController {
       // step darker and sharper, and between any two hangs a veil of lit mist — thickest low down —
       // that washes out everything behind it a little more.
       const mist = (k: number) => {
-        const drift = mx_noise_float(vec3(p.x.mul(1.3).add(k * 7.1), up.mul(2.6), time.mul(0.02).add(k * 3.3))).mul(0.5).add(0.5)
+        const drift = noiseAny(vec3(p.x.mul(1.3).add(k * 7.1), up.mul(2.6), time.mul(0.02).add(k * 3.3))).mul(0.5).add(0.5)
         const veil = drift.mul(0.6).add(0.4).mul(smoothstep(0.85, 0.2, up)).mul(0.2).mul(this.depthHaze)
         col = mix(col, fogTone.mul(1.06), veil.mul(L))
       }
@@ -917,8 +914,8 @@ export class MoodController {
       const moonR = this.moonAt.z
       {
         const out = this.moonOut
-        const curl = mx_noise_float(vec3(moonQ.mul(5.5).add(vec2(time.mul(0.05), time.mul(-0.03))), time.mul(0.11))).mul(0.5).add(0.5)
-        const fine = mx_noise_float(vec3(moonQ.mul(13), time.mul(0.07).add(4))).mul(0.5).add(0.5)
+        const curl = noiseAny(vec3(moonQ.mul(5.5).add(vec2(time.mul(0.05), time.mul(-0.03))), time.mul(0.11))).mul(0.5).add(0.5)
+        const fine = noiseAny(vec3(moonQ.mul(13), time.mul(0.07).add(4))).mul(0.5).add(0.5)
         const smoke = when(out.greaterThan(0.001).and(out.lessThan(0.999)), curl.mul(0.7).add(fine.mul(0.3)), 0.5) // (only worked out while the moon is coming)
         // the cloud: thick while the moon is coming (or going), gone once it is out
         const cloud = smoothstep(0.25, 0.75, smoke).mul(moonD.div(moonR.mul(3.2)).pow(2).negate().exp()).mul(out.mul(out.oneMinus()).mul(4))
@@ -940,11 +937,11 @@ export class MoodController {
         // lights anything: nothing is drawn — the mist behind it fills with light, broad and uneven,
         // and against that the moon itself goes dark, a flat shape on a bright fog. It comes and
         // goes like a failing lamp.
-        const backlit = when(this.moonLit.greaterThan(0.001), moonD.div(moonR.mul(3.6)).pow(2).negate().exp().mul(mx_noise_float(vec3(moonQ.div(moonR).mul(0.9).add(vec2(time.mul(0.05), 0)), time.mul(0.12))).mul(0.3).add(0.7)).mul(this.moonLit))
+        const backlit = when(this.moonLit.greaterThan(0.001), moonD.div(moonR.mul(3.6)).pow(2).negate().exp().mul(noiseAny(vec3(moonQ.div(moonR).mul(0.9).add(vec2(time.mul(0.05), 0)), time.mul(0.12))).mul(0.3).add(0.7)).mul(this.moonLit))
         col = mix(col, vec3(1.15), backlit.mul(0.62).mul(out).mul(L))
         // Under the pointer (`moonHover`, only while the rocket waits): a paler breath of that same
         // light, close round the moon, wavering slowly — the mist catching a little light, no more.
-        const hover = when(this.moonHover.greaterThan(0.001), moonD.sub(moonR).max(0).div(moonR.mul(0.55)).pow(2).negate().exp().mul(mx_noise_float(vec3(moonQ.div(moonR).mul(1.4), time.mul(0.9))).mul(0.25).add(sin(time.mul(2.3)).mul(sin(time.mul(3.7).add(1))).mul(0.12)).add(0.75)).mul(this.moonHover).mul(this.moonHoverGlow))
+        const hover = when(this.moonHover.greaterThan(0.001), moonD.sub(moonR).max(0).div(moonR.mul(0.55)).pow(2).negate().exp().mul(noiseAny(vec3(moonQ.div(moonR).mul(1.4), time.mul(0.9))).mul(0.25).add(sin(time.mul(2.3)).mul(sin(time.mul(3.7).add(1))).mul(0.12)).add(0.75)).mul(this.moonHover).mul(this.moonHoverGlow))
         col = mix(col, vec3(1.0), hover.mul(out).mul(L))
         col = mix(col, mix(vec3(this.moonTone.sub(limb).sub(craters.mul(this.moonCraters).mul(0.42))), fogTone, this.moonFar.mul(0.55)).mul(this.moonLit.mul(0.72).oneMinus()), disc.mul(0.97).mul(L))
         col = col.add(disc.mul(L).mul(this.moonHover).mul(this.moonHoverGlow).mul(0.3)) // (and the moon itself a shade paler, so it still stands off its glow)
@@ -973,7 +970,7 @@ export class MoodController {
         const nm = moonQ.div(moonR)
         const fromHit = nm.sub(vec2(-0.377, 0.067))
         const goingNow = this.moonStruck.greaterThan(0.0005).and(this.moonStruck.lessThan(0.9995))
-        const ragged = when(goingNow, mx_noise_float(vec3(nm.mul(4.5), 3.1)).mul(0.16).add(mx_noise_float(vec3(nm.mul(13), 8.2)).mul(0.06))) // (the noise is only read during the second the blow is spreading)
+        const ragged = when(goingNow, noiseAny(vec3(nm.mul(4.5), 3.1)).mul(0.16).add(noiseAny(vec3(nm.mul(13), 8.2)).mul(0.06))) // (the noise is only read during the second the blow is spreading)
         const reach = fromHit.length().add(ragged)
         const front = this.moonStruck.mul(2.5)
         const going = step(0.0005, this.moonStruck).mul(step(this.moonStruck, 0.9995))
@@ -1004,14 +1001,14 @@ export class MoodController {
         const seam = smoothstep(0.13, 0.0, reach.sub(front).abs()).mul(this.moonStruck.oneMinus().pow(1.3)).mul(going)
         col = mix(col, vec3(1.25), seam.mul(onMoon).mul(0.8).mul(L))
         const spread = this.moonStruck.mul(1.1).add(0.16)
-        const billow = when(goingNow, smoothstep(0.3, 0.72, mx_noise_float(vec3(nm.mul(3.2).add(vec2(time.mul(0.3), 0)), time.mul(0.7))).mul(0.5).add(0.5).mul(0.7).add(mx_noise_float(vec3(nm.mul(8), time.mul(0.9))).mul(0.5).add(0.5).mul(0.3))))
+        const billow = when(goingNow, smoothstep(0.3, 0.72, noiseAny(vec3(nm.mul(3.2).add(vec2(time.mul(0.3), 0)), time.mul(0.7))).mul(0.5).add(0.5).mul(0.7).add(noiseAny(vec3(nm.mul(8), time.mul(0.9))).mul(0.5).add(0.5).mul(0.3))))
         const dust = billow.mul(fromHit.length().div(spread).pow(2).negate().exp()).mul(this.moonStruck.oneMinus().pow(2)).mul(going)
         col = mix(col, vec3(this.moonTone.add(0.32)), dust.mul(0.85).mul(L))
       }
         // …and it is wreathed in mist: slow haze lies round its rim (heavier underneath) and eats
         // the edge away in places — the frame of cloud the moon of the first film to go there wore.
         const ringD = moonD.div(moonR)
-        const wreath = when(out.greaterThan(0.001), smoothstep(0.3, 0.72, mx_noise_float(vec3(moonQ.mul(6.5).add(vec2(time.mul(0.02), 0)), time.mul(0.04).add(11))).mul(0.5).add(0.5).mul(0.7).add(mx_noise_float(vec3(moonQ.mul(15), time.mul(0.05))).mul(0.5).add(0.5).mul(0.3)))
+        const wreath = when(out.greaterThan(0.001), smoothstep(0.3, 0.72, noiseAny(vec3(moonQ.mul(6.5).add(vec2(time.mul(0.02), 0)), time.mul(0.04).add(11))).mul(0.5).add(0.5).mul(0.7).add(noiseAny(vec3(moonQ.mul(15), time.mul(0.05))).mul(0.5).add(0.5).mul(0.3)))
           .mul(smoothstep(0.62, 1.0, ringD)).mul(smoothstep(2.0, 1.25, ringD)).mul(smoothstep(0.9, -0.5, n.y).mul(0.55).add(0.45)))
         col = mix(col, fogTone.mul(0.97), wreath.mul(0.85).mul(this.moonWreath).min(1).mul(out).mul(L))
         col = mix(col, vec3(this.moonTone.mul(1.1)), cloud.mul(0.8).mul(L))
@@ -1023,7 +1020,7 @@ export class MoodController {
       {
         const q = vec2(p.x.sub(this.moonAt.x), up.sub(this.moonAt.y).sub(this.moonFall)).div(this.moonSquash).div(this.moonAt.z)
         const near = smoothstep(1.45, 0.9, q.length()).mul(this.moonOut)
-        const drift = when(this.moonFar.mul(this.moonOut).greaterThan(0.001), mx_noise_float(vec3(q.x.mul(0.9).add(time.mul(0.03)), q.y.mul(1.9), time.mul(0.025).add(5))).mul(0.5).add(0.5))
+        const drift = when(this.moonFar.mul(this.moonOut).greaterThan(0.001), noiseAny(vec3(q.x.mul(0.9).add(time.mul(0.03)), q.y.mul(1.9), time.mul(0.025).add(5))).mul(0.5).add(0.5))
         const veil = drift.mul(0.6).add(0.2).mul(smoothstep(0.9, -1.1, q.y).mul(0.75).add(0.25)).mul(this.moonFar).mul(0.75)
         col = mix(col, fogTone.mul(1.04), veil.mul(near).mul(L))
       }
@@ -1046,8 +1043,8 @@ export class MoodController {
         // lie in three sheets at different distances — the far sheet pale, the middle one darker,
         // the near one darkest — each a flat soft shape with a ragged edge, like everything else here.
         const here = vec2(p.x, up)
-        const ragged = mx_noise_float(vec3(p.x.mul(9), up.mul(9), time.mul(0.25))).mul(0.3)
-          .add(mx_noise_float(vec3(p.x.mul(24), up.mul(24), time.mul(0.4).add(4))).mul(0.14))
+        const ragged = noiseAny(vec3(p.x.mul(9), up.mul(9), time.mul(0.25))).mul(0.3)
+          .add(noiseAny(vec3(p.x.mul(24), up.mul(24), time.mul(0.4).add(4))).mul(0.14))
         for (let sheet = 0; sheet < 3; sheet++) {
           for (let i = sheet; i < PUFFS; i += 3) {
             const puff = this.puffU.element(i) as any
@@ -1065,8 +1062,8 @@ export class MoodController {
       // 1. distant mountains: two jagged ridges
       const ridge = (freq: number, base: number, amp: number, off: number) => {
         const x = p.x.mul(freq).add(sd.mul(3.1)).add(off)
-        const r1 = float(1).sub(mx_noise_float(vec3(x, off, 0.5)).abs()).pow(2)
-        const r2 = float(1).sub(mx_noise_float(vec3(x.mul(2.7), off, 3.5)).abs()).pow(2).mul(0.35)
+        const r1 = float(1).sub(noiseAny(vec3(x, off, 0.5)).abs()).pow(2)
+        const r2 = float(1).sub(noiseAny(vec3(x.mul(2.7), off, 3.5)).abs()).pow(2).mul(0.35)
         return float(base).add(r1.add(r2).mul(amp))
       }
       paint(smoothstep(0.06, -0.06, up.sub(ridge(1.1, 0.44, 0.3, 0))), 0.86, 0.9)
@@ -1487,12 +1484,12 @@ export class MoodController {
       // 4. foreground: huge out-of-focus pines at the edges and a dark rise with grass
       const nearPines = pines(0.75, -0.05, 1.0, 1.5, 0.03, 0.62, 1, 1, true)
       tree(nearPines, 0.03, 1, 1.0) // (in front of everything)
-      const hill = float(0.15).add(mx_noise_float(vec3(p.x.mul(1.1).add(sd), 2.0, 1.0)).mul(0.06))
-        .add(mx_noise_float(vec3(p.x.mul(70), sd, 5.0)).abs().mul(0.022)) // grass tips
+      const hill = float(0.15).add(noiseAny(vec3(p.x.mul(1.1).add(sd), 2.0, 1.0)).mul(0.06))
+        .add(noiseAny(vec3(p.x.mul(70), sd, 5.0)).abs().mul(0.022)) // grass tips
       paint(smoothstep(0.006, -0.006, up.sub(hill)), 0.0, 1)
 
       // smoke drifting through the light
-      const smoke = mx_noise_float(vec3(p.x.mul(1.4).add(time.mul(0.03)), p.y.mul(2.2), time.mul(0.05))).mul(0.5).add(0.5)
+      const smoke = noiseAny(vec3(p.x.mul(1.4).add(time.mul(0.03)), p.y.mul(2.2), time.mul(0.05))).mul(0.5).add(0.5)
       col = col.mul(mix(float(1), smoke.mul(0.35).add(0.75), L))
       // a tight pool of light directly behind the globe, low, where the tree stands: seen through the
       // glass it backlights the silhouettes, so the globe can stay see-through
@@ -1506,7 +1503,7 @@ export class MoodController {
       const bank = smoothstep(bankTop.add(0.012), bankTop.sub(0.012), up)
         .mul(smoothstep(0.1, 0.2, up)) // black foreground
         .mul(smoothstep(0.22, 0.6, p.x.abs())) // shadow under the globe
-        .mul(mx_noise_float(vec3(p.x.mul(5), up.mul(22), 9.0)).mul(0.25).add(0.75))
+        .mul(noiseAny(vec3(p.x.mul(5), up.mul(22), 9.0)).mul(0.25).add(0.75))
         .mul(float(1).sub(nearPines)) // the big foreground pines stand in front of the snow
       col = col.add(vec3(bank).mul(this.bank).mul(this.layers))
       // slow pulse of the light, like old film stock
@@ -1536,7 +1533,7 @@ export class MoodController {
       const q0 = vec2(at.x.sub(0.5).mul(this.aspect), at.y.sub(0.42))
       const rad = q0.length()
       const dir = q0.div(rad.max(0.0001))
-      const n2 = (x: any, y: any, z: any) => texNoise(vec3(x, y, z))
+      const n2 = texNoiseXYZ
       const fingers = n2(dir.x.mul(2.2), dir.y.mul(2.2), rad.mul(0.5).add(this.seed)).mul(0.5)
         .add(n2(dir.x.mul(6.5).add(4), dir.y.mul(6.5), rad.mul(1.2).add(2)).mul(0.3))
         .add(n2(dir.x.mul(19).add(9), dir.y.mul(19), rad.mul(2.6).add(5)).mul(0.2))
@@ -1851,7 +1848,7 @@ export class MoodController {
       }
     }
     { // the NeverEnding rider's flight across the backdrop
-      const on = this.spriteSet === 'neverending' ? 1 : 0
+      const on = 0 // (the rider flies inside the globe now, cut from paper: see PaperDragon — not in the backdrop)
       this.riderOn.value = on * this.wonkaLand.value
       if (on) {
         this.riderClock += dt

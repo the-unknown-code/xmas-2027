@@ -5,6 +5,7 @@ import {
   fwidth, texture, transformNormalToView, uv, vec4, viewportDepthTexture, viewportSharedTexture,
 } from 'three/tsl'
 import { fineEnough, noise3, texNoise } from './noise'
+import { GlassScratches } from './glass-scratches'
 import { QUALITY } from '../core/quality'
 import type { BaseId, GlassId } from '../core/config'
 import { GLOBE } from '../core/dims'
@@ -95,6 +96,8 @@ const cutSphere = (r: number, w: number, h: number) =>
   new THREE.SphereGeometry(r, w, h, 0, Math.PI * 2, 0, Math.acos(Math.max(-1, CUT_Y / r)))
 
 export class Globe {
+  /** the fine scratches the pointer leaves on the glass (see glass-scratches.ts) */
+  readonly scratches = new GlassScratches()
   readonly group = new THREE.Group()
   readonly contents = new THREE.Group()
   readonly storm = uniform(0)
@@ -459,6 +462,7 @@ export class Globe {
       .add(vec3(rimLine).mul(this.drawn.oneMinus()))
       .add(rimGlow)
       .add(vec3(strokes).mul(this.drawn).mul(this.strokeGain))
+      .add(vec3(this.scratches.node(positionLocal)).mul(edge.mul(0.6).add(0.4))) // (scratches catch the light, most toward the rim)
     glassMat.fog = false
     const glass = new THREE.Mesh(cutSphere(GLOBE.radius, 96, 48), glassMat)
     glass.renderOrder = 4

@@ -1,5 +1,6 @@
-// The panel's values as exported on 11 December 2026 (23:39): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 13 December 2026 (12:46): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
+// (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
 export const DEFAULT_SETTINGS: any = {
     "controllers": {
@@ -38,7 +39,7 @@ export const DEFAULT_SETTINGS: any = {
                 "taper to the tail": 1.15,
                 "opacity": 0.85,
                 "grey (0 black … 1 white)": 0.79,
-                "draw on globe": true,
+                "draw a line on the globe": false,
                 "globe line: lasts (s, part 1)": 0.4,
                 "globe line: lasts (s, part 2)": 0.45
             },
@@ -49,7 +50,8 @@ export const DEFAULT_SETTINGS: any = {
                 "Scene music: fades in / out over (s)": 1,
                 "sound on": true,
                 "volume": 0.9,
-                "Film music: volume (every film scene's song)": 0.1,
+                "Music layer: volume (every film's song) ": 0.51,
+                "Music layer: while an ornament is pulled, drops to": 0.35,
                 "Oz music: which piece": "ballad"
             },
             "folders": {
@@ -68,6 +70,9 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "muffled (far off)": 0.45,
                         "room echo": 0.75,
+                        "far layer (wind, blizzard, far whistle): how dark": 0.55,
+                        "far layer: how deep in the echo": 0.6,
+                        "everything under Santa's voice: dips to": 0.45,
                         "room hush": 0.3
                     },
                     "folders": {}
@@ -87,7 +92,6 @@ export const DEFAULT_SETTINGS: any = {
                         "ornament elastic: stretch + boing": 0.24,
                         "ornament elastic: release boing ×": 0.34,
                         "finger on the glass: smear squeak": 0.04,
-                        "NeverEnding sword: fall and strike": 1,
                         "Polar Express gifts: landing": 1,
                         "Oz emeralds: clinks": 1,
                         "Home Alone fan: whir": 0.18,
@@ -127,6 +131,18 @@ export const DEFAULT_SETTINGS: any = {
         "🔮 Globe": {
             "controllers": {},
             "folders": {
+                "Glass scratches (mouse over the globe)": {
+                    "controllers": {
+                        "scratches on": true,
+                        "a scratch every (travel, × radius)": 0.01,
+                        "chance each time": 1,
+                        "shortest (× radius)": 0.03,
+                        "longest (× radius)": 0.11,
+                        "how deep each is drawn": 0.28,
+                        "how much light they catch": 0.18
+                    },
+                    "folders": {}
+                },
                 "Shake": {
                     "controllers": {
                         "swap scene on shake": true,
@@ -135,7 +151,7 @@ export const DEFAULT_SETTINGS: any = {
                         "swap: flash fades in (s)": 0.9,
                         "swap: rim glows up as you shake (share of the flash)": 0.23,
                         "swap: flash only round the edge (1) … all over (0)": 0.84,
-                        "turbulence (live)": 0.02179958533693546,
+                        "turbulence (live)": 0,
                         "typical sink speed": "4.74 mm/s"
                     },
                     "folders": {}
@@ -293,7 +309,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 45.42126776130178,
+                        "backdrop seed": 61.021496545377474,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -452,6 +468,9 @@ export const DEFAULT_SETTINGS: any = {
                     "folders": {
                         "Title frame": {
                             "controllers": {
+                                "Page frame: width at rest (px)": 12,
+                                "Page frame: width while the bands are in (px)": 12,
+                                "Page frame: inner corners rounded (px)": 12,
                                 "Bars: height (of the screen)": 0.13,
                                 "Bars: come in over (s)": 0.45,
                                 "Silent beat before the title (s)": 0.5,
@@ -466,6 +485,8 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "Knocks on the floor": 3,
                         "…within (s)": 1.5,
+                        "Knock hint: said this many times, then rests": 3,
+                        "Knock hint: rests for (s)": 60,
                         "Sideways ≤ × down": 0.5,
                         "Lift before knock": 0.08,
                         "Conductor's cap: size": 1.58,
@@ -498,7 +519,7 @@ export const DEFAULT_SETTINGS: any = {
                             "controllers": {
                                 "Fewest": 6,
                                 "Most": 9,
-                                "Size (on next drop)": 3.1,
+                                "Size (on next drop)": 2.3,
                                 "Brightness": 0.17,
                                 "Nearest to the globe": 1.6,
                                 "Farthest from the globe": 2.5,
@@ -598,7 +619,9 @@ export const DEFAULT_SETTINGS: any = {
                     }
                 },
                 "📖 The NeverEnding Story": {
-                    "controllers": {},
+                    "controllers": {
+                        "tornado: fallen books it takes up": 18
+                    },
                     "folders": {
                         "∞ sign on the glass": {
                             "controllers": {
@@ -630,90 +653,131 @@ export const DEFAULT_SETTINGS: any = {
                             },
                             "folders": {}
                         },
-                        "Book": {
+                        "Pop-up book (in the globe)": {
                             "controllers": {
-                                "Size": 1.37,
-                                "Height above the snow": 0.5,
-                                "Turn (°)": 23,
-                                "Lean back (°)": 12,
-                                "Bob (height)": 0.03,
-                                "Sway (°)": 8
+                                "size": 1.78,
+                                "colour of the pages": "#cfcfcf",
+                                "colour of the paper world": "#c9c9c9",
+                                "turn (°)": 3,
+                                "tilted toward us (°)": 3,
+                                "left / right in the globe": 0,
+                                "back / front in the globe": 0.055,
+                                "waits (s) before it opens, once the scene comes": 1.2,
+                                "takes (s) to open": 6,
+                                "paper world: how tall it stands": 1,
+                                "letters drifting up out of it": 18
                             },
                             "folders": {}
                         },
-                        "Ouroboros on the book": {
+                        "Paper dragon (flying round the book)": {
                             "controllers": {
-                                "Ring size": 0.085,
-                                "Body thickness": 0.009,
-                                "Head over tail": 0.011,
-                                "Facets round the body": 7,
-                                "Up the board": 0.06
+                                "size": 0.185,
+                                "seconds for a lap": 14,
+                                "circle: how wide": 0.85,
+                                "circle: how deep": 0.6,
+                                "height above the pages": 0.7,
+                                "rises and dips": 0.08,
+                                "banks into the turn (°)": 18,
+                                "paper brightness": 0.6,
+                                "takes (s) to rise out of the book": 3
                             },
                             "folders": {}
                         },
-                        "Title on the book": {
+                        "Library (round the globe)": {
                             "controllers": {
-                                "Title text (| = new line)": "THE|NEVERENDING|STORY",
-                                "Letter size": 0.91,
-                                "Down the board": 0.15,
-                                "Pressed depth (px)": 1.5,
-                                "Relief (shading of the press)": 0.3,
-                                "Gold glint": 1,
-                                "Glint sharpness": 20
+                                "bookcases: how far back (× globe)": 2.18,
+                                "bookcases: height, all (× globe)": 3.65,
+                                "candle: across (× globe)": -1.05,
+                                "candle: forward (× globe)": 0.95,
+                                "candle: size": 1.4,
+                                "book stacks, ladder, stool, pages: size (0 = none)": 1.41,
+                                "candle: flame brightness": 1.11,
+                                "books fall: lift the globe at least this high, then drop it": 0.4,
+                                "books fall: how many of the loose ones (at the hardest drop)": 0.82
+                            },
+                            "folders": {
+                                "Bookcase 1 (tall, left)": {
+                                    "controllers": {
+                                        "left / right (× globe)": -1.54,
+                                        "back / front (× globe)": 0.35,
+                                        "turn": 0.3,
+                                        "height": 0.77,
+                                        "width": 1.34
+                                    },
+                                    "folders": {}
+                                },
+                                "Bookcase 2 (low, behind right)": {
+                                    "controllers": {
+                                        "left / right (× globe)": 1.54,
+                                        "back / front (× globe)": -0.25,
+                                        "turn": -0.12,
+                                        "height": 0.8,
+                                        "width": 1.25
+                                    },
+                                    "folders": {}
+                                }
+                            }
+                        },
+                        "Ladder (leaning on a bookcase)": {
+                            "controllers": {
+                                "leans on bookcase (0 tall left, 1 low right)": 0,
+                                "along its front (left … right)": -0.7,
+                                "height (× the bookcase)": 0.88,
+                                "leans back (°)": 23.5
                             },
                             "folders": {}
                         },
-                        "Dragon in the sky": {
+                        "Hourglass (on the floor)": {
                             "controllers": {
-                                "Size (far end)": 0.02,
-                                "Bigger at the near end ×": 1.6,
-                                "Laps a second": 0.03,
-                                "Height in the sky": 0.72,
-                                "Lower at the near end": 0.05,
-                                "Side to side": 0.8,
-                                "Blur": 1.5,
-                                "Tone (of the mist)": 0.8,
-                                "Body ripple": 0.03
+                                "left / right (× globe)": 0.97,
+                                "back / front (× globe)": 2,
+                                "size": 0.83,
+                                "sand runs through in (s, once)": 60,
+                                "glass: milkiness (0 = fully clear)": 0.07,
+                                "glass: bends what is behind it": 0.011,
+                                "glass: frost at its edges": 0.18,
+                                "glass: tint": "#f0f0f0",
+                                "wood: tone": 0.37,
+                                "wood: reflectivity (polish)": 0.24,
+                                "wood: gloss (sharper highlight)": 41,
+                                "sand: tone": 0.83,
+                                "glass: shine at its edges": 0.51
                             },
                             "folders": {}
                         },
-                        "Pearl circlet": {
+                        "Origami frog (hopping in front)": {
                             "controllers": {
-                                "Pearl size": 0.011,
-                                "Band (° down from the top)": 52,
-                                "Tipped down at the front (°)": 18,
-                                "Strands end at the back (°)": 125,
-                                "Drop pearl length": 0.07
+                                "in front of the globe (× globe)": 2.5,
+                                "how far it goes each way (× globe)": 1.46,
+                                "size": 0.28,
+                                "hop: how long (× globe)": 0.47,
+                                "hop: how high (× globe)": 0.28,
+                                "waits between hops (s)": 0.7,
+                                "paper brightness": 0.1
                             },
                             "folders": {}
                         },
-                        "Falling sword": {
+                        "Frog in Oz (only after this scene's tornado)": {
                             "controllers": {
-                                "Left/right of the globe": -0.86,
-                                "Back/front of the globe": 2.77,
-                                "Size": 2.6,
-                                "Falls from (height)": 3,
-                                "Gravity": 9.8,
-                                "Tumble as it falls": 1,
-                                "Point into the floor": 0.135,
-                                "Turn (°)": 23,
-                                "Wait before it falls (s)": 0.3,
-                                "Quiver when it strikes": 1.95
+                                "paper brightness, extra (Oz's floor is darker)": 0.35
                             },
                             "folders": {}
                         },
-                        "Stone spires + light": {
+                        "Dream edge (the frame ripples)": {
                             "controllers": {
-                                "Spires: distance to the side": 1.07,
-                                "Spires: forward / back": 0.71,
-                                "Spires: height": 2.39,
-                                "Spires: width": 0.47,
-                                "Spires: lean in (°)": 4.5,
-                                "Spires: stone tone": -0.27,
-                                "Light: strength": 3,
-                                "Light: width": 0.89,
-                                "Light: starts at height": 4.2,
-                                "Light: fades out above globe centre": 0.7
+                                "strength": 0.6,
+                                "starts this far from the middle (dream 2)": 0.34,
+                                "how far it melts the picture (dream 2)": 0.003,
+                                "pale haze in it (dream 2)": 0.32
+                            },
+                            "folders": {}
+                        },
+                        "Light from above (on the globe)": {
+                            "controllers": {
+                                "strength": 2.2,
+                                "width": 0.76,
+                                "starts at height": 5.3,
+                                "fades out above the globe's middle": 0.55
                             },
                             "folders": {}
                         }
@@ -752,7 +816,15 @@ export const DEFAULT_SETTINGS: any = {
                                 "Bounce": 0.15,
                                 "Grip on the floor": 0.45,
                                 "Pushed by the pointer": 1,
-                                "Weight of a Christmas ball to them": 0.6
+                                "Weight of a Christmas ball to them": 0.6,
+                                "Fire: rainbow in the facets": 1,
+                                "Faces seen inside the stone": 0.7,
+                                "Facet edges catching the light": 0.6,
+                                "Darker stones: how many (share)": 0.4,
+                                "Darker stones: how much darker": 0.15,
+                                "Flares: brightness": 0.55,
+                                "Flares: size (× the stone)": 3.5,
+                                "Flares: how squarely a facet must face us (higher = rarer)": 16
                             },
                             "folders": {}
                         },
@@ -897,7 +969,8 @@ export const DEFAULT_SETTINGS: any = {
                         "Home Alone battle plan: top": 1,
                         "Home Alone battle plan: paint lightness (0 black)": 0,
                         "Home Alone battle plan: paper cut away above (lightness)": 0.8,
-                        "Home Alone feathers: how many (next time)": 83,
+                        "Home Alone fan: wind width (× its cage)": 1.2,
+                        "Home Alone feathers: how many (next time)": 476,
                         "Home Alone feathers: start falling after (s, next time)": 0.2,
                         "Home Alone feathers: smallest size": 1.6,
                         "Home Alone feathers: biggest size": 3.2,
@@ -1002,6 +1075,7 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "lock: keep it on screen": false,
                         "seconds of stillness before it comes": 35,
+                        "full for this long (s), then a stir = fell asleep → NeverEnding Story": 1,
                         "dream: whole picture misty while idle": 0.86
                     },
                     "folders": {
@@ -1113,11 +1187,9 @@ export const DEFAULT_SETTINGS: any = {
                 "Pumpkin: colour on the lobes": "#ca8c49",
                 "Pumpkin: waxy shine": 0.33,
                 "Pumpkin: wall thickness": 0.15,
-                "Pumpkin: size": 0.97,
                 "Stop-motion: frames a second (0 = smooth)": 12,
                 "Stop-motion: whole scene smooth while the spider swarm runs": false,
                 "Pumpkin: breathes in and out": 0.024,
-                "Pumpkin: sits crooked (°)": -4.5,
                 "The room around it: sinks into the dark": 0.36,
                 "Railings: behind the globe (× its radius)": 1.67,
                 "Railings: reach out each side (× its radius)": 4.25,
@@ -1125,13 +1197,13 @@ export const DEFAULT_SETTINGS: any = {
                 "Railings: sunk into the floor (× the radius)": 0.035,
                 "Crosses: colour": "#121212",
                 "Crosses: size": 1.85,
-                "Crosses: sunk into the floor (× their size)": 0.09,
+                "Crosses: sunk into the floor (× their size)": 0.085,
                 "Crosses: left / right (× the radius)": -1.91,
                 "Crosses: back / front (× the radius)": 0.92,
                 "Edge light: from (°, 0 = behind, 90 = right)": 62,
                 "Edge light: up (°)": 38,
                 "Edge light: brightness": 1.04,
-                "Spider on the ornament: size (× the ball)": 0.65,
+                "Spider on the ornament: size (× the ball)": 0.35,
                 "Spider: pull its thread this far for the swarm (of the full stretch)": 0.5,
                 "Swarm: how many spiders": 100,
                 "Swarm: falls over (s)": 2.5,
@@ -1140,6 +1212,46 @@ export const DEFAULT_SETTINGS: any = {
                 "Spiders: leg frames a second (they move every frame)": 12
             },
             "folders": {
+                "Pumpkin (outside, by the dead tree)": {
+                    "controllers": {
+                        "left / right (× radius)": 1.06,
+                        "back / front (× radius)": 0.55,
+                        "turned (°)": -24,
+                        "size (× radius)": 0.32,
+                        "lifted (+) / sunk (−) (× radius)": -0.085,
+                        "sits crooked (°)": 11.5
+                    },
+                    "folders": {}
+                },
+                "Coffin present (in the globe)": {
+                    "controllers": {
+                        "height (× radius)": 1.05,
+                        "leans (°)": -5.5,
+                        "turned (°)": 17,
+                        "sunk into the snow (× radius)": 0.02,
+                        "peeks every (s) — from": 3,
+                        "peeks every (s) — to": 7,
+                        "lid opens (rad)": 1.25,
+                        "eyes look about for (s)": 2.8,
+                        "eyes brightness": 3.45,
+                        "ribbon paleness": 0.4,
+                        "backlight on the lacquer edges": 0.96
+                    },
+                    "folders": {}
+                },
+                "Lamplighter (walks past behind the railings)": {
+                    "controllers": {
+                        "comes every (s) — from": 3,
+                        "comes every (s) — to": 6,
+                        "walking speed (his heights a second)": 0.55,
+                        "size (his height, × globe radius)": 2.47,
+                        "behind the railings by (× radius)": 0.55,
+                        "starts / ends this far out (× radius)": 5.5,
+                        "chance he stops to raise his lantern": 0.5,
+                        "lantern window brightness": 1.35
+                    },
+                    "folders": {}
+                },
                 "Dead tree": {
                     "controllers": {
                         "left / right (× radius)": 2.73,
@@ -1148,7 +1260,15 @@ export const DEFAULT_SETTINGS: any = {
                         "bark: brightness": 0.07,
                         "ornaments: size": 1.35,
                         "ornaments: rattle when shaken": 2.1,
-                        "ornaments: settle speed": 3.25
+                        "ornaments: settle speed": 3.25,
+                        "spider web: thread thickness": 0.0011,
+                        "spider web: colour": "#b8b8b8",
+                        "spider web: how far its middle pulls out (× tree height)": 0.1,
+                        "spider web: snaps after at least this many pulls": 7,
+                        "spider web: … and at most this many": 10,
+                        "spider web: how hard the pieces fly at you": 1,
+                        "ornaments: swayed by the wind outside (more in a blizzard)": 1,
+                        "ornaments: thrown about when the window is shaken": 1
                     },
                     "folders": {}
                 },
@@ -1291,16 +1411,34 @@ export const DEFAULT_SETTINGS: any = {
             },
             "folders": {}
         },
-        "🎞 Film reel (hold the globe still)": {
+        "🕰 Menu (hold the globe still: hour markers)": {
             "controllers": {
-                "on (hold the globe to open)": false,
-                "hold for (s)": 0.15,
-                "how far out the six stand (× radius)": 0.47,
-                "little globe size (× radius)": 0.17,
-                "reel turns (a second)": 0.02,
-                "found: backlight": 0.85,
-                "snow swirl on shake": 1,
-                "piece sways (rad)": 0.5
+                "on: hold the globe to open the menu": true,
+                "hold for (s, the dark gathers meanwhile) ": 0.2,
+                "markers start (× radius from the middle)": 1.1,
+                "big marker length (× radius)": 0.11,
+                "small marker length (× radius)": 0.04,
+                "marker thickness (px)": 1.2,
+                "film icon size": 0.73,
+                "stagger: seconds between markers (average)": 0.02,
+                "each marker: line draws over (s)": 0.85,
+                "each marker: moves into place over (s)": 0.6,
+                "each starts this much further out (0.1 = 10%)": 0.14,
+                "brightness": 1.21,
+                "Colour: big markers (films) and their icons": "#d1d1d1",
+                "Colour: small markers": "#919191",
+                "room goes this dark (1 = as the about sign)": 1.11,
+                "music drops to (× while open)": 0.82,
+                "sound: opening — breath and bell (volume)": 0.7,
+                "tick: big markers (volume, 0 = silent)": 0,
+                "tick: small markers (volume, 0 = silent) ": 0,
+                "riddle 1 (written in the glass)": "Some houses travel. They only need a push.",
+                "riddle 2 (written in the glass)": "Three times, and the silence starts to hum.",
+                "riddle 3 (written in the glass)": "Absence is an invitation.",
+                "riddle 4 (written in the glass)": "A melody is a key with no teeth.",
+                "riddle 5 (written in the glass)": "Close your eyes before the story does.",
+                "riddle 6 (written in the glass)": "…",
+                "riddle 7 (written in the glass)": "The night has one eye. Make it blink."
             },
             "folders": {}
         },
@@ -1325,7 +1463,7 @@ export const DEFAULT_SETTINGS: any = {
                 "Snowman shaken: arms flung": 0.8,
                 "Snowman shaken: arm spring speed": 11,
                 "Snowman shaken: hat pops up": 0.4,
-                "Snowman: shake that knocks his hat off (0 = never)": 0.3,
+                "Snowman: hat falls off at this stir (0 = never)": 0.07,
                 "Snowman: rabbit under the hat — size": 1.5,
                 "Snowman: rabbit — first ear springs up after (s)": 0.45,
                 "Snowman: rabbit — second ear after that (s)": 0.22,

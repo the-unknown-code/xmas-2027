@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, float, hash, mix, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, float, hash, length, max, min, mix, screenSize, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
 import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
 
@@ -23,6 +23,9 @@ export const FILM_TITLES: Record<string, string> = {
   nightmare: 'The Nightmare/Before Christmas',
 }
 
+/** the page frame round the picture, in page pixels (style.css: body::after): its width at rest, its width while a
+ *  film's bands are in (it widens with them), and the rounding of its inner corners */
+export const FRAME = { rest: 12, wide: 12, round: 12 }
 const CW = 2048, CH = 512 // (the lettering's picture)
 
 /**
@@ -40,10 +43,30 @@ export class FilmTitle {
   /** the picture dimmed under the title (the cinematic frame) */
   private dim = uniform(0)
   /** the black bars of the cinematic frame: how far each has come in (of the screen's height) */
+  /** the page's height in page pixels (to place the frame's 12 px in the drawn picture) */
+  private viewH = uniform(innerHeight)
+  /** the frame's width now (page pixels) */
+  private frame = uniform(FRAME.rest)
+  private frameWas = -1
   readonly bars = uniform(0) // (each cinema band, as a share of the screen height)
   private rough = uniform(FILM_TITLE.rough)
   private canvas = document.createElement('canvas')
   private tex: THREE.CanvasTexture
+  /** the shader's read of the lettering (its picture can be swapped for one uploaded ahead) */
+  private inkNode: any = null
+  /** Safari only: every title's own picture, uploaded to the graphics card while loading — Safari uploads (and
+   *  mipmaps) a 2048×512 picture inside the frame, which held up the moment a film was found by 100–200 ms */
+  private ready = new Map<string, THREE.CanvasTexture>()
+  preload(renderer: THREE.WebGPURenderer) {
+    for (const text of new Set(Object.values(FILM_TITLES))) {
+      const k = this.key(text)
+      if (this.ready.has(k)) continue
+      const t = new THREE.CanvasTexture(this.painted.get(k) ?? this.paint(text))
+      t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4
+      renderer.initTexture(t)
+      this.ready.set(k, t)
+    }
+  }
   private reveal = uniform(0)
   private heatK = uniform(1)
   private aspect = CW / CH
@@ -67,7 +90,15 @@ export class FilmTitle {
    */
   composite(input: any): any {
     return Fn(() => {
-      const inBar = screenUV.y.lessThan(this.bars).or(screenUV.y.greaterThan(this.bars.oneMinus())).and(this.bars.greaterThan(0.0005)).select(1, 0)
+      // the bands: everything outside a rounded rectangle — in from the page's frame (12 px a side, its inner corners
+      // rounded 12 px: see style.css) and down from the top and up from the bottom by the bands' height — so the
+      // picture between them has the frame's same rounded corners, and the bands are the frame's same black
+      const k = screenSize.y.div(this.viewH) // (drawn pixels to a page pixel)
+      const half = screenSize.mul(0.5), r = k.mul(FRAME.round)
+      const hs = vec2(half.x.sub(k.mul(this.frame)), half.y.sub(this.bars.mul(screenSize.y)))
+      const q = screenUV.mul(screenSize).sub(half).abs().sub(hs.sub(r))
+      const d = length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(r)
+      const inBar = smoothstep(-0.5, 0.5, d).mul(this.bars.greaterThan(0.0005).select(1, 0))
       const out = vec4(input.rgb.mul(this.dim.oneMinus()).mul(float(1).sub(inBar)), input.a).toVar()
       If(this.on.greaterThan(0.5), () => {
         const R = this.rect
@@ -77,7 +108,7 @@ export class FilmTitle {
           // point is from the middle of its letter. Its edges are not clean: the ink's edge wanders (the picture read a
           // hair off, by noise), and the ink is uneven within.
           const wob = vec2(texNoise(vec3(p.x.mul(90), p.y.mul(24), 1.0)), texNoise(vec3(p.x.mul(90), p.y.mul(24), 7.0))).sub(0.5).mul(this.rough.mul(0.0022))
-          const ink = texture(this.tex, p.add(wob)) // (the canvas picture's rows run top down, as p does once flipped)
+          const ink = (this.inkNode = texture(this.tex, p.add(wob))) // (the canvas picture's rows run top down, as p does once flipped)
           const edgeNoise = texNoise(vec3(p.x.mul(260), p.y.mul(66), 3.0)).sub(0.5).mul(this.rough.mul(0.22))
           const shape = smoothstep(0.42, 0.58, ink.r.add(edgeNoise))
           // each letter soaks in from its own middle, raggedly, in its turn; the whole takes `reveal` 0 → 1
@@ -108,6 +139,8 @@ export class FilmTitle {
 
   /** the title (or its frame) is up */
   get showing() { return this.t >= 0 || (this.cinema?.busy ?? false) }
+  /** the title has been struck and is only being held now (or none is showing): the film's scene is there to use */
+  get settled() { if (!this.showing) return true; const s = this.cinema?.busy ? this.cinema.since : this.t; return s >= FILM_TITLE.strike }
   /** take the title away at once (leaving its film) */
   hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide() }
 
@@ -129,6 +162,9 @@ export class FilmTitle {
     // (painted ahead, while the browser was idle, if it could be: painting it here — every letter three times, soft
     // edged, on a big canvas — stopped the picture just as the film's scene came)
     const C = FILM_TITLE
+    const pre = this.ready.get(this.key(text))
+    if (pre && this.inkNode) { this.inkNode.value = pre; this.t = 0; this.on.value = 1; this.rough.value = C.rough; return } // (Safari: already on the card)
+    if (this.inkNode) this.inkNode.value = this.tex
     const ready = this.painted.get(this.key(text)) ?? this.paint(text)
     const m = this.canvas.getContext('2d')!
     m.setTransform(1, 0, 0, 1, 0, 0)
@@ -218,9 +254,15 @@ export class FilmTitle {
 
   /** each frame: the strike, the hold and the going; the sheet kept at the bottom centre of the camera's view */
   update(dt: number) {
+    this.viewH.value = innerHeight
     this.cinema?.update(dt)
     this.dim.value = this.cinema?.dimNow ?? 0
     this.bars.value = this.cinema?.barsNow ?? 0
+    // the page frame widens with the bands (12 → 24 px) and goes back as they leave
+    const k = CINEMA_TITLE.bars > 0 ? Math.min(1, (this.cinema?.barsNow ?? 0) / CINEMA_TITLE.bars) : 0
+    const fr = Math.round((FRAME.rest + (FRAME.wide - FRAME.rest) * k) * 4) / 4
+    this.frame.value = fr
+    if (fr !== this.frameWas) { this.frameWas = fr; document.documentElement.style.setProperty('--frame', `${fr}px`); document.documentElement.style.setProperty('--frame-round', `${FRAME.round}px`) }
     if (this.t < 0) { this.sparks.update(dt, null); return }
     const C = FILM_TITLE
     this.t += dt

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { abs, dot, float, length, max, mix, mx_noise_float, normalize, normalView, positionLocal, positionViewDirection, pow, smoothstep, time, uniform, vec3 } from 'three/tsl'
+import { abs, dot, float, length, max, mix, normalize, normalView, positionLocal, positionViewDirection, pow, smoothstep, time, uniform, vec3 } from 'three/tsl'
+import { noiseAny } from '../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /** the reel of found films: hold the globe still and the scene sinks into dark smoke, and seven little snow globes come
@@ -24,17 +25,17 @@ export const REEL_FILMS: { scene: string; name: string }[] = [
 /** each film's clue, built in 3D on a 64-unit grid (y down), extruded: 'p' a plate, 'r' a box (x, y, w, h),
  *  'l' a squared stroke of width w; the last number is how thick */
 type Part = ['p', number[], number] | ['r', number[], number] | ['l', number[], number, number]
-const ICONS: { parts: Part[]; turn?: number }[] = [
+export const ICONS: { parts: Part[]; turn?: number }[] = [
   { parts: [['p', [-12, 15, 12, 15, 9, -5, -9, -5], 10], ['p', [-9, -5, 9, -5, 3, -12, -3, -12], 8], ['r', [-2, -17, 4, 5], 4], ['p', [8, 1, 27, -14, 28, -12, 10, 5], 4], ['l', [-9, -1, -18, -1, -18, 10, -12, 10], 3, 3]] }, // the oil can
-  { parts: [['p', [-17, 12, 17, 12, 12, 7, 9, -10, 3, -15, -3, -15, -9, -10, -12, 7], 12], ['r', [-3, 12, 6, 7], 6], ['l', [-3, -15, -3, -21, 3, -21, 3, -15], 2.4, 2.4], ['l', [-8, -20, -15, -25], 2, 2], ['l', [8, -20, 15, -25], 2, 2]] }, // the sleigh bell
-  { parts: [['l', [0, -28, 0, -12], 2, 2], ['l', [-12, -1, -8, -12, 8, -12, 12, -1], 2, 2], ['p', [-12, -2, 12, -2, 11, 18, -11, 18], 14]] }, // the paint can on its rope
-  { parts: [['r', [-14, -25, 28, 28], 5], ['l', [0, -11, 4, -11, 4, -7, -4, -7, -4, -15, 8, -15, 8, -3, -8, -3, -8, -19, 12, -19], 2.2, 8], ['r', [-1.5, 3, 3, 23], 3]] }, // the square candy swirl
-  { parts: [['p', [0, 14, -23, 10, -23, -12, 0, -6], 3], ['p', [0, 14, 23, 10, 23, -12, 0, -6], 3], ['l', [-19, -6, -4, -3], 1.4, 5], ['l', [-19, -1, -4, 2], 1.4, 5], ['l', [19, -6, 4, -3], 1.4, 5], ['l', [19, -1, 4, 2], 1.4, 5]] }, // the open book
+  { parts: [['l', [-10, 16, -10, -12, 10, 16, 10, -12], 3.4, 3.4], ['p', [0, -28, 5, -19, 0, -21, -5, -19], 3]] }, // the N of the North, its arrow above (The Polar Express)
+  { parts: [['l', [-20, 22, -20, -2, 0, -20, 20, -2, 20, 22, -20, 22], 3, 3], ['l', [11, -10, 11, -20, 16, -20, 16, -6], 3, 3], ['l', [-5, 22, -5, 9, 5, 9, 5, 22], 3, 3], ['r', [-15, 0, 7, 7], 3], ['l', [8, 0, 15, 0, 15, 7, 8, 7, 8, 0], 2, 2]] }, // the house, one window lit (Home Alone)
+  { parts: [['l', [-26, -13, 26, -13, 26, -4, 22, 0, 26, 4, 26, 13, -26, 13, -26, 4, -22, 0, -26, -4, -26, -13], 2.6, 2.6], ['r', [11, -9, 2, 4], 2], ['r', [11, -2, 2, 4], 2], ['r', [11, 5, 2, 4], 2], ['p', [-7.0, -8.0, -5.06, -2.67, 0.61, -2.47, -3.86, 1.02, -2.3, 6.47, -7.0, 3.3, -11.7, 6.47, -10.14, 1.02, -14.61, -2.47, -8.94, -2.67], 3], ['r', [16, -6, 6, 2], 2], ['r', [16, -1, 6, 2], 2], ['r', [16, 4, 6, 2], 2]] }, // the golden ticket: notched, perforated, a star (Willy Wonka)
+  { parts: [['l', [0, 14, -23, 10, -23, -12, 0, -6, 0, 14], 2.4, 2.4], ['l', [0, 14, 23, 10, 23, -12, 0, -6], 2.4, 2.4], ['l', [-19, -5, -5, -2], 1.4, 1.4], ['l', [-19, 0, -5, 3], 1.4, 1.4], ['l', [-19, 5, -5, 8], 1.4, 1.4], ['l', [19, -5, 5, -2], 1.4, 1.4], ['l', [19, 0, 5, 3], 1.4, 1.4], ['l', [19, 5, 5, 8], 1.4, 1.4]] }, // the open book, its lines of print (The NeverEnding Story)
   { parts: [['p', [-27, 18, -7, 12, -1, -3, 2, 18], 6], ['l', [-27, 18, -7, 12, -1, -3, 3, -16, 18, -16, 18, -2, 8, -2, 8, -10, 13, -10, 13, -6], 4, 4]] }, // the squared spiral hill
   { parts: [['p', [-14, 8, -14, -8, 8, -8, 21, 0, 8, 8], 14], ['l', [-27, -4, -19, -4], 2, 2], ['l', [-29, 2, -19, 2], 2, 2], ['l', [-25, 8, -18, 8], 2, 2], ['r', [3, -3, 5, 5], 16]], turn: Math.PI / 6 }, // the capsule in flight
 ]
 
-function iconGeometry(def: (typeof ICONS)[number]) {
+export function iconGeometry(def: (typeof ICONS)[number]) {
   const geos: THREE.BufferGeometry[] = []
   const add = (pts: number[], d: number) => {
     const s = new THREE.Shape()
@@ -106,9 +107,9 @@ export class FilmReel {
       const p: any = positionLocal, t: any = time.add(i * 3.7)
       const glow = smoothstep(1.6, 0, length(p.sub(vec3(0, 0.3, -0.55))))
       const lit: any = mix(float(0.035), mix(float(0.1), this.light, glow), found).add(hover.mul(0.08))
-      const n = mx_noise_float(vec3(p.x.mul(2.4).add(t.mul(0.12)), p.y.mul(3), p.z.mul(2.4).sub(t.mul(0.1))))
+      const n = noiseAny(vec3(p.x.mul(2.4).add(t.mul(0.12)), p.y.mul(3), p.z.mul(2.4).sub(t.mul(0.1))))
       const foot = smoothstep(-0.05, -0.6, p.y.add(n.mul(0.25)))
-      const wisp = smoothstep(0.2, 0.6, mx_noise_float(vec3(p.x.mul(4).sub(t.mul(0.2)), p.y.mul(4.5), t.mul(0.15))))
+      const wisp = smoothstep(0.2, 0.6, noiseAny(vec3(p.x.mul(4).sub(t.mul(0.2)), p.y.mul(4.5), t.mul(0.15))))
       inMat.colorNode = vec3(mix(mix(lit, float(0.02), foot.mul(0.92)), float(0.03), wisp.mul(0.3))).mul(this.boost); inMat.fog = false
       // the film's piece, black against the light, its edges caught by it
       const icMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false })

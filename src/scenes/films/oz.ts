@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu'
-import {
-  mx_noise_float, normalize, positionView, float, normalView, positionLocal, vec3,
-} from 'three/tsl'
+import { normalize, positionView, float, normalView, positionLocal, vec3 } from 'three/tsl'
+import { noiseAny } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GLOBE, groundHeight } from '../../core/dims'
 import { toon } from '../../render/materials'
@@ -189,7 +188,7 @@ export function witchHat() {
   {
     const n = normalView, v = normalize(positionView)
     const rim = float(1).sub(n.dot(v.negate()).abs()).pow(2)
-    const nap = mx_noise_float(positionLocal.mul(90)).mul(0.5).add(0.5)
+    const nap = noiseAny(positionLocal.mul(90)).mul(0.5).add(0.5)
     felt.colorNode = vec3(0.012).add(vec3(0.07).mul(rim)).mul(nap.mul(0.4).add(0.8))
     felt.side = THREE.DoubleSide
     felt.fog = false

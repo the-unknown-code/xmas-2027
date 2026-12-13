@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import {
-  mx_noise_float, normalize, positionView, reflect, attribute, float, normalView, positionLocal, step, texture, uniform, uv, vec2, vec3, sin, atan, mix, smoothstep,
-} from 'three/tsl'
+import { normalize, positionView, reflect, attribute, float, normalView, positionLocal, step, texture, uniform, uv, vec2, vec3, sin, atan, mix, smoothstep } from 'three/tsl'
+import { noiseAny } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ktx } from '../../assets/ktx'
 import { type Rand, tinMaterial, felt } from '../shared'
@@ -167,7 +166,7 @@ export function wonkaBar() {
     wall.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     wall.computeVertexNormals()
     const inner = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
-    inner.colorNode = vec3(0.15).mul(mx_noise_float(positionLocal.mul(260)).mul(0.5).add(0.5).mul(0.35).add(0.8))
+    inner.colorNode = vec3(0.15).mul(noiseAny(positionLocal.mul(260)).mul(0.5).add(0.5).mul(0.35).add(0.8))
     inner.fog = false
     bar.add(new THREE.Mesh(wall, inner))
   }

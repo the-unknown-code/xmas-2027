@@ -1,11 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import {
-  mx_noise_float, mx_noise_vec3, normalize, positionView, reflect, screenUV, cameraPosition, float, mix, normalView, positionLocal, positionWorld, smoothstep, time, uniform, vec2, vec3,
-} from 'three/tsl'
+import { mx_noise_vec3, normalize, positionView, reflect, screenUV, cameraPosition, float, mix, normalView, positionLocal, positionWorld, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
 import { GLOBE, groundHeight } from '../core/dims'
 import { LIGHT, glossy, glow, toon } from '../render/materials'
-import { texNoise } from '../render/noise'
+import { texNoise, noiseAny } from '../render/noise'
 import { pine } from './props'
 
 export type Rand = () => number
@@ -128,8 +126,8 @@ export function tinMaterial(dull = 0) {
   const L = normalize(vec3(0.15, 0.45, -1))
   col = col.add(vec3(2.2).mul(r.dot(L).max(0).pow(90)).mul(TIN.shine)).add(vec3(0.35).mul(r.dot(L).max(0).pow(12)).mul(TIN.shine))
   // brushed: fine streaks running down the metal; and tarnish, dull in patches
-  const streak = mx_noise_float(vec3(pl.x.mul(5), pl.y.mul(260), pl.z.mul(5))).mul(0.5).add(0.5)
-  const tarnish = mx_noise_float(pl.mul(6.5)).mul(0.5).add(0.5)
+  const streak = noiseAny(vec3(pl.x.mul(5), pl.y.mul(260), pl.z.mul(5))).mul(0.5).add(0.5)
+  const tarnish = noiseAny(pl.mul(6.5)).mul(0.5).add(0.5)
   col = col.mul(fres).mul(mix(float(1), streak.mul(0.35).add(0.8), TIN.brushed)).mul(mix(float(1), tarnish.mul(0.35).add(0.65), TIN.tarnish)).mul(1 - dull).mul(TIN.brightness)
   m.colorNode = col
   m.fog = false
@@ -141,7 +139,7 @@ export function felt(tone: number) {
   const m = new THREE.MeshBasicNodeMaterial()
   const n = normalView, v = normalize(positionView)
   const rim = float(1).sub(n.dot(v.negate()).abs()).pow(2)
-  const nap = mx_noise_float(positionLocal.mul(150)).mul(0.5).add(0.5)
+  const nap = noiseAny(positionLocal.mul(150)).mul(0.5).add(0.5)
   const lit = n.dot(normalize(vec3(-0.4, 0.7, 0.6))).mul(0.5).add(0.5)
   m.colorNode = vec3(tone).mul(lit.mul(0.7).add(0.45)).add(vec3(0.1).mul(rim)).mul(nap.mul(0.25).add(0.88))
   m.side = THREE.DoubleSide

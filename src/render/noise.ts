@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { fwidth, mx_noise_float, smoothstep, texture, texture3D, vec2 } from 'three/tsl'
+import { fwidth, mx_noise_float, smoothstep, texture, texture3D, vec2, vec3 } from 'three/tsl'
 import { QUALITY } from '../core/quality'
 
 /**
@@ -99,6 +99,14 @@ export function noise3(p: any): any {
   tex3 ??= makeNoise3D()
   return texture3D(tex3, p.div(C3)).r.mul(2).sub(1)
 }
+
+/** drop-in for mx_noise_float (a 2-D or 3-D point; a 2-D one lies at z = 0): the baked noise, one texture read */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const noiseAny = (p: any): any => noise3(vec3(p))
+
+/** texNoise from three separate coordinates */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const texNoiseXYZ = (x: any, y: any, z: any): any => texNoise(vec3(x, y, z))
 
 /** the cheap texture noise on every tier, for full-screen uses */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

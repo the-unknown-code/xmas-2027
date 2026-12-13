@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import { cross, dFdx, dFdy, fwidth, mx_noise_float, positionLocal, positionView, sin, smoothstep, uniform, vec3 } from 'three/tsl'
+import { cross, dFdx, dFdy, fwidth, positionLocal, positionView, sin, smoothstep, uniform, vec3 } from 'three/tsl'
+import { noiseAny } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { groundHeight } from '../../core/dims'
 import { Ouroboros, OUROBOROS } from './ouroboros'
@@ -92,7 +93,7 @@ export class NeverBook {
     const flat = raw.mul(raw.z.sign())
     const tone = flat.x.abs().pow(1.3).add(flat.x.mul(0.5).add(0.5).mul(flat.x.abs()).mul(0.5)).add(flat.y.max(0).mul(0.55)).mul(fU)
     const seam = smoothstep(0.04, 0.3, fwidth(flat).length()).mul(eU)
-    const grit = mx_noise_float(positionLocal.mul(420)).mul(gU)
+    const grit = noiseAny(positionLocal.mul(420)).mul(gU)
     mat.colorNode = vec3(tone.add(seam).add(grit).add(0.03).add(tU).mul(bright))
     mat.fog = false
     mat.userData.lift = tU

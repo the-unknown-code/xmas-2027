@@ -1,9 +1,12 @@
 import * as THREE from 'three/webgpu'
-import { abs, atan, attribute, cameraPosition, float, fract, max, min, mix, mx_noise_float, normalWorld, positionLocal, positionWorld, sin, smoothstep, step, time, uniform, vec2, vec3 } from 'three/tsl'
+import { abs, atan, attribute, cameraPosition, float, fract, max, min, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, step, time, uniform, vec2, vec3 } from 'three/tsl'
+import { noiseAny } from '../../render/noise'
 import { groundHeight } from '../../core/dims'
 import { LIGHT } from '../../render/materials'
 import type { Rand, SceneFrame } from '../shared'
 import { WindupBats } from './windup-bats'
+import { CoffinGift } from './coffin-gift'
+import { FLOOR } from '../../physics/baubles'
 
 /** the Halloween-town globe — the glass grown into a carved pumpkin: the candle's brightness and how much it flickers,
  *  how much light it throws through the skin itself, how often it gutters (nearly out, then back, times a minute), how
@@ -13,7 +16,7 @@ import { WindupBats } from './windup-bats'
 export const NIGHTMARE = {
   glow: uniform(1.4), flicker: uniform(0.35), through: uniform(0.35), gutter: 3, flare: 1.5, sheen: uniform(0.5),
   deep: uniform(new THREE.Color('#c74d0d')), crown: uniform(new THREE.Color('#fa9429')), wall: 0.16,
-  breathe: 0.012, tilt: 5, size: 0.96, dark: 0.55, fps: 12, smoothSwarm: false,
+  breathe: 0.012, dark: 0.55, fps: 12, smoothSwarm: false,
   /** (the candle's state, worked out each frame: guttering and flaring) */
   flame: uniform(1),
 }
@@ -100,7 +103,7 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
   const shave = band(-0.35, 0.47, 0.03, -0.6, -0.12).add(band(0.42, 0.33, 0.022, 0.12, 0.5)).add(band(-1.6, 1.33, 0.02, 0.64, 0.78)).mul(front).clamp(0, 1).mul(cut.oneMinus())
 
   // the candle: its own restless flicker, and (from the scene's update) the guttering and the flare after a shake
-  const flame = S.glow.mul(S.flame).mul(mx_noise_float(vec3(time.mul(7), 0, 0)).mul(S.flicker).add(1)).mul(mx_noise_float(vec3(time.mul(23), 3, 0)).mul(S.flicker.mul(0.4)).add(1))
+  const flame = S.glow.mul(S.flame).mul(noiseAny(vec3(time.mul(7), 0, 0)).mul(S.flicker).add(1)).mul(noiseAny(vec3(time.mul(23), 3, 0)).mul(S.flicker.mul(0.4)).add(1))
   const lobes = 10
   // the skin: its deep colour going to the crown colour on the lobes, mottled and streaked along the ribs, dark deep in
   // the grooves; soft light wrapping round, a waxy sheen, the snow's light from below
@@ -110,8 +113,8 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
     const gr = attribute('groove', 'float')
     const wrap = n.dot(LIGHT.keyDir).add(0.35).div(1.35).clamp(0, 1)
     const fill = n.y.mul(-0.5).add(0.5).mul(0.18)
-    const mottle = mx_noise_float(positionLocal.mul(18 / R * 0.27)).mul(0.5).add(0.5)
-    const streak = mx_noise_float(vec3(u.mul(40), dir.y.mul(3), 2)).mul(0.5).add(0.5)
+    const mottle = noiseAny(positionLocal.mul(18 / R * 0.27)).mul(0.5).add(0.5)
+    const streak = noiseAny(vec3(u.mul(40), dir.y.mul(3), 2)).mul(0.5).add(0.5)
     const albedo = mix(mix((S.deep as any), (S.crown as any), mottle.mul(0.6).add(streak.mul(0.4))), (S.deep as any).mul(0.35), gr.mul(0.85))
     const lit = albedo.mul(wrap.mul(0.78).add(0.16).add(fill)).mul(gr.mul(-0.45).add(1))
     const h = LIGHT.keyDir.add(view).normalize()
@@ -129,7 +132,7 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
   for (let i = 1; i <= layers; i++) {
     const k = i / layers
     const m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5, side: THREE.DoubleSide })
-    const grain = mx_noise_float(positionLocal.mul(220 / R * 0.27)).mul(0.12).add(0.92)
+    const grain = noiseAny(positionLocal.mul(220 / R * 0.27)).mul(0.12).add(0.92)
     m.colorNode = mix(vec3(0.95, 0.74, 0.38), vec3(1, 0.62, 0.22), k).mul(flame.mul(0.35 + 0.25 * k).add(0.18)).mul(grain)
     m.opacityNode = cut.oneMinus()
     // (the same number of segments as the skin: coarser, a layer's surface cut straight across the skin's narrow
@@ -141,9 +144,9 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
   const inner = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide })
   {
     const P = positionLocal.mul(0.27 / R)
-    const strings = mx_noise_float(vec3(P.x.mul(40), P.y.mul(4), P.z.mul(40))).mul(0.5).add(0.5)
-    const gouge = abs(sin(P.y.mul(60).add(mx_noise_float(P.mul(8)).mul(4)))).pow(4)
-    const seedN = mx_noise_float(P.mul(70))
+    const strings = noiseAny(vec3(P.x.mul(40), P.y.mul(4), P.z.mul(40))).mul(0.5).add(0.5)
+    const gouge = abs(sin(P.y.mul(60).add(noiseAny(P.mul(8)).mul(4)))).pow(4)
+    const seedN = noiseAny(P.mul(70))
     const seeds = smoothstep(0.55, 0.62, seedN).mul(smoothstep(-0.1, -0.4, dir.y))
     const base = vec3(1, 0.6, 0.2).mul(strings.mul(0.45).add(0.6)).mul(gouge.mul(-0.25).add(1))
     inner.colorNode = mix(base, vec3(1, 0.95, 0.75), seeds.mul(0.6)).mul(flame).mul(smoothstep(0.35, -0.5, dir.y).mul(0.75).add(0.35))
@@ -165,7 +168,7 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
   {
     const n = normalWorld, wrap = n.dot(LIGHT.keyDir).add(0.3).div(1.3).clamp(0, 1)
     const L = positionLocal.mul(0.27 / R)
-    const fibre = mx_noise_float(vec3(L.x.mul(300), L.y.mul(25), L.z.mul(300))).mul(0.5).add(0.5)
+    const fibre = noiseAny(vec3(L.x.mul(300), L.y.mul(25), L.z.mul(300))).mul(0.5).add(0.5)
     stemMat.colorNode = mix(vec3(0.3, 0.27, 0.15), vec3(0.55, 0.5, 0.33), fibre.mul(0.7).add(L.y.mul(3).clamp(0, 0.3))).mul(wrap.mul(0.75).add(0.2))
   }
   const stem = new THREE.Mesh(stemShape(R), stemMat)
@@ -188,21 +191,21 @@ export function nightmare(_r: Rand) {
   const g = new THREE.Group()
   const S = NIGHTMARE
   const y0 = groundHeight(0, 0)
-  const made = carvedPumpkin(0.93, 1, 0.35, true)
-  made.candle.position.y = y0 - 0.01
-  made.candle.scale.setScalar(1.6)
-  g.add(made.pumpkin, made.candle)
+  // in the globe: the coffin-shaped present (the carved pumpkin now sits outside, by the dead tree: OutsidePumpkin)
+  const coffin = new CoffinGift()
+  coffin.group.position.set(0, y0 - 0.005, 0.02)
+  coffin.baseY = y0 - 0.005
+  g.add(coffin.group)
+  g.userData.coffin = coffin
   // wind-up bats flying round the globe
   const bats = new WindupBats()
   g.add(bats.group)
   let gutterT = -1, flare = 0
   g.userData.update = (dt: number, f: SceneFrame) => {
     const t = performance.now() / 1000
-    made.sway()
     bats.update(dt)
-    // breathing, and sitting crooked
-    made.pumpkin.scale.setScalar(S.size * (1 + Math.sin(t * 0.9) * S.breathe))
-    made.pumpkin.rotation.set(0, -0.08, (S.tilt * Math.PI) / 180)
+    coffin.update(dt, f.turbulence)
+    void t
     // now and then the flame gutters: it shrinks nearly to nothing, hangs there, and catches again
     if (gutterT < 0 && Math.random() < (S.gutter / 60) * dt) gutterT = 0
     let k = 1
@@ -218,4 +221,39 @@ export function nightmare(_r: Rand) {
   g.userData.backdropDark = () => S.dark
   g.userData.dispose = () => { S.flame.value = 1 }
   return g
+}
+
+/** the carved pumpkin, out of the globe now: sitting on the floor by the dead tree, its candle still guttering and
+ *  flaring inside (the scene works the flame out). Where it sits (left/right and back/front, × the globe's radius),
+ *  how it is turned (°), how big it is (× radius), how far it is lifted (+) or sunk (−) into the snow (× radius), and how
+ *  crooked it sits (°) — it still breathes (NIGHTMARE.breathe) */
+export const PUMPKIN_OUT = { x: 1.95, z: 0.55, turn: -25, size: 0.42, lift: 0, tilt: 5 }
+
+export class OutsidePumpkin {
+  readonly group = new THREE.Group()
+  private holder = new THREE.Group()
+  private made = carvedPumpkin(0.93, 1, 0.35, true)
+  private anchor = new THREE.Vector3()
+  private placed = false
+
+  constructor() {
+    this.made.candle.position.y = groundHeight(0, 0) - 0.01
+    this.made.candle.scale.setScalar(1.6)
+    this.holder.add(this.made.pumpkin, this.made.candle)
+    this.group.add(this.holder)
+    this.group.name = 'outside-pumpkin'
+    this.group.visible = false
+  }
+
+  reset() { this.placed = false }
+
+  /** placed by the globe where it stood when the scene came */
+  update(globe: THREE.Vector3, radius: number) {
+    if (!this.placed) { this.anchor.copy(globe); this.placed = true }
+    const P = PUMPKIN_OUT, t = performance.now() / 1000, s = P.size * radius
+    this.made.sway()
+    this.group.position.set(this.anchor.x + P.x * radius, FLOOR + 0.93 * s + P.lift * radius, this.anchor.z + P.z * radius)
+    this.holder.scale.setScalar(s * (1 + Math.sin(t * 0.9) * NIGHTMARE.breathe))
+    this.holder.rotation.set(0, (P.turn * Math.PI) / 180, (P.tilt * Math.PI) / 180)
+  }
 }

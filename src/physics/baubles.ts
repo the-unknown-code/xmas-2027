@@ -34,7 +34,7 @@ function gobGeometry() {
   }
   for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) knob(d, 0.95, 0.38)
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) knob([sx, sy, sz], 0.78, 0.3)
-  const core = new THREE.IcosahedronGeometry(0.45, 1).toNonIndexed()
+  const core = new THREE.IcosahedronGeometry(0.45, 1) // (already one triangle per face: no index to undo)
   core.setAttribute('color', new THREE.BufferAttribute(new Float32Array(core.attributes.position.count * 3).fill(0.5), 3))
   parts.push(core)
   const geo = mergeGeometries(parts)!

@@ -67,11 +67,13 @@ export class PaintCans {
 
   /** each frame: the swing, the knocks together; and the cans and ropes placed */
   /** `restY`: the height (world) at which a can hanging straight down sits — worked out from the screen (PAINT_CANS.top) */
-  update(dt: number, globe: THREE.Vector3, radius: number, restY: number, camDist = 6) {
-    const C = PAINT_CANS, L = C.rope, g = 9.8 // (real gravity: they come in fast)
+  update(dt: number, globe: THREE.Vector3, radius: number, restY: number, camDist = 6, topY = restY + PAINT_CANS.rope) {
+    // the rope always reaches up past the top of the picture (never a can hanging from nothing): at least `rope` long,
+    // longer when the top of the frame is further up than that
+    const C = PAINT_CANS, L = Math.max(C.rope, topY - restY + 0.35), g = 9.8 // (real gravity: they come in fast)
     // (the scene come again: they are back up, out of sight, waiting — once let go they stay down, for this visit)
     const now = performance.now() / 1000
-    if (now - this.seen > 0.5) { this.state = 'up'; this.lift = 4; for (const c of this.cans) { c.th = c.side * this.held(); c.w = 0 } }
+    if (now - this.seen > 0.5) { this.state = 'up'; this.lift = L + 2; for (const c of this.cans) { c.th = c.side * this.held(); c.w = 0 } }
     this.seen = now
     if (this.state === 'up') { this.anchor.copy(globe); this.anchor.y = restY + L } // (the rope's top: its length above where the can rests)
     this.t += dt
@@ -82,7 +84,7 @@ export class PaintCans {
     // they look nearer the middle than they are, so they are set out by as much more)
     const out = (radius + cr + C.spread) * (camDist + (globe.z - z)) / camDist
     const at = (c: Can, th: number) => new THREE.Vector3(this.anchor.x + c.side * out + Math.sin(th) * L, this.anchor.y + this.lift - Math.cos(th) * L, z)
-    if (this.state === 'up') { this.lift = 4; for (const c of this.cans) c.th = c.side * this.held() }
+    if (this.state === 'up') { this.lift = L + 2; for (const c of this.cans) c.th = c.side * this.held() }
     if (this.state === 'swinging') {
       const sub = 6, h = Math.min(0.05, dt) / sub
       for (const c of this.cans) for (let i = 0; i < sub; i++) {

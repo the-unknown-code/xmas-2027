@@ -21,7 +21,7 @@ export const MOUSE_TRAIL = {
   /** how the width runs to the tail: 1 = evenly, higher = thin sooner, lower = thick longer */
   taper: 1,
   /** drawing on the globe: the trail left on the glass where the pointer passes */
-  ink: true,
+  ink: false, // (no line drawn on the glass: the scratches are left there instead)
   /** how long the line lasts on the glass (s): together, the time from fresh to gone, tapering as the trail does */
   inkHold: 1.6,
   inkFade: 0.8,

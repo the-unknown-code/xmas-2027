@@ -8,3 +8,6 @@ export const ease = (x: number) => { const u = clamp(x); return u * u * (3 - 2 *
 
 /** a → b as t goes 0 → 1 */
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** Safari (desktop or iOS) — not Chrome, Firefox or Edge — where a few things are done differently */
+export const IS_SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|android|crios|fxios|edgios).)*safari/i.test(navigator.userAgent)

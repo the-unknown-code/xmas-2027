@@ -5,7 +5,9 @@ import { GLOBE } from '../core/dims'
 /** the ribbon that spirals round the globe (the music box played well): how many times round, how wide, how far out
  *  from the glass, how long it takes to wind on (s), how long it stays (s), how long to unwind (s), and how fast it
  *  turns while it is there (turns a second) */
-export const RIBBON = { turns: 3.2, width: 0.07, out: 0.06, wind: 2.6, stay: 6, unwind: 2, spin: 0.06 }
+export const RIBBON = { turns: 3.2, width: 0.1, out: 0.06, wind: 2.6, stay: 6, unwind: 2, spin: 0.06, small: 0.45, smallOut: 0.05, smallShift: 0.5 }
+/** (and a second, narrower ribbon winding with it: how wide (× the big one), how much further out, and how far round it
+ *  is set from the big one (0 … 1 of a turn)) */
 
 /**
  * A satin ribbon spiralling round the outside of the glass from its foot to its crown, rippling as it goes: it winds
@@ -39,18 +41,23 @@ export class Ribbon {
     const C = RIBBON, key = JSON.stringify(C)
     if (key === this.built) return
     this.built = key
-    const N = 600, R = GLOBE.radius + C.out, pos: number[] = [], uvs: number[] = [], idx: number[] = []
+    const N = 600, pos: number[] = [], uvs: number[] = [], idx: number[] = []
     const yFrom = -0.78, yTo = 0.92
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, y = yFrom + (yTo - yFrom) * u, r = Math.sqrt(Math.max(0.0004, R * R - y * y))
-      const a = u * C.turns * Math.PI * 2
-      const c = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)
-      // across the strip: up the sphere (the way it climbs), with a slow twist so it catches the light
-      const n = c.clone().normalize(), tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a))
-      const across = new THREE.Vector3().crossVectors(n, tan).normalize().applyAxisAngle(tan, Math.sin(u * 18) * 0.5)
-      const w = C.width * Math.min(1, u * 12, (1 - u) * 12) // (tapering to a point at each end)
-      for (const sd of [-0.5, 0.5]) { const p = c.clone().addScaledVector(across, w * sd); pos.push(p.x, p.y, p.z); uvs.push(u, sd + 0.5) }
-      if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
+    // two strips, wound the same way and drawn in the same way (u runs the same along both): the big one, and a narrower
+    // one set a little out from it and round from it
+    for (const [width, out, shift] of [[C.width, C.out, 0], [C.width * C.small, C.out + C.smallOut, C.smallShift]]) {
+      const R = GLOBE.radius + out, base = pos.length / 3
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, y = yFrom + (yTo - yFrom) * u, r = Math.sqrt(Math.max(0.0004, R * R - y * y))
+        const a = (u * C.turns + shift) * Math.PI * 2
+        const c = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)
+        // across the strip: up the sphere (the way it climbs), with a slow twist so it catches the light
+        const n = c.clone().normalize(), tan = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a))
+        const across = new THREE.Vector3().crossVectors(n, tan).normalize().applyAxisAngle(tan, Math.sin(u * 18 + shift * 6) * 0.5)
+        const w = width * Math.min(1, u * 12, (1 - u) * 12) // (tapering to a point at each end)
+        for (const sd of [-0.5, 0.5]) { const p = c.clone().addScaledVector(across, w * sd); pos.push(p.x, p.y, p.z); uvs.push(u, sd + 0.5) }
+        if (i < N) { const k = base + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
+      }
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))

@@ -25,13 +25,19 @@ const URLS: Record<string, string> = {
   'moon-struck': new URL('./textures/moon-struck.ktx2', import.meta.url).href,
 }
 const loaded = new Map<string, THREE.Texture>()
+/** the pictures' bytes, fetched from the moment the page opens — while the graphics engine is still starting */
+const bytes = new Map<string, Promise<ArrayBuffer>>()
+export function prefetchTextures() {
+  for (const [name, url] of Object.entries(URLS)) if (!bytes.has(name)) bytes.set(name, fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.arrayBuffer() }))
+}
 
 export async function preloadTextures(renderer: THREE.WebGPURenderer, onEach?: (done: number, total: number) => void) {
   const loader = new KTX2Loader().setTranscoderPath(`${import.meta.env.BASE_URL}basis/`).detectSupport(renderer)
   const total = Object.keys(URLS).length
   let done = 0
   await Promise.all(Object.entries(URLS).map(async ([name, url]) => {
-    const t = (await loader.loadAsync(url)) as THREE.Texture
+    const pre = bytes.get(name)
+    const t = (pre ? await new Promise((ok, no) => pre.then((b) => loader.parse(b, ok, no), () => loader.loadAsync(url).then(ok, no))) : await loader.loadAsync(url)) as THREE.Texture
     t.colorSpace = name === 'moon-struck' ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
     t.minFilter = t.mipmaps && t.mipmaps.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter

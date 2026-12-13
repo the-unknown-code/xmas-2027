@@ -29,3 +29,6 @@ certs/
 
 # files set aside for deletion
 _to_delete
+
+# local test output (browser reports, recorded frames, videos)
+reports/

@@ -19,7 +19,7 @@ export class Cursors {
     addEventListener('pointerup', () => { this.down = false }, { capture: true })
     addEventListener('pointercancel', () => { this.down = false }, { capture: true })
     // (the pictures are fetched now, so the first change of cursor never shows a blank)
-    for (const k of ['arrow', 'grab', 'grabbing', 'shake', 'pull', 'moon']) new Image().src = `${import.meta.env.BASE_URL}cursors/${k}.svg`
+    for (const k of ['arrow', 'grab', 'grabbing', 'shake', 'pull', 'moon', 'close', 'point']) new Image().src = `${import.meta.env.BASE_URL}cursors/${k}.svg`
     document.body.dataset.cursor = 'arrow'
   }
   set(s: CursorState) {

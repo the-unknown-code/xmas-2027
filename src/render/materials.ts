@@ -1,8 +1,6 @@
 import * as THREE from 'three/webgpu'
-import {
-  cameraPosition, color, float, hash, mix, mx_noise_float, normalWorld, positionWorld, smoothstep, step, uniform, uv,
-  floor, vec3,
-} from 'three/tsl'
+import { cameraPosition, color, float, hash, mix, normalWorld, positionWorld, smoothstep, step, uniform, uv, floor, vec3 } from 'three/tsl'
+import { noiseAny } from './noise'
 import { GLOBE } from '../core/dims'
 
 /**
@@ -75,7 +73,7 @@ export function toon(base: string, opts: ToonOpts = {}) {
   let albedo: N = color(base) as unknown as N
   const snow = opts.snow ?? 0
   if (snow > 0) {
-    const nz = mx_noise_float(positionWorld.mul(opts.snowMode === 'hem' ? 22 : 14)).mul(0.35)
+    const nz = noiseAny(positionWorld.mul(opts.snowMode === 'hem' ? 22 : 14)).mul(0.35)
     const mask =
       opts.snowMode === 'hem'
         ? smoothstep(0.75 - snow * 0.55, 0.9 - snow * 0.55, float(1).sub(uv().y).add(nz))

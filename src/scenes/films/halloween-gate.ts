@@ -28,7 +28,7 @@ export function rimmed(base: number | THREE.Node<'vec3'>) {
 }
 
 type V = THREE.Vector3
-const v3 = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
+export const v3 = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
 /** a tube along points, thinning from r0 to r1 */
 export function tube(pts: V[], r0: number, r1: number, radial = 6) {
   const curve = new THREE.CatmullRomCurve3(pts)

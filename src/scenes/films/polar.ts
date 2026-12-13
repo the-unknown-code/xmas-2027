@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import {
-  mx_noise_float, normalize, positionView, reflect, screenUV, float, mix, normalView, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, instanceIndex, sin,
-} from 'three/tsl'
+import { normalize, positionView, reflect, screenUV, float, mix, normalView, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, instanceIndex, sin } from 'three/tsl'
+import { noiseAny } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ktx } from '../../assets/ktx'
 import { starMesh } from '../props'
@@ -19,7 +18,7 @@ export function conductorCap() {
   {
     const n = normalView, v = normalize(positionView)
     const rim = float(1).sub(n.dot(v.negate()).abs()).pow(2)
-    const weave = mx_noise_float(positionLocal.mul(140)).mul(0.5).add(0.5)
+    const weave = noiseAny(positionLocal.mul(140)).mul(0.5).add(0.5)
     cloth.colorNode = vec3(0.02).add(vec3(0.09).mul(rim)).mul(weave.mul(0.3).add(0.85))
     cloth.side = THREE.DoubleSide
     cloth.fog = false

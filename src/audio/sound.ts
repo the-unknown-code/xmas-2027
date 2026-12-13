@@ -1,4 +1,7 @@
+import CLOCK_TICK from '../assets/audio/clock-tick.mp3?url'
+import MENU_OPEN from '../assets/audio/menu-open.mp3?url'
 import { clamp } from '../core/util'
+import { IS_SAFARI } from '../core/util'
 // Sound, all of it made here as it plays (Web Audio): no recordings. Everything is heard as if
 // from a little way off — through a soft low-pass and a small dark room — to sit with the picture.
 //
@@ -37,6 +40,10 @@ const TRACKS = {
   // for the Nightmare scene: a spooky, whimsical waltz in D minor at 150 — oompah tuba, pizzicato, a xylophone of bones,
   // a wordless choir (tools/nightmare-compose.py), 44 bars, looping exactly
   nightmare: { url: new URL('../assets/audio/nightmare-waltz.m4a', import.meta.url).href, len: (44 * 3 * 60) / 150, gain: 1, bpm: 150, bar: 3 },
+  // for Home Alone: in the manner of a big family Christmas film score — a 3/4 in G at 150, a celesta twinkling in
+  // running eighths, sleigh bells, a children's choir with its own tune, cheeky chromatic clarinet and bassoon, soft
+  // brass (tools/homealone-compose.py), 44 bars, looping exactly
+  homealone: { url: new URL('../assets/audio/homealone.m4a', import.meta.url).href, len: (44 * 3 * 60) / 150, gain: 1, bpm: 150, bar: 3 },
 }
 export type MusicTrack = keyof typeof TRACKS
 const HITS_URL = new URL('../assets/audio/bauble-hits.wav', import.meta.url).href
@@ -48,7 +55,7 @@ type Partial = [number, number, number]
 
 export class Sound {
   /** the levels (the ?debug panel edits them) */
-  readonly mix = { master: 0.8, music: 0.35, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1 }
+  readonly mix = { master: 0.8, music: 0.3, pullDuck: 0.35, menuDuck: 0.5, menuSfx: 0.7, tickBig: 0, tickSmall: 0, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1, farCut: 0.55, farRoom: 0.6, duck: 0.45 }
   private on = (() => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } })()
   private ctx: AudioContext | null = null
   private master!: GainNode
@@ -56,8 +63,14 @@ export class Sound {
    *  knocks, taps) · the things hit and pulled (clinks, chimes, the elastic, the finger on the glass) · the events
    *  (the train's steam, whistle and bell) · the cues (Wonka's chord and voice) */
   readonly groups = { music: 1, ambience: 1, globe: 1, objects: 1, events: 1, cues: 1 }
+  /** LAYERS — far: ambience · world: globe, objects, events · music: music · voice: cues (see build()) */
   private bus!: Record<keyof Sound['groups'], GainNode>
   private muffle!: BiquadFilterNode
+  private duck!: GainNode
+  private musicDuck!: GainNode
+  private farLP!: BiquadFilterNode
+  private farSend!: GainNode
+  private voiceOut!: GainNode
   private wet!: GainNode
   private white!: AudioBuffer
   private pink!: AudioBuffer
@@ -86,7 +99,7 @@ export class Sound {
     this.on = on
     try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* private mode */ }
     if (on) this.unlock()
-    if (this.ctx) this.master.gain.setTargetAtTime(on ? this.mix.master : 0, this.ctx.currentTime, 0.15)
+    if (this.ctx) this.applyMix() // (every layer: the music and the voice no longer pass the master)
   }
 
   /** browsers allow sound only after the visitor has done something: call this from a click or a key */
@@ -97,7 +110,14 @@ export class Sound {
     }
     if (this.ctx!.state === 'suspended' && !document.hidden) void this.ctx!.resume()
     this.elasticBufs() // (the rubber band's recordings load now, ready for the first pull)
+    // Safari only: its audio decoding is slow and partly holds the page up, so every film's music is decoded now,
+    // one piece after another while the first scene plays — not at the moment its film comes
+    if (IS_SAFARI && !this.safariDecoded) {
+      this.safariDecoded = true
+      void (async () => { for (const k of this.musicBytes.keys()) { await this.loadMusic(k); await new Promise((r) => setTimeout(r, 300)) } })()
+    }
   }
+  private safariDecoded = false
 
   private build() {
     const ctx = (this.ctx = new AudioContext())
@@ -118,7 +138,7 @@ export class Sound {
     // master → muffle → (dry + a small dark room) → a gentle limiter → out
     this.master = ctx.createGain()
     this.master.gain.value = this.on ? this.mix.master : 0
-    this.bus = Object.fromEntries(Object.entries(this.groups).map(([k, v]) => { const g = ctx.createGain(); g.gain.value = v; g.connect(this.master); return [k, g] })) as Record<keyof Sound['groups'], GainNode>
+    this.bus = Object.fromEntries(Object.entries(this.groups).map(([k, v]) => { const g = ctx.createGain(); g.gain.value = v; return [k, g] })) as Record<keyof Sound['groups'], GainNode>
     this.muffle = ctx.createBiquadFilter()
     this.muffle.type = 'lowpass'
     this.muffle.Q.value = 0.5
@@ -136,8 +156,25 @@ export class Sound {
     const limit = ctx.createDynamicsCompressor()
     limit.threshold.value = -10
     limit.ratio.value = 6
-    this.master.connect(this.muffle)
+    // Four layers, from far to near (see LAYERS above):
+    //  1 far — the air outside (wind, blizzard, the far whistle): darker still and deeper in the room's echo
+    //  2 world — the globe and the things in the room (water, knocks, ornaments, the train's events): muffled, in the room
+    //  3 music — the films' pieces: clear, only a touch of the room
+    //  4 voice — Santa (and the Wonka cue): dry and on top; while he speaks the other three duck under him
+    this.duck = ctx.createGain()
+    this.musicDuck = ctx.createGain()
+    this.farLP = ctx.createBiquadFilter(); this.farLP.type = 'lowpass'; this.farLP.Q.value = 0.4
+    this.farSend = ctx.createGain()
+    this.bus.ambience.connect(this.farLP).connect(this.master) // far → (its own darkening) → the world's path
+    this.farLP.connect(this.farSend).connect(room) //  …and more of it into the room's echo
+    for (const k of ['globe', 'objects', 'events'] as const) this.bus[k].connect(this.master)
+    this.master.connect(this.duck).connect(this.muffle)
     this.muffle.connect(limit)
+    const musicRoom = ctx.createGain(); musicRoom.gain.value = 0.25
+    this.bus.music.connect(this.musicDuck).connect(limit) // music: past the muffle
+    this.musicDuck.connect(musicRoom).connect(room)
+    this.voiceOut = ctx.createGain()
+    this.bus.cues.connect(this.voiceOut).connect(limit) // the voice: dry, past everything
     this.muffle.connect(room)
     room.connect(this.wet)
     this.wet.connect(limit)
@@ -240,11 +277,17 @@ export class Sound {
 
   /** only the piece in use is downloaded (the others only if chosen in the debug panel) */
   private loading = new Set<MusicTrack>()
+  /** the films' music, fetched (low priority, after the pictures) while the page loads: decoded once sound can start */
+  private musicBytes = new Map<MusicTrack, Promise<ArrayBuffer | null>>()
+  prefetchMusic(ks: MusicTrack[]) {
+    for (const k of ks) if (!this.musicBytes.has(k)) this.musicBytes.set(k, fetch(TRACKS[k].url, { priority: 'low' } as RequestInit).then((r) => r.arrayBuffer()).catch(() => null))
+  }
   private async loadMusic(k: MusicTrack) {
     if (this.musicBufs[k] || this.loading.has(k) || !this.ctx) return
     this.loading.add(k)
     try {
-      const buf = await this.ctx.decodeAudioData(await (await fetch(TRACKS[k].url)).arrayBuffer())
+      const pre = await this.musicBytes.get(k)
+      const buf = await this.ctx.decodeAudioData(pre ? pre.slice(0) : await (await fetch(TRACKS[k].url)).arrayBuffer())
       // (the first real sample: an MP3 may carry a few silent ones ahead of it, which must not be in the loop)
       const d = buf.getChannelData(0)
       let i = 0
@@ -368,6 +411,10 @@ export class Sound {
     this.master.gain.setTargetAtTime(this.on ? this.mix.master : 0, now, 0.1)
     this.muffle.frequency.setTargetAtTime(18000 * Math.pow(1200 / 18000, this.mix.muffle), now, 0.1)
     this.wet.gain.setTargetAtTime(this.mix.room, now, 0.1)
+    this.farLP.frequency.setTargetAtTime(9000 * Math.pow(500 / 9000, this.mix.farCut), now, 0.1)
+    this.farSend.gain.setTargetAtTime(this.mix.farRoom, now, 0.1)
+    this.voiceOut.gain.setTargetAtTime(this.on ? this.mix.master : 0, now, 0.1)
+    this.musicDuck.gain.setTargetAtTime(this.musicLevel(), now, 0.1)
     for (const [k, v] of Object.entries(this.groups)) this.bus[k as keyof Sound['groups']].gain.setTargetAtTime(v, now, 0.05)
   }
 
@@ -533,6 +580,52 @@ export class Sound {
     }
   }
   /** a wooden stick dropping onto a hard floor: a hollow clack (a ringing band of noise) and a dull knock under it */
+  /** the menu: a low breath of air that rises while the globe is held, and one deep distant clock bell as the dial
+   *  appears (assets/audio/menu-open: the bell 1.4 s in). Begun with the hold, so the bell lands as the menu opens;
+   *  opened without a hold, it starts just before the bell. Let go too soon, and the breath fades away */
+  menuSound(from: 'hold' | 'open') {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    if (!(this.openBuf instanceof AudioBuffer)) { this.warmOpen(); return }
+    if (from === 'open' && this.openSrc) return // (already under way from the hold)
+    this.menuSoundStop(0.05)
+    const s = ctx.createBufferSource(), g = ctx.createGain()
+    s.buffer = this.openBuf; g.gain.value = this.mix.menuSfx
+    s.connect(g).connect(this.voiceOut); this.voices++
+    s.start(0, from === 'hold' ? Math.max(0, 1.4 - this.menuHold) : 1.3)
+    s.onended = () => { this.voices--; s.disconnect(); g.disconnect(); if (this.openSrc?.s === s) this.openSrc = null }
+    this.openSrc = { s, g }
+  }
+  /** the hold let go before the menu opened: the breath fades out */
+  menuSoundStop(fade = 0.4) {
+    const o = this.openSrc, ctx = this.ctx
+    if (!o || !ctx) return
+    this.openSrc = null
+    o.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); try { o.s.stop(ctx.currentTime + fade) } catch { /* gone */ }
+  }
+  warmOpen() { if (this.ctx && !this.openBuf) { this.openBuf = 'loading'; const ctx = this.ctx; void fetch(MENU_OPEN).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { this.openBuf = b }).catch(() => { this.openBuf = null }) } }
+  private openBuf: AudioBuffer | 'loading' | null = null
+  private openSrc: { s: AudioBufferSourceNode; g: GainNode } | null = null
+  /** how long the hold is (s), so the bell can be timed to the opening */
+  menuHold = 1.2
+  /** a marker drawing itself: one tick of a real clock (assets/audio/clock-tick), from its side of the picture — each a
+   *  hair different in pitch, a big marker a little lower and fuller */
+  menuTick(big: boolean, step: number, pan: number) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return // (not held back by how many other sounds are playing)
+    void step
+    if (!this.tickBuf) { this.tickBuf = 'loading'; void fetch(CLOCK_TICK).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { this.tickBuf = b }).catch(() => { this.tickBuf = null }) }
+    if (!(this.tickBuf instanceof AudioBuffer)) return
+    // (the file just as it is: no panning, no pitch, nothing added — straight out, past the room)
+    const s = ctx.createBufferSource(), g = ctx.createGain()
+    s.buffer = this.tickBuf
+    g.gain.value = big ? this.mix.tickBig : this.mix.tickSmall // (each marker its own volume: the films' louder)
+    void pan
+    s.connect(g).connect(this.voiceOut); this.voices++; s.start(); s.onended = () => { this.voices--; s.disconnect(); g.disconnect() }
+  }
+  /** fetched ahead (the first tick must not be late): called as the menu starts to gather */
+  warmTick() { if (this.ctx && !this.tickBuf) { this.tickBuf = 'loading'; const ctx = this.ctx; void fetch(CLOCK_TICK).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { this.tickBuf = b }).catch(() => { this.tickBuf = null }) } }
+  private tickBuf: AudioBuffer | 'loading' | null = null
   woodClack(hard = 1) {
     const ctx = this.ctx
     if (!ctx || !this.spaced('woodClack', 0.06) || !this.room(6)) return
@@ -790,7 +883,7 @@ export class Sound {
     out.gain.linearRampToValueAtTime(0.16 * k, now + 0.25)
     out.gain.setValueAtTime(0.16 * k, now + len - 0.35)
     out.gain.linearRampToValueAtTime(0, now + len)
-    out.connect(lp).connect(this.bus.events)
+    out.connect(lp).connect(this.bus.ambience)
     for (const [f, a] of [[311, 1], [370, 0.8], [466, 0.6]] as [number, number][]) {
       const o = ctx.createOscillator(), og = ctx.createGain()
       o.type = 'triangle'
@@ -1119,6 +1212,8 @@ export class Sound {
   private stretchV: { src: AudioBufferSourceNode; g: GainNode; p: StereoPannerNode; at: number; t: number } | null = null
   /** an elastic being stretched: the rubber creaking, higher and louder the further it is pulled, loud while it moves */
   stretch(amount: number, pan: number) {
+    if (amount > 0.02) this.interruptVoice()
+    if (amount > 0.02 && !this.pulling && this.ctx) { this.pulling = true; this.musicDuck.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, 0.12) } // (the music steps back while it is pulled)
     if (!this.ctx || this.ctx.state !== 'running') return
     const ctx = this.ctx, now = ctx.currentTime
     let v = this.stretchV
@@ -1196,6 +1291,7 @@ export class Sound {
   }
 
   stretchEnd() {
+    if (this.pulling && this.ctx) { this.pulling = false; this.musicDuck.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, 0.6) } // (and comes back, slowly)
     const v = this.stretchV
     if (!v || !this.ctx) return
     const now = this.ctx.currentTime
@@ -1303,6 +1399,7 @@ export class Sound {
   }
 
   boing(strength: number, pan: number, big = false) {
+    this.interruptVoice()
     if (!this.room(40) || !this.spaced('boing', 0.08)) return
     const ctx = this.ctx!, now = ctx.currentTime, st = Math.min(1, strength), B = this.elasticBufs()
     const k = this.mix.elastic * this.mix.boing * (0.4 + 0.6 * st) * (big ? 1.3 : 1) * 2
@@ -1344,6 +1441,7 @@ export class Sound {
 
   /** a note ornament's chime; `loud` × its usual volume */
   chime(note: number, pan: number, loud = 1) {
+    this.interruptVoice()
     if (!this.room(40) || !this.spaced('chime' + note, 0.05)) return
     const ctx = this.ctx!, now = ctx.currentTime, k = this.mix.clink
     const f0 = [1881, 879, 938][note] ?? 938
@@ -1426,13 +1524,34 @@ export class Sound {
   /** Santa's recorded lines, fetched while the loader is up (bytes only: decoded when first said), so none waits on the network */
   private voiceBytes = new Map<string, Promise<ArrayBuffer | null>>()
   prefetchVoices(urls: string[]) {
-    for (const u of urls) if (!this.voiceBytes.has(u)) this.voiceBytes.set(u, fetch(u).then((r) => r.arrayBuffer()).catch(() => null))
+    for (const u of urls) if (!this.voiceBytes.has(u)) this.voiceBytes.set(u, fetch(u, { priority: 'low' } as RequestInit).then((r) => r.arrayBuffer()).catch(() => null))
     return Promise.all(this.voiceBytes.values())
   }
   /** the hint being spoken now (so it can be stopped when its caption is taken away) */
   private hintVoice: AudioBufferSourceNode | null = null
   private hintVoiceUrl = ''
-  stopHintVoice() { try { this.hintVoice?.stop() } catch { /* already done */ } this.hintVoice = null }
+  /** a sound the person made by playing (an ornament struck, pulled or let go): it cuts Santa off mid-line — but not
+   *  in the line's first half second (a line can start from the very same act: the rope let go, say) */
+  private interruptVoice() {
+    if (this.hintVoice && performance.now() / 1000 - this.hintVoiceAt > 0.5) this.stopHintVoice()
+  }
+  private hintVoiceAt = 0
+  stopHintVoice() { try { this.hintVoice?.stop() } catch { /* already done */ } if (this.hintVoice) this.duckFor(false); this.hintVoice = null }
+  /** the far, world and music layers dip under Santa's voice (quickly), and come back (slowly) when he is done */
+  private duckFor(on: boolean) {
+    if (!this.ctx) return
+    const now = this.ctx.currentTime, k = on ? this.mix.duck : 1
+    this.duck.gain.setTargetAtTime(k, now, on ? 0.06 : 0.35)
+    this.musicDuck.gain.setTargetAtTime(this.musicLevel(on), now, on ? 0.06 : 0.35)
+  }
+  /** the music's level now: under Santa's voice it dips; while an ornament is being pulled on its elastic, too */
+  private pulling = false
+  private menuing = false
+  /** the menu is up: the music steps back (to mix.menuDuck) */
+  menuDuckOn(on: boolean) { if (on === this.menuing || !this.ctx) return; this.menuing = on; this.musicDuck.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, on ? 0.4 : 0.8) }
+  private musicLevel(voice = !!this.hintVoice) {
+    return (this.on ? this.mix.master : 0) * (voice ? this.mix.duck : 1) * (this.pulling ? this.mix.pullDuck : 1) * (this.menuing ? this.mix.menuDuck : 1)
+  }
   /** a hint spoken (its recorded clip): the one before stops, so two never talk over each other */
   /** say a hint's line; resolves with how long it lasts (s) once it has started, or undefined if it did not play */
   async hintSay(url: string): Promise<number | undefined> {
@@ -1446,8 +1565,9 @@ export class Sound {
     src.buffer = b; g.gain.value = this.mix.hintVoice
     src.connect(g).connect(this.bus.cues)
     src.start()
-    this.hintVoice = src; this.hintVoiceUrl = url
-    src.onended = () => { if (this.hintVoice === src) this.hintVoice = null; src.disconnect() }
+    this.hintVoice = src; this.hintVoiceUrl = url; this.hintVoiceAt = performance.now() / 1000
+    this.duckFor(true)
+    src.onended = () => { if (this.hintVoice === src) { this.hintVoice = null; this.duckFor(false) } src.disconnect() }
     return b.duration
   }
   async voice(url: string | undefined, delay = 0) {
