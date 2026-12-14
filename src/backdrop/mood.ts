@@ -154,6 +154,8 @@ export class MoodController {
   /** how many of the ornaments are something other than a plain ball: 0 none … 1 all */
   ballVariety = 0.75
   private ballsKey = ''
+  /** the ornaments that chime (the notes) are not hung (Wonka's: his tune has been played) */
+  noChimes = false
   /** the animals */
   readonly beasts = new Beasts()
   /** how big the animals are (smaller = further off), and how soft their edges */
@@ -296,7 +298,7 @@ export class MoodController {
     for (const i of all) if (!keep.includes(i) && visible(i)) { if (n < 3) n++; else this.trunkAAt[i].z = 0 }
   }
   private placeBalls() {
-    const key = `${this.seed.value}|${this.aspect.value.toFixed(2)}|${this.ballVariety}`
+    const key = `${this.seed.value}|${this.aspect.value.toFixed(2)}|${this.ballVariety}|${this.noChimes}`
     if (this.ballsKey === key) return
     this.ballsKey = key
     let s = Math.floor(this.seed.value * 9973) + 17
@@ -361,6 +363,7 @@ export class MoodController {
       this.ballRest[i] = b.y
       // (the balls' ornament, once it has done its work, is gone for good — wherever the ornaments are hung again)
       if (i === this.secret && this.secretGone) { b.set(99, 0.9, 0.01, 0); this.ballRest[i] = b.y }
+      if (this.noChimes && this.chimes[i] >= 0) { b.set(99, 0.9, 0.01, 0); this.ballRest[i] = b.y } // (not hung: Wonka's)
     })
     // until the window has been shaken up and down: the moon's ornament and one note (at random) hang hidden above the picture
     // (hung again — a new backdrop, a resize — every loop is cleared first: only the two hidden now show one)

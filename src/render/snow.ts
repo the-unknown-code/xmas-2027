@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import {
-  Fn, If, Loop, abs, uint, cos, cross, exp, float, floor, hash, instanceIndex, instancedArray, max, mix, normalize, sin,
+  Fn, If, Loop, abs, atan, uint, uv, cos, cross, exp, float, floor, hash, instanceIndex, instancedArray, max, mix, normalize, sin,
   smoothstep, step, time, uniform, uniformArray, vec2, vec3, vec4, modelViewMatrix,
 } from 'three/tsl'
 import type { SnowId } from '../core/config'
@@ -46,6 +46,12 @@ export class Snow {
   readonly density = uniform(0.22)
   /** a lighthouse's beam lighting the flakes it passes through: how lit (0 … 1), from where, which way, and its cone (cos of half its spread) — in the snow's own space */
   readonly beamOn = uniform(0)
+  /** 0 paper snow … 1 sweets: wrapped candies and lollipops (Wonka's) */
+  readonly candy = uniform(0)
+  /** how much bigger a sweet is than a scrap of paper */
+  readonly candySize = uniform(4.5)
+  /** of the snow's pieces, the share that are sweets (fewer and bigger, so each reads as one) */
+  readonly candyShare = uniform(0.07)
   readonly beamAt = uniform(new THREE.Vector3())
   readonly beamDir = uniform(new THREE.Vector3(1, 0, 0))
   readonly beamCos = uniform(0.98)
@@ -302,12 +308,30 @@ export class Snow {
     const across = smoothstep(this.clearWidth, this.clearWidth.mul(0.55), abs(d.x))
     const keep = step(this.clearFront.mul(inFront).mul(across), hash(instanceIndex.add(555)))
     const sz = this.size.mul(mix(this.sizeMin, float(1), s.pow(this.sizeExp))).mul(alive).mul(keep)
-    mat.scaleNode = vec2(sz.mul(mix(0.7, 1.3, hash(idf.add(9)))), sz.mul(flip))
+    const candyKept = mix(float(1), step(hash(idf.add(907)), this.candyShare), this.candy)
+    const csz = sz.mul(mix(float(1), this.candySize, this.candy)).mul(candyKept)
+    mat.scaleNode = vec2(csz.mul(mix(0.7, 1.3, hash(idf.add(9))).mul(this.candy.oneMinus()).add(this.candy)), csz.mul(mix(flip, flip.max(0.6), this.candy)))
     // a lighthouse's beam, where there is one: the flakes inside its cone catch the light
     const bv = pos.toAttribute().sub(this.beamAt), bl = bv.length().max(1e-4)
     const inBeam = smoothstep(this.beamCos, this.beamCos.add(0.015), bv.dot(this.beamDir).div(bl)).mul(smoothstep(1.4, 0.2, bl))
-    mat.colorNode = LIGHT.flake.mul(1.15).mul(inBeam.mul(this.beamOn).mul(2.2).add(1))
-    mat.opacityNode = paperScrap(idf)
+    // the sweets (Wonka's): half wrapped candies — a round sweet, its wrapper twisted off either end — half lollipops,
+    // a disc on a stick, a swirl painted round it; drawn in the sprite, the swirl and the wrapper's stripes a darker tone
+    const p = uv().sub(0.5)
+    const lolly = step(0.5, hash(idf.add(21)))
+    const body = smoothstep(0.215, 0.195, vec2(p.x.mul(0.8), p.y).length())
+    const ax = abs(p.x)
+    const ends = step(0.17, ax).mul(step(ax, 0.46)).mul(step(abs(p.y), ax.sub(0.17).mul(0.85).add(0.03)))
+    const wrapped = body.max(ends)
+    const wrapStripe = step(0.5, sin(p.x.add(p.y).mul(60)).mul(0.5).add(0.5)).mul(body)
+    const pc = p.sub(vec2(0, 0.12)), rc = pc.length()
+    const disc = smoothstep(0.27, 0.25, rc)
+    const stick = step(abs(p.x), 0.028).mul(step(-0.47, p.y)).mul(step(p.y, 0))
+    const lollipop = disc.max(stick)
+    const swirl = step(0.5, sin(atan(pc.y, pc.x).add(rc.mul(38))).mul(0.5).add(0.5)).mul(disc)
+    const sweet = mix(wrapped, lollipop, lolly)
+    const shade = mix(wrapStripe.mul(0.45), swirl.mul(0.5), lolly)
+    mat.colorNode = LIGHT.flake.mul(1.15).mul(inBeam.mul(this.beamOn).mul(2.2).add(1)).mul(float(1).sub(shade.mul(this.candy)))
+    mat.opacityNode = mix(paperScrap(idf), sweet, this.candy)
 
     this.object = new THREE.Sprite(mat)
     this.object.count = N

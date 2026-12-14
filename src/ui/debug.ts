@@ -36,7 +36,10 @@ import { OZ_BALLOONS } from '../scenes/films/oz-balloons'
 import { TIN_HEART } from '../scenes/films/oz'
 import { OZ_GORES } from '../scenes/films/oz-gores'
 import { BRICKS } from '../scenes/films/brick-road'
-import { EMERALDS, GEM_FIRE } from '../scenes/films/emerald-drop'
+import { EMERALDS, EmeraldDrop, GEM_FIRE } from '../scenes/films/emerald-drop'
+import { PAPER_CLOUD } from '../scenes/films/paper-cloud'
+import { SAFE, SAFE_LOOK, SAFE_FIGURE } from '../scenes/films/wonka-safe'
+import { LOLLIPOPS, LOLLI_LOOK } from '../scenes/films/lollipops'
 import { WONKA_CUE } from './wonka-cue'
 import { WINDOW_SHAKE } from './window-shake'
 import { FILM_TITLE } from './film-title'
@@ -59,7 +62,7 @@ import { RIBBON } from '../render/ribbon'
 import { SPRITE_SETS } from '../backdrop/sprites'
 import { SPEED_READOUT } from '../render/speed-readout'
 import { ELECTRIC } from '../render/electricity'
-import { CLOCK_TOWER, HALL_LOOK } from '../scenes/clock-tower'
+import { CLOCK_TOWER, FIRE_LOOK, HALL_LOOK } from '../scenes/clock-tower'
 import { LIGHTHOUSE } from '../scenes/lighthouse'
 import { NES_SMOKE } from '../core/experience'
 import { OrnamentDebug } from './ornament-debug'
@@ -512,6 +515,63 @@ export function initDebug(xp: Experience, visible = true) {
   const fPolGifts = fPol.addFolder('Falling gifts')
   const fPolTrain = fPol.addFolder('Far train, steam and ticket')
   const fWonka = fev.addFolder('🍫 Willy Wonka')
+  { const fl = fWonka.addFolder('Lollipops round the globe'), re = () => xp.lollipops.unplace()
+    fl.add(LOLLIPOPS, 'on').name('lollipops: shown')
+    fl.add(LOLLIPOPS, 'count', 0, 14, 1).name('behind: how many').onChange(re)
+    fl.add(LOLLIPOPS, 'ring', 1, 4, 0.01).name('behind: how far out (× globe)').onChange(re)
+    fl.add(LOLLIPOPS, 'arc', 40, 340, 1).name('behind: arc round the back (°)').onChange(re)
+    fl.add(LOLLIPOPS, 'back', -1, 2, 0.01).name('behind: pushed back by').onChange(re)
+    fl.add(LOLLIPOPS, 'height', 0.3, 3, 0.01).name('behind: stick height').onChange(re)
+    fl.add(LOLLIPOPS, 'size', 0.1, 1, 0.01).name('behind: swirl size').onChange(re)
+    fl.add(LOLLIPOPS, 'vary', 0, 1, 0.01).name('behind: how different from one another').onChange(re)
+    fl.add(LOLLIPOPS, 'seed', 0, 50, 1).name('behind: shuffle').onChange(re)
+    for (const [k, n] of [['left', 'front left'], ['right', 'front right']] as const) {
+      fl.add(LOLLIPOPS, `${k}X`, -4, 4, 0.01).name(`${n}: across`).onChange(re)
+      fl.add(LOLLIPOPS, `${k}Z`, -2, 4, 0.01).name(`${n}: toward us`).onChange(re)
+      fl.add(LOLLIPOPS, `${k}Height`, 0.2, 3, 0.01).name(`${n}: stick height`).onChange(re)
+      fl.add(LOLLIPOPS, `${k}Size`, 0, 1, 0.01).name(`${n}: swirl size (0 = none)`).onChange(re)
+    }
+    fl.add(LOLLIPOPS, 'lean', 0, 0.5, 0.01).name('lean').onChange(re)
+    fl.add(LOLLIPOPS, 'sway', 0, 4, 0.05).name('sway')
+    fl.add(LOLLIPOPS, 'spin', 0, 1, 0.01).name('swirls turning')
+    const L = LOLLI_LOOK
+    fl.add(L.turns, 'value', 0.5, 10, 0.05).name('spiral: turns to the rim')
+    fl.add(L.arms, 'value', 1, 8, 1).name('spiral: arms')
+    fl.add(L.sharp, 'value', 0.005, 0.5, 0.005).name('spiral: edge softness')
+    fl.add(L.gloss, 'value', 0, 3, 0.01).name('reflection: highlight')
+    fl.add(L.glossTight, 'value', 2, 120, 1).name('reflection: highlight tightness')
+    fl.add(L.rim, 'value', 0, 2, 0.01).name('reflection: bright rim')
+    fl.add(L.reflect, 'value', 0, 1, 0.01).name('reflection: in the floor')
+    fl.add(L.reflectFade, 'value', 0.05, 3, 0.01).name('reflection: in the floor, fades over')
+    for (const [k, n] of [['light', 'spiral light'], ['dark', 'spiral dark'], ['stick', 'sticks']] as const) {
+      const u = L[k], o = { c: '#' + u.value.getHexString() }
+      fl.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v))
+    } }
+  const fSafe = fWonka.addFolder('Safe-door beside the globe (99 · 44 · 100)')
+  fSafe.add(SAFE, 'on').name('safe-door: shown')
+  fSafe.add(SAFE, 'across', -3, 3, 0.01).name('safe-door: across (× globe)').onChange(() => xp.safe.unplace())
+  fSafe.add(SAFE, 'front', -1, 2, 0.01).name('safe-door: in front (× globe)').onChange(() => xp.safe.unplace())
+  fSafe.add(SAFE, 'size', 0.4, 2, 0.01).name('safe-door: size').onChange(() => xp.safe.unplace())
+  fSafe.add(SAFE, 'turn', -1.5, 1.5, 0.01).name('safe-door: turned toward us').onChange(() => xp.safe.unplace())
+  fSafe.add(SAFE, 'pxPerNumber', 4, 120, 1).name('dial: scroll per number (px)')
+  fSafe.add(SAFE, 'dragPerNumber', 2, 40, 1).name('dial: drag per number (px)')
+  fSafe.add(SAFE, 'wait', 0, 2, 0.05).name('door: opens after the last number (s)')
+  fSafe.add(SAFE, 'stay', 1, 30, 0.5).name('door: stays open for (s)')
+  fSafe.add(xp, 'safeGreetText').name('Santa, as he appears: text')
+  fWonka.add(xp, 'wonkaTornadoSayAfter', 0, 5, 0.1).name('tornado: Santa speaks after (s) — hints/wonka-tornado')
+  fSafe.add(xp.snow.candySize, 'value', 0.5, 10, 0.05).name('sweets: size (× a snow scrap)')
+  fSafe.add(xp.snow.candyShare, 'value', 0.01, 1, 0.01).name('sweets: how many (share of the snow)')
+  fSafe.add(SAFE_FIGURE.size, 'value', 0.2, 1, 0.005).name('silhouette: height (doorway = 0.86)')
+  fSafe.add(SAFE_FIGURE.x, 'value', -0.2, 0.2, 0.002).name('silhouette: across')
+  fSafe.add(SAFE_FIGURE.y, 'value', -0.1, 0.3, 0.002).name('silhouette: up')
+  fSafe.add(SAFE_FIGURE.blur, 'value', 0, 0.03, 0.0005).name('silhouette: blur (soft edge)')
+  for (const [k, n] of [['wood', 'door boards'], ['iron', 'iron (frame, straps, curls)'], ['brass', 'brass (rivets, rays, swirl, handle)'], ['stone', 'steps'], ['face', 'dial face'], ['figure', 'silhouette'], ['marks', 'dial marks and numbers'], ['number', 'number in the middle'], ['light', 'light when it opens']] as const) {
+    const u = SAFE_LOOK[k], o = { c: '#' + u.value.getHexString() }
+    fSafe.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v))
+  }
+  fSafe.add(SAFE, 'settle', 0.2, 2, 0.05).name('dial: rest on a number to take it (s)')
+  fSafe.add({ go: () => xp.safe.openNow() }, 'go').name('▶ open it now')
+  fSafe.add({ go: () => xp.safe.reset() }, 'go').name('▶ close it again')
   const fWonkaCue = fWonka.addFolder('Trigger caption')
   const fWonkaSpiral = fWonka.addFolder('Globe spiral')
   const fWonkaTw = fWonka.addFolder('Oompa tornado')
@@ -586,6 +646,7 @@ export function initDebug(xp: Experience, visible = true) {
   fClock.add(CLOCK_TOWER, 'size', 0.6, 1.4, 0.01).name('Town hall size').onFinishChange(() => xp.rebuildOf('clocktower'))
   fClock.add(CLOCK_TOWER, 'snow', 0, 1, 0.01).name('Snow on the roofs').onFinishChange(() => xp.rebuildOf('clocktower'))
   fClock.add(CLOCK_TOWER, 'sag', 0, 0.25, 0.005).name('Cable sags').onFinishChange(() => xp.rebuildOf('clocktower'))
+  fClock.add(CLOCK_TOWER, 'post', 0.4, 1, 0.01).name('lamppost: height (the wire clears the hall; too low and the post steps forward)').onFinishChange(() => xp.rebuildOf('clocktower'))
   fClock.add(CLOCK_TOWER, 'angle', -80, 80, 1).name('Fire trails: angle across the square (°)').onFinishChange(() => xp.rebuildOf('clocktower'))
   fClock.add(CLOCK_TOWER, 'trees', 0, 10, 1).name('Trees round the square').onFinishChange(() => xp.rebuildOf('clocktower'))
   fClock.add(xp.towerFollow, 'max', 0, 30, 0.5).name('Spun: the hall follows at most (°)')
@@ -606,6 +667,11 @@ export function initDebug(xp: Experience, visible = true) {
   fSpeed.add(xp.timeJump, 'flash', 0, 0.5, 0.01).name('Jump: flash held white (s)')
   fSpeed.add(xp.timeJump, 'fade', 0.1, 3, 0.05).name('Jump: flash fades over (s)')
   fSpeed.add(xp.timeJump, 'sayAfter', 0, 4, 0.05).name('Jump: Santa speaks after the flash (s)')
+  fSpeed.add(FIRE_LOOK, 'height', 0.05, 0.5, 0.005).name('Fire: flames, how tall')
+  fSpeed.add(FIRE_LOOK, 'width', 0.03, 0.2, 0.005).name('Fire: flames, how wide')
+  fSpeed.add(FIRE_LOOK, 'smoke', 0, 3, 0.05).name('Fire: smoke, how much')
+  fSpeed.add(FIRE_LOOK, 'embers', 0, 3, 0.05).name('Fire: embers, how many')
+  fSpeed.add(FIRE_LOOK, 'burn', 0.5, 8, 0.1).name('Fire: burns at full for (s)')
   fSpeed.add(ELECTRIC, 'bolts', 1, 16, 1).name('Electricity: arcs at once')
   fSpeed.add(ELECTRIC, 'reach', 0, 0.3, 0.005).name('Electricity: stands off the glass')
   fSpeed.add(ELECTRIC, 'width', 0.001, 0.03, 0.0005).name('Electricity: core thickness')
@@ -783,6 +849,14 @@ export function initDebug(xp: Experience, visible = true) {
     fLib.add(LIBRARY, 'back', 0.5, 4, 0.01).name('bookcases: how far back (× globe)').onChange(() => xp.library.reset())
     fLib.add(LIBRARY, 'height', 1.5, 5, 0.05).name('bookcases: height, all (× globe)').onChange(() => xp.library.reset())
     fLib.add(LIBRARY, 'candleX', -2.5, 2.5, 0.01).name('candle: across (× globe)').onChange(() => xp.library.reset())
+    fLib.add(PAPER_CLOUD, 'on').name('paper cloud: hanging from the top of the globe')
+    fLib.add(PAPER_CLOUD, 'size', 0.2, 1, 0.01).name('paper cloud: size (globe radius = 1)')
+    fLib.add(PAPER_CLOUD, 'top', 0.5, 0.95, 0.01).name('paper cloud: where the threads are tied (height)')
+    fLib.add(PAPER_CLOUD, 'thread', 0.05, 0.8, 0.01).name('paper cloud: thread length')
+    fLib.add(PAPER_CLOUD, 'across', -0.7, 0.7, 0.01).name('paper cloud: across')
+    fLib.add(PAPER_CLOUD, 'front', -0.5, 0.5, 0.01).name('paper cloud: in front')
+    fLib.add(PAPER_CLOUD, 'sway', 0, 3, 0.05).name('paper cloud: how much it sways')
+    fLib.add(PAPER_CLOUD, 'turn', 0, 3, 0.05).name('paper cloud: how much it turns on its threads')
     fLib.add(LIBRARY, 'candleZ', -1, 2, 0.01).name('candle: forward (× globe)').onChange(() => xp.library.reset())
     fLib.add(LIBRARY, 'candle', 0.5, 5, 0.05).name('candle: size').onChange(() => xp.library.reset())
     fLib.add(LIBRARY, 'props', 0, 2, 0.01).name('book stacks, ladder, stool, pages: size (0 = none)').onChange(() => xp.library.reset())
@@ -957,8 +1031,11 @@ export function initDebug(xp: Experience, visible = true) {
   fPol.add(xp, 'hatSize', 0.5, 2, 0.01).name('Conductor\'s cap: size')
   const fGem = fOz.addFolder('Falling emeralds')
   fGem.add({ go: () => xp.emeralds.replay() }, 'go').name('↺ Emeralds: drop again')
-  fGem.add(EMERALDS, 'min', 1, 48, 1).name('Fewest')
-  fGem.add(EMERALDS, 'max', 1, 48, 1).name('Most')
+  fGem.add(EMERALDS, 'min', 1, 44, 1).name('Fewest')
+  fGem.add(EMERALDS, 'max', 1, 44, 1).name('Most')
+  fGem.add(EmeraldDrop.SHOWER, 'after', 2, 30, 1).name('Shower: different stones taken up to bring it')
+  fGem.add(EmeraldDrop.SHOWER, 'count', 0, 52, 1).name('Shower: how many more fall')
+  fGem.add(EmeraldDrop.SHOWER, 'gap', 0.02, 0.3, 0.01).name('Shower: seconds between them')
   fGem.add(EMERALDS, 'size', 0.3, 4, 0.05).name('Size (on next drop)')
   fGem.add(EMERALDS, 'bright', 0.1, 2, 0.01).name('Brightness')
   fGem.add(EMERALDS, 'near', 0.9, 5, 0.01).name('Nearest to the globe')
@@ -1173,6 +1250,7 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add(CROOKED, 'lean', 0, 3, 0.05).name('leans (next build)')
     fk.add(CROOKED, 'twist', 0, 3, 0.05).name('twists (next build)')
     fk.add(CROOKED, 'step', 5, 90, 1).name('degrees of spin per step of a hand')
+    fk.add(CROOKED, 'minuteStep', 1, 15, 1).name('spun left: minutes per step')
     fk.add(CROOKED, 'midnight', 0, 8, 0.1).name('midnight: Nightmare comes after (s)')
     fk.add(CROOKED.wood, 'value', 0, 1.5, 0.01).name('wood brightness')
     fk.add(CROOKED.stone, 'value', 0, 1.5, 0.01).name('stone brightness')

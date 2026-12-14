@@ -1,4 +1,4 @@
-// The panel's values as exported on 13 December 2026 (12:46): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 14 December 2026 (10:12): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -50,8 +50,8 @@ export const DEFAULT_SETTINGS: any = {
                 "Scene music: fades in / out over (s)": 1,
                 "sound on": true,
                 "volume": 0.9,
-                "Music layer: volume (the films' songs)": 0.3,
-                "Music layer: while an ornament is pulled, drops to": 0.35,
+                "Music layer: volume (the films' songs)": 0.1,
+                "Music layer: while an ornament is pulled, drops to": 0.06,
                 "Oz music: which piece": "ballad"
             },
             "folders": {
@@ -236,7 +236,7 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "Water and bubbles": {
                     "controllers": {
-                        "fill level (1 = full)": 0.95,
+                        "fill level (1 = full)": 1.2,
                         "water rocking speed (Hz)": 0.5,
                         "water rocking damping": 0.01,
                         "wave height on the surface": 0.074,
@@ -294,6 +294,7 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "Christmas balls on the floor": {
                     "controllers": {
+                        "bounce off the book stacks (NeverEnding)": 0.45,
                         "floor balls: tone of the faces": 0.085,
                         "floor balls: line on the edges": 0,
                         "floor balls: follow the pointer": 0.98,
@@ -309,7 +310,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 61.021496545377474,
+                        "backdrop seed": 18.149832902136033,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -348,6 +349,11 @@ export const DEFAULT_SETTINGS: any = {
                 "Animals": {
                     "controllers": {
                         "animals: how often (0 = never)": 1,
+                        "owl clicked: crouch before it goes (s)": 0.3,
+                        "owl clicked: wingbeats a second": 4.5,
+                        "owl clicked: how high it flies": 0.45,
+                        "owl clicked: how far out it flies": 0.6,
+                        "owl clicked: fade time (s)": 1.6,
                         "animals: size (smaller = further off)": 0.82,
                         "animals: out of focus": 0.005
                     },
@@ -569,6 +575,32 @@ export const DEFAULT_SETTINGS: any = {
                         "Each round of the chimes louder by (0.6 = +60%)": 0.6
                     },
                     "folders": {
+                        "Safe-door beside the globe (99 · 44 · 100)": {
+                            "controllers": {
+                                "safe-door: shown": true,
+                                "safe-door: across (× globe)": -1.46,
+                                "safe-door: in front (× globe)": 1.66,
+                                "safe-door: size": 1.7,
+                                "safe-door: turned toward us": 0.51,
+                                "dial: scroll per number (px)": 86,
+                                "dial: drag per number (px)": 7,
+                                "silhouette: height (doorway = 0.86)": 0.805,
+                                "silhouette: across": 0.002,
+                                "silhouette: up": -0.002,
+                                "silhouette: blur (soft edge)": 0.012,
+                                "colour: door boards": "#e5aeae",
+                                "colour: iron (frame, straps, curls)": "#9e9e9e",
+                                "colour: brass (rivets, rays, swirl, handle)": "#b5a1a1",
+                                "colour: steps": "#dfb4b4",
+                                "colour: dial face": "#e3e3e3",
+                                "colour: silhouette": "#bababa",
+                                "colour: dial marks and numbers": "#ffffff",
+                                "colour: number in the middle": "#828282",
+                                "colour: light when it opens": "#ffffff",
+                                "dial: rest on a number to take it (s)": 0.75
+                            },
+                            "folders": {}
+                        },
                         "Trigger caption": {
                             "controllers": {
                                 "Caption held (s)": 2.2,
@@ -688,10 +720,18 @@ export const DEFAULT_SETTINGS: any = {
                                 "bookcases: how far back (× globe)": 2.18,
                                 "bookcases: height, all (× globe)": 3.65,
                                 "candle: across (× globe)": -1.05,
+                                "paper cloud: hanging from the top of the globe": true,
+                                "paper cloud: size (globe radius = 1)": 0.26,
+                                "paper cloud: where the threads are tied (height)": 0.9,
+                                "paper cloud: thread length": 0.16,
+                                "paper cloud: across": 0.04,
+                                "paper cloud: in front": -0.5,
+                                "paper cloud: how much it sways": 1.25,
+                                "paper cloud: how much it turns on its threads": 0.45,
                                 "candle: forward (× globe)": 0.95,
                                 "candle: size": 1.4,
                                 "book stacks, ladder, stool, pages: size (0 = none)": 1.41,
-                                "candle: flame brightness": 1.11,
+                                "candle: flame brightness": 0.89,
                                 "books fall: lift the globe at least this high, then drop it": 0.4,
                                 "books fall: how many of the loose ones (at the hardest drop)": 0.82
                             },
@@ -739,7 +779,7 @@ export const DEFAULT_SETTINGS: any = {
                                 "glass: tint": "#f0f0f0",
                                 "wood: tone": 0.37,
                                 "wood: reflectivity (polish)": 0.24,
-                                "wood: gloss (sharper highlight)": 41,
+                                "wood: gloss (sharper highlight)": 50,
                                 "sand: tone": 0.83,
                                 "glass: shine at its edges": 0.51
                             },
@@ -805,6 +845,9 @@ export const DEFAULT_SETTINGS: any = {
                             "controllers": {
                                 "Fewest": 39,
                                 "Most": 44,
+                                "Shower: different stones taken up to bring it": 10,
+                                "Shower: how many more fall": 50,
+                                "Shower: seconds between them": 0.05,
                                 "Size (on next drop)": 3.35,
                                 "Brightness": 0.27,
                                 "Nearest to the globe": 1.3,
@@ -993,7 +1036,8 @@ export const DEFAULT_SETTINGS: any = {
                         "Paint cans: size": 2.15,
                         "Paint cans: bounce off each other": 0.4,
                         "Paint cans: swing dies away": 0.18,
-                        "Home Alone: how often someone passes (each floor)": 0.11,
+                        "Home Alone: rooms along each floor (each ≤ 2 windows) ": 4,
+                        "Home Alone: how often a room's guest changes": 0.05,
                         "Home Alone: shadow darkness": 0.89,
                         "Home Alone: how brisk they are": 1.25,
                         "The House: size (next time it is built)": 1.73,
@@ -1139,6 +1183,7 @@ export const DEFAULT_SETTINGS: any = {
                 "Town hall size": 1.3,
                 "Snow on the roofs": 0.61,
                 "Cable sags": 0.11,
+                "lamppost: height (the wire clears the hall; too low and the post steps forward)": 0.75,
                 "Fire trails: angle across the square (°)": 7,
                 "Trees round the square": 0,
                 "Spun: the hall follows at most (°)": 8,
@@ -1150,6 +1195,7 @@ export const DEFAULT_SETTINGS: any = {
         "⚡ 88 (speed readout)": {
             "controllers": {
                 "Readout: per turn a second": 64,
+                "mph readout: shows only from (mph)": 25,
                 "Readout: climbs (lower = slower)": 0.3,
                 "Readout: size": 0.31,
                 "Readout: brightness": 2.9,
@@ -1161,6 +1207,11 @@ export const DEFAULT_SETTINGS: any = {
                 "Jump: flash held white (s)": 0.08,
                 "Jump: flash fades over (s)": 0.9,
                 "Jump: Santa speaks after the flash (s)": 0.6,
+                "Fire: flames, how tall": 0.24,
+                "Fire: flames, how wide": 0.062,
+                "Fire: smoke, how much": 1,
+                "Fire: embers, how many": 1,
+                "Fire: burns at full for (s)": 2.5,
                 "Electricity: arcs at once": 6,
                 "Electricity: stands off the glass": 0.05,
                 "Electricity: core thickness": 0.006,
@@ -1319,7 +1370,10 @@ export const DEFAULT_SETTINGS: any = {
                 "Santa pleased: at most … beats a second": 4,
                 "Santa pleased: played well for (s)": 5,
                 "Ribbon: times round": 3.2,
-                "Ribbon: width": 0.07,
+                "Ribbon: width (the big one)": 0.1,
+                "Ribbon: second one — width (× the big one, 0 = none)": 0.45,
+                "Ribbon: second one — further out from the glass": 0.05,
+                "Ribbon: second one — set round from the big one (of a turn)": 0.5,
                 "Ribbon: out from the glass": 0.06,
                 "Ribbon: winds on over (s)": 2.6,
                 "Ribbon: stays (s)": 6,
@@ -1411,6 +1465,64 @@ export const DEFAULT_SETTINGS: any = {
             },
             "folders": {}
         },
+        "💥 Broken glass (scratch it enough)": {
+            "controllers": {
+                "on": true,
+                "breaks after this many scratches": 392,
+                "cracks spread for (s)": 0.7,
+                "water level drops at the burst (of the globe's height)": 0.15,
+                "water running out of the cracks (amount)": 0.5,
+                "drop size (× radius)": 0.05,
+                "then a breath before it bursts (s)": 0.25,
+                "breaks at this height (× radius, 0 = the middle)": 0.8,
+                "how jagged the broken rim (× radius)": 0.14,
+                "glass thickness (× radius)": 0.029,
+                "shards (about 2× this)": 10,
+                "burst force": 2.95,
+                "shards tumble": 10,
+                "slow motion at the burst (× speed)": 0.69,
+                "slow motion lasts (s)": 0.55,
+                "gravity": 9.9,
+                "bounce off the floor": 0.3,
+                "broken glass brightness": 1.31,
+                "picture jolts at the burst (px)": 7,
+                "sound: cracks and shatter (volume)": 0.8
+            },
+            "folders": {
+                "Oz: the witch's hat melts": {
+                    "controllers": {
+                        "on": true,
+                        "thrown up this high": 1,
+                        "lands: left / right (× radius)": -0.95,
+                        "lands: back / front (× radius)": 1.05,
+                        "starts melting after landing (s)": 0.5,
+                        "melts over (s)": 4.5,
+                        "slumps this far (0 … 1)": 0.88,
+                        "spreads as it slumps": 0.4,
+                        "water on the floor (× radius)": 0.75,
+                        "dark melted pool (× radius)": 0.45,
+                        "pool darkness": 0.04,
+                        "steam": 1.8
+                    },
+                    "folders": {}
+                }
+            }
+        },
+        "🏚 Crooked clock tower (home scene)": {
+            "controllers": {
+                "size (next build)": 1,
+                "leans (next build)": 1,
+                "twists (next build)": 1,
+                "degrees of spin per step of a hand": 22,
+                "spun left: minutes per step": 5,
+                "midnight: Nightmare comes after (s)": 2,
+                "wood brightness": 0.62,
+                "stone brightness": 0.55,
+                "lantern brightness": 1.6,
+                "sound: ticks and the bell (volume)": 0.9
+            },
+            "folders": {}
+        },
         "🕰 Menu (hold the globe still: hour markers)": {
             "controllers": {
                 "on: hold the globe to open the menu": true,
@@ -1419,25 +1531,29 @@ export const DEFAULT_SETTINGS: any = {
                 "big marker length (× radius)": 0.11,
                 "small marker length (× radius)": 0.04,
                 "marker thickness (px)": 1.2,
-                "film icon size": 0.73,
+                "film icon size": 0.68,
                 "stagger: seconds between markers (average)": 0.02,
-                "each marker: line draws over (s)": 0.85,
+                "each marker: line draws over (s)": 0.2,
                 "each marker: moves into place over (s)": 0.6,
                 "each starts this much further out (0.1 = 10%)": 0.14,
                 "brightness": 1.21,
                 "Colour: big markers (films) and their icons": "#d1d1d1",
                 "Colour: small markers": "#919191",
                 "room goes this dark (1 = as the about sign)": 1.11,
+                "…and inside a film's scene, this dark": 1.65,
                 "music drops to (× while open)": 0.82,
                 "sound: opening — breath and bell (volume)": 0.7,
                 "tick: big markers (volume, 0 = silent)": 0,
                 "tick: small markers (volume, 0 = silent) ": 0,
+                "lettered in the glass as it opens (/ = new line)": "The clock knows/more than it shows.",
+                "…after (s)": 0.8,
+                "…this wide (× the glass)": 0.78,
                 "riddle 1 (written in the glass)": "Some houses travel. They only need a push.",
                 "riddle 2 (written in the glass)": "Three times, and the silence starts to hum.",
                 "riddle 3 (written in the glass)": "Absence is an invitation.",
                 "riddle 4 (written in the glass)": "A melody is a key with no teeth.",
                 "riddle 5 (written in the glass)": "Close your eyes before the story does.",
-                "riddle 6 (written in the glass)": "…",
+                "riddle 6 (written in the glass)": "Wind it forward. Something waits at the last hour.",
                 "riddle 7 (written in the glass)": "The night has one eye. Make it blink."
             },
             "folders": {}

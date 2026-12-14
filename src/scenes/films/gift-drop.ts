@@ -164,8 +164,14 @@ export class GiftDrop {
   private drop(t: number) {
     for (const gf of this.gifts) { this.group.remove(gf.mesh); gf.mesh.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); this.world.removeBody(gf.body) }
     this.gifts = []
+    this.onReset()
+    this.addGifts(Math.round(this.C.min + Math.random() * (this.C.max - this.C.min)), t, this.C.delay, this.C.gap)
+  }
+  /** the drop starts over (the scene has come again) */
+  protected onReset() {}
+  /** `n` more to fall round the globe, the first `delay` s from `t`, one every `gap` s or so after it */
+  protected addGifts(n: number, t: number, delay: number, gap: number) {
     const C = this.C, r = Math.random
-    const n = Math.round(C.min + r() * (C.max - C.min))
     const spots: THREE.Vector2[] = []
     for (let i = 0; i < n; i++) {
       const it = this.spawn()
@@ -180,7 +186,7 @@ export class GiftDrop {
       body.position.set(this.globe.x + spot.x, FLOOR + C.height + r() * 0.8, this.globe.z + spot.y)
       body.quaternion.setFromEuler(r() * 6.28, r() * 6.28, r() * 6.28)
       body.angularVelocity.set((r() - 0.5) * 7, (r() - 0.5) * 7, (r() - 0.5) * 7)
-      const gf: Gift = { mesh: it.mesh, body, at: t + C.delay + i * C.gap * (0.6 + 0.8 * r()), on: false, rang: 0, size: it.size }
+      const gf: Gift = { mesh: it.mesh, body, at: t + delay + i * gap * (0.6 + 0.8 * r()), on: false, rang: 0, size: it.size }
       // a knock: as loud as it is hard
       body.addEventListener('collide', (e: any) => {
         const v = Math.abs(e.contact.getImpactVelocityAlongNormal())

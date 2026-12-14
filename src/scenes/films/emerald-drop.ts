@@ -57,10 +57,31 @@ export class EmeraldDrop extends GiftDrop {
   protected C = EMERALDS
   private cuts: { mesh: THREE.InstancedMesh; half: CANNON.Vec3; order: Gift[] }[] = []
   // the flares: one star per stone, where it catches the light (xyz: where; w: how bright)
-  private flareAt = new THREE.InstancedBufferAttribute(new Float32Array(48 * 4), 4) // (EmeraldDrop.MAX stones)
+  private flareAt = new THREE.InstancedBufferAttribute(new Float32Array(96 * 4), 4) // (EmeraldDrop.MAX stones)
   private flares!: THREE.Sprite
   private cam = new THREE.Vector3()
-  static MAX = 48
+  static MAX = 96
+  /** the stones that have been taken up so far (this time round), and whether the shower has come */
+  private touched = new Set<Gift>()
+  private rained = false
+  /** the second fall: how many different stones taken up bring it, and how many more fall */
+  static SHOWER = { after: 10, count: 50, gap: 0.05 }
+  /** the shower has come (for Santa's line and a sound) */
+  onShower?: () => void
+  protected onReset() { this.touched.clear(); this.rained = false }
+  grab(clientX: number, clientY: number, camera: THREE.Camera) {
+    const ok = super.grab(clientX, clientY, camera)
+    const S = EmeraldDrop.SHOWER
+    if (ok && this.held && !this.rained) {
+      this.touched.add(this.held)
+      if (this.touched.size >= S.after) {
+        this.rained = true
+        this.addGifts(Math.min(S.count, EmeraldDrop.MAX - this.gifts.length), performance.now() / 1000, 0.5, S.gap)
+        this.onShower?.()
+      }
+    }
+    return ok
+  }
 
   constructor() {
     super()

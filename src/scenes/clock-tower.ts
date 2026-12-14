@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { float, mix, normalView, sin, smoothstep, step, texture, time, uniform, uv, vec3 } from 'three/tsl'
+import { attribute, float, mix, normalView, sin, smoothstep, step, texture, time, uniform, uv, vec3 } from 'three/tsl'
 import { GLOBE, groundHeight } from '../core/dims'
 import { glow, toon } from '../render/materials'
 import { type Rand, GEO, mesh, ring } from './shared'
@@ -11,7 +11,10 @@ import { type Rand, GEO, mesh, ring } from './shared'
  *  the brick (a tint over its picture), the dark trim (clock rim, door frame), the lamppost, and how much its faces
  *  are shaded by the way they turn (0 flat … 1 strongly) */
 export const HALL_LOOK = { stone: uniform(new THREE.Color('#8e8b85')), snow: uniform(new THREE.Color('#c9c9c7')), brick: uniform(new THREE.Color('#6a5f58')), trim: uniform(new THREE.Color('#2a2a2e')), post: uniform(new THREE.Color('#7a7a80')), shade: uniform(0.45) }
-export const CLOCK_TOWER = { hour: 10, minute: 4, size: 1.3, snow: 0.75, sag: 0.035, trees: 4, angle: 38 }
+/** the fire after the jump (88): how tall and wide the flames stand (globe units), how much smoke and how many embers,
+ *  how long the trails burn full before they die down (s) */
+export const FIRE_LOOK = { height: 0.24, width: 0.062, smoke: 1, embers: 1, burn: 2.5 }
+export const CLOCK_TOWER = { hour: 10, minute: 4, size: 1.3, snow: 0.75, sag: 0.035, post: 0.75, trees: 4, angle: 38 }
 
 /** a brick wall's picture: courses of brick in running bond, mortar between (repeats) */
 function brickTexture() {
@@ -120,7 +123,7 @@ export function clockTower(r: Rand) {
   const pale = flat(L.post)
   const cable = new THREE.MeshBasicNodeMaterial({ color: '#1e1e22' }) // (the cable: thin and dark, near taut, as a real one is)
   const post = new THREE.Group(); post.position.set(lx, ly - 0.01, lz); g.add(post)
-  const LH = 0.58
+  const LH = C.post
   post.add(mesh(GEO.cyl, pale, [0.016, 0.04, 0.016], [0, 0.02, 0]))
   post.add(mesh(GEO.cyl, pale, [0.008, LH, 0.008], [0, LH / 2, 0]))
   post.add(mesh(GEO.sphere, glow('#ffe6b8', 2.4), 0.024, [0, LH + 0.024, 0]))
@@ -129,7 +132,25 @@ export function clockTower(r: Rand) {
   const a = new THREE.Vector3(0, entY + 0.05 + PH + 0.055, PZ - 0.02).applyMatrix4(hall.matrix)
   const b = new THREE.Vector3(lx, ly - 0.01 + LH + 0.05, lz)
   const pts: THREE.Vector3[] = []
-  for (let i = 0; i <= 24; i++) { const t = i / 24, p = a.clone().lerp(b, t); p.y -= Math.sin(t * Math.PI) * C.sag; pts.push(p) }
+  // the wire hangs free and straight (but for its sag): the lamppost stands just far enough forward that it clears the
+  // pediment, the entablature and the roof — the least step forward from where it was put that does
+  const inv = hall.matrix.clone().invert(), hw = (PW + 0.08) / 2, pz0 = D / 2 - 0.14, pz1 = PZ + 0.075
+  const inside = (p: THREE.Vector3) => {
+    const q = p.clone().applyMatrix4(inv)
+    if (Math.abs(q.x) < hw + 0.02 && q.z > pz0 && q.z < pz1 && q.y < entY + 0.05 + PH * Math.max(0, 1 - Math.abs(q.x) / hw) + 0.012) return true
+    return Math.abs(q.x) < W / 2 + 0.04 && Math.abs(q.z) < D / 2 + 0.04 && q.y < base + H + 0.07
+  }
+  const wire = (to: THREE.Vector3) => {
+    pts.length = 0
+    for (let i = 0; i <= 24; i++) { const t = i / 24, p = a.clone().lerp(to, t); p.y -= Math.sin(t * Math.PI) * C.sag; pts.push(p) }
+    return !pts.some(inside)
+  }
+  for (let fz = lz; fz <= lz + 0.5; fz += 0.005) {
+    const fy = groundHeight(lx, fz)
+    b.set(lx, fy - 0.01 + LH + 0.05, fz)
+    post.position.set(lx, fy - 0.01, fz)
+    if (wire(b)) { (g.userData as any).lampForward = fz - lz; break }
+  }
   g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.0045, 6, false), cable))
   // the square itself: solid snow, level, from the foot of the hall out to the glass and down its curve to the bottom
   // (nothing under it to see through, no gap below the building)
@@ -147,12 +168,14 @@ export function clockTower(r: Rand) {
   const gone: THREE.Object3D[] = [hall, post]
   const wireMesh = g.children.find((o) => (o as THREE.Mesh).geometry instanceof THREE.TubeGeometry)
   if (wireMesh) gone.push(wireMesh)
-  const fire = uniform(0), drawn = uniform(0)
+  const fire = uniform(0), drawn = uniform(0), coal = uniform(0)
   const trailMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
   const along = uv().y, across = uv().x
   const flick = sin(along.mul(60).sub(time.mul(18))).mul(0.25).add(sin(along.mul(23).add(time.mul(11))).mul(0.2)).add(0.75)
   const core = smoothstep(0.5, 0.1, across.sub(0.5).abs())
-  trailMat.colorNode = vec3(1, 0.86, 0.6).mul(core.mul(flick).mul(fire).mul(2.4))
+  // (once the flames are down the ground still glows, in patches that breathe, like coals)
+  const patch = sin(along.mul(37).add(time.mul(1.7))).mul(sin(along.mul(15).sub(time.mul(1.1)))).mul(0.5).add(0.5)
+  trailMat.colorNode = vec3(1, 0.86, 0.6).mul(core.mul(flick.mul(fire).add(patch.mul(patch).mul(coal).mul(0.55))).mul(2.4))
   trailMat.opacityNode = step(along, drawn).mul(core)
   const scorch = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: '#202022' })
   scorch.opacityNode = step(along, drawn).mul(smoothstep(0.5, 0.25, across.sub(0.5).abs())).mul(0.85)
@@ -164,50 +187,95 @@ export function clockTower(r: Rand) {
     const geo = new THREE.PlaneGeometry(0.05, len, 1, 40).rotateX(-Math.PI / 2).rotateY(Math.PI)
     const sc = new THREE.Mesh(geo, scorch); sc.position.set(sx * 0.11, sqY + 0.002, 0); trails.add(sc)
     const fl = new THREE.Mesh(geo, trailMat); fl.position.set(sx * 0.11, sqY + 0.004, 0); fl.scale.set(1.4, 1, 1); trails.add(fl)
-    // the flames standing up off each trail: a ragged sheet, its tips flickering
-    const sheet = new THREE.PlaneGeometry(len, 0.1, 40, 1)
-    // (dark soot at the foot, white-hot tips: in black and white it is the dark under the bright that reads as fire)
-    const flameMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
-    const fu = uv().x, fv = uv().y
-    const tips = sin(fu.mul(90).add(time.mul(14))).mul(0.3).add(sin(fu.mul(37).sub(time.mul(9))).mul(0.3)).add(0.55)
-    const body = smoothstep(tips, tips.mul(0.3), fv) // (the flame's shape: ragged tips)
-    flameMat.colorNode = mix(vec3(0.04), vec3(1.7, 1.5, 1.3), smoothstep(0.05, 0.6, fv.div(tips.max(0.05)))).mul(fire.mul(0.6).add(0.4))
-    flameMat.opacityNode = step(fu.oneMinus(), drawn).mul(body).mul(fire)
-    const f = new THREE.Mesh(sheet, flameMat); f.rotation.y = Math.PI / 2; f.position.set(sx * 0.11, sqY + 0.05, 0); trails.add(f)
   }
-  // embers flying up off the burning trails, and smoke rolling up dark above them
-  const EMB = 90, SMK = 26
-  const ember = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicNodeMaterial({ color: '#fff3d8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), EMB)
+  // ——— the fire itself: tongues of flame standing up off both trails, smoke rolling up and away, embers climbing, the
+  // ground glowing in patches as it dies. In black and white the dark round the bright is what reads as fire: every
+  // tongue is a black silhouette with a white-hot core inside it, flickering on its own.
+  const TONG = 22, SMK = 34, EMB = 80
+  const instAttrs = (geo: THREE.BufferGeometry, n: number) => {
+    geo.setAttribute('life', new THREE.InstancedBufferAttribute(new Float32Array(n), 1))
+    geo.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, () => Math.random()), 1))
+    return geo
+  }
+  const tongueGeo = () => instAttrs(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), TONG * 2)
+  const flameNodes = () => {
+    const seed = attribute('seed', 'float'), life = attribute('life', 'float'), x = uv().x, v = uv().y
+    const sway = sin(v.mul(6).add(time.mul(8)).add(seed.mul(40))).mul(0.1).add(sin(v.mul(13).sub(time.mul(13)).add(seed.mul(17))).mul(0.05)).mul(v)
+    const xc = x.sub(0.5).sub(sway).abs()
+    const w = float(1).sub(v).max(0).pow(0.85).mul(0.46).mul(smoothstep(0, 0.25, v).mul(0.65).add(0.35)).max(0.002)
+    return { life, v, xc, w }
+  }
+  const darkMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+  { const { life, xc, w } = flameNodes(); darkMat.colorNode = vec3(0.03); darkMat.opacityNode = smoothstep(w, w.mul(0.55), xc).mul(0.75).mul(life) }
+  const brightMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  { const { life, v, xc, w } = flameNodes()
+    const core = smoothstep(w.mul(0.6), w.mul(0.1), xc).mul(smoothstep(0.75, 0, v))
+    brightMat.colorNode = vec3(2.1, 1.8, 1.4); brightMat.opacityNode = core.add(smoothstep(w, w.mul(0.5), xc).mul(float(1).sub(v)).mul(0.3)).mul(life) }
+  const darkFlames = new THREE.InstancedMesh(tongueGeo(), darkMat, TONG * 2)
+  const brightFlames = new THREE.InstancedMesh(tongueGeo(), brightMat, TONG * 2)
+  // the smoke: soft, lumpy, dark puffs, swelling as they climb
   const smokeMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
-  { const su = uv().sub(0.5).length(); smokeMat.colorNode = vec3(0.12); smokeMat.opacityNode = smoothstep(0.5, 0.1, su).mul(0.35) }
-  const smoke = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), smokeMat, SMK)
-  ember.frustumCulled = smoke.frustumCulled = false
-  trails.add(smoke, ember)
-  const parts = [...Array(EMB + SMK)].map(() => ({ x: 0, y: 0, z: 0, vy: 0, vx: 0, life: 0, s: 0 }))
-  const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), ps = new THREE.Vector3(), pp = new THREE.Vector3()
-  let burnT = -1
+  { const seed = attribute('seed', 'float'), life = attribute('life', 'float'), q = uv()
+    const r = q.sub(0.5).length().add(sin(q.x.mul(9).add(seed.mul(30))).mul(sin(q.y.mul(8).sub(seed.mul(20)))).mul(0.12))
+    smokeMat.colorNode = vec3(0.07); smokeMat.opacityNode = smoothstep(0.5, 0.1, r).mul(life).mul(0.6) }
+  const smoke = new THREE.InstancedMesh(instAttrs(new THREE.PlaneGeometry(1, 1), SMK), smokeMat, SMK)
+  const emberMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
+  { const life = attribute('life', 'float'); emberMat.colorNode = vec3(2.2, 1.7, 1.1); emberMat.opacityNode = smoothstep(0.5, 0.05, uv().sub(0.5).length()).mul(life) }
+  const ember = new THREE.InstancedMesh(instAttrs(new THREE.PlaneGeometry(1, 1), EMB), emberMat, EMB)
+  smoke.renderOrder = 1; darkFlames.renderOrder = 2; brightFlames.renderOrder = 3; ember.renderOrder = 4
+  for (const m of [darkFlames, brightFlames, smoke, ember]) { m.frustumCulled = false; trails.add(m) }
+  // every puff and spark faces the camera (a flat card turned edge-on would show it is flat)
+  const camQ = new THREE.Quaternion(), wq = new THREE.Quaternion(), bq = new THREE.Quaternion()
+  ember.onBeforeRender = (_r, _s, cam) => { camQ.copy(cam.quaternion) }
+  const tongues = [...Array(TONG * 2)].map((_, i) => ({ side: i < TONG ? -1 : 1, u: ((i % TONG) + 0.3 + Math.random() * 0.4) / TONG, dx: (Math.random() - 0.5) * 0.04, h: 0.65 + Math.random() * 0.6, w: 0.75 + Math.random() * 0.5, thr: Math.random() }))
+  const parts = [...Array(EMB + SMK)].map(() => ({ x: 0, y: 0, z: 0, vy: 0, vx: 0, life: 0, dec: 1, s: 0 }))
+  const pm = new THREE.Matrix4(), ps = new THREE.Vector3(), pp = new THREE.Vector3()
+  const lifeOf = (m: THREE.InstancedMesh) => m.geometry.getAttribute('life') as THREE.BufferAttribute
+  let burnT = -1, tt = 0
   g.userData.timeJump = {
     vanish() { for (const o of gone) o.visible = false; trails.visible = true; burnT = 0 },
   }
   g.userData.update = (dt: number) => {
     if (burnT < 0) return
-    burnT += dt
+    const F = FIRE_LOOK
+    burnT += dt; tt += dt
     drawn.value = Math.min(1.001, burnT / 0.35) // (they race back across the square in a third of a second)
-    fire.value = burnT < 1.5 ? 1 : Math.max(0, 1 - (burnT - 1.5) / 4) // (burning, then dying down over a few seconds)
-    // (new embers and puffs where the trails are burning, more while they burn hot; each rises, drifts and fades)
-    const len = sqR * 1.7, hot = fire.value
+    fire.value = burnT < F.burn ? 1 : Math.max(0, 1 - (burnT - F.burn) / 5) // (burning, then dying down over a few seconds)
+    coal.value = burnT > F.burn ? Math.max(0, 1 - (burnT - F.burn) / 11) : 1 // (then the ground glows on, in patches, and cools)
+    const len = sqR * 1.7, hot = fire.value, lingers = Math.max(hot, coal.value * 0.45)
+    trails.getWorldQuaternion(wq); bq.copy(wq).invert().multiply(camQ)
+    const dl = lifeOf(darkFlames), bl = lifeOf(brightFlames)
+    tongues.forEach((T, i) => {
+      const k = Math.min(1, Math.max(0, (hot - T.thr * 0.65) / 0.3)), born = Math.min(1, Math.max(0, (drawn.value - T.u) * 7))
+      const e = k * born, flick = 0.8 + 0.2 * Math.sin(tt * 15 + i * 2.1) * Math.sin(tt * 7.3 + i)
+      const h = F.height * T.h * e * flick, w = F.width * T.w * (0.6 + 0.4 * e)
+      pp.set(T.side * 0.11 + T.dx, sqY + 0.006, (T.u - 0.5) * len)
+      darkFlames.setMatrixAt(i, pm.compose(pp, bq, ps.set(w * 1.3, h * 1.1, 1)))
+      brightFlames.setMatrixAt(i, pm.compose(pp, bq, ps.set(w, h * 0.92, 1)))
+      dl.setX(i, e * 0.9); bl.setX(i, e)
+    })
+    darkFlames.instanceMatrix.needsUpdate = brightFlames.instanceMatrix.needsUpdate = true; dl.needsUpdate = bl.needsUpdate = true
+    const sl = lifeOf(smoke), el = lifeOf(ember)
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i], isSmoke = i >= EMB
-      if (p.life <= 0 && Math.random() < dt * (isSmoke ? 6 : 40) * hot) {
-        const along = (Math.random() - 0.5) * len, side = Math.random() < 0.5 ? -0.11 : 0.11
-        Object.assign(p, { x: side, z: along, y: sqY + 0.02, vy: isSmoke ? 0.12 + Math.random() * 0.1 : 0.35 + Math.random() * 0.5, vx: (Math.random() - 0.5) * 0.15, life: 1, s: isSmoke ? 0.08 + Math.random() * 0.06 : 0.006 + Math.random() * 0.006 })
+      if (p.life <= 0 && Math.random() < dt * (isSmoke ? 9 * F.smoke * (0.2 + lingers) : 45 * F.embers * hot)) {
+        const along = (Math.random() * Math.min(1, drawn.value) - 0.5) * len, side = Math.random() < 0.5 ? -0.11 : 0.11
+        Object.assign(p, isSmoke
+          ? { x: side + (Math.random() - 0.5) * 0.06, z: along, y: sqY + 0.06, vy: 0.08 + Math.random() * 0.08, vx: 0.03 + Math.random() * 0.05, life: 1, dec: 0.25 + Math.random() * 0.15, s: 0.8 + Math.random() * 0.6 }
+          : { x: side, z: along, y: sqY + 0.03, vy: 0.3 + Math.random() * 0.5, vx: (Math.random() - 0.5) * 0.1, life: 1, dec: 0.7 + Math.random() * 0.8, s: 0.012 + Math.random() * 0.012 })
       }
-      if (p.life > 0) { p.life -= dt * (isSmoke ? 0.45 : 1.3); p.y += p.vy * dt; p.x += p.vx * dt; p.vy *= isSmoke ? 1 : 0.985 }
-      const sz = p.life > 0 ? p.s * (isSmoke ? 1 + (1 - p.life) * 1.5 : p.life) : 0
-      pm.compose(pp.set(p.x, p.y, p.z), pq.identity(), ps.set(sz, sz, sz))
-      if (isSmoke) smoke.setMatrixAt(i - EMB, pm); else ember.setMatrixAt(i, pm)
+      if (p.life > 0) {
+        p.life -= dt * p.dec; p.y += p.vy * dt
+        p.x += (p.vx + (isSmoke ? 0 : Math.sin(tt * 5 + i) * 0.05)) * dt
+        if (!isSmoke) p.vy *= 0.985
+      }
+      const alive = p.life > 0
+      const a = !alive ? 0 : isSmoke ? Math.min(1, (1 - p.life) * 7) * p.life : p.life
+      const sz = alive ? (isSmoke ? p.s * (0.1 + (1 - p.life) * 0.3) : p.s * (0.4 + 0.6 * p.life)) : 0
+      pm.compose(pp.set(p.x, p.y, p.z), bq, ps.set(sz, sz, sz))
+      if (isSmoke) { smoke.setMatrixAt(i - EMB, pm); sl.setX(i - EMB, a) } else { ember.setMatrixAt(i, pm); el.setX(i, a) }
     }
-    ember.instanceMatrix.needsUpdate = smoke.instanceMatrix.needsUpdate = true
+    smoke.instanceMatrix.needsUpdate = ember.instanceMatrix.needsUpdate = true; sl.needsUpdate = el.needsUpdate = true
   }
   return g
 }

@@ -26,6 +26,8 @@ import { HANGING_SPIDER, HangingSpider } from '../scenes/films/hanging-spider'
 import { HalloweenGate } from '../scenes/films/halloween-gate'
 import { TICKET } from '../scenes/films/polar'
 import { GiftDrop } from '../scenes/films/gift-drop'
+import { WonkaSafe, SAFE } from '../scenes/films/wonka-safe'
+import { Lollipops, LOLLIPOPS } from '../scenes/films/lollipops'
 import { EmeraldDrop } from '../scenes/films/emerald-drop'
 import { FilmTitle, FILM_TITLES } from '../ui/film-title'
 import { CinemaTitle } from '../ui/cinema-title'
@@ -498,6 +500,8 @@ export class Experience {
     this.twistT = 0
     this.twistSwapped = false
     this.twistDir = dir
+    // Santa, as the Oompa-Loompas are swept up in Wonka's world (hints/wonka-tornado), a moment after it starts
+    if (this.cfg.scene === 'wonka' && HINT_VOICES['wonka-tornado']) setTimeout(() => { if (this.twistT >= 0) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES['wonka-tornado']) } }, this.wonkaTornadoSayAfter * 1000)
     this.prepare(this.twistTarget)
     this.prepareOz()
   }
@@ -1377,6 +1381,36 @@ export class Experience {
   private wonkaCue: WonkaCue | null = null
   private wonkaT = -1
   private gobsOut = false
+  /** Wonka: what Santa says as the figure steps into the doorway */
+  safeGreetText = 'Hello, my old friend… still making the impossible, I see.'
+  /** Wonka: the safe-door beside the globe (99, 44, 100), and the number shown over its dial while the pointer is on it */
+  /** Santa's line as the tornado takes the Oompa-Loompas up: this long after it starts (s) */
+  wonkaTornadoSayAfter = 1.2
+  readonly safe = new WonkaSafe()
+  /** Wonka: giant swirl lollipops planted round the globe */
+  readonly lollipops = new Lollipops()
+  private safeDragY: number | null = null
+  private safeStep() {
+    const on = this.cfg.scene === 'wonka' && !this.logoMode && !this.titleMode && SAFE.on
+    this.safe.group.visible = on
+    if (on) { const g = this.globe.group; this.safe.place(g.position, GLOBE.radius * g.scale.x) }
+  }
+  /** Wonka: dragging up and down on the safe's dial turns it (taken before anything else sees the press: the globe is not grabbed) */
+  private safeDrag() {
+    const opts = { capture: true }
+    addEventListener('pointerdown', (ev) => {
+      if (this.cfg.scene !== 'wonka' || !this.safe.over(ev.clientX, ev.clientY, this.camera)) return
+      ev.stopImmediatePropagation(); ev.preventDefault()
+      this.safeDragY = ev.clientY
+    }, opts)
+    addEventListener('pointermove', (ev) => {
+      if (this.safeDragY === null) return
+      ev.stopImmediatePropagation()
+      this.safe.scroll(ev.clientY - this.safeDragY, SAFE.dragPerNumber); this.safeDragY = ev.clientY
+    }, opts)
+    const end = (ev: PointerEvent) => { if (this.safeDragY === null) return; ev.stopImmediatePropagation(); this.safeDragY = null }
+    addEventListener('pointerup', end, opts); addEventListener('pointercancel', end, opts)
+  }
   /** the Christmas balls have rained down (it happens once) */
   private ballsFell = false
   private wonkaNote(c: number) {
@@ -1635,9 +1669,7 @@ export class Experience {
   glassBreak!: GlassBreak
   /** Oz, the glass broken: the witch's hat melts */
   readonly witchMelt = new WitchMelt()
-  /** the crooked clock tower: which hand the hold turns (by the side of the globe it was taken on), how far it has turned
-   *  since the last step, and midnight (−1, or seconds since it struck) */
-  private clockSide: 'hour' | 'minute' = 'hour'
+  /** the crooked clock tower: how far the globe has turned since the last step, and midnight (−1, or seconds since it struck) */
   /** debug: set the crooked clock's hands */
   setClock(h: number, m: number) { (this.current?.userData.clock as { set(h: number, m: number): void } | undefined)?.set(h, m) }
   private clockTurn = 0
@@ -1651,16 +1683,16 @@ export class Experience {
       if (this.midnightT >= CROOKED.midnight && !this.changing) { this.midnightT = -1; this.prepare('nightmare'); this.flashToT = 0; this.flashTo = 'nightmare' }
       return
     }
-    // turning the globe (scrolling sideways over it) turns a hand: with the pointer on its left, the hours; on its right,
-    // the minutes — one step for each few degrees it turns, forward or back with the way it turns
+    // turning the globe turns a hand, one step for each few degrees: spun to the right, the hours go on one by one;
+    // spun to the left, the minutes go on five by five
     if (Math.abs(this.physics.spinRate) < 1e-3) { this.clockTurn *= 0.9; return }
     this.clockTurn += this.physics.spinRate * dt
     const step = (CROOKED.step * Math.PI) / 180
     while (Math.abs(this.clockTurn) >= step) {
-      const d = this.clockTurn > 0 ? 1 : -1
-      this.clockTurn -= d * step
-      clk.step(this.clockSide === 'hour' ? d : 0, this.clockSide === 'minute' ? d : 0)
-      this.sound.clockStep(this.clockSide === 'hour')
+      const right = this.clockTurn > 0
+      this.clockTurn -= (right ? 1 : -1) * step
+      clk.step(right ? 1 : 0, right ? 0 : CROOKED.minuteStep)
+      this.sound.clockStep(right)
       if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.clockTurn = 0; break }
     }
   }
@@ -1839,6 +1871,16 @@ export class Experience {
     this.gifts.onLand = (hard, pan) => this.sound.giftThud(hard, pan)
     this.emeralds = new EmeraldDrop()
     this.emeralds.onLand = (hard, pan) => this.sound.gemClink(hard, pan)
+    // Wonka: the safe-door beside the globe — a tick a number, a clunk for each one taken, and Santa when it opens (hints/safe)
+    this.safe.onTick = () => this.sound.clockStep(false)
+    this.safe.onSet = () => { this.sound.clockStep(true); this.sound.gemClink(0.35, 0.6) }
+    this.safe.onWrong = () => { this.sound.gemClink(0.2, 0.6); this.sound.clockStep(false) }
+    this.safe.onOpen = () => { this.sound.clockStep(true); this.sound.gemClink(1, 0.6) }
+    this.safe.onGreet = () => { this.hint.show(this.safeGreetText, true); if (HINT_VOICES.safe) void this.sound.hintSay(HINT_VOICES.safe) } // (the caption, and hints/safe as he appears — always, even while a title holds the captions back)
+    this.safe.onClose = () => { this.sound.clockStep(true); this.hint.hide() }
+    this.scene.add(this.safe.group, this.lollipops.group)
+    this.safeDrag()
+    this.emeralds.onShower = () => { this.sound.gemClink(1, 0); if (HINT_VOICES.riches) void this.sound.hintSay(HINT_VOICES.riches) } // (ten different stones taken up: twenty more fall, and Santa speaks — hints/riches)
     for (const o of [this.nutcracker.group, this.gifts.group, this.emeralds.group]) { o.visible = false; this.scene.add(o) }
     this.baubles.onClink = (s, size, pan, on, key, size2) => {
       this.sound.clink(s, size, pan, on, key, size2)
@@ -1988,6 +2030,8 @@ export class Experience {
     // Scrolling sideways (two fingers on a trackpad, or shift + wheel) turns the globe round
     addEventListener('wheel', (ev) => {
       if ((ev.target as HTMLElement).closest?.('.panel, .lil-gui, input, textarea')) return
+      // Wonka: scrolling up and down over the safe-door's dial turns it (sideways still turns the globe)
+      if (this.cfg.scene === 'wonka' && Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && this.safe.over(ev.clientX, ev.clientY, this.camera)) { ev.preventDefault(); this.safe.scroll(ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY); return }
       // (any sideways push the other way breaks the run — even one that is mostly vertical or off the globe)
       const sx = Math.sign(ev.deltaX)
       if (sx !== 0 && sx !== this.scrollSign) { this.scrollHand = 0; this.scrollSign = sx; this.scrollFalling = 0; this.scrollLast = 0 }
@@ -2007,7 +2051,6 @@ export class Experience {
       this.lastWheel = now
       const px = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX
       this.spinTo -= THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel
-      { const c = this.globeCircle(); if (c) this.clockSide = ev.clientX < c.x ? 'hour' : 'minute' } // (the crooked clock: turned with the pointer on its left, the hours; on its right, the minutes)
     }, { passive: false })
 
     // Easter egg: typing a letter of the studio's name lights that letter on its face of the base
@@ -2069,6 +2112,7 @@ export class Experience {
         // brushing a thread or an ornament sets it swinging
         if (!Number.isNaN(lastX) && ball < 0) this.sky.brushBalls(lastX, ev.clientX, ev.clientY)
         this.baubles.point(ev.clientX, ev.clientY, this.camera)
+        this.safe.point(this.safe.over(ev.clientX, ev.clientY, this.camera))
         if (this.baubles.holding || this.gifts.holding || this.emeralds.holding) {
           this.baubles.dragTo(ev.clientX, ev.clientY, this.camera)
           this.gifts.dragTo(ev.clientX, ev.clientY, this.camera)
@@ -2265,7 +2309,7 @@ export class Experience {
     const prev = this.current ? this.cfg : null
     const changed = !prev || prev.scene !== c.scene || prev.seed !== c.seed || !this.current
     if (changed) this.logoMode = this.titleMode = false // a scene was chosen: the studio's mark (or the film's title) gives way to it
-    if (changed && !this.rehearsing) { this.globe?.scratches.clear(); this.glassBreak?.reset(); this.witchMelt?.reset() } // (a new scene: clean glass, whole again)
+    if (changed && !this.rehearsing) { this.globe?.scratches.clear(); this.glassBreak?.reset(); this.witchMelt?.reset(); this.safe.reset() } // (a new scene: clean glass, whole again)
     if (changed || this.rebuild) {
       if (this.current) {
         this.globe.contents.remove(this.current)
@@ -2749,7 +2793,8 @@ export class Experience {
     // no captions while a film comes or goes (or its title is up)
     SparkleCaption.block(this.changing || this.phase !== 'idle' || this.twistT >= 0 || this.polarT >= 0 || this.wonkaT >= 0 || this.nesT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 || this.filmExitT >= 0 || !!this.filmOwed || this.filmTitle.showing)
     if (this.owlGoneIn && this.owlGoneIn !== this.cfg.scene) { this.owlGoneIn = ''; this.sky.beasts.owlBack() }
-    this.sky.noOwl.value = this.cfg.scene === 'cabin' ? 1 : 0 // (no owl in the House)
+    const moonUp = this.sky.moonWanted || this.sky.moonOut.value > 0.5
+    this.sky.noOwl.value = this.cfg.scene === 'cabin' || (this.cfg.scene === 'lighthouse' && moonUp) ? 1 : 0 // (no owl in the House; none in the Lighthouse once the moon is pulled)
     if (!this.logoMode && !this.titleMode) this.owlStep(dt)
     if (this.cfg.scene === 'cabin' && this.phase === 'idle' && !this.logoMode && !this.titleMode && !this.homeFound) {
       this.houseFor += dt
@@ -2803,6 +2848,14 @@ export class Experience {
       b.vx += w.x * dt * 0.25; b.vz += w.z * dt * 0.25
     }
     this.globe.scratches.update()
+    this.sky.noChimes = this.cfg.scene === 'wonka' // (the note ornaments are not hung in Wonka's world)
+    this.snow.candy.value = this.cfg.scene === 'wonka' ? 1 : 0 // (in Wonka's globe it is sweets that fall, not snow)
+    this.safeStep(); if (this.safe.group.visible) this.safe.update(dt)
+    { const on = this.cfg.scene === 'wonka' && !this.logoMode && !this.titleMode && LOLLIPOPS.on, L = this.lollipops
+      L.group.visible = on
+      if (on) { const g = this.globe.group; L.place(g.position, GLOBE.radius * g.scale.x, this.camera); L.update(dt, this.world.twister.value, this.twistDir) } else L.unplace() }
+    this.safe.overlay(this.camera, this.safe.group.visible && !this._menu?.isOpen && !this._reel?.isOpen) // (his silhouette, sharp, over the picture)
+    this.glassBreak.enabled = this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
     this.glassBreak.update(dt)
     this.witchMelt.update(dt)
     this.crookedClock(dt)

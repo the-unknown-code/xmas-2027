@@ -47,6 +47,8 @@ export class GlassBreak {
   readonly shards: THREE.Mesh
   readonly rim: THREE.Mesh
   private pieces: Shard[] = []
+  /** may it break here? (not in every scene) */
+  enabled = true
   private state: 'whole' | 'cracking' | 'burst' | 'broken' = 'whole'
   private t = 0
   private cracks: { x: number; y: number; a: number; len: number; w: number; done: number; gen: number }[] = []
@@ -99,7 +101,7 @@ export class GlassBreak {
   update(dt: number) {
     const S = this.globe.scratches
     if (this.state === 'whole') {
-      if (BREAK.on && S.count >= BREAK.after) this.startCracks(S.lastAt)
+      if (BREAK.on && this.enabled && S.count >= BREAK.after) this.startCracks(S.lastAt)
       return
     }
     this.t += dt

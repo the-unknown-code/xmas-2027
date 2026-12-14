@@ -58,8 +58,8 @@ function lines(text: string, most = 20) {
   return out.join('/')
 }
 
-export const BIG = 7, BETWEEN = 4
-const N = BIG * (BETWEEN + 1) // (7 films and 4 small hours between each two: 35 in all, 28 of them small)
+export const BIG = 7, BETWEEN = 5
+const N = BIG * (BETWEEN + 1) // (7 films and 5 small hours between each two: 42 in all, 35 of them small)
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (x * 6 - 15) + 10))
 /** ease in and out (cubic): slow away, quick through the middle, slow to rest */
 const inOut = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
