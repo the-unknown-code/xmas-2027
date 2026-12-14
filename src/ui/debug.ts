@@ -1,4 +1,6 @@
 import { CanvasTexture } from 'three/webgpu'
+import { HOUSE_JUMP, MODEL_HOUSE } from '../scenes/model-house'
+import { STRIPE_SNAKES } from '../scenes/films/stripe-snakes'
 import { QUALITY } from '../core/quality'
 import { EGG_SHOT } from './egg-shot'
 import { MIDNIGHT_BATS } from '../scenes/films/midnight-bats'
@@ -599,6 +601,45 @@ export function initDebug(xp: Experience, visible = true) {
   const fWonkaSpiral = fWonka.addFolder('Globe spiral')
   const fWonkaTw = fWonka.addFolder('Oompa tornado')
   const fWonkaOompa = fWonka.addFolder('Oompa Loompas, hat, bar, gobstoppers')
+  { const fmh = fev.addFolder('🏚 Model House'); fmh.close()
+    const re = () => xp.rebuildOf('modelhouse')
+    fmh.add(MODEL_HOUSE, 'size', 0.4, 1.6, 0.01).name('house: size (rebuilds)').onFinishChange(re)
+    fmh.add(MODEL_HOUSE.shadow, 'value', 0, 1, 0.01).name('hill: ground light under the house')
+    fmh.add(MODEL_HOUSE, 'rise', 0, 0.2, 0.005).name('lawn band: height above the snow floor (rebuilds)').onFinishChange(re)
+    fmh.add(MODEL_HOUSE, 'plateau', 0.2, 0.85, 0.01).name('hill: flat top where the house stands (rebuilds)').onFinishChange(re)
+    fmh.add(MODEL_HOUSE, 'lean', -0.2, 0.2, 0.005).name('house: leans (rebuilds)').onFinishChange(re)
+    fmh.add(MODEL_HOUSE.light, 'value', 0.05, 0.95, 0.01).name('lawn band: white stripe width')
+    fmh.add(MODEL_HOUSE, 'stripes', 8, 80, 1).name('lawn band: stripes (rebuilds)').onFinishChange(re)
+    { const fc = fmh.addFolder('🎨 Colors'); const L: Record<string, string> = { walls: 'walls', roofs: 'roofs and spire', trim: 'trim, frames, steps', dark: 'door, chimney, foundation', windows: 'window light', moss: 'hill moss', path: 'path', tree: 'tree and fence', stripeA: 'band: light stripe', stripeB: 'band: dark stripe' }
+      for (const k of Object.keys(L)) fc.addColor((MODEL_HOUSE.colors as any)[k], 'value').name(L[k]) }
+    fmh.add(MODEL_HOUSE.wallLight, 'value', 0.2, 2, 0.01).name('walls and band: how light')
+    fmh.add(MODEL_HOUSE.lit, 'value', 0, 8, 0.05).name('windows: how bright they burn')
+    { const fj = fmh.addFolder('🦘 Jump (second knock)'); fj.close()
+      fj.add(HOUSE_JUMP, 'height', 0, 0.4, 0.005).name('how high')
+      fj.add(HOUSE_JUMP, 'crouch', 0.02, 0.6, 0.01).name('crouch before (s)')
+      fj.add(HOUSE_JUMP, 'air', 0.1, 1.2, 0.01).name('time in the air (s)')
+      fj.add(HOUSE_JUMP, 'settle', 0.1, 1.5, 0.01).name('landing wobble (s)')
+      fj.add(HOUSE_JUMP, 'squash', 0, 0.5, 0.01).name('squash (crouch and landing)')
+      fj.add(HOUSE_JUMP, 'stretch', 0, 0.6, 0.01).name('stretch (leaving and falling)')
+      fj.add(HOUSE_JUMP, 'whip', 0, 4, 0.05).name('spire whips behind')
+      fj.add(HOUSE_JUMP, 'fps', 0, 24, 1).name('poses a second (12 = stop motion, 0 = smooth)')
+      fj.add(HOUSE_JUMP, 'twist', 0, 0.5, 0.01).name('lean (back crouching, forward in the air)')
+      fj.add({ go: () => ((xp as any).current?.userData.jump)?.() }, 'go').name('▶ jump') }
+    { const fs = fmh.addFolder('🐍 Snakes (third knock)'); fs.close()
+      fs.add(STRIPE_SNAKES, 'count', 1, 6, 1).name('how many')
+      fs.add(xp, 'snakeDark', 0, 1, 0.01).name('room: how dark while they are out')
+      fs.add(xp, 'snakeFade', 0.05, 2, 0.05).name('room: darkening in and out (s)')
+      fs.add(STRIPE_SNAKES, 'time', 1, 8, 0.1).name('each one\'s trip (s)')
+      fs.add(STRIPE_SNAKES, 'stagger', 0, 1.5, 0.05).name('seconds between them')
+      fs.add(STRIPE_SNAKES, 'orbit', 1.05, 2, 0.01).name('how far round the glass')
+      fs.add(STRIPE_SNAKES, 'turns', 0.3, 3, 0.05).name('times round')
+      fs.add(STRIPE_SNAKES, 'length', 0.5, 5, 0.05).name('body length')
+      fs.add(STRIPE_SNAKES, 'thick', 0.02, 0.2, 0.005).name('thickness')
+      fs.add(STRIPE_SNAKES, 'wiggle', 0, 0.6, 0.01).name('rising and dipping')
+      fs.add(STRIPE_SNAKES, 'stripe', 1, 12, 1).name('segments to a stripe') }
+    fmh.add(xp, 'beetleWindow', 1, 6, 0.1).name('knocks: most seconds between them')
+    fmh.add({ go: () => xp.beetleSummon() }, 'go').name('▶ the third knock (his sequence)')
+    fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
   const fNes = fev.addFolder('📖 The NeverEnding Story')
   const fNesSign = fNes.addFolder('∞ sign on the glass')
   const fNesDetect = fNes.addFolder('∞ recognition')
@@ -1422,6 +1463,7 @@ export function initDebug(xp: Experience, visible = true) {
       fr.add({ go: () => foundCounter?.play() }, 'go').name('▶ play the found effect') }
     ff.add(FOUND, 'burst', 0.2, 3, 0.05).name('found: how far the burst flies')
     ff.add(ICONS, 'h', 8, 30, 1).name('all bottom icons: height (px)').onChange(applyIcons)
+    ff.add(ICONS, 'optical', 0, 1.5, 0.05).name('wide icons drawn shorter, to look even (0 = same height)').onChange(applyIcons)
     ff.add(ICONS, 'gap', 0, 40, 1).name('all bottom icons: gap between (px)').onChange(applyIcons)
     ff.add(ICONS, 'side', 0, 80, 1).name('all bottom icons: distance from the sides (px)').onChange(applyIcons)
     ff.add(ICONS, 'bottom', 0, 80, 1).name('all bottom icons: distance from the bottom (px)').onChange(applyIcons)

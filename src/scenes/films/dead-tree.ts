@@ -312,7 +312,7 @@ export class DeadTree {
     this.dragging = false
     const k = this.pullU.value.length() / SPIDER_WEB.pull
     if (k < 0.2) { this.onWebRelease?.(0); return } // (barely touched: not a pull)
-    if (++this.pulls >= this.breakAt) { this.trembleT = 0; this.snapCam = camera; this.pullU.value.setLength(SPIDER_WEB.pull * 1.15); return }
+    if (++this.pulls >= this.breakAt) { dispatchEvent(new CustomEvent('sf-secret', { detail: 'E23' })) /* (a secret: the web breaks) */; this.trembleT = 0; this.snapCam = camera; this.pullU.value.setLength(SPIDER_WEB.pull * 1.15); return }
     this.onWebRelease?.(k)
   }
   /** It snaps. The last pull is held a heartbeat, the web quivering, over-stretched — then it goes all at once from

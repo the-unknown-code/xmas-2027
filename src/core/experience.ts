@@ -1,6 +1,7 @@
 import { EGG_ICONS } from '../ui/egg-icons'
 import { EggShot } from '../ui/egg-shot'
 import { MidnightBats } from '../scenes/films/midnight-bats'
+import { StripeSnakes } from '../scenes/films/stripe-snakes'
 import { SwirlIn } from '../render/swirl-in'
 import { TrainDust } from '../scenes/films/train-dust'
 import { TwistCam } from '../render/twist-cam'
@@ -161,7 +162,9 @@ export class Experience {
   sneezeRest = 8
   private sneezedAt = -1e9
   private fanSneeze() {
-    if (this.tutorial.active || !this.feathers.airborne || !HINT_VOICES.sneeze) return
+    if (this.tutorial.active || !this.feathers.airborne) return
+    this.foundSecret('E29') // (a secret: the feathers and the fan — Santa sneezes)
+    if (!HINT_VOICES.sneeze) return
     const now = performance.now() / 1000
     if (now - this.sneezedAt < this.sneezeRest) return
     this.sneezedAt = now
@@ -553,6 +556,7 @@ export class Experience {
   private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' ? 'emerald' : this.beforeOz }
   private startTwist(dir: number) {
     this.twistT = 0
+    if (this.cfg.scene === 'wonka') this.foundSecret('E19') // (a secret: the Oompa-Loompas taken by the wind)
     this.twistSwapped = false
     this.twistDir = dir
     // Santa, as the Oompa-Loompas are swept up in Wonka's world (hints/wonka-tornado), a moment after it starts
@@ -1457,6 +1461,7 @@ export class Experience {
     // clearly off the floor, and not a bounce of the last one. Anything else — a shake — starts over.
     const last = this.polarTimes[this.polarTimes.length - 1] ?? -1e9
     if (side > hit * 1.2 * this.polarStraight || lift < this.polarLift) { this.polarTimes = []; return false }
+    if (this.cfg.scene === 'modelhouse' && !this.beetleDone) return this.beetleKnock(now) // (the Model House: knocks call him, not the train — until he has come; then the train again)
     if (now - last < 0.25) return true
     this.polarTimes = this.polarTimes.filter((t) => now - t < this.polarWindow)
     this.polarTimes.push(now)
@@ -1480,6 +1485,35 @@ export class Experience {
    * fog lingers, then thins away.
    */
   private polarT = -1
+  // ---- the Model House: knocked down on the floor three times, his name said once a knock ----
+  /** most seconds between one knock and the next for them to count as one calling */
+  beetleWindow = 3
+  /** how dark the room goes while the snakes are out (0 → 1), and how long it takes to fall and rise (s) */
+  snakeDark = 0.8
+  snakeFade = 0.5
+  private snakeK = 0
+  private beetleTimes: number[] = []
+  /** he has been called in this visit to the Model House: knocks go back to calling the train */
+  private beetleDone = false
+  /** a clean knock on the floor in the Model House: the next of the three voices, and on the third, he comes */
+  private beetleKnock(now: number): boolean {
+    const last = this.beetleTimes[this.beetleTimes.length - 1] ?? -1e9
+    if (now - last < 0.25) return true // (a bounce of the last knock)
+    if (now - last > this.beetleWindow) this.beetleTimes = []
+    this.beetleTimes.push(now)
+    const n = this.beetleTimes.length, url = (HINT_VOICES as Record<string, string | undefined>)['beetle' + n]
+    if (url) { this.hint.hide(); void this.sound.hintSay(url) }
+    if (n === 2) (this.current?.userData.jump as (() => void) | undefined)?.() // (the house jumps)
+    if (n >= 3) { this.beetleTimes = []; this.beetleSummon() }
+    return true
+  }
+  /** the third knock: his sequence (to be built) */
+  beetleSummon() {
+    this.beetleDone = true
+    const g = this.globe.group, s = g.scale.x
+    this.stripeSnakes.start(g.position, GLOBE.radius * s, g.position.y + BASE_BOTTOM * g.scale.y) // (striped snakes, out of the table and round the glass)
+    window.dispatchEvent(new CustomEvent('sf-beetle'))
+  }
   /** the Polar Express is arriving (up to just after the swap): no other trigger may start meanwhile */
   private get polarBusy() { return this.polarT >= 0 && this.polarT < this.polarEnd }
   /** debug: start it now */
@@ -1594,7 +1628,7 @@ export class Experience {
   /** leaving a film by shaking it: time since the flash began (−1 = not), how long the white takes to come up, and to clear (s) */
   private filmExitT = -1
   /** the window shaken side to side: in Home Alone the paint cans are let go (true if they were) */
-  dropCans() { return !this.tutorial.active && this.cans.group.visible && this.cans.drop() }
+  dropCans() { const ok = !this.tutorial.active && this.cans.group.visible && this.cans.drop(); if (ok) this.foundSecret('E18'); return ok } // (a secret: the paint cans let go)
   /** debug: Home Alone now (as if the tab had been left from the House) */
   homeAloneNow() { if (this.cfg.scene !== 'homealone' && !this.changing) { this.homePending = true; this.homeForced = true } }
   private homeForced = false
@@ -1814,7 +1848,7 @@ export class Experience {
     this.library.group.visible = false
     this.library.onBookHit = (hard) => this.sound.woodClack(0.3 + hard * 0.7)
     // the hourglass has run out: wake from the dream — a white flash, and back where the dream began
-    this.library.onDreamEnd = () => { if (this.cfg.scene !== 'neverending' || this.flashToT >= 0 || this.changing) return; const to = this.dreamFrom ?? 'woods'; this.prepare(to); this.flashToT = 0; this.flashTo = to }
+    this.library.onDreamEnd = () => { if (this.cfg.scene === 'neverending') this.foundSecret('E22') /* (a secret: the sand run out) */; if (this.cfg.scene !== 'neverending' || this.flashToT >= 0 || this.changing) return; const to = this.dreamFrom ?? 'woods'; this.prepare(to); this.flashToT = 0; this.flashTo = to }
     this.scene.add(this.library.group)
   }
   /** the scene the NeverEnding Story was entered from (its dream ends back there) */
@@ -1832,6 +1866,8 @@ export class Experience {
   private midnightBlack = 0
   /** midnight: bats loose in the room as the dark comes down */
   readonly midnightBats = new MidnightBats()
+  /** the Model House's third knock: striped snakes round the globe */
+  readonly stripeSnakes = new StripeSnakes()
   /** the clock menu: a found secret's picture filling the glass behind its words */
   readonly eggShot = new EggShot()
   private crookedClock(dt: number) {
@@ -1926,7 +1962,7 @@ export class Experience {
       if (say) setTimeout(() => { this.hint.hide(); void this.sound.hintSay(say) }, this.glassSayAfter * 1000)
     }
     this.scene.add(this.witchMelt.group)
-    this.scene.add(this.midnightBats.group, this.eggShot.mesh)
+    this.scene.add(this.midnightBats.group, this.eggShot.mesh, this.stripeSnakes.group)
     this.scene.add(this.trainDust.group)
     this.witchMelt.onHiss = (s) => this.sound.meltHiss(s)
     // the mouse passing over the glass (no button held) leaves fine scratches on it
@@ -2057,7 +2093,7 @@ export class Experience {
     this.scene.add(this.deadTree.group)
     this.lamplighter = new Lamplighter()
     // Nightmare's tornado: the moment things start flying, Santa laughs at it
-    this.lamplighter.onSwept = () => { if (HINT_VOICES['nightmare-tornado']) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES['nightmare-tornado']) } }
+    this.lamplighter.onSwept = () => { this.foundSecret('E25') /* (a secret: the lamplighter carried off) */; if (HINT_VOICES['nightmare-tornado']) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES['nightmare-tornado']) } }
     this.outsidePumpkin = new OutsidePumpkin()
     this.scene.add(this.outsidePumpkin.group)
     this.scene.add(this.lamplighter.group)
@@ -2081,8 +2117,8 @@ export class Experience {
     this.safe.onTick = () => this.sound.clockStep(false)
     this.safe.onSet = () => { this.sound.clockStep(true); this.sound.gemClink(0.35, 0.6) }
     this.safe.onWrong = () => { this.sound.gemClink(0.2, 0.6); this.sound.clockStep(false) }
-    this.safe.onOpen = () => { this.sound.clockStep(true); this.sound.gemClink(1, 0.6) }
-    this.safe.onGreet = () => { this.foundSecret('E20'); this.hint.show(this.safeGreetText, true); if (HINT_VOICES.safe) void this.sound.hintSay(HINT_VOICES.safe) } // (the caption, and hints/safe as he appears — always, even while a title holds the captions back)
+    this.safe.onOpen = () => { this.foundSecret('E20') /* (a secret: the combination right, the door opens) */; this.sound.clockStep(true); this.sound.gemClink(1, 0.6) }
+    this.safe.onGreet = () => { this.hint.show(this.safeGreetText, true); if (HINT_VOICES.safe) void this.sound.hintSay(HINT_VOICES.safe) } // (the caption, and hints/safe as he appears — always, even while a title holds the captions back)
     this.safe.onClose = () => { this.sound.clockStep(true); this.hint.hide() }
     this.scene.add(this.safe.group, this.lollipops.group)
     this.lollipops.onLand = (k) => this.sound.knock(0.25 + 0.45 * k) // (each one sticking in the floor: a thunk)
@@ -2276,6 +2312,7 @@ export class Experience {
       // the whole word is on the base: the studio's mark appears, at once
       if (this.globe.wordDone && !this.logoMode && this.dramaT < 0) {
         this.dramaT = 0
+        this.foundSecret('E27') // (a secret: the studio's name typed)
         this.sky.rideSleigh() // and a sleigh crosses the sky behind the trees
       }
     })
@@ -2547,6 +2584,7 @@ export class Experience {
         ? this.titleCard ?? this.buildTitleCard()
         : this.logoMode ? freightScene(this.logoTex) : this.takePrepared(c) ?? buildScene(c.scene, c.seed)
       this.currentIsScene = !this.titleMode && !this.logoMode
+      this.beetleDone = false; this.beetleTimes = [] // (a scene come in afresh: he may be called again)
       this.globe.contents.add(this.current)
     }
     this.sky.set(c.sky, instant)
@@ -2911,7 +2949,7 @@ export class Experience {
       // shelves (no knock is counted toward the train here, and no hint is said for it)
       const lift = ph.peakSinceLand
       ph.peakSinceLand = 0
-      if (ph.landed > 0.12 && lift > LIBRARY.dropLift) this.library.drop(Math.min(1, ph.landed))
+      if (ph.landed > 0.12 && lift > LIBRARY.dropLift) { this.library.drop(Math.min(1, ph.landed)); if (this.cfg.scene === 'neverending') this.foundSecret('E21') } // (a secret: the books brought down)
       this.thud = Math.max(this.thud, ph.landed)
       this.sound.knock(ph.landed, false)
       ph.landed = 0
@@ -3096,6 +3134,10 @@ export class Experience {
     this.witchMelt.update(dt)
     { const g = this.globe?.group; this.eggShot.dimmed.value = Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))); this.eggShot.update(dt, g ? g.position : null, g ? GLOBE.radius * g.scale.x : 1, this.camera) } // (lifted by just what the menu's dimming takes, as its smoke is)
     if (this.cfg.scene !== 'crooked' && this.flashToT < 0) this.midnightBats.stop(); this.midnightBats.update(dt, this.camera)
+    this.stripeSnakes.update(dt)
+    // the room goes dark while the snakes are out, and comes back as the last goes (the train's own darkening wins while it runs)
+    this.snakeK = Math.min(1, Math.max(0, this.snakeK + (this.stripeSnakes.active ? 1 : -1) * dt / Math.max(0.05, this.snakeFade)))
+    if (this.polarT < 0) this.post.trainDim.value = this.snakeDark * this.snakeK * this.snakeK * (3 - 2 * this.snakeK)
     // the NeverEnding Story's world come, however it came: Santa wonders if he is dreaming (hints/neverending), a moment in
     if (this.cfg.scene !== this.saySceneWas) {
       if (this.cfg.scene === 'neverending' && !this.rehearsing && !this.preloading && !this.tutorial.active && HINT_VOICES.neverending)

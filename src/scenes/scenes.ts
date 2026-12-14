@@ -10,6 +10,7 @@ import { clockTower } from './clock-tower'
 import { crookedClock } from './crooked-clock'
 import { plasma } from './plasma'
 import { igloo } from './igloo'
+import { modelHouse } from './model-house'
 import { emerald } from './films/oz'
 import { polar } from './films/polar'
 import { wonka } from './films/wonka'
@@ -27,6 +28,7 @@ export const SCENE_LABEL: Record<SceneId, string> = {
   lighthouse: 'Lighthouse',
   clocktower: 'Clock Tower',
   igloo: 'Igloo',
+  modelhouse: 'Model House',
   emerald: 'Oz ★',
   scrooge: 'Scrooge ★',
   polar: 'Polar Express ★',
@@ -37,7 +39,7 @@ export const SCENE_LABEL: Record<SceneId, string> = {
 }
 
 export const empty = () => new THREE.Group()
-export const BUILDERS: Record<SceneId, (r: Rand) => THREE.Group> = { crooked: crookedClock, plasma, woods, cabin, snowman, rocket, musicbox: musicBox, lighthouse, clocktower: clockTower, igloo, emerald, scrooge: empty, polar, homealone: homeAlone, wonka, neverending, nightmare }
+export const BUILDERS: Record<SceneId, (r: Rand) => THREE.Group> = { crooked: crookedClock, plasma, woods, cabin, snowman, rocket, musicbox: musicBox, lighthouse, clocktower: clockTower, igloo, modelhouse: modelHouse, emerald, scrooge: empty, polar, homealone: homeAlone, wonka, neverending, nightmare }
 
 export function buildScene(id: SceneId, seed: number) {
   return (BUILDERS[id] ?? woods)(rng(seed))

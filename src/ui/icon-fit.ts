@@ -3,7 +3,8 @@
  * (its strokes included, its off-stroke not) and its picture framed to it.
  */
 /** the icons along the bottom: their height (px), the gap between them (px), how far in from the sides and up from the bottom (px) */
-export const ICONS = { h: 15, gap: 12, side: 18, bottom: 14, markColor: '#ececec', markOpacity: 0.7 }
+export const ICONS = { h: 15, gap: 12, side: 18, bottom: 14, markColor: '#ececec', markOpacity: 0.7, optical: 1 }
+/** (optical: a wide icon — the 3-D glasses — is drawn a little shorter, so it weighs the same to the eye as the others: 0 = all the same height, 1 = evened by area) */
 /** put ICONS into effect: the spacing (CSS variables) and every icon framed to the height again */
 export function applyIcons() {
   const r = document.documentElement.style
@@ -39,5 +40,7 @@ export function fitIcon(svg: SVGSVGElement, h = ICONS.h) {
   }
   if (!isFinite(x0)) return
   svg.setAttribute('viewBox', `${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`)
+  const aspect = (x1 - x0) / (y1 - y0)
+  h *= Math.pow(Math.min(1, Math.sqrt(1.25 / aspect)), ICONS.optical) // (wider than most: a little shorter, evened by eye)
   svg.style.height = `${h}px`; svg.style.width = `${((h * (x1 - x0)) / (y1 - y0)).toFixed(1)}px`
 }

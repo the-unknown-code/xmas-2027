@@ -149,6 +149,7 @@ export class HangingSpider {
   swarmNow() { if (this.swarmT < 0) this.startSwarm() }
 
   private startSwarm() {
+    dispatchEvent(new CustomEvent('sf-secret', { detail: 'E24' })) // (a secret: the spider's company)
     const C = HANGING_SPIDER, g = this.globe
     this.swarmT = 0
     this.tick = 0
