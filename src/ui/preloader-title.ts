@@ -66,9 +66,11 @@ export class TitleCard {
     x.font = `400 ${size}px Didot, "Bodoni 72", "Bodoni Moda", "Playfair Display", Georgia, serif`
     ;(x as any).letterSpacing = `${size * 0.42}px`
     x.fillStyle = '#f00'; x.fillText(TITLE.name, W / 2 + size * 0.21, H * 0.48)
-    x.font = `italic 400 ${Math.max(13, size * 0.36)}px Didot, "Bodoni 72", "Playfair Display", Georgia, serif`
-    ;(x as any).letterSpacing = `${size * 0.04}px`
-    x.fillStyle = '#0f0'; x.fillText(TITLE.line, W / 2, H * 0.48 + size * 1.35)
+    // (the subtitle in the corner label's mono face, capitals, spaced, as it reads top left in the game — named here:
+    // this draws in a worker, which has no page styles to read --sf-font-mono from)
+    x.font = `400 ${Math.max(11, size * 0.3)}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`
+    ;(x as any).letterSpacing = `${size * 0.12}px`
+    x.fillStyle = '#0f0'; x.fillText(TITLE.line.toUpperCase(), W / 2 + size * 0.06, H * 0.48 + size * 1.35)
     const gl = this.gl
     gl.bindTexture(gl.TEXTURE_2D, this.tex)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)

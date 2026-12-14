@@ -17,7 +17,7 @@ export class Preloader {
   private raf = 0
   /** the loading globe stirred by a click while it loads (a secret: E01) */
   stirred = false
-  private stir = () => { this.stirred = true; this.worker?.postMessage({ shake: true }); this.drawer?.shake() }
+  private stir = () => { this.stirred = true; this.worker?.postMessage({ stir: true }); this.drawer?.stir() }
 
   constructor() {
     const style = document.createElement('style')
@@ -34,6 +34,7 @@ export class Preloader {
       const off = this.cv.transferControlToOffscreen(), offT = this.titleCv.transferControlToOffscreen()
       this.worker = new Worker(new URL('./preloader-worker.ts', import.meta.url), { type: 'module' })
       this.worker.postMessage({ canvas: off, titleCanvas: offT, W, H }, [off, offT])
+      this.worker.addEventListener('message', (e) => { if (e.data.gap) ((window as any).__gaps ??= []).push(e.data.gap) }) // TEMP-GAP
       addEventListener('resize', this.resize)
     } catch {
       this.worker = null

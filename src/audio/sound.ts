@@ -191,6 +191,7 @@ export class Sound {
     this.musicDuck.connect(musicRoom).connect(room)
     this.voiceOut = ctx.createGain()
     this.bus.cues.connect(this.voiceOut).connect(limit) // the voice: dry, past everything
+    this.dry = ctx.createGain(); this.dry.connect(limit) // (a dry way out, no room echo: the wolf)
     this.muffle.connect(room)
     room.connect(this.wet)
     this.wet.connect(limit)
@@ -1606,6 +1607,92 @@ export class Sound {
     const v = 1 + (Math.random() - 0.5) * 0.12
     syl(0, 0.085, 165 * v, 140 * v, 42)
     syl(0.13, 0.13, 150 * v, 105 * v, 34)
+  }
+  /** the wolf's howl, far off in the woods: level · distance (0 near → 1 far: duller, more room) · vibrato */
+  readonly howlMix = { level: 0.4, far: 0.6, vibrato: 1 }
+  /** a long, lonely howl: almost a pure tone — a soft glide up into a long high note that wavers, drifting up a touch,
+   *  then sinking away — with a little breath on it, far off; `len` seconds; `pitch` × its voice */
+  howl(len = 2.6, pitch = 1) {
+    if (!this.ctx || !this.spaced('howl', 0.8)) return
+    const ctx = this.ctx, now = ctx.currentTime, H = this.howlMix, end = now + len
+    const out = ctx.createGain(), p = ctx.createStereoPanner(); p.pan.value = -0.35
+    out.gain.setValueAtTime(0.0001, now); out.gain.linearRampToValueAtTime(H.level, now + 0.3)
+    out.gain.setValueAtTime(H.level, end - 0.65); out.gain.linearRampToValueAtTime(0.0001, end)
+    const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 3400 - H.far * 1800; dull.Q.value = 0.5
+    out.connect(dull).connect(p).connect(this.dry) // (dry: no echo)
+    const top = 560 * pitch, lo = top * 0.6
+    const vib = ctx.createOscillator(); vib.frequency.value = 5.3
+    const vibAmt = ctx.createGain(); vibAmt.gain.setValueAtTime(0, now); vibAmt.gain.linearRampToValueAtTime(top * 0.011 * H.vibrato, now + 1.1) // (the waver settles in)
+    vib.connect(vibAmt)
+    for (const [h, amp] of [[1, 0.9], [2, 0.07], [3, 0.015]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; g.gain.value = amp
+      const fq = o.frequency
+      fq.setValueAtTime(lo * h, now); fq.setTargetAtTime(top * h, now, 0.18) // (the glide up)
+      fq.setValueAtTime(top * h, now + 0.6); fq.linearRampToValueAtTime(top * 1.03 * h, end - 0.75) // (held, drifting up)
+      fq.linearRampToValueAtTime(top * 0.78 * h, end) // (sinking away)
+      const vg = ctx.createGain(); vg.gain.value = h; vibAmt.connect(vg).connect(fq)
+      o.connect(g).connect(out); this.release(o, end + 0.05, now)
+    }
+    this.release(vib, end + 0.05, now)
+    // breath on it
+    const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.6
+    const ng = ctx.createGain(); ng.gain.value = 0.05; n.connect(bp).connect(ng).connect(out); this.release(n, end + 0.05, now)
+  }
+  // ── the Model House's snakes: a dry rattle and a low drone while they are out, a scrape as each breaks the table,
+  //    and a hard silence as the last goes ──
+  /** rattle · drone · scrape (levels) · hush (s the room stays silent after) */
+  readonly snakeMix = { rattle: 0.35, drone: 0.5, scrape: 0.7, hush: 1.4 }
+  private snakeOut: GainNode | null = null
+  /** out with no room echo on it (past the muffle and the room) */
+  private dry!: GainNode
+  private noiseBuf: AudioBuffer | null = null
+  private noise() {
+    const ctx = this.ctx!
+    if (!this.noiseBuf) { const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this.noiseBuf = b }
+    const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; return s
+  }
+  snakeStart() {
+    if (!this.ctx || this.snakeOut) return
+    const ctx = this.ctx, now = ctx.currentTime, M = this.snakeMix, end = now + 30
+    const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(1, now + 0.8); out.connect(this.bus.events)
+    this.snakeOut = out
+    // the drone: two low saws a little apart, beating, through a dark filter that breathes
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170; lp.Q.value = 4
+    const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.23; lfoG.gain.value = 70; lfo.connect(lfoG).connect(lp.frequency)
+    const dg = ctx.createGain(); dg.gain.value = M.drone * 0.5; lp.connect(dg).connect(out)
+    for (const f of [41.2, 43.1, 61.7]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); this.release(o, end, now) }
+    this.release(lfo, end, now)
+    // the rattle: hiss through a high band, chopped fast, in shivering bursts
+    const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 1.4
+    const chop = ctx.createGain(); chop.gain.value = 0
+    const am = ctx.createOscillator(), amG = ctx.createGain(); am.type = 'square'; am.frequency.value = 27; amG.gain.value = 0.5; am.connect(amG).connect(chop.gain)
+    const bursts = ctx.createOscillator(), bG = ctx.createGain(); bursts.type = 'sine'; bursts.frequency.value = 0.7; bG.gain.value = 0.5; bursts.connect(bG).connect(chop.gain)
+    const rg = ctx.createGain(); rg.gain.value = M.rattle
+    n.connect(bp).connect(chop).connect(rg).connect(out)
+    this.release(n, end, now); this.release(am, end, now); this.release(bursts, end, now)
+  }
+  /** one breaks through the table: a splintering scrape and a low thud. up: coming out (going in is duller) */
+  snakeBreak(up: boolean, pan = 0) {
+    if (!this.ctx) return
+    const ctx = this.ctx, now = ctx.currentTime, k = this.snakeMix.scrape
+    const out = ctx.createGain(), p = ctx.createStereoPanner(); p.pan.value = clamp(pan * 0.8, -1, 1); out.connect(p).connect(this.bus.events)
+    const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2
+    bp.frequency.setValueAtTime(up ? 700 : 1900, now); bp.frequency.exponentialRampToValueAtTime(up ? 2600 : 500, now + 0.35)
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(k * 0.9, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42)
+    n.connect(bp).connect(g).connect(out); this.release(n, now + 0.45, now)
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.setValueAtTime(up ? 95 : 70, now); o.frequency.exponentialRampToValueAtTime(38, now + 0.3)
+    og.gain.setValueAtTime(k * 0.8, now); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.35); o.connect(og).connect(out); this.release(o, now + 0.36, now)
+  }
+  /** the last has gone: the rattle and drone cut dead, and the whole room holds its breath before it comes back */
+  snakeEnd() {
+    if (!this.ctx) return
+    const ctx = this.ctx, now = ctx.currentTime, H = this.snakeMix.hush
+    if (this.snakeOut) { const o = this.snakeOut; o.gain.cancelScheduledValues(now); o.gain.setValueAtTime(o.gain.value, now); o.gain.linearRampToValueAtTime(0, now + 0.06); setTimeout(() => o.disconnect(), 300); this.snakeOut = null }
+    for (const g of [this.bus.ambience, this.musicDuck]) {
+      const v = g.gain.value
+      g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(v, now); g.gain.linearRampToValueAtTime(0.0001, now + 0.06)
+      g.gain.setValueAtTime(0.0001, now + H); g.gain.linearRampToValueAtTime(v, now + H + 2.2)
+    }
   }
   boing(strength: number, pan: number, big = false) {
     this.interruptVoice()

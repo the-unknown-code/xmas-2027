@@ -68,7 +68,6 @@ const pick = <T>(arr: readonly T[], r: () => number) => arr[Math.floor(r() * arr
 /** the ordinary scenes still to come, in a shuffled order: every one is shown once before any comes again (a new
  *  shuffle when it runs out — the first visit's own scene counted as seen, and never the same one twice running) */
 let bag: SceneId[] = []
-let bagStarted = false
 /** the moon has been pulled down at least once: only then does the rocket come in the shaking round */
 let moonPulled = false
 export function markMoonPulled() { moonPulled = true }
@@ -76,17 +75,28 @@ function nextFromBag(current: SceneId, r: () => number): SceneId {
   const regular = SCENES.filter((s) => !SECRET_SCENES.includes(s) && (s !== 'rocket' || moonPulled)) as SceneId[] // (shaking: the ordinary scenes only — the rocket once the moon has been pulled; the secret ones come by their own triggers)
   if (!moonPulled) bag = bag.filter((s) => s !== 'rocket')
   if (!bag.length) {
-    bag = regular.filter((s) => bagStarted || s !== current)
+    bag = [...regular] // (every round holds every scene there is — the one you started in too; only never twice in a row)
     for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]] }
     if (bag.length > 1 && bag[bag.length - 1] === current) [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]] // (not the one just seen first)
-    bagStarted = true
   }
   let next = bag.pop()!
   if (next === current && bag.length) { const other = bag.pop()!; bag.unshift(next); next = other } // (came back to it some other way: keep it for later)
   return next
 }
 
+/** the next shake's scene and seed, decided ahead (from the scene it was decided for), so it can be built and compiled
+ *  out of sight before the shake comes — a scene built at the shake stops the picture while its shaders compile */
+let ahead: { from: SceneId; cfg: GlobeConfig } | null = null
+export function peekRandom(cfg: GlobeConfig): GlobeConfig {
+  if (!ahead || ahead.from !== cfg.scene) ahead = { from: cfg.scene, cfg: roll(cfg) }
+  return ahead.cfg
+}
 export function randomize(cfg: GlobeConfig): GlobeConfig {
+  if (ahead && ahead.from === cfg.scene && (ahead.cfg.scene !== 'rocket' || moonPulled)) { const n = { ...cfg, scene: ahead.cfg.scene, seed: ahead.cfg.seed, snow: ahead.cfg.snow }; ahead = null; return n }
+  ahead = null
+  return roll(cfg)
+}
+function roll(cfg: GlobeConfig): GlobeConfig {
   const r = rng((Math.random() * 2 ** 32) >>> 0)
   const scene: SceneId = nextFromBag(cfg.scene, r)
   return {

@@ -1,4 +1,4 @@
-// The panel's values as exported on 14 December 2026 (15:02): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 14 December 2026 (23:11): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -80,7 +80,8 @@ export const DEFAULT_SETTINGS: any = {
                 "Wind and snow": {
                     "controllers": {
                         "wind outside": 0.05,
-                        "blizzard: snow hiss": 0.31
+                        "blizzard: snow hiss": 0.31,
+                        "scene changed by a shake: swish and bells": 0.3
                     },
                     "folders": {}
                 },
@@ -146,12 +147,12 @@ export const DEFAULT_SETTINGS: any = {
                 "Shake": {
                     "controllers": {
                         "swap scene on shake": true,
-                        "swap threshold": 0.8,
+                        "swap threshold": 0.55,
                         "swap: flash brightness": 1.32,
                         "swap: flash fades in (s)": 0.9,
                         "swap: rim glows up as you shake (share of the flash)": 0.23,
                         "swap: flash only round the edge (1) … all over (0)": 0.84,
-                        "turbulence (live)": 0.15163914595245306,
+                        "turbulence (live)": 0.0007510067373527121,
                         "typical sink speed": "4.74 mm/s"
                     },
                     "folders": {}
@@ -310,7 +311,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 73.87858180794305,
+                        "backdrop seed": 87.05207900365171,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -461,7 +462,7 @@ export const DEFAULT_SETTINGS: any = {
                         "Title style": "cinema",
                         "Every time a scene comes (not only the first)": false,
                         "Shrinks from start to end (of its size)": 0.22,
-                        "Letters imperfect (0 clean … 3 rough)": 0.7,
+                        "Letters imperfect (0 clean … 3 rough)": 0.3,
                         "Letter spacing (of the letter size)": 0.03,
                         "Line height (of the letter size)": 0.86,
                         "Strikes in over (s)": 2.75,
@@ -495,6 +496,10 @@ export const DEFAULT_SETTINGS: any = {
                         "Knock hint: rests for (s)": 60,
                         "Sideways ≤ × down": 0.5,
                         "Lift before knock": 0.08,
+                        "train passing: ambience darker (how much)": 0.6,
+                        "train passing: darker from (train clock, change at 6.7)": 1.2,
+                        "train: windows burn (× white)": 3,
+                        "train: window light spills round them": 1.8,
                         "Conductor's cap: size": 1.58,
                         "Trigger to scene change (s)": 2.5
                     },
@@ -556,6 +561,20 @@ export const DEFAULT_SETTINGS: any = {
                             },
                             "folders": {}
                         },
+                        "Train passing: the dust it throws up": {
+                            "controllers": {
+                                "how much": 1,
+                                "the gust: how fast it carries it": 1,
+                                "turbulence": 1,
+                                "mote size": 1.8,
+                                "streaked by its speed": 1,
+                                "glints as it turns": 1,
+                                "how bright": 0.7,
+                                "nearest (from the lens)": 0.25,
+                                "farthest": 3.2
+                            },
+                            "folders": {}
+                        },
                         "Festoons of lights in the globe": {
                             "controllers": {
                                 "loops": 5,
@@ -573,6 +592,7 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "tornado: Santa speaks after (s) — hints/wonka-tornado": 1.2,
                         "Times the three chimes are played in order": 3,
+                        "melody played: rains gobstoppers for (s) before the change": 2.2,
                         "Each round of the chimes louder by (0.6 = +60%)": 0.6
                     },
                     "folders": {
@@ -598,6 +618,12 @@ export const DEFAULT_SETTINGS: any = {
                                 "lean": 0.11,
                                 "sway": 1.55,
                                 "swirls turning": 0.58,
+                                "drop in from the sky as the scene comes": true,
+                                "drop: first one after (s)": 0.6,
+                                "drop: one every (s)": 0.28,
+                                "drop: from how high (× radius)": 4.5,
+                                "drop: stick goes into the floor (× radius)": 0.05,
+                                "drop: quivers when it sticks": 1,
                                 "spiral: turns to the rim": 3.85,
                                 "spiral: arms": 2,
                                 "spiral: edge softness": 0.19,
@@ -689,11 +715,135 @@ export const DEFAULT_SETTINGS: any = {
                                 "Gobstopper size (next time)": 1.58
                             },
                             "folders": {}
+                        },
+                        "Wonka: the swirl as it comes in": {
+                            "controllers": {
+                                "on": true,
+                                "how far each ring twists": 0.45,
+                                "waves (rings across it)": 3.5,
+                                "how fast the waves run outward": 0.7,
+                                "how far out it goes": 1.94,
+                                "lasts (s)": 2.45,
+                                "starts closer by": 0.12
+                            },
+                            "folders": {}
                         }
                     }
                 },
+                "🏚 Model House": {
+                    "controllers": {
+                        "house: size (rebuilds)": 1,
+                        "hill: ground light under the house": 0.6,
+                        "lawn band: height above the snow floor (rebuilds)": 0.06,
+                        "hill: flat top where the house stands (rebuilds)": 0.55,
+                        "house: leans (rebuilds)": 0.04,
+                        "lawn band: white stripe width": 0.68,
+                        "lawn band: stripes (rebuilds)": 42,
+                        "walls and band: how light": 0.77,
+                        "windows: how bright they burn": 2.45,
+                        "knocks: most seconds between them": 3
+                    },
+                    "folders": {
+                        "🎨 Colors": {
+                            "controllers": {
+                                "walls": "#aba493",
+                                "roofs and spire": "#060606",
+                                "trim, frames, porch": "#dcdacf",
+                                "door": "#120f0c",
+                                "chimney, doorway": "#020203",
+                                "window light": "#ff8b1c",
+                                "hill moss": "#111609",
+                                "path": "#40311b",
+                                "tree and fence": "#050404",
+                                "band: light stripe": "#dedcd1",
+                                "band: dark stripe": "#020202"
+                            },
+                            "folders": {}
+                        },
+                        "😱 The house cowers (third knock)": {
+                            "controllers": {
+                                "first light goes out (s)": 0.3,
+                                "seconds between lights": 0.2,
+                                "each stutters first (s)": 0.35,
+                                "door starts to open (s)": 0.7,
+                                "door: how far open": 1.3,
+                                "door: how slowly (s)": 1.6,
+                                "shiver": 0.012,
+                                "leans back": 0.06,
+                                "band: stripes creep a second": 1.4,
+                                "lights back, door slams (s)": 6
+                            },
+                            "folders": {}
+                        },
+                        "🦘 Jump (second knock)": {
+                            "controllers": {
+                                "how high": 0.15,
+                                "crouch before (s)": 0.32,
+                                "time in the air (s)": 0.5,
+                                "landing wobble (s)": 0.75,
+                                "squash (crouch and landing)": 0.24,
+                                "stretch (leaving and falling)": 0.28,
+                                "spire whips behind": 1.6,
+                                "poses a second (12 = stop motion, 0 = smooth)": 12,
+                                "lean (back crouching, forward in the air)": 0.1
+                            },
+                            "folders": {}
+                        },
+                        "🐍 Snakes (third knock)": {
+                            "controllers": {
+                                "how many": 5,
+                                "room: how dark while they are out": 0.8,
+                                "room: darkening in and out (s)": 0.5,
+                                "each one's trip (s)": 4.2,
+                                "seconds between them": 0.35,
+                                "how far round the glass": 1.16,
+                                "times round": 1.7,
+                                "body length": 3.1,
+                                "thickness": 0.085,
+                                "rising and dipping": 0.22,
+                                "segments to a stripe": 4,
+                                "shadows on the wall": true,
+                                "shadows: how dark": 0.55,
+                                "shadows: lamp across": 0.9,
+                                "shadows: lamp height": -0.35,
+                                "shadows: lamp distance in front": 2.4,
+                                "shadows: wall distance behind": 3.2,
+                                "shadows: largest": 4,
+                                "sound: rattle": 0.35,
+                                "sound: low drone": 0.5,
+                                "sound: breaking the table": 0.7,
+                                "sound: silence after (s)": 1.4,
+                                "holes left in the table": true,
+                                "holes: size": 2.6,
+                                "holes: breaking open (s)": 0.22
+                            },
+                            "folders": {}
+                        }
+                    }
+                },
+                "🐺 Wolf howl": {
+                    "controllers": {
+                        "how loud": 0.4,
+                        "how far off (duller)": 0.6,
+                        "waver": 1
+                    },
+                    "folders": {}
+                },
+                "🎥 Rack focus (a film's scene comes in)": {
+                    "controllers": {
+                        "on": true,
+                        "how soft, at most": 0.9,
+                        "room: how soft once the focus is on the globe": 0.55,
+                        "globe soft before the pull (s)": 0.25,
+                        "the pull (s)": 1.3,
+                        "room stays soft (s)": 1.1,
+                        "room sharpens again (s)": 1.4
+                    },
+                    "folders": {}
+                },
                 "📖 The NeverEnding Story": {
                     "controllers": {
+                        "Santa's 'is this a dream?' after the scene comes (s)": 1.5,
                         "tornado: fallen books it takes up": 18
                     },
                     "folders": {
@@ -763,12 +913,12 @@ export const DEFAULT_SETTINGS: any = {
                                 "bookcases: height, all (× globe)": 3.65,
                                 "candle: across (× globe)": -1.05,
                                 "paper cloud: hanging from the top of the globe": true,
-                                "paper cloud: size (globe radius = 1)": 0.26,
-                                "paper cloud: where the threads are tied (height)": 0.9,
-                                "paper cloud: thread length": 0.16,
-                                "paper cloud: across": 0.04,
-                                "paper cloud: in front": -0.5,
-                                "paper cloud: how much it sways": 1.25,
+                                "paper cloud: size (globe radius = 1)": 0.41,
+                                "paper cloud: where the threads are tied (height)": 0.72,
+                                "paper cloud: thread length": 0.2,
+                                "paper cloud: across": 0.13,
+                                "paper cloud: in front": 0.28,
+                                "paper cloud: how much it sways": 1.55,
                                 "paper cloud: how much it turns on its threads": 0.45,
                                 "candle: forward (× globe)": 0.95,
                                 "candle: size": 1.4,
@@ -942,6 +1092,8 @@ export const DEFAULT_SETTINGS: any = {
                         },
                         "Tornado → Oz (scroll sideways)": {
                             "controllers": {
+                                "tornado: the globe carried up before the change (how high)": 0.8,
+                                "tornado: carried up from (s)": 2.4,
                                 "tornado: spin for (s)": 2.5,
                                 "tornado: at least this fast (turns a second)": 0.6,
                                 "globe turning now": "0.00 turns/s · fast for 0.0 s",
@@ -950,6 +1102,30 @@ export const DEFAULT_SETTINGS: any = {
                                 "tornado: globe bounce": 0.3
                             },
                             "folders": {
+                                "Tornado: the broken glass on the floor": {
+                                    "controllers": {
+                                        "whirled up by the tornado": true,
+                                        "whirl round": 4,
+                                        "lift": 7,
+                                        "pulled in toward the globe": 2.2,
+                                        "air drag": 1.4,
+                                        "how fast they leave the floor": 2.5,
+                                        "highest they go (× radius above centre)": 1.3
+                                    },
+                                    "folders": {}
+                                },
+                                "Tornado: the camera": {
+                                    "controllers": {
+                                        "on": true,
+                                        "pushes in on the globe (× closer)": 0.12,
+                                        "shake: side to side, up and down": 0.006,
+                                        "shake: roll": 0.01,
+                                        "shake: how fast": 5,
+                                        "motion blur (× the shake)": 1.5,
+                                        "motion blur toward the globe": 0.025
+                                    },
+                                    "folders": {}
+                                },
                                 "Tin Man (material)": {
                                     "controllers": {
                                         "Tin Man: opens his mouth about every (s, 0 = never)": 5,
@@ -1064,6 +1240,8 @@ export const DEFAULT_SETTINGS: any = {
                         "Home Alone fan: side": -2.12,
                         "Home Alone fan: forward / back": 0.45,
                         "Home Alone fan: size": 4.28,
+                        "Home Alone fan clicked while feathers fall: Santa sneezes after (s)": 0.5,
+                        "Home Alone: Santa sneezes at most once every (s)": 8,
                         "Home Alone fan: head swings each way (°)": 20,
                         "Home Alone fan: how hard it blows": 6.55,
                         "Home Alone fan: how far its wind reaches": 4.6,
@@ -1251,6 +1429,7 @@ export const DEFAULT_SETTINGS: any = {
                 "Colour: dark trim": "#636363",
                 "Colour: lamppost": "#616194",
                 "Faces shaded (0 flat … 1 strong)": 1,
+                "race to 88: dragging the base counts (× the wheel)": 3,
                 "Clock stopped at: hour": 10,
                 "Clock stopped at: minute": 4,
                 "Town hall size": 1.3,
@@ -1376,8 +1555,9 @@ export const DEFAULT_SETTINGS: any = {
                         "lantern click: how near counts (× his height)": 0.12,
                         "lantern out: how long he jumps (s)": 0.35,
                         "lantern out: how fast he runs off (× walking)": 3.2,
-                        "after: holds the lantern toward the pointer for (s)": 4,
-                        "after: how much the lantern follows the pointer": 1
+                        "after: holds the lantern up out of sight for (s)": 4,
+                        "after: runs the pole out (× its length)": 8,
+                        "after: how fast it goes up": 2.2
                     },
                     "folders": {}
                 },
@@ -1580,6 +1760,12 @@ export const DEFAULT_SETTINGS: any = {
                         "spreads as it slumps": 0.4,
                         "water on the floor (× radius)": 0.75,
                         "dark melted pool (× radius)": 0.45,
+                        "landing: squash on impact": 1,
+                        "landing: slides on": 1,
+                        "landing: rocks as it rights itself": 1,
+                        "melt: ragged line and drips down the sides": 1,
+                        "melt: the tip droops and buckles over": 1,
+                        "melt: wobble": 1,
                         "pool darkness": 0.04,
                         "steam": 1.8
                     },
@@ -1621,22 +1807,156 @@ export const DEFAULT_SETTINGS: any = {
                 "degrees of spin per step of a hand": 22,
                 "hands: most steps a second": 3,
                 "midnight: how hard the bats burst out": 1,
-                "midnight: goes dark over (s)": 2,
-                "midnight: how dark the room goes (over 1: toward black)": 1.15,
+                "midnight: goes dark over (s)": 1.85,
+                "midnight: how dark the room goes (over 1: toward black)": 1.5,
                 "midnight: dark held before the flash (s)": 0.6,
+                "midnight: bats bursting out of the clock": 120,
+                "bats circling the spire (rebuilds the scene)": 5,
                 "wood brightness": 0.62,
                 "stone brightness": 0.55,
                 "lantern brightness": 1.6,
                 "sound: ticks and the bell (volume)": 0.9
             },
-            "folders": {}
+            "folders": {
+                "Midnight: bats loose in the room": {
+                    "controllers": {
+                        "on": true,
+                        "how many": 41,
+                        "size (× the globe)": 0.42,
+                        "speed": 1.4,
+                        "they come out over (s)": 1.45,
+                        "wing poses a second": 11
+                    },
+                    "folders": {}
+                }
+            }
+        },
+        "📮 Share card": {
+            "controllers": {
+                "shutter flash: how bright": 0.55,
+                "the frame flies into the card over (s)": 1.25,
+                "the print develops over (s)": 1.8,
+                "picture: room round the globe (× its width)": 1.3,
+                "picture: globe sits higher (room for the words below)": 0.5,
+                "card: width (px — kept inside the window)": 440,
+                "card: striped edge (px)": 12,
+                "card: space under the scores (px)": 34,
+                "card: space between the title and the scores (px)": 26,
+                "card tilts with the mouse (°)": 6,
+                "snow falling in the picture": 18,
+                "closing: fades out over (s)": 0.3,
+                "the room behind: how dark": 0.92
+            },
+            "folders": {
+                "Ranks (by points)": {
+                    "controllers": {
+                        "1: name": "Snowflake",
+                        "1: from points": 0,
+                        "1: Santa's line": "Every storm begins with one.",
+                        "2: name": "Stocking Stuffer",
+                        "2: from points": 10,
+                        "2: Santa's line": "Small, but you found your way in.",
+                        "3: name": "Elf",
+                        "3: from points": 30,
+                        "3: Santa's line": "Quick hands. The workshop noticed.",
+                        "4: name": "Toymaker",
+                        "4: from points": 55,
+                        "4: Santa's line": "Now you make the wonders.",
+                        "5: name": "Reindeer Keeper",
+                        "5: from points": 85,
+                        "5: Santa's line": "They only follow those who listen.",
+                        "6: name": "Sleigh Pilot",
+                        "6: from points": 115,
+                        "6: Santa's line": "Steady hands. The night is yours.",
+                        "7: name": "Santa Claus",
+                        "7: from points": 150,
+                        "7: Santa's line": "Ho. You have seen it all."
+                    },
+                    "folders": {}
+                }
+            }
+        },
+        "🔎 Bottom icons and found counter": {
+            "controllers": {
+                "shown": true,
+                "score so far (not shown yet)": 0,
+                "score: points a film": 10,
+                "found: sparks in the burst": 22,
+                "found: a ribbon of light round the corner": true,
+                "found: how far the burst flies": 1.3,
+                "all bottom icons: height (px)": 16,
+                "wide icons drawn shorter, to look even (0 = same height)": 1,
+                "all bottom icons: gap between (px)": 24,
+                "all bottom icons: distance from the sides (px)": 32,
+                "all bottom icons: distance from the bottom (px)": 22,
+                "top-left line: colour": "#b5b5b5",
+                "top-left line: opacity": 0.75,
+                "secrets: out of": 35
+            },
+            "folders": {
+                "Secrets: points": {
+                    "controllers": {
+                        "E01 · Preloader shake: points": 1,
+                        "E02 · Window shake: points": 2,
+                        "E03 · Pulling the moon: points": 3,
+                        "E04 · Pulling the baubles: points": 2,
+                        "E05 · Breaking the glass: points": 3,
+                        "E06 · Oz witch dissolve: points": 4,
+                        "E07 · The frog goes to Oz: points": 5,
+                        "E08 · Lighthouse pirates: points": 4,
+                        "E09 · Owl: points": 2,
+                        "E10 · Ballerina: points": 3,
+                        "E11 · Back to the future: points": 3,
+                        "E12 · Snowman magic: points": 2,
+                        "E13 · Snowman sleep: points": 1,
+                        "E14 · Where is Ms Claus: points": 3,
+                        "E15 · Polar Express: believe: points": 2,
+                        "E16 · Polar Express: walnut: points": 4,
+                        "E17 · Polar Express: conductor whistle: points": 1,
+                        "E18 · Home Alone: paint: points": 2,
+                        "E19 · Willy Wonka tornado: points": 3,
+                        "E20 · Willy Wonka lock combination: points": 5,
+                        "E21 · NeverEnding: books fall: points": 3,
+                        "E22 · NeverEnding: the hourglass ends: points": 2,
+                        "E23 · Nightmare: the web breaks: points": 3,
+                        "E24 · Nightmare: the spiders: points": 2,
+                        "E25 · Nightmare: the man flies away: points": 3,
+                        "E26 · Nightmare: the lantern goes out: points": 4,
+                        "E27 · Text by keyboard: points": 5,
+                        "E28 · 3D: points": 3,
+                        "E29 · Home Alone: Santa sneezes: points": 4,
+                        "E30 · Electrical blackout: points": 4,
+                        "E31 · I wanna be rich: points": 3,
+                        "E32 · Beetlejuice: three knocks: points": 4,
+                        "E33 · The paper frog croaks: points": 2
+                    },
+                    "folders": {}
+                },
+                "Found: the ribbon": {
+                    "controllers": {
+                        "size": 1.8,
+                        "curls round the counter": 1.4,
+                        "strands": 2,
+                        "delay between strands (s)": 0.1,
+                        "runs for (s)": 2.2,
+                        "lit at once (of each strand)": 0.81,
+                        "thickness (px)": 1.05,
+                        "glow behind": 0.7
+                    },
+                    "folders": {}
+                }
+            }
         },
         "🎬 Title card and lesson": {
             "controllers": {
                 "on (after the preloader)": true,
                 "lesson only the first visit": false,
                 "room dark behind the lesson": 0.89,
+                "step IV: the send-off (no task) — off removes it": true,
+                "step IV: stays for (s)": 4.5,
+                "after: the room's light comes back over (s)": 3,
                 "base dragged sideways: how far it turns (× scroll)": 3.4,
+                "wheel / sideways scroll: turns the other way": true,
                 "music during it (× its level)": 0.1,
                 "title alone on black, then the ink opens the scene (s)": 3,
                 "lesson comes in once the ink has opened (0 … 1)": 0,
@@ -1663,7 +1983,8 @@ export const DEFAULT_SETTINGS: any = {
                     "controllers": {
                         "step I": "Take hold of the globe, and shake it",
                         "step II": "Drag or Scroll sideways to turn it round",
-                        "step III": "Hold it still, and the clock tells its secrets"
+                        "step III": "Hold it still, and the clock tells its secrets",
+                        "step IV": "Now it's yours. Pull, knock, spin, listen…"
                     },
                     "folders": {}
                 }
@@ -1673,20 +1994,23 @@ export const DEFAULT_SETTINGS: any = {
             "controllers": {
                 "on: hold the globe to open the menu": true,
                 "hold for (s, the dark gathers meanwhile) ": 0.2,
-                "markers start (× radius from the middle)": 1.1,
+                "markers start (× radius from the middle)": 1.04,
                 "big marker length (× radius)": 0.11,
-                "small marker length (× radius)": 0.04,
-                "marker thickness (px)": 1.2,
-                "film icon size": 0.68,
-                "stagger: seconds between markers (average)": 0.02,
-                "each marker: line draws over (s)": 0.2,
-                "each marker: moves into place over (s)": 0.6,
-                "each starts this much further out (0.1 = 10%)": 0.14,
+                "small marker length (× radius)": 0.055,
+                "marker thickness (px)": 1.1,
+                "film icon size": 0.82,
+                "stagger: seconds between markers (average)": 0.015,
+                "each marker: line draws over (s)": 0.3,
+                "each marker: moves into place over (s)": 0.35,
+                "each starts this much further out (0.1 = 10%)": 0.12,
                 "brightness": 1.21,
                 "Colour: big markers (films) and their icons": "#d1d1d1",
                 "Colour: small markers": "#919191",
                 "room goes this dark (1 = as the about sign)": 1.11,
                 "…and inside a film's scene, this dark": 1.65,
+                "secrets found: icon colour": "#ffffff",
+                "secrets found: icon opacity": 1,
+                "smoke in the glass: how much it shows through the dark (×)": 1,
                 "music drops to (× while open)": 0.82,
                 "sound: opening — breath and bell (volume)": 0.7,
                 "tick: big markers (volume, 0 = silent)": 0,
@@ -1704,9 +2028,28 @@ export const DEFAULT_SETTINGS: any = {
                 "hints: letter size (all hints and the opening line)": 175,
                 "hints: letter size of the films' riddles": 200,
                 "secrets: show their icons at the small markers (off: ?)": false,
-                "secrets' icons at the small markers: height (px)": 24
+                "secrets' icons at the small markers: height (px)": 32
             },
             "folders": {
+                "Secrets found: their picture in the glass": {
+                    "controllers": {
+                        "on": true,
+                        "opacity": 0.15,
+                        "swirl (middle turned against the rim)": 0.47,
+                        "swings left and right (°)": 3.5,
+                        "one swing there and back (s)": 10.7,
+                        "blur at the edges": 0.022,
+                        "blur starts from (0 middle … 1 rim)": 0.35,
+                        "soft round edge": 0.19,
+                        "edges darker": 0.37,
+                        "breathes closer and back": 0.05,
+                        "brightness": 1.1,
+                        "contrast": 1.15,
+                        "size (× the glass)": 1,
+                        "fades in and out (s)": 0.7
+                    },
+                    "folders": {}
+                },
                 "Secrets: the small markers' riddles (in order round the dial)": {
                     "controllers": {
                         "E01 · Preloader shake (| = new line)": "Before the world is built, it can already be stirred.",
@@ -1737,10 +2080,11 @@ export const DEFAULT_SETTINGS: any = {
                         "E26 · Nightmare: the lantern goes out (| = new line)": "When he stops, so should his light.",
                         "E27 · Text by keyboard (| = new line)": "Some doors open only to the right words, typed in the dark.",
                         "E28 · 3D (| = new line)": "Shake the world twice and it grows a third dimension.",
-                        "E29 · QR code scene (| = new line)": "There is another globe, in your pocket.",
+                        "E29 · Home Alone: Santa sneezes (| = new line)": "Feathers in the air and a fan to stir them: even Santa's nose gives in.",
                         "E30 · Electrical blackout (| = new line)": "Lightning in a jar is only polite while the jar is whole.",
                         "E31 · I wanna be rich (| = new line)": "Greed is just counting to ten in green.",
-                        "E32 · Gremlins poster (| = new line)": "Some posters were never meant to stay flat."
+                        "E32 · Beetlejuice: three knocks (| = new line)": "Some names are better left unsaid. The crooked house only needs to hear it knocked.",
+                        "E33 · The paper frog croaks (| = new line)": "Folded paper has a voice too, if you ask it the right way."
                     },
                     "folders": {}
                 }

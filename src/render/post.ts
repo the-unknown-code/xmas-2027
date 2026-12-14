@@ -107,6 +107,10 @@ export class Post {
   readonly focusLook = uniform(new THREE.Vector3(0.22, 2.6, 0.55))
   /** a film's light cue on top of that (set every frame): x = brighter by, y = reaches further by (×), z = edges darker by */
   readonly focusCue = uniform(new THREE.Vector3())
+  /** the rack focus as a film's scene comes in (core/experience.ts drives it, RACK): how strong (0 … 1), and where the
+   *  focus is (0 = far: the globe soft, the room sharp … 1 = the globe: it sharp, the room soft) */
+  readonly rack = uniform(0)
+  readonly rackMix = uniform(0)
   /** the whole picture out of focus (0 sharp … 1 soft): the opening shot starts soft and sharpens */
   readonly soft = uniform(0)
   /** the backdrop sunk toward black (0 … 1): only the far backdrop, never the globe or what stands before it */
@@ -454,15 +458,18 @@ export class Post {
       const lit2 = lit
       lit = Fn(() => {
         const o = vec3(lit2).toVar()
-        If(this.soft.greaterThan(0.001), () => {
-          const r = this.soft.mul(0.014), aspS = vec2(asp, 1)
+        // (and the rack focus: inside the globe or outside it, by where the focus is)
+        const inG = smoothstep(1.12, 0.86, screenUV.sub(this.focusAt.xy).mul(vec2(asp, 1)).length().div(this.focusAt.z.max(0.01)))
+        const amt = this.soft.add(this.rack.mul(mix(inG, inG.oneMinus().mul(RACK.bg), this.rackMix)).mul(RACK.size))
+        If(amt.greaterThan(0.001), () => {
+          const r = amt.mul(0.014), aspS = vec2(asp, 1)
           let acc: any = o
           for (let k = 0; k < 8; k++) {
             const a = (k / 8) * Math.PI * 2
             acc = acc.add(sample(screenUV.add(vec2(Math.cos(a), Math.sin(a)).mul(r).div(aspS))))
             acc = acc.add(sample(screenUV.add(vec2(Math.cos(a + 0.39), Math.sin(a + 0.39)).mul(r.mul(0.5)).div(aspS))))
           }
-          o.assign(mix(o, acc.div(17), this.soft.mul(3).min(1)))
+          o.assign(mix(o, acc.div(17), amt.mul(3).min(1)))
         })
         return o
       })()
@@ -712,7 +719,11 @@ export class Post {
 /** the opening title (see Post.titleShow): how long it takes to fade in from its middle out (s), when the subtitle starts
  *  (s) and how long its letters take to come (s), its height (screen heights), how it creeps toward us (a second), how bright,
  *  the subtitle's words, how much lighter its letters are drawn (px pared off each stroke; Didot has no light weight) */
-export const INK_TITLE = { soak: 2.2, subAfter: 1.8, subSoak: 3.4, size: 0.3, drift: 0.012, bright: 1, sub: 'An Unknown Christmas Experiment', subThin: 0.5 }
+/** the rack focus as a film's scene comes in: the globe soft and the room sharp, then the focus pulls to the globe —
+ *  it sharpens as the room goes soft — and the room comes back. on · hold (s, soft before the pull) · pull (s) · stay
+ *  (s, the room soft) · back (s, the room sharpening) · size (how soft, at most) · bg (how soft the room goes, × size) */
+export const RACK = { on: true, hold: 0.25, pull: 1.3, stay: 1.1, back: 1.4, size: uniform(0.9), bg: uniform(0.55) }
+export const INK_TITLE = { soak: 2.2, subAfter: 1.8, subSoak: 3.4, size: 0.3, drift: 0.012, bright: 1, sub: 'An Unknown Christmas Experiment', subThin: 0 }
 /** the title's letters (red: sharp; green: blurred, for the bleed), white on black, 4:1 */
 function titleTexture() {
   const W = 2048, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H
@@ -724,7 +735,9 @@ function titleTexture() {
   g.fillStyle = '#f00'; g.font = font(250); (g as any).letterSpacing = '40px'; g.fillText('SNOWREEL', W / 2 + 20, 300)
   // green: the subtitle, same face, capitals, smaller — set letter by letter; blue: behind each letter, its place in the
   // order they come (from the middle out)
-  ;(g as any).letterSpacing = '0px'; g.font = font(46); g.textAlign = 'left'
+  // (the subtitle in the corner label's own mono face, as it reads top left in the game)
+  const mono = getComputedStyle(document.documentElement).getPropertyValue('--sf-font-mono').trim() || 'ui-monospace, Menlo, monospace'
+  ;(g as any).letterSpacing = '0px'; g.font = `400 42px ${mono}`; g.textAlign = 'left'
   const text = INK_TITLE.sub.toUpperCase(), sp = 16
   const ws = [...text].map((ch) => g.measureText(ch).width), total = ws.reduce((a, b) => a + b + sp, -sp)
   let x = W / 2 - total / 2

@@ -1,6 +1,6 @@
 import { CanvasTexture } from 'three/webgpu'
-import { HOUSE_JUMP, MODEL_HOUSE } from '../scenes/model-house'
-import { STRIPE_SNAKES } from '../scenes/films/stripe-snakes'
+import { HOUSE_JUMP, HOUSE_SCARE, MODEL_HOUSE } from '../scenes/model-house'
+import { SNAKE_HOLES, SNAKE_SHADOWS, STRIPE_SNAKES } from '../scenes/films/stripe-snakes'
 import { QUALITY } from '../core/quality'
 import { EGG_SHOT } from './egg-shot'
 import { MIDNIGHT_BATS } from '../scenes/films/midnight-bats'
@@ -8,6 +8,7 @@ import { SWIRL_IN } from '../render/swirl-in'
 import { TRAIN_DUST } from '../scenes/films/train-dust'
 import { TRAIN_WIN } from '../backdrop/mood'
 import { TWIST_CAM } from '../render/twist-cam'
+import { SHARD_WIND } from '../render/glass-break'
 import { CAN_SHAKE } from './window-shake'
 import { PAINT_CANS } from '../scenes/films/paint-cans'
 import { FEATHERS } from '../scenes/films/feather-fan'
@@ -90,7 +91,7 @@ import { TUTORIAL, STEPS } from './tutorial'
 import { FOUND, SCORE, FOUND_RIBBON, foundCounter } from './found-counter'
 import { SHARE, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
-import { INK_TITLE } from '../render/post'
+import { INK_TITLE, RACK } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN } from '../scenes/films/coffin-gift'
 import { SPIDER_WEB } from '../scenes/films/dead-tree'
@@ -610,10 +611,21 @@ export function initDebug(xp: Experience, visible = true) {
     fmh.add(MODEL_HOUSE, 'lean', -0.2, 0.2, 0.005).name('house: leans (rebuilds)').onFinishChange(re)
     fmh.add(MODEL_HOUSE.light, 'value', 0.05, 0.95, 0.01).name('lawn band: white stripe width')
     fmh.add(MODEL_HOUSE, 'stripes', 8, 80, 1).name('lawn band: stripes (rebuilds)').onFinishChange(re)
-    { const fc = fmh.addFolder('🎨 Colors'); const L: Record<string, string> = { walls: 'walls', roofs: 'roofs and spire', trim: 'trim, frames, steps', dark: 'door, chimney, foundation', windows: 'window light', moss: 'hill moss', path: 'path', tree: 'tree and fence', stripeA: 'band: light stripe', stripeB: 'band: dark stripe' }
+    { const fc = fmh.addFolder('🎨 Colors'); const L: Record<string, string> = { walls: 'walls', roofs: 'roofs and spire', trim: 'trim, frames, porch', door: 'door', dark: 'chimney, doorway', windows: 'window light', moss: 'hill moss', path: 'path', tree: 'tree and fence', stripeA: 'band: light stripe', stripeB: 'band: dark stripe' }
       for (const k of Object.keys(L)) fc.addColor((MODEL_HOUSE.colors as any)[k], 'value').name(L[k]) }
     fmh.add(MODEL_HOUSE.wallLight, 'value', 0.2, 2, 0.01).name('walls and band: how light')
     fmh.add(MODEL_HOUSE.lit, 'value', 0, 8, 0.05).name('windows: how bright they burn')
+    { const fh = fmh.addFolder('😱 The house cowers (third knock)'); fh.close()
+      fh.add(HOUSE_SCARE, 'out', 0, 3, 0.05).name('first light goes out (s)')
+      fh.add(HOUSE_SCARE, 'step', 0, 1, 0.01).name('seconds between lights')
+      fh.add(HOUSE_SCARE, 'flicker', 0, 1, 0.01).name('each stutters first (s)')
+      fh.add(HOUSE_SCARE, 'door', 0, 4, 0.05).name('door starts to open (s)')
+      fh.add(HOUSE_SCARE, 'doorOpen', 0, 2, 0.01).name('door: how far open')
+      fh.add(HOUSE_SCARE, 'doorOver', 0.1, 4, 0.05).name('door: how slowly (s)')
+      fh.add(HOUSE_SCARE, 'shiver', 0, 0.05, 0.001).name('shiver')
+      fh.add(HOUSE_SCARE, 'lean', 0, 0.3, 0.005).name('leans back')
+      fh.add(HOUSE_SCARE, 'creep', 0, 6, 0.05).name('band: stripes creep a second')
+      fh.add(HOUSE_SCARE, 'back', 1, 12, 0.1).name('lights back, door slams (s)') }
     { const fj = fmh.addFolder('🦘 Jump (second knock)'); fj.close()
       fj.add(HOUSE_JUMP, 'height', 0, 0.4, 0.005).name('how high')
       fj.add(HOUSE_JUMP, 'crouch', 0.02, 0.6, 0.01).name('crouch before (s)')
@@ -636,10 +648,38 @@ export function initDebug(xp: Experience, visible = true) {
       fs.add(STRIPE_SNAKES, 'length', 0.5, 5, 0.05).name('body length')
       fs.add(STRIPE_SNAKES, 'thick', 0.02, 0.2, 0.005).name('thickness')
       fs.add(STRIPE_SNAKES, 'wiggle', 0, 0.6, 0.01).name('rising and dipping')
-      fs.add(STRIPE_SNAKES, 'stripe', 1, 12, 1).name('segments to a stripe') }
+      fs.add(STRIPE_SNAKES, 'stripe', 1, 12, 1).name('segments to a stripe')
+      fs.add(SNAKE_SHADOWS, 'on').name('shadows on the wall')
+      fs.add(SNAKE_SHADOWS.dark, 'value', 0, 1, 0.01).name('shadows: how dark')
+      fs.add(SNAKE_SHADOWS, 'x', -3, 3, 0.05).name('shadows: lamp across')
+      fs.add(SNAKE_SHADOWS, 'y', -1.5, 1.5, 0.05).name('shadows: lamp height')
+      fs.add(SNAKE_SHADOWS, 'z', 1.2, 5, 0.05).name('shadows: lamp distance in front')
+      fs.add(SNAKE_SHADOWS, 'back', 1, 8, 0.05).name('shadows: wall distance behind')
+      fs.add(SNAKE_SHADOWS, 'most', 1, 8, 0.1).name('shadows: largest')
+      fs.add(xp.sound.snakeMix, 'rattle', 0, 1, 0.01).name('sound: rattle')
+      fs.add(xp.sound.snakeMix, 'drone', 0, 1.5, 0.01).name('sound: low drone')
+      fs.add(xp.sound.snakeMix, 'scrape', 0, 1.5, 0.01).name('sound: breaking the table')
+      fs.add(xp.sound.snakeMix, 'hush', 0, 4, 0.05).name('sound: silence after (s)')
+      fs.add(SNAKE_HOLES, 'on').name('holes left in the table')
+      fs.add(SNAKE_HOLES, 'size', 0.5, 6, 0.05).name('holes: size')
+      fs.add(SNAKE_HOLES, 'open', 0.02, 1, 0.01).name('holes: breaking open (s)') }
     fmh.add(xp, 'beetleWindow', 1, 6, 0.1).name('knocks: most seconds between them')
     fmh.add({ go: () => xp.beetleSummon() }, 'go').name('▶ the third knock (his sequence)')
     fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
+  { const fw = fev.addFolder('🐺 Wolf howl'); fw.close()
+    fw.add(xp.sound.howlMix, 'level', 0, 1.5, 0.01).name('how loud')
+    fw.add(xp.sound.howlMix, 'far', 0, 1, 0.01).name('how far off (duller)')
+    fw.add(xp.sound.howlMix, 'vibrato', 0, 3, 0.05).name('waver')
+    fw.add({ go: () => xp.sound.howl(2.4, 1) }, 'go').name('▶ howl') }
+  { const fr = fev.addFolder('🎥 Rack focus (a film\'s scene comes in)'); fr.close()
+    fr.add(RACK, 'on').name('on')
+    fr.add(RACK.size, 'value', 0, 2, 0.01).name('how soft, at most')
+    fr.add(RACK.bg, 'value', 0, 1.5, 0.01).name('room: how soft once the focus is on the globe')
+    fr.add(RACK, 'hold', 0, 2, 0.05).name('globe soft before the pull (s)')
+    fr.add(RACK, 'pull', 0.2, 4, 0.05).name('the pull (s)')
+    fr.add(RACK, 'stay', 0, 5, 0.05).name('room stays soft (s)')
+    fr.add(RACK, 'back', 0.2, 5, 0.05).name('room sharpens again (s)')
+    fr.add({ go: () => (xp as any).rackT = 0 }, 'go').name('▶ pull focus now') }
   const fNes = fev.addFolder('📖 The NeverEnding Story')
   const fNesSign = fNes.addFolder('∞ sign on the glass')
   const fNesDetect = fNes.addFolder('∞ recognition')
@@ -831,8 +871,9 @@ export function initDebug(xp: Experience, visible = true) {
     fl.add(LAMPLIGHTER, 'hit', 0.03, 0.5, 0.01).name('lantern click: how near counts (× his height)')
     fl.add(LAMPLIGHTER, 'startle', 0.05, 1.5, 0.05).name('lantern out: how long he jumps (s)')
     fl.add(LAMPLIGHTER, 'flee', 1, 8, 0.1).name('lantern out: how fast he runs off (× walking)')
-    fl.add(LAMPLIGHTER, 'wary', 0.5, 12, 0.5).name('after: holds the lantern toward the pointer for (s)')
-    fl.add(LAMPLIGHTER, 'follow', 0, 2, 0.05).name('after: how much the lantern follows the pointer')
+    fl.add(LAMPLIGHTER, 'wary', 0.5, 12, 0.5).name('after: holds the lantern up out of sight for (s)')
+    fl.add(LAMPLIGHTER, 'upAway', 1, 20, 0.5).name('after: runs the pole out (× its length)')
+    fl.add(LAMPLIGHTER, 'upSpeed', 0.3, 8, 0.1).name('after: how fast it goes up')
     fl.add({ go: () => { const l = xp.lamplighter as any; l.state = 'off'; l.wait = 0 } }, 'go').name('▶ send him now') }
   { const ft = fNm.addFolder('Dead tree')
     ft.add(DEAD_TREE, 'x', -4, 4, 0.01).name('left / right (× radius)')
@@ -1470,7 +1511,8 @@ export function initDebug(xp: Experience, visible = true) {
     ff.addColor(ICONS, 'markColor').name('top-left line: colour').onChange(applyIcons)
     ff.add(ICONS, 'markOpacity', 0, 1, 0.01).name('top-left line: opacity').onChange(applyIcons)
     ff.add(FOUND, 'secrets', 1, 60, 1).name('secrets: out of')
-    ff.add({ go: () => { for (let i = 1; i <= 3; i++) (xp as any).secretsFound.add('TEST' + Math.random()) } }, 'go').name('▶ find 3 secrets (test)') }
+    ff.add({ go: () => { for (let i = 1; i <= 3; i++) (xp as any).secretsFound.add('TEST' + Math.random()) } }, 'go').name('▶ find 3 secrets (test)')
+    ff.add({ go: () => { for (const k of ['snowreel-found-secrets', 'snowreel-found-films', 'snowreel-3d']) try { localStorage.removeItem(k) } catch { /* */ } xp.secretsFound.clear(); xp.filmsFound.clear(); xp.deepFound = false } }, 'go').name('▶ forget saved progress (secrets, films, 3D) in this browser') }
   { const ft = gui.addFolder('🎬 Title card and lesson'); ft.close()
     ft.add(TUTORIAL, 'on').name('on (after the preloader)').onChange((v: boolean) => { if (!v) xp.tutorial.stop() })
     ft.add(TUTORIAL, 'once').name('lesson only the first visit')
@@ -1551,7 +1593,7 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(HOUR_MENU, 'eggPx', 8, 48, 1).name('secrets\' icons at the small markers: height (px)')
     { const fe = fm.addFolder('Secrets: the small markers\' riddles (in order round the dial)'); fe.close()
       EGG_ICONS.forEach((e) => fe.add(e, 'hint').name(`${e.id} · ${e.name} (| = new line)`)) }
-    fm.add({ go: () => xp.menu.open(xp.filmTitle.found) }, 'go').name('▶ open (icons: films found so far)')
+    fm.add({ go: () => xp.menu.open(xp.filmsFound) }, 'go').name('▶ open (icons: films found so far)')
     fm.add({ go: () => xp.menu.open(new Set(['emerald', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare', 'rocket'])) }, 'go').name('▶ open, all found (test)')
     fm.add({ go: () => xp.menu.close() }, 'go').name('▶ close') }
   const fSnowman = gui.addFolder('⛄ Snowman (rim light, sleep, hat, rabbit, hockey stick)')
@@ -1635,6 +1677,14 @@ export function initDebug(xp: Experience, visible = true) {
   ftw.add({ go: () => xp.tornadoNow() }, 'go').name('▶ snow tornado → Oz')
   ftw.add(xp, 'twistRise', 0, 3, 0.05).name('tornado: the globe carried up before the change (how high)')
   ftw.add(xp, 'twistRiseFrom', 0.5, 4, 0.05).name('tornado: carried up from (s)')
+  { const fg = ftw.addFolder('Tornado: the broken glass on the floor'); fg.close()
+    fg.add(SHARD_WIND, 'on').name('whirled up by the tornado')
+    fg.add(SHARD_WIND, 'swirl', 0, 12, 0.1).name('whirl round')
+    fg.add(SHARD_WIND, 'lift', 0, 20, 0.1).name('lift')
+    fg.add(SHARD_WIND, 'pull', 0, 8, 0.1).name('pulled in toward the globe')
+    fg.add(SHARD_WIND, 'drag', 0, 5, 0.05).name('air drag')
+    fg.add(SHARD_WIND, 'peel', 0, 10, 0.1).name('how fast they leave the floor')
+    fg.add(SHARD_WIND, 'top', 0, 3, 0.05).name('highest they go (× radius above centre)') }
   { const fc = ftw.addFolder('Tornado: the camera'); fc.close()
     fc.add(TWIST_CAM, 'on').name('on')
     fc.add(TWIST_CAM, 'zoom', 0, 0.5, 0.01).name('pushes in on the globe (× closer)')

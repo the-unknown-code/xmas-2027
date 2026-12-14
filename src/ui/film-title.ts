@@ -73,6 +73,8 @@ export class FilmTitle {
   private t = -1
   /** the films found since the page was loaded (a reload starts again: each title shows once a visit) */
   readonly found = new Set<string>()
+  /** a film found (kept for the next visit by the experience) */
+  onFound?: (scene: string) => void
   private sparks: SparkLayer
 
   constructor() {
@@ -139,6 +141,7 @@ export class FilmTitle {
     if (!FILM_TITLES[scene] || (this.found.has(scene) && !FILM_TITLE.always)) return
     if (FILM_TITLE.always && this.found.has(scene) && this.t >= 0) return
     this.found.add(scene)
+    this.onFound?.(scene)
     this.show(FILM_TITLES[scene])
   }
 

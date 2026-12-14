@@ -5,7 +5,7 @@
  * (Shared: run in a worker on its own canvas, so the main thread being busy loading never makes it stutter — or, where
  * a worker can't draw, on the page itself.)
  */
-interface Flake { x: number; y: number; vx: number; vy: number; r: number; ph: number }
+interface Flake { x: number; y: number; vx: number; vy: number; r: number; ph: number; burst?: boolean }
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 export class GlobeDrawer {
@@ -27,6 +27,16 @@ export class GlobeDrawer {
     this.target = Math.max(this.target, Math.min(1, k))
   }
 
+  /** a click while it loads: the globe jolts and rocks, and a burst of flakes flies up out of the drift — the drift
+   *  itself stays as loading has made it */
+  stir() {
+    this.stirT = 0
+    for (let i = 0; i < 90; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, v = 0.9 + Math.random() * 1.6
+      this.flakes.push({ x: (Math.random() * 2 - 1) * 0.55, y: 0.9 - this.shown * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.6 + Math.random() * 1.2, ph: Math.random() * 6, burst: true })
+    }
+  }
+  private stirT = -1
   /** the gentle shake at the end: the settled snow lifted into the water */
   shake() {
     this.set(1)
@@ -55,7 +65,9 @@ export class GlobeDrawer {
     // the shake: it rocks on its base, settling
     const st = this.shakeT
     if (st >= 0) this.shakeT += dt
-    const rock = st >= 0 ? 0.12 * Math.exp(-st * 2.6) * Math.sin(st * 13) : 0
+    const sr = this.stirT
+    if (sr >= 0) { this.stirT += dt; if (this.stirT > 4) this.stirT = -1 }
+    const rock = (st >= 0 ? 0.12 * Math.exp(-st * 2.6) * Math.sin(st * 13) : 0) + (sr >= 0 ? 0.09 * Math.exp(-sr * 3.2) * Math.sin(sr * 15) : 0)
     const line = 'rgba(236,232,224,.78)'
     // the drawing-on: a stroke at a time, carried by the clock at first and by loading after
     const d = Math.max(1 - (1 - Math.min(1, t / 2.6)) ** 2.2, Math.min(1, this.shown * 1.6))
@@ -91,14 +103,15 @@ export class GlobeDrawer {
     c.fillStyle = 'rgba(255,236,196,.95)'; c.beginPath(); c.arc(0, ty - R * 0.66, Math.max(1.4, R / 60), 0, Math.PI * 2); c.fill()
     // the snow: drifting down slowly, swaying, settling into the drift (and new flakes coming from above)
     c.fillStyle = 'rgba(250,247,240,1)'
-    const swirl = st >= 0 ? Math.exp(-st * 1.2) : 0
-    for (const f of this.flakes) {
+    const swirl = (st >= 0 ? Math.exp(-st * 1.2) : 0) + (sr >= 0 ? 0.6 * Math.exp(-sr * 1.5) : 0)
+    for (let fi = this.flakes.length - 1; fi >= 0; fi--) {
+      const f = this.flakes[fi]
       f.vx += (Math.sin(t * 0.8 + f.ph) * 0.05 - f.vx) * dt * 2 + swirl * Math.sin(t * 3 + f.ph) * dt * 2
-      f.vy += (0.08 + f.r * 0.04 - f.vy) * dt * (st >= 0 ? 1.2 : 3)
+      f.vy += (0.08 + f.r * 0.04 - f.vy) * dt * (st >= 0 || f.burst ? 1.2 : 3)
       f.x += f.vx * dt; f.y += f.vy * dt
       const d = f.x * f.x + f.y * f.y
       if (d > 0.9) { const k = Math.sqrt(0.9 / d); f.x *= k; f.y *= k; f.vx *= -0.3 }
-      if (st < 0 && f.y > level) Object.assign(f, this.newFlake())
+      if (st < 0 && f.y > level && f.vy > 0) { if (f.burst) { this.flakes.splice(fi, 1); continue } Object.assign(f, this.newFlake()) } // (a burst flake settles back into the drift: gone)
       c.globalAlpha = (0.45 + 0.55 * Math.sin(t * 2 + f.ph) ** 2) * inA
       c.beginPath(); c.arc(f.x * R, f.y * R, f.r * (R / 90), 0, Math.PI * 2); c.fill()
     }

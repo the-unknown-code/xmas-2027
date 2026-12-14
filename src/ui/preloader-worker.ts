@@ -15,6 +15,7 @@ self.onmessage = (e: MessageEvent) => {
     drawer.W = m.W; drawer.H = m.H
     if (m.titleCanvas) { title = new TitleCard(m.titleCanvas); title.onDone = () => self.postMessage({ introDone: true }) }
     const tick = (now: number) => {
+      if (last && now - last > 40) self.postMessage({ gap: [Math.round(now), Math.round(now - last)] }) // TEMP-GAP
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now
       if (!titleOn) drawer!.frame(now) // (once the title is up, the globe is no longer drawn)
       title?.frame(dt)
@@ -26,6 +27,7 @@ self.onmessage = (e: MessageEvent) => {
   if (m.size) { drawer.W = m.W; drawer.H = m.H }
   if (m.k !== undefined) drawer.set(m.k)
   if (m.shake) drawer.shake()
+  if (m.stir) drawer.stir()
   if (m.intro) { if (title) { titleOn = true; title.start(m.W, m.H) } else self.postMessage({ introDone: true }) }
   if (m.skip) title?.skip()
   if (m.stop) cancelAnimationFrame(raf)

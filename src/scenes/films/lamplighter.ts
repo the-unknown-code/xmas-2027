@@ -15,8 +15,8 @@ import { GATE } from './halloween-gate'
  * far behind the railings he walks (× radius), how far out to each side he starts and ends (× radius), the chance he
  * stops halfway to look about, and how bright his lantern's window is
  */
-export const LAMPLIGHTER = { every: 9, everyTo: 20, speed: 0.55, size: 2.5, gap: 0.55, reach: 5.5, pause: 0.45, lantern: uniform(0.75), flee: 3.2, startle: 0.35, hit: 0.12, wary: 4, follow: 1 }
-/** (once his lantern has been put out he is wary: it can't be put out again this visit — he stops for `wary` s and holds it up toward the pointer instead, `follow` how much) */
+export const LAMPLIGHTER = { every: 9, everyTo: 20, speed: 0.55, size: 2.5, gap: 0.55, reach: 5.5, pause: 0.45, lantern: uniform(0.75), flee: 3.2, startle: 0.35, hit: 0.12, wary: 4, upAway: 8, upSpeed: 2.2 }
+/** (once his lantern has been put out he is wary: it can't be put out again this visit — he stops for `wary` s and, pole stood straight up, runs it out like a telescope till the lantern is up out of the picture (`upAway`: × the pole's length; `upSpeed`: how fast); then brings it down and walks on) */
 /** (flee: how fast he runs off once his lantern is put out (× his walking speed); startle: how long he jumps before he runs (s); hit: how near the lantern a click counts (× his height)) */
 
 type Part = THREE.Object3D
@@ -42,11 +42,12 @@ export class Lamplighter {
   private state: 'off' | 'walk' | 'slow' | 'dip' | 'raise' | 'hold' | 'lower' | 'go' | 'startle' | 'flee' = 'off'
   /** the lantern's lit window (out once clicked; lit again when he next comes) */
   private win!: THREE.Mesh
-  /** put out once: from then on (this visit to the scene) he keeps it away, holding it toward the pointer */
+  /** put out once: from then on (this visit to the scene) he keeps it away, run up out of sight on his pole */
   private wary = false
-  /** the pointer's ray (world), set each frame */
-  pointer: THREE.Ray | null = null
-  private aimX = 0
+  /** wary: how far the pole is stood up and run out (0 → 1) */
+  private away = 0
+  private shaft!: THREE.Mesh
+  private poleTop = new THREE.Group()
   private wait = 4
   private st = 0
   private dir = 1
@@ -110,16 +111,18 @@ export class Lamplighter {
     }
     // the pole, in the hand, and the lantern hanging from its tip (it swings as a pendulum)
     at(this.pole, 0, -0.16); this.armPole.lo.add(this.pole)
-    this.pole.add(m(shape([-0.005, -0.05, 0.005, -0.05, 0.004, 0.6, -0.004, 0.6])))
-    this.pole.add(m(shape([-0.004, 0.6, 0.004, 0.6, 0.05, 0.63, 0.05, 0.64, 0.0, 0.612])))
-    at(this.lantern, 0.05, 0.635); this.pole.add(this.lantern)
+    this.shaft = m(shape([-0.005, -0.05, 0.005, -0.05, 0.004, 0.6, -0.004, 0.6])); this.pole.add(this.shaft)
+    // (its top — the hook, the lantern, the tip — on its own, so the shaft can be run out like a telescope under it)
+    this.pole.add(this.poleTop)
+    this.poleTop.add(m(shape([-0.004, 0.6, 0.004, 0.6, 0.05, 0.63, 0.05, 0.64, 0.0, 0.612])))
+    at(this.lantern, 0.05, 0.635); this.poleTop.add(this.lantern)
     this.lantern.add(m(shape([-0.002, 0, 0.002, 0, 0.002, -0.04, -0.002, -0.04])))
     this.lantern.add(m(shape([-0.028, -0.04, 0.028, -0.04, 0.0, -0.062])))
     this.lantern.add(m(shape([-0.03, -0.062, 0.03, -0.062, 0.026, -0.13, -0.026, -0.13])))
     this.lantern.add(m(shape([-0.034, -0.13, 0.034, -0.13, 0.024, -0.142, -0.024, -0.142])))
     const win = m(shape([-0.019, -0.07, 0.019, -0.07, 0.016, -0.122, -0.016, -0.122]), glow); win.position.z = 0.001
     this.lantern.add(win); this.win = win
-    at(this.tip, 0.05, 0.635); this.pole.add(this.tip)
+    at(this.tip, 0.05, 0.635); this.poleTop.add(this.tip)
     this.group.add(this.root)
     this.group.visible = false
     this.group.name = 'lamplighter'
@@ -258,17 +261,9 @@ export class Lamplighter {
     const aT = this.state === 'dip' ? Math.sin((this.st / 0.28) * Math.PI) : this.state === 'startle' ? -1.6 * Math.sin(Math.min(1, this.st / Math.max(0.05, C.startle)) * Math.PI) : 0 // (startled: a jump up, the other way from a dip)
     this.anticip += (aT - this.anticip) * Math.min(1, dt * 14)
     let rT = this.state === 'raise' || this.state === 'hold' ? 1 : 0
-    // wary: stopped, he holds the lantern up toward the pointer — higher or lower, out ahead or drawn back
-    let aimX = 0
-    if (this.wary && rT && this.pointer && Math.abs(this.pointer.direction.z) > 1e-4) {
-      const H0 = C.size * radius, gp = this.group.position, t = (gp.z - this.pointer.origin.z) / this.pointer.direction.z
-      if (t > 0) {
-        const py = this.pointer.origin.y + this.pointer.direction.y * t, px = this.pointer.origin.x + this.pointer.direction.x * t
-        rT = 1 + C.follow * Math.max(-1.2, Math.min(0.5, (py - (gp.y + 0.8 * H0)) / (0.6 * H0)))
-        aimX = C.follow * Math.max(-1, Math.min(1, (this.dir * (px - this.x)) / (0.8 * H0)))
-      }
-    }
-    this.aimX += (aimX - this.aimX) * Math.min(1, dt * 6)
+    // wary: stopped, he stands the pole straight up and runs it out, up and up, till the lantern is out of the picture
+    const awayT = this.wary && rT ? 1 : 0
+    this.away += (awayT - this.away) * Math.min(1, dt * C.upSpeed * (awayT ? 1 : 1.6))
     this.raise += (rT - this.raise) * Math.min(1, dt * (rT ? 5 : 3.5))
     // the walk, with real steps: the foot on the ground stays where it is. The legs' own geometry (their lengths,
     // their swing, his size) says how far the body goes for a turn of the stride; the stride turns as fast as it must
@@ -306,7 +301,11 @@ export class Lamplighter {
     // the pole arm: held out ahead, a little bob; raised high to peer about
     this.armPole.up.rotation.z = 0.75 + this.raise * 1.25 + Math.sin(2 * ph + 1) * 0.04 * k + lean * 0.4 + this.anticip * 0.1
     this.armPole.lo.rotation.z = 0.55 - this.raise * 0.45
-    const poleWorld = -0.42 - this.raise * 0.25 - this.aimX * 0.35 // (the pole's lean, whatever the arm does; wary, toward the pointer)
+    const aw = this.away * this.away * (3 - 2 * this.away)
+    const poleWorld = (-0.42 - this.raise * 0.25) * (1 - aw) // (the pole's lean, whatever the arm does; wary, stood straight up)
+    // (run out like a telescope: the pole longer, the lantern and its hook kept their own size)
+    const ext = 1 + (C.upAway - 1) * aw
+    this.shaft.scale.y = ext; this.poleTop.position.y = 0.6 * (ext - 1)
     this.pole.rotation.z = poleWorld - (this.body.rotation.z + this.armPole.up.rotation.z + this.armPole.lo.rotation.z)
     // place him: on the floor, behind the railings, facing the way he walks
     this.group.position.set(globe.x + this.x, FLOOR, globe.z - (GATE.behind + C.gap) * radius)

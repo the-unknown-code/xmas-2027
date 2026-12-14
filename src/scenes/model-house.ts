@@ -15,11 +15,17 @@ const col = (hex: string) => uniform(new THREE.Color(hex))
  *  height (globe units) · crouch / air / settle (seconds) · squash · stretch · twist (lean, radians) · whip (how much
  *  the spire lags) · fps (poses a second, as a puppet is shot: 12 = on twos; 0 = smooth) */
 export const HOUSE_JUMP = { height: 0.15, crouch: 0.32, air: 0.5, settle: 0.75, squash: 0.24, stretch: 0.28, twist: 0.1, whip: 1.6, fps: 12 }
+/** the house when the snakes come (the third knock): its windows flicker and go out one by one, the door creaks open
+ *  on the dark, it leans back and shivers, the striped band creeps round faster and faster; then the lights come
+ *  back, one by one, and the door slams. out (s: first light goes) · step (s between lights) · flicker (s each
+ *  stutters first) · door (s: it starts to open) · doorOpen (radians) · doorOver (s) · shiver (radians) · lean
+ *  (radians, back) · back (s: lights return, door slams) · creep (stripes a second, at its fastest) */
+export const HOUSE_SCARE = { out: 0.3, step: 0.2, flicker: 0.35, door: 0.7, doorOpen: 1.3, doorOver: 1.6, shiver: 0.012, lean: 0.06, back: 6, creep: 1.4 }
 export const MODEL_HOUSE = {
-  size: 1, rise: 0.06, plateau: 0.55, shadow: uniform(0.6), lean: 0.04, stripes: 28, light: uniform(0.68), lit: uniform(3.2), wallLight: uniform(1),
+  size: 1, rise: 0.06, plateau: 0.55, shadow: uniform(0.6), lean: 0.04, stripes: 28, bandPhase: uniform(0), light: uniform(0.68), lit: uniform(3.2), wallLight: uniform(1),
   colors: {
     walls: col('#d6d2c8'), roofs: col('#2b2b2e'), trim: col('#efeee9'), dark: col('#1c1c1e'),
-    windows: col('#ffc35e'), moss: col('#4a5436'), path: col('#8a7a5c'), tree: col('#2a2622'),
+    windows: col('#ffc35e'), door: col('#4d463f'), moss: col('#4a5436'), path: col('#8a7a5c'), tree: col('#2a2622'),
     stripeA: col('#f0efea'), stripeB: col('#1b1b1c'),
   },
 }
@@ -64,10 +70,14 @@ function curl(parent: THREE.Object3D, r0: number, len: number, n: number, bend: 
 export function modelHouse(r: Rand) {
   const g = new THREE.Group(), C = MODEL_HOUSE, K = C.colors
   const wall = paint(K.walls, 140), roof = paint(K.roofs), trim = paint(K.trim), dark = paint(K.dark)
+  const doorM = paint(K.door), voidM = new THREE.MeshBasicNodeMaterial(); voidM.colorNode = K.dark.mul(0.15)
+  const hinge = new THREE.Group()
   const moss = paint(K.moss), dirt = paint(K.path), bark = paint(K.tree)
-  const win = new THREE.MeshBasicNodeMaterial(); win.colorNode = K.windows.mul(C.lit)
+  // each window its own light, so they can go out one by one
+  const lights: { value: number }[] = []
+  const winM = () => { const on = uniform(1); lights.push(on); const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = K.windows.mul(C.lit).mul(on); return m }
   const band = new THREE.MeshBasicNodeMaterial()
-  band.colorNode = mix(K.stripeA, K.stripeB, step(C.light, fract(atan(positionLocal.z, positionLocal.x).div(Math.PI * 2).mul(C.stripes)))).mul(C.wallLight)
+  band.colorNode = mix(K.stripeA, K.stripeB, step(C.light, fract(atan(positionLocal.z, positionLocal.x).div(Math.PI * 2).mul(C.stripes).add(C.bandPhase)))).mul(C.wallLight)
 
   // ── the hill: a mossy dome rising from the globe's floor, its foot a striped band sunk into the ground ──
   const R = GLOBE.groundRadius * 0.82, foot = groundHeight(R, 0) - 0.04, base = groundHeight(0, 0) + C.rise, hM = 0.13
@@ -112,7 +122,7 @@ export function modelHouse(r: Rand) {
     const s = 1 - (1 - top) * y / bh, z = bd / 2 * s, tilt = Math.atan((1 - top) * bd / 2 / bh)
     const wg = new THREE.Group(); wg.position.set(u * s + skew * y / bh, y, z); wg.rotation.set(-tilt, 0, (r() - 0.5) * 0.16)
     wg.add(new THREE.Mesh(new THREE.BoxGeometry(ww + 0.018, wh + 0.018, 0.012), trim))
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.012), win); glass.position.z = 0.003; wg.add(glass)
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.012), winM()); glass.position.z = 0.003; wg.add(glass)
     const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.03, 0.012, 0.024), trim); sill.position.set(0, -wh / 2 - 0.012, 0.006); wg.add(sill)
     grp.add(wg)
   }
@@ -122,12 +132,14 @@ export function modelHouse(r: Rand) {
   for (const u of [-0.085, 0.085]) windowOn(main, W, H, D, T, S, u, 0.43)
   windowOn(main, W, H, D, T, S, 0.085, 0.2)
   { const rf = gable(W * T + 0.07, D * T + 0.07, 0.34, roof); rf.position.set(S, H - 0.004, 0); rf.rotation.z = -0.05; main.add(rf)
-    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 20), win); eye.rotation.x = Math.PI / 2; eye.position.set(S + 0.004, H + 0.1, (D * T + 0.07) / 2 + 0.004); main.add(eye)
+    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 20), winM()); eye.rotation.x = Math.PI / 2; eye.position.set(S + 0.004, H + 0.1, (D * T + 0.07) / 2 + 0.004); main.add(eye)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.007, 5, 20), trim); ring.position.copy(eye.position); main.add(ring) }
   // the chimney, crooked, its foot buried in the roof
   { const c = new THREE.Mesh(taper(0.05, 0.22, 0.05, 0.75, -0.03), dark); c.position.set(S + 0.08, H + 0.08, -0.06); c.rotation.z = -0.14; main.add(c) }
   // the door, too tall and narrow; a porch roof over it on two thin posts; steps down into the hill
-  { const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.012), dark); door.position.set(-0.07, 0.075, D / 2 + 0.004); door.rotation.z = 0.05; main.add(door)
+  { const doorway = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.004), voidM); doorway.position.set(-0.07, 0.075, D / 2 + 0.002); main.add(doorway)
+    hinge.position.set(-0.1, 0.075, D / 2 + 0.006); main.add(hinge)
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.01).translate(0.03, 0, 0), doorM); hinge.add(door)
     const pr = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.014, 0.11), roof); pr.position.set(-0.07, 0.2, D / 2 + 0.05); pr.rotation.set(0.2, 0, -0.06); main.add(pr)
     for (const x of [-0.14, 0.0]) { const p = new THREE.Mesh(taper(0.012, 0.2, 0.012, 0.7, 0.006), trim); p.position.set(x, 0, D / 2 + 0.095); main.add(p) }
   }
@@ -139,8 +151,8 @@ export function modelHouse(r: Rand) {
   // the turret: thin, eight-sided, far too tall, leaning out; its spire curls over at the tip
   { const tur = new THREE.Group(); tur.position.set(-W / 2 - 0.02, 0, 0.04); tur.rotation.z = 0.06
     const TH = 0.92; tur.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, TH, 8).translate(0, TH / 2, 0), wall), sink(0.13, 0.13))
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.012), win); slit.position.set(0, 0.36, 0.068); slit.rotation.x = 0.016; tur.add(slit)
-    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 20), win); eye.rotation.x = Math.PI / 2; eye.position.set(0, 0.7, 0.062); tur.add(eye)
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.012), winM()); slit.position.set(0, 0.36, 0.068); slit.rotation.x = 0.016; tur.add(slit)
+    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 20), winM()); eye.rotation.x = Math.PI / 2; eye.position.set(0, 0.7, 0.062); tur.add(eye)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.006, 5, 20), trim); ring.position.copy(eye.position); tur.add(ring)
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 8), trim); cap.position.y = TH; tur.add(cap)
     const sp = new THREE.Group(); sp.position.y = TH + 0.01; tur.add(sp); spire = curl(sp, 0.095, 0.5, 12, -1.25, roof, 8)
@@ -159,11 +171,30 @@ export function modelHouse(r: Rand) {
   while (k > 0.3 && !fits(k)) k *= 0.97
   // the jump: squash and stretch about its foot (it is built standing on y = 0)
   const y0 = h.position.y, rz0 = h.rotation.z, spire0 = spire.map((j) => j.rotation.z)
-  let jt = -1, whip = 0, whipV = 0, lastY = 0
+  let jt = -1, whip = 0, whipV = 0, lastY = 0, st = -1, sk = 0
+  const flick = (t: number, i: number) => (Math.sin(t * 71 + i * 13.1) + Math.sin(t * 43 + i * 5.7) > 0.2 ? 1 : 0.08)
   const ease = (u: number) => (1 - Math.cos(Math.min(1, u) * Math.PI)) / 2
   g.userData.jump = () => { jt = 0 }
+  g.userData.scare = () => { st = 0 }
   g.userData.update = (dt: number) => {
-    if (jt < 0 && Math.abs(whip) < 1e-4 && Math.abs(whipV) < 1e-3) return
+    if (jt < 0 && st < 0 && Math.abs(whip) < 1e-4 && Math.abs(whipV) < 1e-3) return
+    // the snakes: lights out one by one, the door creaks open, the house cowers; then lights back, the door slams
+    let shiverX = 0, shiverZ = 0, lean = 0
+    if (st >= 0) {
+      const X = HOUSE_SCARE; st += dt
+      sk = st < X.back ? Math.min(1, st / 0.5) : Math.max(0, 1 - (st - X.back) / 0.6)
+      lights.forEach((l, i) => {
+        const off = X.out + i * X.step, on = X.back + i * 0.12
+        l.value = st < off - X.flicker ? 1 : st < off ? flick(st, i) : st < on ? 0 : st < on + 0.3 ? flick(st, i) : 1
+      })
+      const e = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
+      hinge.rotation.y = st < X.back ? -X.doorOpen * e((st - X.door) / X.doorOver) * (1 + 0.04 * Math.sin(st * 9) * e((st - X.door) / 0.3)) : -X.doorOpen * Math.max(0, 1 - (st - X.back) / 0.1) // (creaks open, juddering; slams)
+      shiverX = (Math.sin(st * 61) + Math.sin(st * 37 + 1) * 0.6) * X.shiver * sk
+      shiverZ = (Math.sin(st * 53 + 2) + Math.sin(st * 29) * 0.6) * X.shiver * sk
+      lean = -X.lean * sk
+      C.bandPhase.value += dt * X.creep * sk * sk * Math.min(1, st / 3) // (the band creeps round, faster and faster)
+      if (st > X.back + 1.2) { st = -1; lights.forEach((l) => (l.value = 1)); hinge.rotation.y = 0 }
+    }
     const J = HOUSE_JUMP, a = J.crouch, b = a + J.air, c = b + J.settle
     let sy = 1, y = 0, tilt = 0
     if (jt >= 0) {
@@ -186,7 +217,7 @@ export function modelHouse(r: Rand) {
     whipV += ((-vy * J.whip - whip) * 140 - whipV * 11) * dt; whip += whipV * dt
     spire.forEach((j, i) => { j.rotation.z = spire0[i] + whip * ((i + 1) / spire.length) ** 1.5 })
     const sx = 1 / Math.sqrt(Math.max(0.3, sy)) // (keeps its volume)
-    h.scale.set(k * sx, k * sy, k * sx); h.position.y = y0 + y; h.rotation.z = rz0 + tilt
+    h.scale.set(k * sx, k * sy, k * sx); h.position.y = y0 + y; h.rotation.z = rz0 + tilt + shiverZ; h.rotation.x = lean + shiverX
     for (const m of sinks) m.visible = y < 0.002 // (its walls down in the hill aren't seen off the ground)
   }
   return g

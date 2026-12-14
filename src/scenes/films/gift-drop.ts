@@ -102,6 +102,12 @@ export class GiftDrop {
     this.held.body.wakeUp()
     return true
   }
+  /** is one under the pointer? (without taking hold) */
+  over(clientX: number, clientY: number, camera: THREE.Camera) {
+    if (!this.group.visible) return false
+    this.ray.setFromCamera(new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1), camera)
+    return !!this.pick(this.ray, this.gifts.filter((g) => g.on))
+  }
   /** the thing under the pointer's ray, if any */
   protected pick(ray: THREE.Raycaster, live: Gift[]): Gift | null {
     const hit = ray.intersectObjects(live.map((g) => g.mesh), true)[0]

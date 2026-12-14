@@ -17,6 +17,10 @@ import { GlassScratches } from './glass-scratches'
  *  drips: how much water runs out of the cracks (× drops) · dripSize: a drop's size (× radius) */
 const DROPS = 220
 type Drop = { p: THREE.Vector3; v: THREE.Vector3; free: boolean; life: number }
+/** the tornado and the broken glass on the floor: the shards peel up off the floor, whirl round the globe rising, and
+ *  fall back as it dies. swirl (round) · lift (up) · pull (in toward it) · drag (the air holding them back) · peel
+ *  (how fast they leave the floor) · top (the highest they go, above the globe's centre, × its radius) */
+export const SHARD_WIND = { on: true, swirl: 4, lift: 7, pull: 2.2, drag: 1.4, peel: 2.5, top: 1.3 }
 export const BREAK = { on: true, leak: 0.15, drips: 1.6, dripSize: 0.05, after: 160, crack: 1.8, hold: 0.35, cut: 0.12, jag: 0.22, thick: 0.035, shards: 70, force: 1.6, spin: 9, slow: 0.25, slowFor: 0.8, gravity: 5, bounce: 0.3, shine: uniform(0.9), shake: 9 }
 
 const tri = (x: number) => Math.abs(x - Math.floor(x) - 0.5) * 2
@@ -47,6 +51,10 @@ export class GlassBreak {
   readonly shards: THREE.Mesh
   readonly rim: THREE.Mesh
   private pieces: Shard[] = []
+  /** the tornado's strength (0 → 1) and where its middle is (the globe), set each frame by the experience */
+  wind = 0
+  readonly windAt = new THREE.Vector3()
+  windR = 1
   /** may it break here? (not in every scene) */
   enabled = true
   private state: 'whole' | 'cracking' | 'burst' | 'broken' = 'whole'
@@ -128,10 +136,21 @@ export class GlassBreak {
     const arr = pos.array as Float32Array
     const dq = new THREE.Quaternion()
     let moving = false
+    const W = SHARD_WIND, k = W.on ? this.wind : 0
     for (const p of this.pieces) {
+      // the tornado: lying shards peel up off the floor, one here, one there, and are whirled round the globe
+      if (k > 0.02 && p.rest && Math.random() < k * W.peel * h) { p.rest = false; p.v.set(0, 0.6 + Math.random() * 0.8, 0); p.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(14) }
       if (!p.rest) {
         moving = true
         p.v.y -= BREAK.gravity * h
+        if (k > 0.02) {
+          const dx = p.c.x - this.windAt.x, dz = p.c.z - this.windAt.z, r = Math.hypot(dx, dz) || 1e-3, R = this.windR
+          const top = this.windAt.y + W.top * R, up = p.c.y < top ? 1 : -0.5
+          p.v.x += (-dz / r * W.swirl - dx / r * W.pull * Math.max(0, r / R - 1.1)) * k * h * 3
+          p.v.z += (dx / r * W.swirl - dz / r * W.pull * Math.max(0, r / R - 1.1)) * k * h * 3
+          p.v.y += (BREAK.gravity + W.lift * up) * k * h
+          p.v.multiplyScalar(Math.exp(-W.drag * k * h))
+        }
         p.c.addScaledVector(p.v, h)
         p.q.premultiply(dq.setFromAxisAngle(this.tmp.copy(p.w).normalize(), p.w.length() * h))
         if (p.c.y < FLOOR + 0.01) {

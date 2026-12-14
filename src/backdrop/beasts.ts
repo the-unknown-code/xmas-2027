@@ -182,8 +182,14 @@ export class Beasts {
       m.phase = 0
       m.at = 0
     }
+    const was = m.t
     m.t += dt
     const g = GOERS[m.kind]
+    // the wolf lifts its head and howls, twice: heard as each begins (audio/sound.ts howl)
+    if (m.kind === 'wolf') {
+      const tt = (x: number) => x - 0.26 / g.v - 0.5
+      for (const [at, len, pitch] of [[1.5, 2.4, 1], [4.6, 2.4, 1.07]]) if (tt(was) < at && tt(m.t) >= at) dispatchEvent(new CustomEvent('sf-howl', { detail: { len, pitch } }))
+    }
     // it walks out till it stands clear, does what it came to do, turns, and walks back in
     const outBy = 0.26 / g.v, acts = m.kind === 'wolf' ? 7.6 : 6.4
     const t = m.t - outBy - 0.5 // time since it stopped

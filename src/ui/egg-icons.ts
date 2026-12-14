@@ -15,6 +15,22 @@ const ring = (cx: number, cy: number, r: number, n = 20, a0 = 0, a1 = Math.PI * 
 }
 const disc = (cx: number, cy: number, r: number, n = 18) => ring(cx, cy, r, n).slice(0, -2)
 const S = 3 // (the stroke every icon is drawn in)
+/** a snake as an S, tail at the bottom, head at the top, thickening toward the head: each band a filled shape along
+ *  the curve, the stripes the gaps between them */
+const snakeAt = (t: number) => [-12 * Math.sin(t * Math.PI * 2), 25 - 46 * t]
+function snakeBands(): Part[] {
+  const out: Part[] = [], band = 0.085, gap = 0.04
+  for (let t0 = 0; t0 < 0.93; t0 += band + gap) {
+    const L: number[] = [], Rr: number[] = []
+    for (let k = 0; k <= 6; k++) {
+      const t = Math.min(0.93, t0 + (band * k) / 6), [x, y] = snakeAt(t), [x2, y2] = snakeAt(t + 0.01)
+      const dx = x2 - x, dy = y2 - y, l = Math.hypot(dx, dy) || 1, hw = 1.4 + t * 4
+      L.push(x - (dy / l) * hw, y + (dx / l) * hw); Rr.unshift(x + (dy / l) * hw, y - (dx / l) * hw)
+    }
+    out.push(['p', [...L, ...Rr], 3]) // (down one side, back up the other)
+  }
+  return out
+}
 
 export const EGG_ICONS: Icon[] = [
   // a small globe on its base, shaken: lines either side
@@ -80,8 +96,10 @@ export const EGG_ICONS: Icon[] = [
   { id: 'E30', pts: 4, hint: 'Lightning in a jar is only polite while the jar is whole.', key: 'blackout', name: 'Electrical blackout', parts: [['l', [-6, 10, -8, 4, ...ring(0, -6, 12, 16, Math.PI * 0.8, Math.PI * 2.2).slice(0), 8, 4, 6, 10], S, S], ['r', [-6, 12, 12, 3], 3], ['r', [-5, 17, 10, 3], 3], ['l', [-22, -24, 22, 20], 2.4, 2.4]] },
   // the emerald, cut
   { id: 'E31', pts: 3, hint: 'Greed is just counting to ten in green.', key: 'rich', name: 'I wanna be rich', parts: [['l', [-20, -6, -10, -18, 10, -18, 20, -6, 0, 22, -20, -6], S, S], ['l', [-20, -6, 20, -6], 2, 2], ['l', [-10, -18, -6, -6, 0, 22], 1.6, 1.6], ['l', [10, -18, 6, -6, 0, 22], 1.6, 1.6], ['l', [-6, -6, 0, -18, 6, -6], 1.6, 1.6]] },
-  // a poster on the wall, its corner curling
-  { id: 'E32', pts: 4, hint: 'Some posters were never meant to stay flat.', key: 'gremlins-poster', name: 'Gremlins poster', small: [['l', [-16, -24, 16, -24, 16, 12, 8, 24, -16, 24, -16, -24], S, S], ['p', [16, 12, 8, 24, 8, 12], 3], ['l', [-9, -10, 9, -10], 2.6, 2.6], ['l', [-9, 0, 9, 0], 2.6, 2.6]], parts: [['l', [-16, -24, 16, -24, 16, 12, 8, 24, -16, 24, -16, -24], S, S], ['p', [16, 12, 8, 24, 8, 12], 3], ['p', disc(0, -24, 3), 3], ['l', [-10, -10, 10, -10], 2, 2], ['l', [-10, -2, 10, -2], 2, 2], ['l', [-10, 6, 4, 6], 2, 2]] },
+  // (E32: the striped snake, coiled as an S, its stripes the gaps between its bands, its head up)
+  { id: 'E32', pts: 4, hint: 'Some names are better left unsaid. The crooked house only needs to hear it knocked.', key: 'beetle', name: 'Beetlejuice: three knocks', parts: [...snakeBands(), ['p', disc(0, -23, 7), 3], ['l', [0, -30, 0, -34, -3, -37], 1.4, 1.4], ['l', [0, -34, 3, -37], 1.4, 1.4]] },
+  // (E33: the paper frog, folded flat, its crease down the middle, croaking: two little waves of sound)
+  { id: 'E33', pts: 2, hint: 'Folded paper has a voice too, if you ask it the right way.', key: 'frog-croak', name: 'The paper frog croaks', parts: [['l', [-16, 8, -9, -6, 9, -6, 16, 8, 7, 17, -7, 17, -16, 8], S, S], ['l', [0, -6, 0, 17], 1.5, 1.5], ['l', [-9, -6, 0, 4, 9, -6], 1.5, 1.5], ['p', disc(-9, -9, 4.5), 3], ['p', disc(9, -9, 4.5), 3], ['l', [-13, 2, -22, -5, -25, -1], S, S], ['l', [13, 2, 22, -5, 25, -1], S, S], ['l', [-16, 8, -26, 15, -17, 22], S, S], ['l', [16, 8, 26, 15, 17, 22], S, S], ['l', ring(0, -12, 13, 10, -Math.PI * 0.72, -Math.PI * 0.28), 2, 2], ['l', ring(0, -12, 19, 12, -Math.PI * 0.68, -Math.PI * 0.32), 2, 2]] },
 ]
 
 /** one icon onto a 2D canvas, centred at (x, y), `size` its 64-unit grid's width in pixels. Small (24 px and so on), no
