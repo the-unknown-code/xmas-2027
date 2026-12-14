@@ -116,6 +116,7 @@ try {
   if (IS_SAFARI) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
   await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
   await preloader.done()
+  if (preloader.stirred) xp.secretsFound.add('E01') // (a secret: the loading globe stirred before the world was built)
   xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
 } catch (err) {
   console.error(err)

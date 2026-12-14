@@ -25,6 +25,7 @@ function zTexture() {
 }
 
 export class SnowmanSleep {
+  private slept = false
   /** how asleep he is (0 awake … 1 fast asleep) */
   k = 0
   /** multiplies his eyes' white (set into their material) */
@@ -57,6 +58,7 @@ export class SnowmanSleep {
     else this.idle += dt
     const want = this.idle > S.after ? 1 : 0
     this.k = want ? Math.min(1, this.k + dt / Math.max(0.1, S.fall)) : Math.max(0, this.k - dt / 0.5) // (falls asleep slowly, wakes at once)
+    if (this.k >= 1 && !this.slept) { this.slept = true; dispatchEvent(new CustomEvent('sf-secret', { detail: 'E13' })) } else if (this.k <= 0) this.slept = false // (a secret: fast asleep)
     const k = this.k, ease = (x: number) => x * x * (3 - 2 * x)
     // first his eyes glow brighter in the dark; then they close to slits as his head nods down
     const glowK = ease(Math.min(1, k * 2)), shut = ease(Math.max(0, k * 2 - 1))

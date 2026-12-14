@@ -721,7 +721,7 @@ export class Experience {
           const st = Math.min(1, air * 4) * Math.min(1, (1 - air) * 4) * 0.12 // (stretched long as it flies)
           h.scale.y *= 1 + st; h.scale.x *= 1 - st * 0.4; h.scale.z *= 1 - st * 0.4
         } else {
-          if (!this.capWhistled) { this.capWhistled = true; this.sound.conductorWhistle(1); this.sound.knock(0.25) }
+          if (!this.capWhistled) { this.capWhistled = true; this.sound.conductorWhistle(1); this.sound.knock(0.25); this.foundSecret('E17') } // (a secret: the conductor's whistle)
           const s = Math.exp(-after * 9) * Math.sin(after * 30) * 0.16 // (lands: a squash that wobbles out)
           h.scale.y *= 1 - s; h.scale.x *= 1 + s * 0.5; h.scale.z *= 1 + s * 0.5
           if (after > 0.6) this.capJumpT = -1
@@ -877,6 +877,7 @@ export class Experience {
     this.spinFastFor = 0 // (and not the tornado)
     if (this.jumpT >= 0 || this.jumped) return
     this.jumpT = 0
+    this.foundSecret('E11') // (a secret: 88, and back to the future)
     this.speed.hideNow()
     this.hint.hide()
     this.sound.electricCrackle(this.timeJump.charge + 0.2)
@@ -1351,6 +1352,7 @@ export class Experience {
   /** the secrets found this visit (by their id in ui/egg-icons.ts: 'E09'…) — counted bottom left */
   readonly secretsFound = new Set<string>()
   foundSecret(id: string) { if (!this.tutorial.active) this.secretsFound.add(id) }
+
   /** the score so far (shown later; for now in the debug panel): SCORE.film for each film found, each secret its own points */
   get score() { return FOUND_FILMS.filter((f) => this.filmTitle.found.has(f)).length * SCORE.film + [...this.secretsFound].reduce((n, id) => n + (EGG_ICONS.find((e) => e.id === id)?.pts ?? 0), 0) }
   /** the 3-D has been found (turned on once, in this browser): its icon shows from then on */
@@ -2005,7 +2007,7 @@ export class Experience {
         dropIn((len ?? 2) - this.hockeyBefore)
       }, this.rabbitSayAfter * 1000)
     }
-    IGLOO_EYES.onAppear = () => { if (HINT_VOICES.igloo) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.igloo) } } // (eyes in the igloo's tunnel)
+    IGLOO_EYES.onAppear = () => { this.foundSecret('E14') /* (a secret: Ms Claus, peering out of the igloo) */; if (HINT_VOICES.igloo) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.igloo) } } // (eyes in the igloo's tunnel)
     this.spires = new StoneSpires()
     this.spires.group.visible = false
     this.scene.add(this.spires.group)
@@ -2066,10 +2068,11 @@ export class Experience {
     this.sound.onWhistle = (l) => this.sky.auroraFlare(l) // (every whistle lights the northern lights up)
     this.nutcracker.onClatter = (hard) => this.sound.knock(0.25 + hard * 0.5, false) // (its pieces hitting the floor)
     // it bursts: the wood splits — and Santa has something to say about it, `nutcrackerSayAfter` s later
-    this.nutcracker.onBurst = () => { this.sound.woodBurst(); if (HINT_VOICES.nutcracker) setTimeout(() => { if (this.cfg.scene === 'polar') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.nutcracker) } }, this.nutcrackerSayAfter * 1000) }
+    this.nutcracker.onBurst = () => { this.foundSecret('E16') /* (a secret: ten walnuts, and it falls to pieces) */; this.sound.woodBurst(); if (HINT_VOICES.nutcracker) setTimeout(() => { if (this.cfg.scene === 'polar') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.nutcracker) } }, this.nutcrackerSayAfter * 1000) }
     this.nutcracker.walnuts.onBell = (l) => this.sound.tinyBell(l)
     // the third walnut's bell: BELIEVE is punched into the ticket, letter by letter
-    this.nutcracker.walnuts.onFound = () => { this.believeT = 0 }
+    this.nutcracker.walnuts.onFound = () => { this.believeT = 0; this.foundSecret('E15') } // (a secret: the third crack, BELIEVE)
+    addEventListener('sf-secret', (e) => this.foundSecret((e as CustomEvent<string>).detail)) // (secrets the scenes find themselves: the snowman's)
     this.gifts = new GiftDrop()
     this.gifts.onLand = (hard, pan) => this.sound.giftThud(hard, pan)
     this.emeralds = new EmeraldDrop()
@@ -2352,6 +2355,7 @@ export class Experience {
           else if (this.sky.isMoonCord(ball)) { // (the moon drops into the sky, and stays)
             if (!this.sky.moonWanted && this.cfg.scene !== 'lighthouse') { this.hint.hide(); const url = HINT_VOICES.moon; if (url) setTimeout(() => void this.sound.hintSay(url), this.moonSayAfter * 1000) } // (Santa, in wonder)
             this.sky.moonWanted = true
+            this.foundSecret('E03') // (a secret: the moon pulled down)
             markMoonPulled() // (from now on the rocket can come in the shaking round)
           }
           else {
@@ -3005,7 +3009,7 @@ export class Experience {
         this.boxGoodFor = box && this.boxPace >= G.from && this.boxPace <= G.to ? this.boxGoodFor + dt : 0
         if (!box) this.boxPraised = false
         if (!this.ribbonAdded) { this.ribbonAdded = true; this.globe.group.add(this.ribbon.object) }
-        if (this.boxGoodFor >= G.for && !this.boxPraised) { this.boxPraised = true; this.ribbon.show(); if (HINT_VOICES.musicbox) void this.sound.hintSay(HINT_VOICES.musicbox) } // (and a ribbon spirals round the globe)
+        if (this.boxGoodFor >= G.for && !this.boxPraised) { this.boxPraised = true; this.foundSecret('E10') /* (a secret: the carol kept in time, she dances) */; this.ribbon.show(); if (HINT_VOICES.musicbox) void this.sound.hintSay(HINT_VOICES.musicbox) } // (and a ribbon spirals round the globe)
         if (!box && this.ribbon.object.visible) this.ribbon.hide()
         this.ribbon.update(dt)
       }
@@ -3060,7 +3064,7 @@ export class Experience {
     if (this.library.group.visible) this.library.update(dt, g.position, GLOBE.radius * g.scale.x, this.world.twister.value, this.twistDir)
     else if (this.libraryUsed) this.freshLibrary() // (left: the whole room let go, and made new for the next visit)
     // (Oz: the frog came along only if we came from the NeverEnding Story; it hops in front, as it did there)
-    if (this.cfg.scene !== this.sceneWas) { this.ozFrogOn = this.cfg.scene === 'emerald' && this.sceneWas === 'neverending'; this.sceneWas = this.cfg.scene; if (this.ozFrogOn) { this.tmpV.set(g.position.x, FLOOR, g.position.z); this.ozFrog.place(this.tmpV, GLOBE.radius * g.scale.x) } }
+    if (this.cfg.scene !== this.sceneWas) { this.ozFrogOn = this.cfg.scene === 'emerald' && this.sceneWas === 'neverending'; this.sceneWas = this.cfg.scene; if (this.ozFrogOn) { this.foundSecret('E07') /* (a secret: the frog carried to Oz) */; this.tmpV.set(g.position.x, FLOOR, g.position.z); this.ozFrog.place(this.tmpV, GLOBE.radius * g.scale.x) } }
     this.ozFrog.group.visible = this.ozFrogOn && this.cfg.scene === 'emerald' && !this.logoMode
     if (this.ozFrog.group.visible) { this.ozFrog.glow.value = OZ_FROG.glow.value; this.tmpV.set(g.position.x, FLOOR, g.position.z); this.ozFrog.place(this.tmpV, GLOBE.radius * g.scale.x); this.ozFrog.update(Math.min(dt, 1 / 20)) } // (live: its sliders apply at once)
     // (only in this scene: the edges of the picture ripple, as in a dream)

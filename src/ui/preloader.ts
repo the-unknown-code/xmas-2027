@@ -15,6 +15,9 @@ export class Preloader {
   private worker: Worker | null = null
   private drawer: GlobeDrawer | null = null
   private raf = 0
+  /** the loading globe stirred by a click while it loads (a secret: E01) */
+  stirred = false
+  private stir = () => { this.stirred = true; this.worker?.postMessage({ shake: true }); this.drawer?.shake() }
 
   constructor() {
     const style = document.createElement('style')
@@ -24,6 +27,7 @@ export class Preloader {
     this.titleCv.className = 'preloader__title'
     this.root.append(this.cv, this.titleCv)
     document.body.append(this.root)
+    addEventListener('pointerdown', this.stir) // (a click while it loads stirs its snow)
     const W = innerWidth, H = innerHeight
     try {
       if (!('transferControlToOffscreen' in this.cv)) throw 0
@@ -49,6 +53,7 @@ export class Preloader {
 
   /** all in: a gentle shake, the snow lifting and swirling — then the screen fades away */
   async done() {
+    removeEventListener('pointerdown', this.stir)
     this.set(1)
     await new Promise((r) => setTimeout(r, 400))
     this.worker?.postMessage({ shake: true })

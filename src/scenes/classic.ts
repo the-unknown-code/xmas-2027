@@ -612,6 +612,7 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
       off.on = true; off.rest = false; off.calm = 0
       scene.attach(hat) // (into the scene's own space, where it was)
       bunny.reveal() // (and there, where it sat, a rabbit)
+      dispatchEvent(new CustomEvent('sf-secret', { detail: 'E12' })) // (a secret: the snowman's magic)
       const sd = f.push >= 0 ? 1 : -1
       off.v.set(sd * (0.3 + Math.random() * 0.25), 0.8 + Math.random() * 0.3, 0.08 + Math.random() * 0.12)
       off.spin.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, -sd * (6 + Math.random() * 5))

@@ -4,10 +4,10 @@ import { float, mix, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/
 /** The clock menu, a found secret picked: its screenshot fills the round of the globe behind the words written in the
  *  glass — dreamlike: turning slowly in a gentle swirl, its edges blurring away into the dark of the glass, breathing a
  *  little closer and back. The pictures: src/assets/egg-shots/<id>.jpg (E04.jpg …), square; any one missing, nothing shows.
- *  opacity · swirl (how far the middle is turned against the rim) · spin (turns a minute, all of it) · blur (at the rim) ·
+ *  opacity · swirl (how far the middle is turned against the rim) · swing (degrees it rocks left and right) · swingFor (s, one rock there and back) · blur (at the rim) ·
  *  blurFrom (where the blur starts, 0 middle … 1 rim) · feather (how soft the round edge) · breathe (how much closer and
  *  back, slowly) · bright · contrast · dark (how much the rim darkens) · fade (s, in and out) · size (× the glass) */
-export const EGG_SHOT = { on: true, opacity: 0.7, swirl: 0.5, spin: 0.6, blur: 0.02, blurFrom: 0.35, feather: 0.4, breathe: 0.05, bright: 1.1, contrast: 1.15, dark: 0.45, fade: 0.7, size: 1 }
+export const EGG_SHOT = { on: true, opacity: 0.7, swirl: 0.5, swing: 15, swingFor: 6, blur: 0.02, blurFrom: 0.35, feather: 0.4, breathe: 0.05, bright: 1.1, contrast: 1.15, dark: 0.45, fade: 0.7, size: 1 }
 
 // every picture in the folder, by its file's name (E04 …)
 const URLS: Record<string, string> = Object.fromEntries(
@@ -79,7 +79,7 @@ export class EggShot {
     if (!this.mesh.visible || !globe) return
     this.t += dt
     const U = this.U
-    U.op.value = S.opacity * this.k; U.swirl.value = S.swirl * (1 + 0.15 * Math.sin(this.t * 0.35)); U.turn.value = this.t * S.spin * Math.PI * 2 / 60
+    U.op.value = S.opacity * this.k; U.swirl.value = S.swirl * (1 + 0.15 * Math.sin(this.t * 0.35)); U.turn.value = THREE.MathUtils.degToRad(S.swing) * Math.sin((this.t / Math.max(0.5, S.swingFor)) * Math.PI * 2) // (rocking gently, never round)
     U.blur.value = S.blur; U.blurFrom.value = S.blurFrom; U.feather.value = Math.max(0.01, S.feather)
     U.zoom.value = 1 + S.breathe * (0.5 + 0.5 * Math.sin(this.t * 0.4))
     U.bright.value = S.bright; U.contrast.value = S.contrast; U.dark.value = S.dark
