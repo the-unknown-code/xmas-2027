@@ -114,6 +114,7 @@ try {
   await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), audioReady])
   if (IS_SAFARI) xp.filmTitle.preload(xp.renderer) // (Safari only: every film's title uploaded now, not when it comes)
   if (IS_SAFARI) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
+  await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
   await preloader.done()
   xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
 } catch (err) {

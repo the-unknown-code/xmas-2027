@@ -225,6 +225,20 @@ export class Experience {
   /** Safari only: each scene put in the globe for a few frames while the loader still covers the screen, so every
    *  pipeline of its full picture (film backdrop, bands, titles) is made then — Safari makes them on the spot, holding
    *  up the first frame of a film by 100–200 ms; the warm-up alone draws each scene small, without those */
+  /** while the loader still covers the screen: the inked picture (the title sequence's) drawn, and the clock menu built,
+   *  opened and closed out of sight — so neither compiles its shaders the first time it is really seen (a ~1 s stop) */
+  async warmFirsts() {
+    const frames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) })
+    const post = this.post as unknown as { inkOn: boolean }, inkWas = post.inkOn
+    this.post.setInk(true); this.post.redrawTitle(); await frames(3)
+    this.post.setInk(inkWas); await frames(2)
+    if (!HOUR_MENU.enabled) return
+    const m = this.menu, onOpen = m.onOpen, onClose = m.onClose
+    m.onOpen = m.onClose = undefined as never // (no sound, no hints)
+    m.open(this.secretsFound); await frames(60)
+    m.close(); for (let t0 = performance.now(); m.group.visible && performance.now() - t0 < 4000;) await frames(5)
+    m.onOpen = onOpen; m.onClose = onClose
+  }
   async rehearse(ids: SceneId[]) {
     const r0 = performance.now()
     const was = this.cfg.scene
