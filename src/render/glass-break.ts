@@ -1,0 +1,372 @@
+import * as THREE from 'three/webgpu'
+import { attribute, cross, dFdx, dFdy, float, instancedBufferAttribute, mix, positionView, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
+import { GLOBE } from '../core/dims'
+import { FLOOR } from '../physics/baubles'
+import { GlassScratches } from './glass-scratches'
+
+/** scratch the glass long enough and it gives: cracks run out from the last scratch through the glass, it holds a breath,
+ *  then the top bursts — thick shards flung out (for a beat in slow motion), falling and settling on the floor — and
+ *  half a globe is left, its rim jagged, the broken edge showing the glass's thickness.
+ *  after: scratches before it breaks · crack: seconds the cracks run · hold: the breath before it bursts (s) ·
+ *  cut: where it breaks (height of the rim, × radius from the middle) · jag: how jagged the rim (× radius) ·
+ *  thick: the glass's thickness (× radius) · shards: how many points the top breaks between (≈ 2× as many shards) ·
+ *  force: how hard they fly · spin: how fast they tumble · slow: slow motion at the burst (× speed) and how long (s) ·
+ *  gravity · bounce: off the floor · shine: how bright the broken glass · shake: the picture's jolt at the burst (px) ·
+ *  leak: how far the water level sinks as it cracks (of the globe's height) — and at the burst it runs out to below the rim ·
+ *  drips: how much water runs out of the cracks (× drops) · dripSize: a drop's size (× radius) */
+const DROPS = 220
+type Drop = { p: THREE.Vector3; v: THREE.Vector3; free: boolean; life: number }
+export const BREAK = { on: true, leak: 0.15, drips: 1.6, dripSize: 0.05, after: 160, crack: 1.8, hold: 0.35, cut: 0.12, jag: 0.22, thick: 0.035, shards: 70, force: 1.6, spin: 9, slow: 0.25, slowFor: 0.8, gravity: 5, bounce: 0.3, shine: uniform(0.9), shake: 9 }
+
+const tri = (x: number) => Math.abs(x - Math.floor(x) - 0.5) * 2
+/** the rim's height round the glass, at angle `s` (0 … 1 round, as atan2(z, x)/2π + ½), × radius — as the glass's cut in globe.ts */
+export function rimAt(s: number) {
+  const j = tri(s * 7 + 0.13) * 0.55 + tri(s * 17 + 0.71) * 0.3 + tri(s * 41 + 0.37) * 0.15
+  return BREAK.cut + BREAK.jag * (j - 0.5)
+}
+
+type Shard = { c: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; q: THREE.Quaternion; local: Float32Array; at: number; rest: boolean }
+
+/** thick broken glass, lit by its own light: faces brighter as they turn to us, the cut edges (where its thickness shows)
+ *  brightest of all, and the faces themselves faint, as glass is */
+function brokenGlass(edgeAttr: string) {
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+  const n = cross(dFdx(positionView), dFdy(positionView)).normalize()
+  const face = n.z.abs()
+  const edge = attribute(edgeAttr, 'float')
+  const glint = smoothstep(0.82, 1, face).mul(0.7)
+  m.colorNode = vec3(mix(face.mul(0.35).add(0.25).add(glint), float(1.05), edge)).mul(BREAK.shine)
+  m.opacityNode = mix(face.oneMinus().mul(0.35).add(0.22).add(glint.mul(0.5)), float(0.95), edge)
+  m.fog = false
+  return m
+}
+
+export class GlassBreak {
+  /** the shards (in the room, once they fly) and the broken rim (on the globe) */
+  readonly shards: THREE.Mesh
+  readonly rim: THREE.Mesh
+  private pieces: Shard[] = []
+  private state: 'whole' | 'cracking' | 'burst' | 'broken' = 'whole'
+  private t = 0
+  private cracks: { x: number; y: number; a: number; len: number; w: number; done: number; gen: number }[] = []
+  private origin = new THREE.Vector3()
+  private tmp = new THREE.Vector3()
+  /** the cracks spreading (0 … 1 each crackle), and the burst */
+  onCrack: ((k: number) => void) | null = null
+  onBurst: (() => void) | null = null
+  /** the jolt of the picture, in pixels (read each frame) */
+  jolt = 0
+  /** the water level it leaves (× radius above the middle; null: untouched) — eased as it leaks, read each frame */
+  level: number | null = null
+  private levelTo = 1
+  /** the scene's backdrop shells inside the glass, cut with it (to be put back) */
+  private cutMats = new Set<THREE.Material>()
+  /** the water after the break: a slosh that dies away — how far its surface tips (x, z), rises and falls, and how
+   *  much it ripples (read each frame) */
+  readonly slosh = { x: 0, z: 0, bob: 0, ripple: 0 }
+  private sloshT = -1
+  /** the water running out: drops that seep from the cracks below the water line, run down the outside of the glass
+   *  (leaving wet trails on it), and drip off its foot to the floor */
+  readonly drops: THREE.Sprite
+  private dropAt = new THREE.InstancedBufferAttribute(new Float32Array(DROPS * 4), 4)
+  private dropList: Drop[] = []
+  private seeps: THREE.Vector3[] = [] // (points along the cracks, the glass's own coordinates, where it can seep out)
+  private seepDebt = 0
+
+  constructor(private globe: { group: THREE.Group; contents: THREE.Object3D; cut: { value: number }; cutJag: { value: number }; scratches: GlassScratches; cutWorld(m: THREE.Material): void; uncut(m: THREE.Material): void }) {
+    const g = new THREE.BufferGeometry()
+    this.shards = new THREE.Mesh(g, brokenGlass('edge'))
+    this.shards.frustumCulled = false; this.shards.visible = false; this.shards.renderOrder = 5
+    this.rim = new THREE.Mesh(new THREE.BufferGeometry(), brokenGlass('edge'))
+    this.rim.frustumCulled = false; this.rim.visible = false; this.rim.renderOrder = 5
+    globe.group.add(this.rim)
+    // the drops: small bright beads of water, a little drawn out the way they run
+    const dm = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false })
+    const da = instancedBufferAttribute(this.dropAt) as any
+    dm.positionNode = da.xyz
+    dm.scaleNode = vec2(da.w.mul(0.75), da.w.mul(1.5))
+    const q = uv().sub(0.5).mul(2), r = q.length()
+    dm.colorNode = vec3(smoothstep(0.9, 0.1, r).mul(0.5).add(smoothstep(0.5, 0.15, q.sub(vec2(-0.25, 0.3)).length()).mul(0.8)).add(0.35)).mul(BREAK.shine)
+    dm.opacityNode = smoothstep(1, 0.75, r).mul(0.85)
+    dm.fog = false
+    this.drops = new THREE.Sprite(dm); this.drops.count = DROPS; this.drops.frustumCulled = false; this.drops.renderOrder = 6
+  }
+
+  get broken() { return this.state !== 'whole' }
+
+  /** each frame: watch the scratches; run the cracks, the burst, the shards */
+  update(dt: number) {
+    const S = this.globe.scratches
+    if (this.state === 'whole') {
+      if (BREAK.on && S.count >= BREAK.after) this.startCracks(S.lastAt)
+      return
+    }
+    this.t += dt
+    // the water: it seeps out as the glass cracks, and runs out to below the broken rim when the top goes
+    this.runDrops(dt)
+    if (this.sloshT >= 0) {
+      // a slosh: the surface tipping one way and back, round and round, dying away over a few seconds
+      const t = (this.sloshT += dt), k = Math.exp(-t / 2.6)
+      this.slosh.x = 0.28 * k * Math.sin(t * 5.2); this.slosh.z = 0.2 * k * Math.sin(t * 4.1 + 1.2)
+      this.slosh.bob = 0.03 * k * Math.sin(t * 7.5); this.slosh.ripple = Math.min(1, 1.2 * Math.exp(-t / 3.2))
+      if (t > 12) { this.sloshT = -1; this.slosh.x = this.slosh.z = this.slosh.bob = this.slosh.ripple = 0 }
+    }
+    if (this.state === 'cracking') {
+      this.growCracks(dt)
+      if (this.t > BREAK.crack + BREAK.hold) this.burst()
+      return
+    }
+    // the shards: in slow motion for a beat, then at full speed; falling, tumbling, landing and lying still
+    const since = this.t
+    const pace = since < BREAK.slowFor ? BREAK.slow : Math.min(1, BREAK.slow + (since - BREAK.slowFor) * 2.5)
+    const h = Math.min(dt, 1 / 30) * pace
+    this.jolt = BREAK.shake * Math.max(0, 1 - since / 0.6)
+    const pos = this.shards.geometry.getAttribute('position') as THREE.BufferAttribute
+    const arr = pos.array as Float32Array
+    const dq = new THREE.Quaternion()
+    let moving = false
+    for (const p of this.pieces) {
+      if (!p.rest) {
+        moving = true
+        p.v.y -= BREAK.gravity * h
+        p.c.addScaledVector(p.v, h)
+        p.q.premultiply(dq.setFromAxisAngle(this.tmp.copy(p.w).normalize(), p.w.length() * h))
+        if (p.c.y < FLOOR + 0.01) {
+          p.c.y = FLOOR + 0.01
+          if (Math.abs(p.v.y) > 0.4) { p.v.y = -p.v.y * BREAK.bounce; p.v.x *= 0.5; p.v.z *= 0.5; p.w.multiplyScalar(0.45) }
+          else {
+            // it settles flat on the floor, the way it came down
+            p.rest = true; p.v.set(0, 0, 0)
+            const up = this.tmp.set(0, 0, 1).applyQuaternion(p.q)
+            const flat = new THREE.Quaternion().setFromUnitVectors(up.normalize(), new THREE.Vector3(0, up.y >= 0 ? 1 : -1, 0))
+            p.q.premultiply(flat)
+          }
+        }
+      }
+      const L = p.local
+      for (let i = 0; i < L.length; i += 3) {
+        this.tmp.set(L[i], L[i + 1], L[i + 2]).applyQuaternion(p.q).add(p.c)
+        arr[p.at + i] = this.tmp.x; arr[p.at + i + 1] = this.tmp.y; arr[p.at + i + 2] = this.tmp.z
+      }
+    }
+    pos.needsUpdate = true
+    if (!moving && this.state === 'burst') this.state = 'broken'
+  }
+
+  /** the cracks: from the last scratch, a burst of long jagged lines out through the glass, branching, with rings
+   *  crossing them near the start — drawn into the glass's own layer, a little more each frame */
+  private startCracks(at: THREE.Vector3) {
+    this.state = 'cracking'; this.t = 0
+    this.origin.copy(at).normalize()
+    const W = GlassScratches.W, H = GlassScratches.H
+    const x = (Math.atan2(at.z, at.x) / (Math.PI * 2) + 0.5) * W, y = (Math.acos(THREE.MathUtils.clamp(at.y / at.length(), -1, 1)) / Math.PI) * H
+    this.cracks = []
+    const n = 9 + Math.floor(Math.random() * 4)
+    for (let i = 0; i < n; i++) this.cracks.push({ x, y, a: (i / n) * Math.PI * 2 + Math.random() * 0.5, len: H * (0.35 + Math.random() * 0.45), w: 2.2, done: 0, gen: 0 })
+    this.onCrack?.(1)
+  }
+
+  private growCracks(dt: number) {
+    const g = this.globe.scratches.ctx, W = GlassScratches.W
+    const k = Math.min(1, this.t / BREAK.crack)
+    const born: typeof this.cracks = []
+    g.save(); g.globalCompositeOperation = 'lighten'; g.lineCap = 'round'
+    let grew = 0
+    for (const c of this.cracks) {
+      if (c.done >= c.len) continue
+      // (fast at first, slowing — and in jerks, as glass gives)
+      const step = Math.min(c.len - c.done, c.len * dt / BREAK.crack * (2.4 - 2 * k) * (Math.random() < 0.3 ? 3 : 1))
+      const parts = Math.max(1, Math.round(step / 6))
+      for (let s = 0; s < parts; s++) {
+        c.a += (Math.random() - 0.5) * 0.5
+        const l = step / parts, nx = c.x + Math.cos(c.a) * l, ny = c.y + Math.sin(c.a) * l
+        g.strokeStyle = `rgba(255,255,255,${(0.95 - c.gen * 0.18).toFixed(2)})`; g.lineWidth = Math.max(0.6, c.w * (1 - c.done / c.len * 0.6))
+        for (const wrap of [0, -W, W]) { g.beginPath(); g.moveTo(c.x + wrap, c.y); g.lineTo(nx + wrap, ny); g.stroke() }
+        c.x = nx; c.y = ny; c.done += l; grew += l
+        if (Math.random() < 0.25) this.seeps.push(this.fromUv(c.x, c.y))
+        if (c.gen < 3 && Math.random() < 0.035) born.push({ x: c.x, y: c.y, a: c.a + (Math.random() < 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.7), len: (c.len - c.done) * (0.4 + Math.random() * 0.5), w: c.w * 0.65, done: 0, gen: c.gen + 1 })
+      }
+    }
+    // the rings: arcs across the spokes, near where it began (a spider's web of breaks)
+    if (Math.random() < 0.18 && k < 0.7) {
+      const c0 = this.cracks[0]
+      const ox = (Math.atan2(this.origin.z, this.origin.x) / (Math.PI * 2) + 0.5) * W, oy = (Math.acos(this.origin.y) / Math.PI) * GlassScratches.H
+      const r = 20 + Math.random() * 120 * (0.3 + k), a0 = Math.random() * Math.PI * 2
+      g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 0.9
+      g.beginPath()
+      for (let i = 0; i <= 8; i++) { const a = a0 + i * 0.12, rr = r * (1 + (Math.random() - 0.5) * 0.12); i ? g.lineTo(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr) : g.moveTo(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr) }
+      g.stroke(); void c0
+    }
+    g.restore()
+    this.cracks.push(...born)
+    this.globe.scratches.flush()
+    if (grew > 30 && Math.random() < 0.5) this.onCrack?.(0.35 + Math.random() * 0.5)
+  }
+
+  /** the burst: the glass above the jagged line gone at once, and in its place the shards it broke into, flung out */
+  private burst() {
+    this.state = 'burst'; this.t = 0
+    const R = GLOBE.radius, T = BREAK.thick * R
+    // the jagged rim left behind, with its thickness: the broken face along the top, and a little of the wall under it
+    this.globe.cut.value = BREAK.cut; this.globe.cutJag.value = BREAK.jag
+    // the water: at once, the moment it breaks — as far down as `leak` says, and never above the lowest point of the rim
+    this.levelTo = Math.min(1 - BREAK.leak * 2, BREAK.cut - BREAK.jag / 2 - 0.04)
+    this.level = this.levelTo
+    this.sloshT = 0 // (and it sloshes, from the jolt)
+    // the scene's own backdrop shells inside the glass (a dome, a painted sky round the inside) go with the top: anything
+    // big and centred on the globe's middle, rather than the figures that stand in it
+    const R0 = GLOBE.radius
+    this.globe.contents.traverse((o: any) => {
+      if (!o.isMesh || !o.geometry) return
+      o.geometry.computeBoundingSphere?.()
+      const bs = o.geometry.boundingSphere
+      if (!bs) return
+      o.updateWorldMatrix(true, false)
+      const sc = new THREE.Vector3().setFromMatrixScale(o.matrixWorld).x / Math.max(1e-6, new THREE.Vector3().setFromMatrixScale(this.globe.group.matrixWorld).x)
+      const r = bs.radius * sc, c = bs.center.clone().applyMatrix4(o.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(this.globe.group.matrixWorld).invert())
+      if (r < R0 * 0.7 || c.length() > R0 * 0.45) return
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) { this.globe.cutWorld(m); this.cutMats.add(m) }
+    })
+    this.buildRim(R, T)
+    // the top's pieces: points over it and along the rim, joined into triangles (the hull of points on a sphere is
+    // just that: its triangles never cross), each given its thickness
+    const pts: THREE.Vector3[] = []
+    const onSphere = (s: number, y: number) => { const r = Math.sqrt(Math.max(0, R * R - y * y)), a = (s - 0.5) * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r) }
+    const ringN = 48
+    for (let i = 0; i < ringN; i++) { const s = i / ringN; pts.push(onSphere(s, rimAt(s) * R)) }
+    for (let i = 0; i < BREAK.shards; i++) {
+      const s = Math.random(), lo = rimAt(s) * R + 0.04 * R
+      pts.push(onSphere(s, lo + (R * 0.999 - lo) * Math.sqrt(Math.random())))
+    }
+    pts.push(new THREE.Vector3(0, R, 0))
+    const hull = new ConvexGeometry(pts)
+    const hp = hull.getAttribute('position').array as Float32Array
+    const all: number[] = [], edge: number[] = []
+    this.pieces = []
+    this.globe.group.updateWorldMatrix(true, false)
+    const toWorld = this.globe.group.matrixWorld, scale = new THREE.Vector3().setFromMatrixScale(toWorld).x
+    const center = new THREE.Vector3().setFromMatrixPosition(toWorld)
+    const hit = this.origin.clone()
+    for (let i = 0; i < hp.length; i += 9) {
+      const a = new THREE.Vector3(hp[i], hp[i + 1], hp[i + 2]), b = new THREE.Vector3(hp[i + 3], hp[i + 4], hp[i + 5]), c = new THREE.Vector3(hp[i + 6], hp[i + 7], hp[i + 8])
+      const mid = a.clone().add(b).add(c).divideScalar(3)
+      if (mid.length() < R * 0.9) continue // (the flat underside the hull closes itself with: not glass)
+      const k = 1 - T / R
+      const ai = a.clone().multiplyScalar(k), bi = b.clone().multiplyScalar(k), ci = c.clone().multiplyScalar(k)
+      // the shard's own corners, about its middle; in the room's space
+      const cw = mid.clone().multiplyScalar(1 - T / R / 2).applyMatrix4(toWorld)
+      const corners = [a, b, c, ai, bi, ci].map((p) => p.clone().applyMatrix4(toWorld).sub(cw))
+      const [A, B, C, Ai, Bi, Ci] = corners
+      const tris: [THREE.Vector3, THREE.Vector3, THREE.Vector3, number][] = [
+        [A, B, C, 0], [Ai, Ci, Bi, 0], // (its two faces)
+        [A, Ai, B, 1], [B, Ai, Bi, 1], [B, Bi, C, 1], [C, Bi, Ci, 1], [C, Ci, A, 1], [A, Ci, Ai, 1], // (its broken edges: the thickness)
+      ]
+      const local: number[] = []
+      for (const [p, q, r, e] of tris) for (const v of [p, q, r]) { local.push(v.x, v.y, v.z); edge.push(e) }
+      // flung out from the middle, hardest near where it gave, with a lift; tumbling
+      const out = mid.clone().normalize()
+      const near = 0.6 + 0.8 * Math.max(0, out.dot(hit))
+      const v = out.multiplyScalar(BREAK.force * near * (0.6 + Math.random() * 0.8) * scale).add(new THREE.Vector3(0, (0.4 + Math.random() * 0.8) * BREAK.force * scale, 0))
+      const w = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(BREAK.spin * 2)
+      this.pieces.push({ c: cw, v, w, q: new THREE.Quaternion(), local: new Float32Array(local), at: all.length, rest: false })
+      for (let j = 0; j < local.length; j++) all.push(local[j] + (j % 3 === 0 ? cw.x : j % 3 === 1 ? cw.y : cw.z))
+    }
+    hull.dispose()
+    void center
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(all, 3))
+    g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1))
+    this.shards.geometry.dispose(); this.shards.geometry = g
+    this.shards.visible = true
+    this.onBurst?.()
+  }
+
+  /** the rim: round the jagged line, the broken face (inner to outer: the glass's thickness) and a short band of wall
+   *  below it, outside and in, so the edge reads as solid glass */
+  private buildRim(R: number, T: number) {
+    const N = 360, band = 0.025 * R, pos: number[] = [], edge: number[] = []
+    const P = (s: number, y: number, r: number) => { const rr = Math.sqrt(Math.max(0, r * r - y * y)), a = (s - 0.5) * Math.PI * 2; return [Math.cos(a) * rr, y, Math.sin(a) * rr] }
+    const quad = (a: number[], b: number[], c: number[], d: number[], e: number) => { pos.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) edge.push(e) }
+    for (let i = 0; i < N; i++) {
+      const s0 = i / N, s1 = (i + 1) / N, y0 = rimAt(s0) * R, y1 = rimAt(s1) * R
+      quad(P(s0, y0, R), P(s1, y1, R), P(s1, y1, R - T), P(s0, y0, R - T), 1) // (the broken face)
+      quad(P(s0, y0 - band, R), P(s1, y1 - band, R), P(s1, y1, R), P(s0, y0, R), 0.35) // (the wall just under it, outside…)
+      quad(P(s0, y0, R - T), P(s1, y1, R - T), P(s1, y1 - band, R - T), P(s0, y0 - band, R - T), 0.35) // (…and in)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1))
+    this.rim.geometry.dispose(); this.rim.geometry = g
+    this.rim.visible = true
+  }
+
+  /** whole again (a new scene: a new globe) */
+  /** a point of the unrolled glass (its picture's pixels) back on the glass (its own coordinates) */
+  private fromUv(x: number, y: number) {
+    const W = GlassScratches.W, H = GlassScratches.H, R = GLOBE.radius
+    const a = ((((x % W) + W) % W) / W - 0.5) * Math.PI * 2, th = (y / H) * Math.PI
+    return new THREE.Vector3(Math.sin(th) * Math.cos(a) * R, Math.cos(th) * R, Math.sin(th) * Math.sin(a) * R)
+  }
+
+  /** the water running out: while there is water above a crack it seeps out there, in beads that run down the glass's
+   *  outside — drawn on by its curve, wandering a little — until at its foot they drip to the floor */
+  private runDrops(dt: number) {
+    if (!this.drops.parent) return
+    const g = this.globe.group, R = GLOBE.radius
+    g.updateWorldMatrix(true, false)
+    const M = g.matrixWorld, inv = new THREE.Matrix4().copy(M).invert(), sc = new THREE.Vector3().setFromMatrixScale(M).x, c = new THREE.Vector3().setFromMatrixPosition(M)
+    // (new beads: only from crack points under the water, and only while it is still running out)
+    const lvl = (this.level ?? 1) * R
+    if (this.state === 'cracking' || (this.state === 'burst' && this.t < 1.5)) {
+      this.seepDebt += dt * 55 * BREAK.drips
+      const wet = this.seeps.filter((p) => p.y < lvl - 0.02) // (cracks under the water; while it is still whole the water is at the brim)
+      while (this.seepDebt >= 1 && wet.length && this.dropList.length < DROPS) {
+        this.seepDebt -= 1
+        const at = wet[Math.floor(Math.random() * wet.length)].clone().multiplyScalar(1.004).applyMatrix4(M)
+        this.dropList.push({ p: at, v: new THREE.Vector3((Math.random() - 0.5) * 0.05, 0, (Math.random() - 0.5) * 0.05).multiplyScalar(sc), free: false, life: 0 })
+      }
+      if (!wet.length) this.seepDebt = 0
+    }
+    const G = 2.2 * sc, Rw = R * sc * 1.004, foot = -0.62 * R
+    const n = new THREE.Vector3(), loc = new THREE.Vector3()
+    this.dropList = this.dropList.filter((d) => {
+      d.life += dt
+      if (!d.free) {
+        // on the glass: gravity along its surface, a little drag, a little wander; kept on it
+        n.copy(d.p).sub(c).normalize()
+        const gt = new THREE.Vector3(0, -G, 0).addScaledVector(n, G * n.y) // (gravity less its part into the glass)
+        d.v.addScaledVector(gt, dt).multiplyScalar(1 - Math.min(0.9, dt * 2.5))
+        d.v.x += (Math.random() - 0.5) * 0.4 * sc * dt; d.v.z += (Math.random() - 0.5) * 0.4 * sc * dt
+        d.p.addScaledVector(d.v, dt)
+        n.copy(d.p).sub(c).normalize(); d.p.copy(c).addScaledVector(n, Rw)
+        loc.copy(d.p).applyMatrix4(inv)
+        // (past the curve of its underside, or at its foot, it lets go)
+        if (loc.y < foot || (n.y < -0.35 && Math.random() < dt * 1.5)) { d.free = true; d.v.multiplyScalar(0.6) }
+      } else {
+        d.v.y -= 6 * sc * dt
+        d.p.addScaledVector(d.v, dt)
+        if (d.p.y < FLOOR) return false // (on the floor: gone)
+      }
+      return d.life < 12
+    })
+    const a = this.dropAt.array as Float32Array, size = BREAK.dripSize * R * sc
+    for (let i = 0; i < DROPS; i++) {
+      const d = this.dropList[i]
+      if (d) { a[i * 4] = d.p.x; a[i * 4 + 1] = d.p.y; a[i * 4 + 2] = d.p.z; a[i * 4 + 3] = size * (d.free ? 0.8 : 1) } else a[i * 4 + 3] = 0
+    }
+    this.dropAt.needsUpdate = true
+  }
+
+  reset() {
+    for (const m of this.cutMats) this.globe.uncut(m)
+    this.cutMats.clear()
+    this.sloshT = -1; this.slosh.x = this.slosh.z = this.slosh.bob = this.slosh.ripple = 0
+    this.dropList = []; this.seeps = []; this.seepDebt = 0
+    { const a = this.dropAt.array as Float32Array; for (let i = 3; i < a.length; i += 4) a[i] = 0; this.dropAt.needsUpdate = true }
+    if (this.state === 'whole') return
+    this.state = 'whole'; this.t = 0; this.jolt = 0; this.level = null; this.cracks = []; this.pieces = []
+    this.globe.cut.value = 9; this.globe.cutJag.value = 0
+    this.rim.visible = false; this.shards.visible = false
+  }
+}

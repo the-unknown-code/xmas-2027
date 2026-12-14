@@ -1,7 +1,7 @@
 // Single source of truth: drives the scene, the share URL and the UI.
 
 /** the scenes: the first four come by shaking the globe; the rest only by their own triggers (SECRET_SCENES) */
-export const SCENES = ['woods', 'cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare'] as const
+export const SCENES = ['crooked', 'woods', 'cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare'] as const
 /** scenes found only by their own secret (never in the random rotation) */
 export const SECRET_SCENES: readonly string[] = ['emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']
 /** one kind of snow: white paper scraps */
@@ -36,7 +36,7 @@ export interface GlobeConfig {
 export const LIMITS = { engraving: 24, to: 32, from: 32, message: 140 }
 
 export const defaultConfig = (): GlobeConfig => ({
-  scene: 'woods',
+  scene: 'crooked',
   seed: 0x8f2a,
   snow: 'paper',
   density: 0.1,
@@ -69,8 +69,12 @@ const pick = <T>(arr: readonly T[], r: () => number) => arr[Math.floor(r() * arr
  *  shuffle when it runs out — the first visit's own scene counted as seen, and never the same one twice running) */
 let bag: SceneId[] = []
 let bagStarted = false
+/** the moon has been pulled down at least once: only then does the rocket come in the shaking round */
+let moonPulled = false
+export function markMoonPulled() { moonPulled = true }
 function nextFromBag(current: SceneId, r: () => number): SceneId {
-  const regular = SCENES.filter((s) => !SECRET_SCENES.includes(s)) as SceneId[] // (shaking: the ordinary scenes only; the secret ones come by their own triggers)
+  const regular = SCENES.filter((s) => !SECRET_SCENES.includes(s) && (s !== 'rocket' || moonPulled)) as SceneId[] // (shaking: the ordinary scenes only — the rocket once the moon has been pulled; the secret ones come by their own triggers)
+  if (!moonPulled) bag = bag.filter((s) => s !== 'rocket')
   if (!bag.length) {
     bag = regular.filter((s) => bagStarted || s !== current)
     for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]] }

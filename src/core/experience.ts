@@ -13,7 +13,10 @@ import { Lamplighter } from '../scenes/films/lamplighter'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
 import { FilmReel } from '../ui/film-reel'
-import { HourMenu, HOUR_MENU } from '../ui/hour-menu'
+import { HourMenu, HOUR_MENU, BETWEEN } from '../ui/hour-menu'
+import { GlassBreak } from '../render/glass-break'
+import { WitchMelt } from '../scenes/films/witch-melt'
+import { CROOKED } from '../scenes/crooked-clock'
 import { FeatherFan, FEATHERS } from '../scenes/films/feather-fan'
 import { PaintCans, PAINT_CANS } from '../scenes/films/paint-cans'
 import { PearlCirclet } from '../scenes/films/pearl-circlet'
@@ -36,7 +39,7 @@ import { texNoise } from '../render/noise'
 import { Post, frameTexture } from '../render/post'
 import { Baubles } from '../physics/baubles'
 import { Spectre } from '../render/spectre'
-import { SECRET_SCENES, randomize, type GlobeConfig, type SceneId } from './config'
+import { SECRET_SCENES, markMoonPulled, randomize, type GlobeConfig, type SceneId } from './config'
 /** scenes built ahead and kept (not thrown away when left): the films, and the House — heavy enough to build that
  *  building it at the change stopped the picture for a second; none of them changes with the seed */
 const KEPT: readonly string[] = [...SECRET_SCENES, 'cabin', 'musicbox', 'lighthouse', 'clocktower', 'igloo', ...(IS_SAFARI ? ['nightmare'] : [])] // (Safari: Nightmare kept too — building it at each visit held its first frame ~56 ms)
@@ -153,13 +156,14 @@ export class Experience {
   /** (built the first time it is needed: while it is switched off it costs nothing) */
   /** the menu: hold the globe still and hour markers draw round it (films and easter eggs) */
   private _menu: HourMenu | null = null
+  private introAt = -1
   /** the menu may be called up only in a scene at rest: not while one film or scene gives way to another — the blizzard,
    *  a tornado, a flash, a film's title card — until the new one is fully there */
   get menuAllowed() {
     return this.phase === 'idle' && !this.changing && !this.titleMode && !this.logoMode && this.filmTitle.settled && !this.filmOwed // (`changing` covers every crossing between scenes — a scene's own life after it has come, its train going by, say, does not hold the menu back)
   }
   get menu() {
-    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.onOpen = () => this.sound.menuSound('open'); this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onClose = () => { this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { const key = i % 4 || known ? null : `riddle-${RIDDLE_KEYS[i / 4]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
+    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.onText = (text) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onClose = () => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
     return this._menu
   }
   get reel() {
@@ -502,7 +506,7 @@ export class Experience {
   private twistStep(dt: number) {
     if (this.twistT >= 0) this.sound.whirl(0) // (the tornado has its own roar: the gathering whirl gives way to it)
     // (in the music box turning the globe winds the box, in the town square it is the race to 88: no tornado, no Oz hint, no whirl)
-    const noTwist = this.cfg.scene === 'musicbox' || this.cfg.scene === 'clocktower'
+    const noTwist = this.cfg.scene === 'musicbox' || this.cfg.scene === 'clocktower' || this.cfg.scene === 'crooked' // (spinning turns the crooked clock's hands, not a tornado)
     if (this.twistT < 0 && noTwist) { this.spinFastFor = 0; this.spinSlowFor = 0; this.sound.whirl(0) } // (and nothing more of the tornado below: but the rest of this — the hats, the films' backdrops — still runs)
     if (this.twistT < 0 && !noTwist) {
       // only the globe turning fast — `twistSpeed` turns a second or more — for `twistAfter` seconds on end raises it
@@ -616,7 +620,7 @@ export class Experience {
       const want = this.cfg.scene === 'emerald' && !this.logoMode && !this.titleMode && (this.twistT < 0 || this.twistT > 6.4) // (once the globe has landed and stopped bouncing)
       this.hatK = Math.min(1, Math.max(0, this.hatK + (want ? dt / 1.1 : -dt / 0.5)))
       const h = this.ozHat, k = this.hatK
-      h.visible = k > 0
+      h.visible = k > 0 && !this.witchMelt.active // (melting on the floor: its copy is the one there)
       // falling, then two small bounces (an ease-out bounce)
       const b = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375 }
       const land = want ? b(k) : k
@@ -999,8 +1003,15 @@ export class Experience {
   /** a click on the owl, when it is out on its limb: the eyes in the dark, all at once */
   private pressOwl = (e: PointerEvent) => {
     if (this.caughtT >= 0 || this.overGlobe(e.clientX, e.clientY)) return
-    void this.sky.owlAt(this.renderer, e.clientX, e.clientY).then((hit) => { if (hit && this.caughtT < 0) this.catchEyes() })
+    void this.sky.owlAt(this.renderer, e.clientX, e.clientY).then((hit) => {
+      if (!hit || this.caughtT >= 0 || this.sky.beasts.owlFlying) return
+      this.sky.beasts.owlFly() // (off it flies, fading; back on its limb in the next scene)
+      this.owlGoneIn = this.cfg.scene
+      this.catchEyes()
+    })
   }
+  /** the scene whose owl was clicked away ('' = none) */
+  private owlGoneIn = ''
   /** the pair has been caught (or: debug) */
   catchEyes() {
     this.eyeT = -1
@@ -1065,7 +1076,9 @@ export class Experience {
       this.caughtT += dt
       const t = this.caughtT
       dark = Math.min(1, t / 0.5) * Math.min(1, Math.max(0, (this.eyesStay - t) / 1.5))
-      if (t >= this.eyesStay) this.caughtT = -1
+      if (t >= this.eyesStay) {
+        this.caughtT = -1
+      }
     }
     // (the about sign: the room round the globe goes dark too, as when the eyes are caught)
     const openK = Math.max(this.infoK, this._reel?.k ?? 0)
@@ -1619,6 +1632,38 @@ export class Experience {
   }
   /** the scene the NeverEnding Story was entered from (its dream ends back there) */
   private dreamFrom: SceneId | null = null
+  glassBreak!: GlassBreak
+  /** Oz, the glass broken: the witch's hat melts */
+  readonly witchMelt = new WitchMelt()
+  /** the crooked clock tower: which hand the hold turns (by the side of the globe it was taken on), how far it has turned
+   *  since the last step, and midnight (−1, or seconds since it struck) */
+  private clockSide: 'hour' | 'minute' = 'hour'
+  /** debug: set the crooked clock's hands */
+  setClock(h: number, m: number) { (this.current?.userData.clock as { set(h: number, m: number): void } | undefined)?.set(h, m) }
+  private clockTurn = 0
+  private midnightT = -1
+  private crookedClock(dt: number) {
+    const clk = this.current?.userData.clock as { step(h: number, m: number): unknown; midnight: boolean } | undefined
+    if (this.cfg.scene !== 'crooked' || !clk || this.logoMode || this.titleMode) { this.clockTurn = 0; this.midnightT = -1; return }
+    if (this.midnightT >= 0) {
+      // midnight struck: the bell tolls on; then the Nightmare comes
+      this.midnightT += dt
+      if (this.midnightT >= CROOKED.midnight && !this.changing) { this.midnightT = -1; this.prepare('nightmare'); this.flashToT = 0; this.flashTo = 'nightmare' }
+      return
+    }
+    // turning the globe (scrolling sideways over it) turns a hand: with the pointer on its left, the hours; on its right,
+    // the minutes — one step for each few degrees it turns, forward or back with the way it turns
+    if (Math.abs(this.physics.spinRate) < 1e-3) { this.clockTurn *= 0.9; return }
+    this.clockTurn += this.physics.spinRate * dt
+    const step = (CROOKED.step * Math.PI) / 180
+    while (Math.abs(this.clockTurn) >= step) {
+      const d = this.clockTurn > 0 ? 1 : -1
+      this.clockTurn -= d * step
+      clk.step(this.clockSide === 'hour' ? d : 0, this.clockSide === 'minute' ? d : 0)
+      this.sound.clockStep(this.clockSide === 'hour')
+      if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.clockTurn = 0; break }
+    }
+  }
   /** Oz: the paper frog from the NeverEnding Story, carried along by its tornado — there only when Oz was reached from it */
   private ozFrog = (() => { const f = new OrigamiFrog(); f.glow.value = 0; return f })()
   private ozFrogOn = false
@@ -1666,6 +1711,18 @@ export class Experience {
     // (sound may start only once the visitor has done something)
     for (const ev of ['pointerdown', 'keydown', 'touchstart'] as const) addEventListener(ev, () => this.sound.unlock(), { passive: true, capture: true })
     this.globe = new Globe(env, this.sky.interior as unknown as ReturnType<typeof vec3>, this.sky.backdropAt)
+    // scratched long enough, the glass cracks and its top bursts (see glass-break.ts)
+    this.glassBreak = new GlassBreak(this.globe)
+    this.scene.add(this.glassBreak.shards)
+    this.scene.add(this.glassBreak.drops)
+    this.glassBreak.onCrack = (k) => this.sound.glassCrack(k)
+    this.glassBreak.onBurst = () => {
+      this.sound.glassShatter()
+      // Oz: the witch's hat goes with the top — flung off, it lands on the floor in the water, and melts
+      if (this.cfg.scene === 'emerald' && this.ozHat?.visible && this.hatK > 0.9) this.witchMelt.start(this.ozHat, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x)
+    }
+    this.scene.add(this.witchMelt.group)
+    this.witchMelt.onHiss = (s) => this.sound.meltHiss(s)
     // the mouse passing over the glass (no button held) leaves fine scratches on it
     addEventListener('pointermove', (e) => {
       const ok = e.pointerType === 'mouse' && e.buttons === 0 && this.phase === 'idle' && !this.changing && !this.logoMode
@@ -1950,6 +2007,7 @@ export class Experience {
       this.lastWheel = now
       const px = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX
       this.spinTo -= THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel
+      { const c = this.globeCircle(); if (c) this.clockSide = ev.clientX < c.x ? 'hour' : 'minute' } // (the crooked clock: turned with the pointer on its left, the hours; on its right, the minutes)
     }, { passive: false })
 
     // Easter egg: typing a letter of the studio's name lights that letter on its face of the base
@@ -2041,6 +2099,7 @@ export class Experience {
           else if (this.sky.isMoonCord(ball)) { // (the moon drops into the sky, and stays)
             if (!this.sky.moonWanted && this.cfg.scene !== 'lighthouse') { this.hint.hide(); const url = HINT_VOICES.moon; if (url) setTimeout(() => void this.sound.hintSay(url), this.moonSayAfter * 1000) } // (Santa, in wonder)
             this.sky.moonWanted = true
+            markMoonPulled() // (from now on the rocket can come in the shaking round)
           }
           else {
             // a chime: its note — and played in the right order, low, middle, high, three times over, Wonka
@@ -2206,7 +2265,7 @@ export class Experience {
     const prev = this.current ? this.cfg : null
     const changed = !prev || prev.scene !== c.scene || prev.seed !== c.seed || !this.current
     if (changed) this.logoMode = this.titleMode = false // a scene was chosen: the studio's mark (or the film's title) gives way to it
-    if (changed && !this.rehearsing) this.globe?.scratches.clear() // (a new scene: clean glass)
+    if (changed && !this.rehearsing) { this.globe?.scratches.clear(); this.glassBreak?.reset(); this.witchMelt?.reset() } // (a new scene: clean glass, whole again)
     if (changed || this.rebuild) {
       if (this.current) {
         this.globe.contents.remove(this.current)
@@ -2525,7 +2584,7 @@ export class Experience {
     // the town hall stays facing us while the globe is spun round it: it only leans round a few degrees the way it is
     // turning (more the faster, eased, never past `max`), and settles back to the front
     if (this.current && this.currentIsScene) {
-      const T = this.towerFollow, hold = this.cfg.scene === 'clocktower'
+      const T = this.towerFollow, hold = this.cfg.scene === 'clocktower' || this.cfg.scene === 'crooked' // (the crooked clock too: its face stays to us while its hands are turned)
       const want = hold ? THREE.MathUtils.clamp(ph.spinRate * T.gain, -T.max * Math.PI / 180, T.max * Math.PI / 180) : 0
       this.towerYaw += (want - this.towerYaw) * (1 - Math.exp(-dt * T.ease))
       if (hold) this.current.rotation.y = -this.spinNow + this.towerYaw // (other scenes' own turn is left alone)
@@ -2607,10 +2666,14 @@ export class Experience {
     this.shadowAmt.value = (0.25 + 0.75 * near) * (this.intro > 0 ? this.intro : 1)
     this.globe.updateBubble(ph.bubbleDir, ph.turbulence, this.elapsed)
     this.globe.updateLetters(dt)
-    this.globe.liquidUp.value.copy(ph.surfaceUp).applyQuaternion(g.quaternion)
-    this.globe.fillBob.value = ph.surfaceBob
-    this.globe.agitation.value = Math.min(1, ph.ripple + ph.slosh.length() * 0.3 + ph.coreRelLocal.length() * 0.1)
-    this.globe.fillMin.value = 1.2 // (brim full in every scene: air at the top of the glass, seen up through the water, showed a ragged dark band as the liquid bobbed)
+    const bs = this.glassBreak.slosh // (the glass broken: the water left in it sloshes, and dies down)
+    this.globe.liquidUp.value.copy(ph.surfaceUp).add(this.tmpV.set(bs.x, 0, bs.z)).normalize().applyQuaternion(g.quaternion)
+    this.globe.fillBob.value = ph.surfaceBob + bs.bob
+    this.globe.agitation.value = Math.min(1, Math.max(bs.ripple, ph.ripple + ph.slosh.length() * 0.3 + ph.coreRelLocal.length() * 0.1))
+    this.globe.scaleU.value = g.scale.x
+    this.globe.fillMin.value = this.glassBreak.level ?? 1.2 // (brim full in every scene: air at the top of the glass, seen up through the water, showed a ragged dark band as the liquid bobbed — unless the glass has cracked and leaks)
+    if (this.glassBreak.level !== null) this.globe.fill.value = this.glassBreak.level
+    else if (this.globe.fill.value < 1.2) this.globe.fill.value = 1.2
     this.snow.setSurface(ph.surfaceUp, this.globe.fillNow + ph.surfaceBob)
     this.bubbles.update(dt, ph, this.globe.fillNow)
     // let the scene live (the figure reacts to shaking)
@@ -2685,6 +2748,7 @@ export class Experience {
     }
     // no captions while a film comes or goes (or its title is up)
     SparkleCaption.block(this.changing || this.phase !== 'idle' || this.twistT >= 0 || this.polarT >= 0 || this.wonkaT >= 0 || this.nesT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 || this.filmExitT >= 0 || !!this.filmOwed || this.filmTitle.showing)
+    if (this.owlGoneIn && this.owlGoneIn !== this.cfg.scene) { this.owlGoneIn = ''; this.sky.beasts.owlBack() }
     this.sky.noOwl.value = this.cfg.scene === 'cabin' ? 1 : 0 // (no owl in the House)
     if (!this.logoMode && !this.titleMode) this.owlStep(dt)
     if (this.cfg.scene === 'cabin' && this.phase === 'idle' && !this.logoMode && !this.titleMode && !this.homeFound) {
@@ -2712,6 +2776,7 @@ export class Experience {
     const push = this.world.squallPush
     this.baubles.blow(push, dt)
     this.sky.windPush = push
+    if (this.library) this.library.solids(this.baubles.solids); else this.baubles.solids.length = 0 // (the book stacks, in the NeverEnding room: the balls knock against them)
     this.baubles.update(dt, this.camera, g.position)
     // (the NeverEnding Story's sword and stone spires are put away: its room is a library now)
     this.sword.group.visible = false
@@ -2738,6 +2803,11 @@ export class Experience {
       b.vx += w.x * dt * 0.25; b.vz += w.z * dt * 0.25
     }
     this.globe.scratches.update()
+    this.glassBreak.update(dt)
+    this.witchMelt.update(dt)
+    this.crookedClock(dt)
+    if (this.glassBreak.jolt > 0.05) this.canvas.style.transform = `translate(${(Math.random() - 0.5) * this.glassBreak.jolt}px, ${(Math.random() - 0.5) * this.glassBreak.jolt}px)`
+    else if (this.glassBreak.broken && this.twistT < 0 && this.canvas.style.transform) this.canvas.style.transform = ''
     this.cans.group.visible = this.cfg.scene === 'homealone' && !this.logoMode
     if (this.lamp) { // (Safari: the standing lamp takes the place of the shown scene's own, if it has one)
       const src = this.current?.userData.lamp as THREE.PointLight | undefined
@@ -2778,8 +2848,14 @@ export class Experience {
         // (while it is held, before it opens, the dark gathers with the hold)
         if (HOUR_MENU.enabled) this.sound.warmOpen() // (fetched once the sound is on, so the first hold already has it)
         if (HOUR_MENU.enabled) this.menu.charge(this.holdAt >= 0 && !this._menu?.isOpen ? Math.min(1, (performance.now() - this.holdAt) / (HOUR_MENU.hold * 1000)) : 0)
-        if (this._menu) this._menu.boost.value = 1 / Math.max(0.05, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)))
+        if (this._menu) this._menu.boost.value = 1 / Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))) // (as the post dims the picture — never below its floor — so the markers stay as bright however dark the room)
         if (this._menu) this._menu.update(dt, g.position, GLOBE.radius * g.scale.x, this.camera)
+        { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
+          const c = this.globeCircle()
+          const at = c ? { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide } : null
+          if (this.introAt >= 0 && performance.now() >= this.introAt && at && this._menu?.isOpen) { this.introAt = -1; this.filmTitle.showHeld(HOUR_MENU.intro, at) }
+          else if (at && this.filmTitle.held) this.filmTitle.place(at)
+        }
         if (this._reel) {
           this._reel.boost.value = 1 / Math.max(0.05, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)))
           this._reel.update(dt, g.position, GLOBE.radius * g.scale.x, this.camera, this.physics.turbulence)

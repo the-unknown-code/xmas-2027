@@ -20,6 +20,15 @@ export class GlassScratches {
   private dirty = false
   private any = false
   private sentAt = 0
+  /** how many scratches since the glass was last clean, and where the last was (the glass's own coordinates) */
+  count = 0
+  readonly lastAt = new THREE.Vector3(0, 1, 0)
+  /** draw on the glass (the cracks of the break use the same layer) */
+  get ctx() { return this.g }
+  /** send what has been drawn to the graphics card now */
+  flush() { this.tex.needsUpdate = true; this.dirty = false; this.any = true; this.sentAt = performance.now() }
+  static readonly W = W
+  static readonly H = H
 
   constructor() {
     this.canvas.width = W; this.canvas.height = H
@@ -91,6 +100,7 @@ export class GlassScratches {
     }
     g.restore()
     this.dirty = this.any = true
+    this.count++; this.lastAt.copy(to)
   }
 
   /** each frame: hand the new scratches to the graphics card, no more than five times a second */
@@ -102,7 +112,7 @@ export class GlassScratches {
 
   /** a new scene: clean glass */
   clear() {
-    this.last = null; this.travelled = 0
+    this.last = null; this.travelled = 0; this.count = 0
     if (!this.any) return
     this.g.fillStyle = '#000'; this.g.fillRect(0, 0, W, H)
     this.any = false; this.dirty = true

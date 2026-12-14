@@ -134,6 +134,11 @@ export class Baubles {
   readonly edge = uniform(0.05)
   /** how hard they fall */
   gravity = 13
+  /** solid drums standing on the floor (world x, z; radius; height above the floor) — the scene's own things the
+   *  balls knock against and can come to rest on (the book stacks in the NeverEnding room) */
+  solids: { x: number; z: number; r: number; h: number }[] = []
+  /** how much a ball keeps of its speed when it hits one of them (0 … 1) */
+  solidBounce = 0.45
 
   constructor(scene: THREE.Scene, look: Look) {
     const cuts = [
@@ -557,6 +562,31 @@ export class Baubles {
             if (closing < 0) {
               b.vx -= (1 + 0.55) * closing * nx
               b.vz -= (1 + 0.55) * closing * nz
+            }
+          }
+        }
+        // the scene's solid things on the floor (book stacks): knocked against from the side, landed on from above
+        for (const s of this.solids) {
+          const dx = b.x - s.x, dz = b.z - s.z, d = Math.hypot(dx, dz) || 0.0001
+          const side = s.r + b.r - d, top = s.h + b.r - b.y
+          if (side <= 0 || top <= 0) continue
+          if (top < side && b.vy <= 0.5) {
+            // on top: it lands, and rests there (or rolls off the edge)
+            b.y = s.h + b.r
+            if (b.vy < 0) {
+              if (b.vy < -1) this.onClink?.(Math.min(1, -b.vy / 6), b.r / 0.25, b.x / 3, 'floor', String(this.balls.indexOf(b)))
+              b.vy = -b.vy * this.solidBounce * 0.6
+              if (b.vy < 0.3) b.vy = 0
+            }
+            b.vx *= 1 - Math.min(1, dt * this.drag); b.vz *= 1 - Math.min(1, dt * this.drag)
+          } else {
+            const nx = dx / d, nz = dz / d
+            b.x += nx * side; b.z += nz * side
+            const closing = b.vx * nx + b.vz * nz
+            if (closing < 0) {
+              if (closing < -0.25) this.onClink?.(Math.min(1, -closing / 4), b.r / 0.25, b.x / 3, 'floor', String(this.balls.indexOf(b)))
+              b.vx -= (1 + this.solidBounce) * closing * nx
+              b.vz -= (1 + this.solidBounce) * closing * nz
             }
           }
         }

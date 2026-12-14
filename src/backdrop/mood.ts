@@ -1205,7 +1205,8 @@ export class MoodController {
               has = max(has, ok)
             }
             const o = O(OWL)
-            const m = puppet(OWL, perch, float(1), o.w.mul(has).mul(this.noOwl.oneMinus()))
+            const out = perch.x.sign() as any // (it flies outward, away from the globe)
+            const m = puppet(OWL, perch.add(vec2(o.x.mul(out), o.y)), out, has.mul(this.noOwl.oneMinus()).mul(step(0.001, o.w))).mul(o.w)
             col = mix(col, tone, m.mul(L).mul(noBeasts))
             owlMark = m.mul(noBeasts)
           }

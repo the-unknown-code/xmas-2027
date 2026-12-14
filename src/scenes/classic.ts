@@ -162,19 +162,17 @@ function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
 const HOUSE_HALF = 0.51
 /** how many window-heights wide the whole house is (to keep the figures in proportion as they cross it) */
 const HOUSE_IN_WINDOWS = 15.7
-/** how many people go along each floor at once, spaced out in time */
-const SLOTS = 3
-
-/** Home Alone: people passing behind the lit windows, in shadow, left to right — how often someone comes along each
- *  floor (a second), how dark the shadows are, and how brisk they all are (speeds every step up) */
-export const HOME_SHADOWS = { often: uniform(0.11), dark: uniform(0.95), wild: uniform(1) }
+/** Home Alone: shadows in the lit windows, as the cut-out party guests in the film are — each one kept to its own room
+ *  (a room is at most two windows wide), going on at what it does there: one dances in place, one paces from window to
+ *  window and back, a man in a hat turns about, a burglar creeps to and fro; now and then a room is empty, or someone
+ *  new is in it. rooms: how many rooms along each floor · change: how often a room's guest changes (a second) · dark: how
+ *  dark the shadows · wild: how brisk they all are */
+export const HOME_SHADOWS = { rooms: uniform(4), change: uniform(0.05), dark: uniform(0.95), wild: uniform(1) }
 let shadowGlass: THREE.Material | null = null
 /**
- * The lit window glass with someone passing behind it. Along each floor, now and then, one figure crosses the whole house
- * from left to right, showing in each window as it goes by: someone walking, someone running (leaning in, arms going),
- * a man in a hat with a gun held out before him, a burglar creeping along bent double on tiptoe, or one skipping. Which,
- * and when, is drawn at random for each crossing. Each figure is a head, a body, arms and legs — distances, so the edges
- * stay soft like a shadow on a blind. One material for every window: the panes carry where they are along the house.
+ * The lit window glass with someone moving behind it. One material for every window: the panes carry where they are
+ * along the house (u), and which floor (lane). Each figure is a head, a body, arms and legs — distances, so the edges
+ * stay soft like a shadow on a blind.
  */
 function shadowWindows() {
   if (shadowGlass) return shadowGlass
@@ -188,55 +186,56 @@ function shadowWindows() {
     return pa.sub(ba.mul(h)).length().sub(r)
   }
   const box = (q: any, c: [number, number], hw: number, hh: number) => vec2(q.x.sub(c[0]).abs().sub(hw), q.y.sub(c[1]).abs().sub(hh)).max(0).length()
-  // one of the passers-by on this floor (several go along each floor at once, spaced out in time): how much shadow it
-  // casts here
-  const passer = (slot: number) => {
-    const turn = time.mul(HOME_SHADOWS.often).add(lane.mul(0.37)).add(slot / SLOTS)
-    const n = turn.floor(), f = turn.fract()
-    const kind = hash(n.mul(7.31).add(lane.mul(3.17)).add(slot * 11.3)).mul(5).floor()
-    const k = [0, 1, 2, 3, 4].map((i) => step(float(i - 0.5), kind).mul(step(kind, float(i + 0.5))))
-    const pace = k[0].mul(1).add(k[1].mul(1.6)).add(k[2].mul(0.9)).add(k[3].mul(0.7)).add(k[4].mul(1.25)) // (a run crosses fastest)
-    const along = f.mul(pace).mul(1.4).clamp(0, 1) // (then gone, until the next comes along)
-    const figX = along.mul(1.16).sub(0.08)
-    const gone = step(0.999, along).oneMinus().mul(step(0.0001, along))
-    const g = time.mul(HOME_SHADOWS.wild).mul(pace).add(slot * 1.7)
-    // a figure facing right (where it goes): how far it leans in, how high it is lifted, where each hand is (from its
-    // shoulder), how far its feet are apart
-    const figure = (lean: any, lift: any, handF: any, handB: any, stride: any) => {
-      const y = v.sub(float(lift))
-      const q = vec2(u.sub(figX).mul(HOUSE_IN_WINDOWS).sub(y.sub(0.2).mul(float(lean))), y)
-      const head = vec2(q.x, q.y.sub(0.7)).length().sub(0.1)
-      const body = vec2(q.x.abs().sub(0.07), q.y.sub(0.38).abs().sub(0.15)).max(0).length().sub(0.045)
-      const sh = vec2(0, 0.5), hip = vec2(0, 0.22)
-      const arms = min(seg(q, sh, sh.add(handF), 0.035), seg(q, sh, sh.add(handB), 0.035))
-      const st = float(stride)
-      const legs = min(seg(q, hip, hip.add(vec2(st, -0.34)), 0.04), seg(q, hip, hip.add(vec2(st.negate(), -0.34)), 0.04))
-      return { q, d: min(min(head, body), min(arms, legs)) }
-    }
-    // walking
-    const sw = sin(g.mul(8))
-    const d0 = figure(0, sin(g.mul(16)).abs().mul(0.02), vec2(sw.mul(0.12), -0.24), vec2(sw.mul(-0.12), -0.24), sw.mul(0.1)).d
-    // running: leaning in, arms pumping, long strides
-    const rs = sin(g.mul(7))
-    const d1 = figure(0.35, sin(g.mul(14)).abs().mul(0.05), vec2(rs.mul(0.18).add(0.06), -0.14), vec2(rs.mul(-0.18).add(0.06), -0.14), rs.mul(0.2)).d
-    // the man with the gun: a hat, one arm held straight out before him with the gun in his fist
-    const gs = sin(g.mul(7))
-    const gun = figure(0, gs.abs().mul(0.015), vec2(0.3, 0.02), vec2(gs.mul(-0.1), -0.24), gs.mul(0.09))
-    const hat = min(box(gun.q, [0, 0.79], 0.15, 0.012), box(gun.q, [0, 0.85], 0.085, 0.05))
-    const pistol = min(box(gun.q, [0.34, 0.54], 0.06, 0.018), box(gun.q, [0.3, 0.49], 0.016, 0.04))
-    const d2 = min(gun.d, min(hat, pistol))
-    // the burglar: bent double, creeping on tiptoe, hands up before him
-    const cs = sin(g.mul(5))
-    const d3 = figure(0.6, sin(g.mul(10)).abs().mul(0.02).sub(0.12), vec2(0.16, 0.06), vec2(0.12, 0.1), cs.mul(0.12)).d
-    // skipping: up and down, arms flung up
-    const hs = sin(g.mul(6))
-    const d4 = figure(0.1, hs.abs().mul(0.14), vec2(0.12, 0.24), vec2(-0.08, 0.22), hs.mul(0.12)).d
-    const d = d0.mul(k[0]).add(d1.mul(k[1])).add(d2.mul(k[2])).add(d3.mul(k[3])).add(d4.mul(k[4]))
-    return smoothstep(0.03, -0.01, d).mul(gone)
+  // which room this point of the glass looks into, and the room's span along the house
+  const rooms = HOME_SHADOWS.rooms
+  const room = u.mul(rooms).floor()
+  const r0 = room.div(rooms), rw = float(1).div(rooms)
+  // who is in it now: changing now and then (each room on its own clock), sometimes no one
+  const epochT = time.mul(HOME_SHADOWS.change).add(hash(room.mul(5.1).add(lane.mul(9.7))))
+  const epoch = epochT.floor()
+  const seed = hash(epoch.mul(3.7).add(room.mul(11.3)).add(lane.mul(17.9)))
+  const kind = seed.mul(6).floor() // (0 dances · 1 paces · 2 the man in the hat · 3 the burglar · 4 a second dancer · 5 no one)
+  const k = [0, 1, 2, 3, 4].map((i) => step(float(i - 0.5), kind).mul(step(kind, float(i + 0.5))))
+  // (the moment a new one is in, it steps in: a short fade either side of each change)
+  const fade = smoothstep(0, 0.04, epochT.fract()).mul(smoothstep(1, 0.96, epochT.fract()))
+  const g = time.mul(HOME_SHADOWS.wild).add(seed.mul(20))
+  // where in the room: the pacer and the burglar go from one end to the other and back, turning; the rest keep near
+  // its middle, swaying (never past the room's walls)
+  const pace = sin(g.mul(0.55))
+  const roam = k[1].add(k[3]).add(k[2].mul(0.25))
+  const at = float(0.5).add(pace.mul(0.36).mul(roam)).add(sin(g.mul(1.3)).mul(0.05).mul(k[0].add(k[4])))
+  const figX = r0.add(rw.mul(at))
+  const facing = mix(float(1), cos(g.mul(0.55)).sign(), roam.min(1)) // (facing the way it goes)
+  const figure = (lean: any, lift: any, handF: any, handB: any, stride: any) => {
+    const y = v.sub(float(lift))
+    const q = vec2(u.sub(figX).mul(HOUSE_IN_WINDOWS).mul(facing).sub(y.sub(0.2).mul(float(lean))), y)
+    const head = vec2(q.x, q.y.sub(0.7)).length().sub(0.1)
+    const body = vec2(q.x.abs().sub(0.07), q.y.sub(0.38).abs().sub(0.15)).max(0).length().sub(0.045)
+    const sh = vec2(0, 0.5), hip = vec2(0, 0.22)
+    const arms = min(seg(q, sh, sh.add(handF), 0.035), seg(q, sh, sh.add(handB), 0.035))
+    const st = float(stride)
+    const legs = min(seg(q, hip, hip.add(vec2(st, -0.34)), 0.04), seg(q, hip, hip.add(vec2(st.negate(), -0.34)), 0.04))
+    return { q, d: min(min(head, body), min(arms, legs)) }
   }
-  let shadow: any = passer(0)
-  for (let i = 1; i < SLOTS; i++) shadow = shadow.max(passer(i))
-  shadow = shadow.mul(HOME_SHADOWS.dark)
+  // dancing: bobbing, hips swaying, arms up and down in turn
+  const ds = sin(g.mul(5))
+  const d0 = figure(ds.mul(0.18), sin(g.mul(10)).abs().mul(0.05), vec2(0.1, ds.mul(0.22).add(0.05)), vec2(-0.12, ds.mul(-0.22).add(0.05)), ds.mul(0.06)).d
+  // pacing: walking, from window to window
+  const sw = sin(g.mul(7))
+  const d1 = figure(0.05, sin(g.mul(14)).abs().mul(0.02), vec2(sw.mul(0.12), -0.24), vec2(sw.mul(-0.12), -0.24), sw.mul(0.1)).d
+  // the man in the hat: turning about, one arm out, the other on his hip
+  const gs = sin(g.mul(1.4))
+  const gun = figure(0, float(0), vec2(0.3, 0.02), vec2(-0.1, -0.12), gs.mul(0.03))
+  const hat = min(box(gun.q, [0, 0.79], 0.15, 0.012), box(gun.q, [0, 0.85], 0.085, 0.05))
+  const d2 = min(gun.d, hat)
+  // the burglar: bent double, creeping on tiptoe, hands up before him
+  const cs = sin(g.mul(5))
+  const d3 = figure(0.6, sin(g.mul(10)).abs().mul(0.02).sub(0.12), vec2(0.16, 0.06), vec2(0.12, 0.1), cs.mul(0.12)).d
+  // a second dancer: twisting, arms flung up
+  const ts = sin(g.mul(4))
+  const d4 = figure(ts.mul(-0.12), ts.abs().mul(0.06), vec2(0.14, 0.26), vec2(-0.14, 0.24), ts.mul(0.1)).d
+  const d = d0.mul(k[0]).add(d1.mul(k[1])).add(d2.mul(k[2])).add(d3.mul(k[3])).add(d4.mul(k[4])).add(k[0].add(k[1]).add(k[2]).add(k[3]).add(k[4]).oneMinus().mul(9))
+  const shadow = smoothstep(0.03, -0.01, d).mul(fade).mul(HOME_SHADOWS.dark)
   m.colorNode = mix(color('#ffbf5e').mul(3.2), color('#ffbf5e').mul(0.08), shadow) // (the light is bright: a shadow has to be near black to read)
   shadowGlass = m
   return m

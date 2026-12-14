@@ -117,6 +117,21 @@ export class Library {
   /** the hourglass has run out: time to wake from the dream */
   onDreamEnd: (() => void) | null = null
   private floorAt = new THREE.Vector3()
+  /** the book stacks on the floor (in the props' own space): where, how wide round, how tall */
+  private stacks: { x: number; z: number; r: number; h: number }[] = []
+  /** the stacks as solid drums on the floor, where they stand now (world space; heights above the floor) — for the
+   *  Christmas balls to knock against and come to rest on. Empty while the room is not shown */
+  solids(out: { x: number; z: number; r: number; h: number }[]) {
+    out.length = 0
+    if (!this.group.visible) return out
+    if (this.props.visible) {
+      const k = this.props.scale.x, p = this.props.position
+      for (const s of this.stacks) out.push({ x: p.x + s.x * k, z: p.z + s.z * k, r: s.r * k, h: s.h * k })
+    }
+    const c = this.candleStack, ck = c.scale.x
+    if (c.visible && c.position.y < FLOOR + 0.01) out.push({ x: c.position.x, z: c.position.z, r: 0.19 * ck, h: this.candleTop * ck }) // (not while the tornado has it up)
+    return out
+  }
   private buildProps() {
     let r = 7
     const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280 }
@@ -134,11 +149,13 @@ export class Library {
         put(pale, new THREE.BoxGeometry(w - 0.02, h * 0.7, d + 0.002), x + (rnd() - 0.5) * 0.01, y + h / 2, z, ry) // (the pages, showing at the edges)
         y += h
       }
+      this.stacks.push({ x, z, r: 0.19, h: y })
       return y
     }
     // the stack on the left carries the candle: it is its own, stood wherever the candle is put
     const cd: THREE.BufferGeometry[] = [], cp: THREE.BufferGeometry[] = []
     this.candleTop = stack(0, 0, 6, 0.3, cd, cp)
+    this.stacks.length = 0 // (that one is the candle's own, counted where the candle stands)
     stack(-1.2, 0.85, 3, -0.4); stack(1.3, 0.8, 5, 0.6); stack(1.95, -0.1, 7, -0.2)
     // loose pages scattered on the floor
     for (let i = 0; i < 6; i++) {

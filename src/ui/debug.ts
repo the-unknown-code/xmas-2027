@@ -17,6 +17,7 @@ import { WONKA_SPIRAL, OOMPA_TWIST } from '../scenes/films/wonka'
 import { GOBS } from '../physics/baubles'
 import { WONKA_SPRITES, SPRITE_LAYERS } from '../backdrop/sprites'
 import { ROPE_FX } from '../backdrop/mood'
+import { OWL_FLY } from '../backdrop/beasts'
 import { DEFAULT_SETTINGS } from './default-settings'
 import { MOUSE_TRAIL } from './mouse-trail'
 import { INFINITY, FOG_SIGN } from './infinity'
@@ -48,6 +49,9 @@ import { WINDUP_BATS } from '../scenes/films/windup-bats'
 import { DEAD_TREE } from '../scenes/films/dead-tree'
 import { HOCKEY } from '../scenes/films/hockey-stick'
 import { HOUR_MENU, HOUR_HINTS } from './hour-menu'
+import { CROOKED } from '../scenes/crooked-clock'
+import { BREAK } from '../render/glass-break'
+import { WITCH_MELT } from '../scenes/films/witch-melt'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { HANGING_SPIDER } from '../scenes/films/hanging-spider'
 import { GATE } from '../scenes/films/halloween-gate'
@@ -222,7 +226,7 @@ export function initDebug(xp: Experience, visible = true) {
     fmx.add(G, 'objects', 0, 2, 0.01).name('mix: ornaments and objects (clinks, chimes, elastic, finger on glass)').onChange(apply)
     fmx.add(G, 'events', 0, 2, 0.01).name('mix: events (train steam, whistle, bell)').onChange(apply)
     fmx.add(G, 'cues', 0, 2, 0.01).name('mix: cues (Wonka chord and voice)').onChange(apply)
-    fsn.add(m, 'music', 0, 1.5, 0.01).name('Music layer: volume (every film\'s song) ').listen() // (renamed: 15% lower for everyone)
+    fsn.add(m, 'music', 0, 1.5, 0.01).name('Music layer: volume (the films\' songs)').listen() // (renamed: lower for everyone, saved values dropped)
     fsn.add(m, 'pullDuck', 0, 1, 0.01).name('Music layer: while an ornament is pulled, drops to').listen()
     fsn.add(snd, 'ozTrack', { 'ballad (1930s film style)': 'ballad', 'music-box waltz': 'original', '1904 recording': '1904' }).name('Oz music: which piece')
     const room = fsn.addFolder('Room')
@@ -376,6 +380,7 @@ export function initDebug(xp: Experience, visible = true) {
   fba.add(xp.globe.facetEdge, 'value', 0, 1, 0.01).name('base: edge lines')
 
   const fbl = fg.addFolder('Christmas balls on the floor')
+  fbl.add(xp.baubles, 'solidBounce', 0, 1, 0.01).name('bounce off the book stacks (NeverEnding)')
   fbl.add(xp.baubles.facet, 'value', 0, 0.4, 0.001).name('floor balls: tone of the faces')
   fbl.add(xp.baubles.edge, 'value', 0, 0.5, 0.001).name('floor balls: line on the edges')
   fbl.add(xp.baubles, 'nudge', 0, 3, 0.01).name('floor balls: follow the pointer')
@@ -416,6 +421,13 @@ export function initDebug(xp: Experience, visible = true) {
   const fan = fwo.addFolder('Animals')
   for (const who of ['deer', 'fox', 'hare', 'peek', 'wolf', 'stag']) fan.add({ go: () => xp.sky.beasts.send(who) }, 'go').name(`▶ send the ${who === 'peek' ? 'fox / hare to look out' : who} now`)
   fan.add(xp.sky.beasts, 'rate', 0, 3, 0.05).name('animals: how often (0 = never)')
+  fan.add(OWL_FLY, 'crouch', 0, 1, 0.01).name('owl clicked: crouch before it goes (s)')
+  fan.add(OWL_FLY, 'beats', 1, 10, 0.1).name('owl clicked: wingbeats a second')
+  fan.add(OWL_FLY, 'rise', 0, 1, 0.01).name('owl clicked: how high it flies')
+  fan.add(OWL_FLY, 'away', 0, 1.5, 0.01).name('owl clicked: how far out it flies')
+  fan.add(OWL_FLY, 'fade', 0.2, 5, 0.05).name('owl clicked: fade time (s)')
+  fan.add({ go: () => xp.sky.beasts.owlFly() }, 'go').name('▶ owl: fly away now')
+  fan.add({ go: () => xp.sky.beasts.owlBack() }, 'go').name('▶ owl: back on its limb')
   fan.add(xp.sky.beastSize, 'value', 0.4, 1.3, 0.01).name('animals: size (smaller = further off)')
   fan.add(xp.sky.beastSoft, 'value', 0.001, 0.015, 0.0005).name('animals: out of focus')
   const forn = fwo.addFolder('Hanging ornaments')
@@ -581,6 +593,7 @@ export function initDebug(xp: Experience, visible = true) {
   fClock.add(xp.towerFollow, 'ease', 0.5, 12, 0.1).name('Spun: how quickly it eases')
   const fSpeed = gui.addFolder('⚡ 88 (speed readout)')
   fSpeed.add(SPEED_READOUT, 'perTurn', 50, 400, 1).name('Readout: per turn a second')
+  fSpeed.add(SPEED_READOUT, 'from', 0, 80, 1).name('mph readout: shows only from (mph)')
   fSpeed.add(SPEED_READOUT, 'climb', 0.2, 6, 0.05).name('Readout: climbs (lower = slower)')
   fSpeed.add(SPEED_READOUT, 'size', 0.1, 1, 0.01).name('Readout: size')
   fSpeed.add(SPEED_READOUT.bright, 'value', 0, 4, 0.05).name('Readout: brightness')
@@ -1050,7 +1063,8 @@ export function initDebug(xp: Experience, visible = true) {
   fOther.add(PAINT_CANS, 'size', 0.3, 3, 0.01).name('Paint cans: size')
   fOther.add(PAINT_CANS, 'bounce', 0, 1, 0.01).name('Paint cans: bounce off each other')
   fOther.add(PAINT_CANS, 'damping', 0, 2, 0.01).name('Paint cans: swing dies away')
-  fOther.add(HOME_SHADOWS.often, 'value', 0.02, 0.5, 0.005).name('Home Alone: how often someone passes (each floor)')
+  fOther.add(HOME_SHADOWS.rooms, 'value', 2, 10, 1).name('Home Alone: rooms along each floor (each ≤ 2 windows) ')
+  fOther.add(HOME_SHADOWS.change, 'value', 0, 0.3, 0.005).name('Home Alone: how often a room\'s guest changes')
   fOther.add(HOME_SHADOWS.dark, 'value', 0, 1, 0.01).name('Home Alone: shadow darkness')
   fOther.add(HOME_SHADOWS.wild, 'value', 0, 3, 0.05).name('Home Alone: how brisk they are')
   fOther.add(HOUSE, 'size', 0.6, 2, 0.01).name('The House: size (next time it is built)')
@@ -1118,6 +1132,53 @@ export function initDebug(xp: Experience, visible = true) {
   SMOKE_WORDS.lines.forEach((_, i) => fCap.add(SMOKE_WORDS.lines as unknown as Record<string, string>, String(i)).name(`about sign: line ${i + 1}`))
   fCap.add(SMOKE_WORDS, 'size', 0.5, 2, 0.05).name('about sign: text size')
   fCap.add(xp, 'infoDark', 0, 1, 0.01).name('about sign: room round the globe goes dark')
+  { const fb = gui.addFolder('💥 Broken glass (scratch it enough)'); fb.close()
+    fb.add(BREAK, 'on').name('on')
+    fb.add(BREAK, 'after', 5, 600, 1).name('breaks after this many scratches')
+    fb.add(BREAK, 'crack', 0.2, 6, 0.05).name('cracks spread for (s)')
+    fb.add(BREAK, 'leak', 0, 0.5, 0.01).name('water level drops at the burst (of the globe\'s height)')
+    fb.add(BREAK, 'drips', 0, 3, 0.05).name('water running out of the cracks (amount)')
+    fb.add(BREAK, 'dripSize', 0.005, 0.06, 0.001).name('drop size (× radius)')
+    fb.add(BREAK, 'hold', 0, 2, 0.05).name('then a breath before it bursts (s)')
+    fb.add(BREAK, 'cut', -0.6, 0.8, 0.01).name('breaks at this height (× radius, 0 = the middle)')
+    fb.add(BREAK, 'jag', 0, 0.8, 0.01).name('how jagged the broken rim (× radius)')
+    fb.add(BREAK, 'thick', 0.005, 0.12, 0.001).name('glass thickness (× radius)')
+    fb.add(BREAK, 'shards', 10, 200, 1).name('shards (about 2× this)')
+    fb.add(BREAK, 'force', 0, 5, 0.05).name('burst force')
+    fb.add(BREAK, 'spin', 0, 30, 0.5).name('shards tumble')
+    fb.add(BREAK, 'slow', 0.05, 1, 0.01).name('slow motion at the burst (× speed)')
+    fb.add(BREAK, 'slowFor', 0, 3, 0.05).name('slow motion lasts (s)')
+    fb.add(BREAK, 'gravity', 0.5, 15, 0.1).name('gravity')
+    fb.add(BREAK, 'bounce', 0, 0.9, 0.01).name('bounce off the floor')
+    fb.add(BREAK.shine, 'value', 0, 2, 0.01).name('broken glass brightness')
+    fb.add(BREAK, 'shake', 0, 30, 0.5).name('picture jolts at the burst (px)')
+    fb.add(xp.sound.mix, 'glass', 0, 2, 0.01).name('sound: cracks and shatter (volume)')
+    fb.add({ go: () => { xp.globe.scratches.lastAt.set(0.4, 0.5, 0.75); xp.globe.scratches.count = BREAK.after } }, 'go').name('▶ break it now')
+    fb.add({ go: () => { xp.glassBreak.reset(); xp.globe.scratches.clear(); xp.witchMelt.reset() } }, 'go').name('▶ mend it')
+    const fw = fb.addFolder('Oz: the witch\'s hat melts'); fw.close()
+    fw.add(WITCH_MELT, 'on').name('on')
+    fw.add(WITCH_MELT, 'fling', 0, 3, 0.05).name('thrown up this high')
+    fw.add(WITCH_MELT, 'landX', -2, 2, 0.01).name('lands: left / right (× radius)')
+    fw.add(WITCH_MELT, 'landZ', -2, 2, 0.01).name('lands: back / front (× radius)')
+    fw.add(WITCH_MELT, 'after', 0, 4, 0.05).name('starts melting after landing (s)')
+    fw.add(WITCH_MELT, 'melt', 0.5, 15, 0.1).name('melts over (s)')
+    fw.add(WITCH_MELT, 'sink', 0, 1, 0.01).name('slumps this far (0 … 1)')
+    fw.add(WITCH_MELT, 'spread', 0, 1.5, 0.01).name('spreads as it slumps')
+    fw.add(WITCH_MELT, 'puddle', 0, 2, 0.01).name('water on the floor (× radius)')
+    fw.add(WITCH_MELT, 'pool', 0, 2, 0.01).name('dark melted pool (× radius)')
+    fw.add(WITCH_MELT.dark, 'value', 0, 0.5, 0.01).name('pool darkness')
+    fw.add(WITCH_MELT, 'steam', 0, 3, 0.05).name('steam') }
+  { const fk = gui.addFolder('🏚 Crooked clock tower (home scene)'); fk.close()
+    fk.add(CROOKED, 'size', 0.5, 1.5, 0.01).name('size (next build)')
+    fk.add(CROOKED, 'lean', 0, 3, 0.05).name('leans (next build)')
+    fk.add(CROOKED, 'twist', 0, 3, 0.05).name('twists (next build)')
+    fk.add(CROOKED, 'step', 5, 90, 1).name('degrees of spin per step of a hand')
+    fk.add(CROOKED, 'midnight', 0, 8, 0.1).name('midnight: Nightmare comes after (s)')
+    fk.add(CROOKED.wood, 'value', 0, 1.5, 0.01).name('wood brightness')
+    fk.add(CROOKED.stone, 'value', 0, 1.5, 0.01).name('stone brightness')
+    fk.add(CROOKED.lamp, 'value', 0, 4, 0.05).name('lantern brightness')
+    fk.add(xp.sound.mix, 'clock', 0, 2, 0.01).name('sound: ticks and the bell (volume)')
+    fk.add({ go: () => xp.setClock(11, 59) }, 'go').name('▶ set to 11:59 (test)') }
   { const fm = gui.addFolder('🕰 Menu (hold the globe still: hour markers)'); fm.close()
     fm.add(HOUR_MENU, 'enabled').name('on: hold the globe to open the menu')
     fm.add(HOUR_MENU, 'hold', 0.2, 4, 0.05).name('hold for (s, the dark gathers meanwhile) ')
@@ -1139,6 +1200,9 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(xp.sound.mix, 'menuSfx', 0, 2, 0.01).name('sound: opening — breath and bell (volume)')
     fm.add(xp.sound.mix, 'tickBig', 0, 3, 0.01).name('tick: big markers (volume, 0 = silent)')
     fm.add(xp.sound.mix, 'tickSmall', 0, 3, 0.01).name('tick: small markers (volume, 0 = silent) ')
+    fm.add(HOUR_MENU, 'intro').name('lettered in the glass as it opens (/ = new line)')
+    fm.add(HOUR_MENU, 'introAfter', 0, 5, 0.1).name('…after (s)')
+    fm.add(HOUR_MENU, 'introWide', 0.2, 1.4, 0.01).name('…this wide (× the glass)')
     HOUR_HINTS.forEach((_, i) => fm.add(HOUR_HINTS as unknown as Record<string, string>, String(i)).name(`riddle ${i + 1} (written in the glass)`))
     fm.add({ go: () => xp.menu.open(xp.filmTitle.found) }, 'go').name('▶ open (icons: films found so far)')
     fm.add({ go: () => xp.menu.open(new Set(['emerald', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare', 'rocket'])) }, 'go').name('▶ open, all found (test)')

@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS: any = {
                 "Scene music: fades in / out over (s)": 1,
                 "sound on": true,
                 "volume": 0.9,
-                "Music layer: volume (every film's song) ": 0.51,
+                "Music layer: volume (the films' songs)": 0.3,
                 "Music layer: while an ornament is pulled, drops to": 0.35,
                 "Oz music: which piece": "ballad"
             },

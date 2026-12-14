@@ -4,11 +4,13 @@ import { ICONS, iconGeometry, REEL_FILMS } from './film-reel'
 import { FILM_TITLES } from './film-title'
 
 /** the menu: hold the globe still and hour markers draw themselves round it, like a clock's face — seven big ones (the
- *  films, each with its clue at its tip) and between each two, three small ones (easter eggs, to come). Each can be
+ *  films, each with its clue at its tip) and between each two, four small ones (easter eggs, to come). Each can be
  *  pressed: it writes its words inside the glass. How long the hold (s); where the markers start (× the globe's radius,
  *  out from its rim), how long a big one and a small one is, how thick; how big the clues; how slowly they draw in
  *  (s, all of them); how fast the clues turn; how bright the markers */
-export const HOUR_MENU = { enabled: true, dark: 1.4, filmDark: 1.65, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
+/** (intro: what is lettered in the glass as it opens, as a film's title is ('/' breaks the line) — after how long (s), and
+ *  how wide (× the glass's width)) */
+export const HOUR_MENU = { intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
 // (hold: seconds held for the dark to gather and the menu to open; thick: the markers' width in pixels; draw: seconds from
 //  stagger: seconds between one marker starting and the next (on average: the ring is eased, so closer in the middle); each: how long one takes to draw its line; slide: how long it takes to move in
 //  to its place; travel: how far out each starts, × its place)
@@ -47,7 +49,17 @@ export const HOUR_HINTS = [
 const LOCK = { parts: [['r', [-11, -2, 22, 18], 3], ['l', [-7, -2, -7, -10, -4, -14, 4, -14, 7, -10, 7, -2], 3, 3]] } as Parameters<typeof iconGeometry>[0]
 const ASK = { parts: [['l', [-7, -10, -5, -15, 0, -17, 5, -15, 7, -10, 5, -5, 0, -2, 0, 4], 3.4, 3], ['r', [-2.2, 9, 4.4, 4.4], 3]] } as Parameters<typeof iconGeometry>[0]
 
-const BIG = 7, BETWEEN = 3, N = BIG * (BETWEEN + 1)
+/** a riddle broken into short, even lines ('/' between them) to letter in the glass */
+function lines(text: string, most = 20) {
+  const out: string[] = []
+  let line = ''
+  for (const w of text.split(' ')) { if (line && (line + ' ' + w).length > most) { out.push(line); line = w } else line = line ? line + ' ' + w : w }
+  if (line) out.push(line)
+  return out.join('/')
+}
+
+export const BIG = 7, BETWEEN = 4
+const N = BIG * (BETWEEN + 1) // (7 films and 4 small hours between each two: 35 in all, 28 of them small)
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (x * 6 - 15) + 10))
 /** ease in and out (cubic): slow away, quick through the middle, slow to rest */
 const inOut = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
@@ -72,6 +84,8 @@ export class HourMenu {
   /** 0 … 1: how far open (the glass darkens with it) */
   k = 0
   private hovered = -1
+  /** the dial drawn in to fit the page (1: as set) */
+  private fit = 1
   private m = new THREE.Matrix4()
   private q = new THREE.Quaternion()
   private v = new THREE.Vector3()
@@ -79,6 +93,8 @@ export class HourMenu {
   private writer: GlassWriter
   /** what a press on a marker writes in the glass (by its place round the dial, 0 = twelve o'clock, clockwise) */
   onPick: ((i: number, film: string | null, known: boolean) => void) | null = null
+  /** the words to letter in the glass ('/' between lines) */
+  onText: ((text: string) => void) | null = null
   /** it has been put away (the scene is let go again) */
   onClose: (() => void) | null = null
   /** the play button under a found film's title: go to its scene */
@@ -146,7 +162,7 @@ export class HourMenu {
   /** which marker is under the pointer (−1: none) — by its angle round the globe's middle, within the ring */
   private markAt(x: number, y: number, c: { x: number; y: number; r: number } | null) {
     if (!c || !this.want || this.t < HOUR_MENU.stagger * N * 0.5) return -1
-    const dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy) / c.r
+    const dx = x - c.x, dy = y - c.y, d = Math.hypot(dx, dy) / (c.r * this.fit)
     const C = HOUR_MENU
     if (d < C.from - 0.06 || d > C.from + C.big + C.icon * 0.2 + 0.1) return -1
     let a = Math.atan2(dx, -dy); if (a < 0) a += Math.PI * 2 // (clockwise from twelve)
@@ -168,9 +184,12 @@ export class HourMenu {
     // a film found: its title, lettered as on its own title card; not yet found: Santa's riddle of how to find it
     const scene = mk.big ? REEL_FILMS[mk.film]?.scene ?? '' : ''
     const known = mk.big && this.found.has(scene)
-    if (known) this.writer.write(FILM_TITLES[scene] ?? film ?? '', true, scene)
-    else this.writer.write(mk.big ? HOUR_HINTS[mk.film] ?? '…' : '…')
     this.onPick?.(i, film, known)
+    // lettered in the glass as a film's title is (see onText): the film's own title, or the riddle, set on a few lines;
+    // under a found film's title, the play mark
+    const text = known ? FILM_TITLES[scene] ?? film ?? '' : mk.big ? HOUR_HINTS[mk.film] ?? '…' : '…'
+    this.onText?.(known ? text : lines(text))
+    if (known) this.writer.write('', true, scene); else this.writer.clear()
   }
 
   update(dt: number, globe: THREE.Vector3, radius: number, camera: THREE.Camera) {
@@ -184,6 +203,14 @@ export class HourMenu {
     // the dial faces us, wherever the camera is: it stands on the globe's middle
     this.group.position.copy(globe)
     this.group.quaternion.copy(camera.quaternion)
+    // (always all of it on screen: where the globe sits large or near an edge — a film's closer view — the whole dial is
+    // drawn in, about the globe's middle, until its outermost icons clear the edges of the page)
+    const c = this.circle()
+    if (c) {
+      const outer = HOUR_MENU.from + HOUR_MENU.big + HOUR_MENU.icon * 0.2 + 0.05, room = Math.min(c.x, innerWidth - c.x, c.y, innerHeight - c.y) - 18
+      this.fit = Math.max(0.55, Math.min(1, room / (c.r * outer)))
+    }
+    this.dial.scale.setScalar(this.fit)
     // (a pixel, at the globe's distance: the markers are drawn a fixed few pixels wide, as a line would be)
     const cam = camera as THREE.PerspectiveCamera
     const px = (2 * camera.position.distanceTo(globe) * Math.tan(THREE.MathUtils.degToRad(cam.fov ?? 35) / 2)) / innerHeight
@@ -248,7 +275,7 @@ class GlassWriter {
     document.body.append(this.el)
   }
   /** `title`: a film's name, set as its title card is (capitals, Didot, wide; '/' breaks the line) */
-  write(text: string, title = false, play = '') {
+  write(text: string, title = false, play = '', after = 0) {
     this.el.textContent = ''
     this.el.classList.toggle('glass-writer--title', title)
     const p = document.createElement('p')
@@ -258,11 +285,12 @@ class GlassWriter {
       line.trim().split(' ').forEach((word, wi) => {
         if (wi) { p.append(document.createTextNode(' ')); i++ }
         const w = document.createElement('span'); w.className = 'glass-writer__word'
-        for (const ch of word) { const s = document.createElement('span'); s.textContent = ch; s.style.animationDelay = `${0.1 + i++ * 0.045}s`; w.append(s) }
+        for (const ch of word) { const s = document.createElement('span'); s.textContent = ch; s.style.animationDelay = `${after + 0.1 + i++ * 0.045}s`; w.append(s) }
         p.append(w)
       })
     })
-    this.el.append(p)
+    if (text) this.el.append(p)
+    this.el.classList.toggle('glass-writer--below', !text && !!play) // (only the play mark: under the title lettered in the glass)
     if (play) { // (under a found film's title: a small play mark, to go into its scene)
       const b = document.createElement('button'); b.className = 'glass-writer__play'; b.dataset.scene = play; b.setAttribute('aria-label', 'Play')
       b.style.animationDelay = `${0.3 + i * 0.045}s`
@@ -286,6 +314,7 @@ const CSS = `
 .glass-writer { flex-direction: column; gap: .9em; }
 .glass-writer__play { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 2.6em; height: 2.6em; padding: 0; border: 1px solid rgba(255,255,255,.7); border-radius: 50%; background: none; color: #f4f4f4; font-size: .9em; opacity: 0; animation: glass-write .8s cubic-bezier(.2,.7,.2,1) forwards; transition: background .3s, color .3s; }
 .glass-writer__play:hover { background: rgba(255,255,255,.92); color: #000; }
+.glass-writer--below { transform: translateY(46%); }
 .glass-writer__word { display: inline-block; white-space: nowrap; }
 .glass-writer--title { font-family: Didot, 'Bodoni 72', 'Playfair Display', Georgia, 'Times New Roman', serif; font-style: normal; font-weight: 500; text-transform: uppercase; letter-spacing: .16em; line-height: 1.05; font-size: 1.15em; white-space: nowrap; }
 .glass-writer__word span { display: inline-block; white-space: pre; opacity: 0; filter: blur(6px); transform: translateY(.25em) rotate(-4deg);

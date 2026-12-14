@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { uniformArray } from 'three/tsl'
-import { DEER, STAG, FOX, WOLF, WALK, TROT, HARE_BOUND, quadruped, hare, owlSitting, ease, type Seg, type Quad, type Gait } from './beast-rigs'
+import { DEER, STAG, FOX, WOLF, WALK, TROT, HARE_BOUND, quadruped, hare, owlSitting, owlFlying, ease, type Seg, type Quad, type Gait } from './beast-rigs'
 
 /** limbs in one animal, and how many animals can be in the picture at once: one crossing, the owl, two behind near trunks */
 export const BEAST_SEGS = 30, BEAST_SLOTS = 4
@@ -13,6 +13,9 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a)
 // Their sizes, one against another, as they are in life. The rigs are built to the stag's measure
 // (a red deer stag, some 1.2 m at the shoulder: the hind 1 m, the wolf 0.8 m); these bring the
 // small ones down to theirs — a fox stands 0.38 m, a hare's body is half a metre long, an owl sits half a metre tall.
+/** the owl, clicked: how long it crouches before it goes (s), how many wingbeats a second, how far up and out it flies
+ *  (units of the picture's height), how long it takes to fade (s) */
+export const OWL_FLY = { crouch: 0.3, beats: 4.5, rise: 0.45, away: 0.6, fade: 1.6 }
 const SIZE = { deer: 1, stag: 1, wolf: 1, fox: 0.78, hare: 0.75, owl: 0.6 }
 /** who walks how: its build, its size, its gait, how far a cycle carries it, how high it lifts its feet, how fast it goes (the last three before its size is applied) */
 const GOERS = {
@@ -199,9 +202,28 @@ export class Beasts {
   }
 
   // ——— the owl: on its limb (when a near trunk has one) ———
-  private owl = { turn: 0, turnTo: 0, turnIn: 2, ruffle: -1, ruffleIn: rand(8, 20) }
+  private owl = { turn: 0, turnTo: 0, turnIn: 2, ruffle: -1, ruffleIn: rand(8, 20), fly: -1 }
+  /** off it goes (clicked): crouches, beats up and away, fading */
+  owlFly() { if (this.owl.fly < 0) this.owl.fly = 0 }
+  /** back on its limb (a new scene) */
+  owlBack() { this.owl.fly = -1 }
+  get owlFlying() { return this.owl.fly >= 0 }
   private moveOwl(dt: number) {
     const w = this.owl
+    if (w.fly >= 0) {
+      const F = OWL_FLY, t = (w.fly += dt), f = Math.max(0, t - F.crouch)
+      if (t < F.crouch) {
+        this.put(OWL, owlSitting({ turn: w.turn * (1 - t / F.crouch), crouch: ease(t / F.crouch), time: this.time }), SIZE.owl)
+        this.oAt[OWL].set(0, 0, 1, 1)
+        return
+      }
+      // up steeply at first, then levelling off as it goes out; beating hard, fading as it goes
+      const k = 1 - Math.exp(-f * 1.4)
+      const tilt = 0.6 * Math.exp(-f * 2) + 0.08
+      this.put(OWL, owlFlying({ flap: f * F.beats, tilt }), SIZE.owl)
+      this.oAt[OWL].set(f * F.away * 0.6 + k * F.away * 0.4, k * F.rise, 1, Math.max(0, 1 - f / Math.max(0.05, F.fade)))
+      return
+    }
     // its head turns, now and then, quickly, and stays; once in a while it sinks, shakes itself and sits up again
     if ((w.turnIn -= dt) < 0) { w.turnTo = Math.random() < 0.3 ? 0 : rand(-1, 1); w.turnIn = rand(1.5, 5) }
     w.turn += (w.turnTo - w.turn) * (1 - Math.exp(-dt * 9))

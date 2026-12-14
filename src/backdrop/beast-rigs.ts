@@ -264,6 +264,26 @@ export function hare(p: HarePose): Seg[] {
 
 // ————————————————————————————————————————————————— the owl —————————————————————————————————————————————————
 
+/** the owl in flight, side on, going +x: body level, head forward, wings beating (`flap` 0 … 1 a stroke) */
+export function owlFlying(p: { flap: number; tilt: number }): Seg[] {
+  const out: Seg[] = []
+  const c = Math.cos(p.tilt), s = Math.sin(p.tilt)
+  const R = (x: number, y: number): [number, number] => [x * c - y * s, 0.04 + x * s + y * c]
+  const seg = (ax: number, ay: number, bx: number, by: number, ra: number, rb: number) => { const a = R(ax, ay), b = R(bx, by); out.push([a[0], a[1], b[0], b[1], ra, rb]) }
+  seg(-0.022, -0.002, 0.016, 0.004, 0.016, 0.017) // body
+  seg(-0.022, -0.002, -0.042, -0.006, 0.009, 0.004) // tail
+  seg(0.028, 0.01, 0.0285, 0.0105, 0.0165, 0.0165) // head
+  seg(-0.006, -0.012, -0.016, -0.02, 0.003, 0.003) // feet, tucked
+  // the wings: down hard, up easy; the far one a little behind and shorter
+  for (const [lag, k] of [[0.12, 0.8], [0, 1]]) {
+    const w = Math.sin((p.flap - lag) * Math.PI * 2)
+    const ex = -0.006, ey = 0.006 + w * 0.032 * k, tx = -0.03, ty = 0.008 + w * 0.07 * k + Math.max(0, -w) * 0.01
+    seg(0.004, 0.008, ex, ey, 0.009, 0.007)
+    seg(ex, ey, tx, ty, 0.007, 0.002)
+  }
+  return out
+}
+
 export interface OwlSitting { /** −1 … 1: the head turned left or right */ turn: number; /** 0 … 1: sunk down, about to go (or just landed) */ crouch: number; time: number }
 
 export function owlSitting(p: OwlSitting): Seg[] {

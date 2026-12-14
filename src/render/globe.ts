@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import {
   abs, atan, cos, floor, step, screenSize, screenUV, sin, time, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, color, float, max, mix, normalView, normalWorld,
   pmremTexture, positionLocal, positionViewDirection, positionWorld, reflect, reflectVector, refract, smoothstep, uniform, vec2, vec3,
-  fwidth, texture, transformNormalToView, uv, vec4, viewportDepthTexture, viewportSharedTexture,
+  fwidth, texture, transformNormalToView, uv, vec4, viewportDepthTexture, viewportSharedTexture, Fn, If, Discard, fract, materialColor,
 } from 'three/tsl'
 import { fineEnough, noise3, texNoise } from './noise'
 import { GlassScratches } from './glass-scratches'
@@ -101,6 +101,44 @@ export class Globe {
   readonly group = new THREE.Group()
   readonly contents = new THREE.Group()
   readonly storm = uniform(0)
+  /** the glass broken: everything above this jagged line is gone (height × radius; 9 = whole) and how jagged (× radius) */
+  readonly cut = uniform(9)
+  readonly cutJag = uniform(0)
+  /** the globe's size in the room (its group's scale), for cutting things inside it by the room's coordinates */
+  readonly scaleU = uniform(1)
+  /** a scene's own backdrop inside the glass (a dome, a painted sky) cut along the same jagged line, by where it is in
+   *  the room — and put back as it was (`uncut`) when the glass is whole again */
+  cutWorld(mat: THREE.Material) {
+    const m = mat as any
+    if (!m.isNodeMaterial || m.userData.cutBody !== undefined) return
+    m.userData.cutBody = m.colorNode ?? null
+    const body = m.colorNode ?? materialColor
+    m.colorNode = Fn(() => {
+      const p = positionWorld.sub(this.center).div(this.scaleU)
+      const s = atan(p.z, p.x).div(Math.PI * 2).add(0.5)
+      const tri = (x: any) => fract(x).sub(0.5).abs().mul(2)
+      const j = tri(s.mul(7).add(0.13)).mul(0.55).add(tri(s.mul(17).add(0.71)).mul(0.3)).add(tri(s.mul(41).add(0.37)).mul(0.15))
+      If(p.y.greaterThan(this.cut.add(this.cutJag.mul(j.sub(0.5))).mul(GLOBE.radius)), () => { Discard() })
+      return body
+    })()
+    m.needsUpdate = true
+  }
+  uncut(mat: THREE.Material) {
+    const m = mat as any
+    if (m.userData.cutBody === undefined) return
+    m.colorNode = m.userData.cutBody; delete m.userData.cutBody; m.needsUpdate = true
+  }
+  /** a layer of the globe made to stop at the break's jagged line (the line as in glass-break.ts, rimAt) */
+  private cutAbove(mat: THREE.MeshBasicNodeMaterial) {
+    const body = mat.colorNode as any
+    mat.colorNode = Fn(() => {
+      const s = atan(positionLocal.z, positionLocal.x).div(Math.PI * 2).add(0.5)
+      const tri = (x: any) => fract(x).sub(0.5).abs().mul(2)
+      const j = tri(s.mul(7).add(0.13)).mul(0.55).add(tri(s.mul(17).add(0.71)).mul(0.3)).add(tri(s.mul(41).add(0.37)).mul(0.15))
+      If(positionLocal.y.greaterThan(this.cut.add(this.cutJag.mul(j.sub(0.5))).mul(GLOBE.radius)), () => { Discard() })
+      return body
+    })()
+  }
 
   private tint = uniform(new THREE.Color('#ffffff'))
   /** index of refraction − 1 (water ≈ 0.33) */
@@ -227,6 +265,7 @@ export class Globe {
     const darkMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide })
     darkMat.colorNode = color('#000000')
     darkMat.opacityNode = this.drawn.mul(this.inkDark)
+    this.cutAbove(darkMat); this.cutAbove(hazeMat)
     const dark = new THREE.Mesh(cutSphere(GLOBE.innerRadius - 0.012, 48, 24), darkMat)
     dark.renderOrder = -1
     this.group.add(dark)
@@ -266,6 +305,7 @@ export class Globe {
     const acrossW = relW.sub(toCam.mul(relW.dot(toCam))).length().div(relW.length().max(1e-5)) // (0 at the middle … 1 at the edge, whatever the globe's size)
     const rim = smoothstep(0.45, 0.95, acrossW)
     whiteMat.opacityNode = mix(this.storm, cover, this.wipeDir.abs()).mul(mix(float(0.55), float(0.97), facing)).mul(mix(float(1), rim, this.whiteEdge))
+    this.cutAbove(whiteMat)
     this.whiteout = new THREE.Mesh(cutSphere(GLOBE.innerRadius - 0.005, 48, 24), whiteMat)
     this.whiteout.renderOrder = 2
     this.whiteout.visible = false
@@ -464,6 +504,7 @@ export class Globe {
       .add(vec3(strokes).mul(this.drawn).mul(this.strokeGain))
       .add(vec3(this.scratches.node(positionLocal)).mul(edge.mul(0.6).add(0.4))) // (scratches catch the light, most toward the rim)
     glassMat.fog = false
+    this.cutAbove(glassMat) // (broken: nothing of it above the jagged line the break left)
     const glass = new THREE.Mesh(cutSphere(GLOBE.radius, 96, 48), glassMat)
     glass.renderOrder = 4
     this.group.add(glass)

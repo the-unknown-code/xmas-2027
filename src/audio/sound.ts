@@ -20,30 +20,33 @@ const WIND_URL = new URL('../assets/audio/wind.m4a', import.meta.url).href
 // blended into its opening, so it loops from the first sound to LOOP_LEN later.
 // …or an original waltz made for it (music box, harp, soft strings: tools/oz-original-compose.py
 // renders it), 32 bars, looping exactly.
+/** every track is brought to the same loudness (MUSIC_LUFS) from its own, measured (EBU R128 integrated, LUFS) — so the
+ *  music layer's volume means the same for every film; `gain` is then a deliberate trim on top (1 = as loud as the rest) */
+export const MUSIC_LUFS = -18
 const TRACKS = {
   // a slow, yearning ballad in the manner of a 1930s film musical (tools/oz-ballad-compose.py): its own tune
-  ballad: { url: new URL('../assets/audio/oz-ballad.m4a', import.meta.url).href, len: (32 * 4 * 60) / 66, gain: 1.2, bpm: 66, bar: 4 },
-  original: { url: new URL('../assets/audio/oz-original.m4a', import.meta.url).href, len: (32 * 3 * 60) / 84, gain: 1.2, bpm: 84, bar: 3 },
-  '1904': { url: new URL('../assets/audio/oz-theme.m4a', import.meta.url).href, len: 154.5, gain: 1, bpm: 0, bar: 4 }, // (a recording: no beat clock)
+  ballad: { url: new URL('../assets/audio/oz-ballad.m4a', import.meta.url).href, len: (32 * 4 * 60) / 66, lufs: -16.9, gain: 1, bpm: 66, bar: 4 },
+  original: { url: new URL('../assets/audio/oz-original.m4a', import.meta.url).href, len: (32 * 3 * 60) / 84, lufs: -16.5, gain: 1, bpm: 84, bar: 3 },
+  '1904': { url: new URL('../assets/audio/oz-theme.m4a', import.meta.url).href, len: 154.5, lufs: -17.1, gain: 1, bpm: 0, bar: 4 }, // (a recording: no beat clock)
   // for Méliès' moon: a brass quintet (two trumpets, horn, trombone, tuba), as in a modern score for the
   // silent film — a sly mysterioso in D minor and a galop for the flight (tools/voyage-compose.py), 32 bars, looping exactly
-  voyage: { url: new URL('../assets/audio/voyage.m4a', import.meta.url).href, len: (32 * 4 * 60) / 112, gain: 1.2, bpm: 112, bar: 4 },
+  voyage: { url: new URL('../assets/audio/voyage.m4a', import.meta.url).href, len: (32 * 4 * 60) / 112, lufs: -16.7, gain: 1, bpm: 112, bar: 4 },
   // for Willy Wonka: a slow, dreamy 1971 film ballad in Bb — the strings' A–Bb shimmer, celesta, harp, flute, then the
   // violins with a horn — with its own tune (tools/golden-compose.py), 24 bars, looping exactly
-  golden: { url: new URL('../assets/audio/golden.m4a', import.meta.url).href, len: (24 * 4 * 60) / 66, gain: 1.2, bpm: 66, bar: 4 },
+  golden: { url: new URL('../assets/audio/golden.m4a', import.meta.url).href, len: (24 * 4 * 60) / 66, lufs: -17.9, gain: 1, bpm: 66, bar: 4 },
   // for the NeverEnding scene: mid-80s fantasy-film synth-pop in D — pad, sixteenth arpeggio through a ping-pong delay,
   // synth bass, gated drums, a saw lead with its own tune (tools/fantasia-compose.py), 32 bars at 116 bpm, looping exactly
-  fantasia: { url: new URL('../assets/audio/fantasia.m4a', import.meta.url).href, len: (32 * 4 * 60) / 116, gain: 1, bpm: 116, bar: 4 },
+  fantasia: { url: new URL('../assets/audio/fantasia.m4a', import.meta.url).href, len: (32 * 4 * 60) / 116, lufs: -16.7, gain: 1, bpm: 116, bar: 4 },
   // for the Polar Express: a night train to the North Pole, D major at 132 — the engine chuffing, sleigh bells, a
   // celesta tune of its own (tools/polar-compose.py), 36 bars, looping exactly
-  polar: { url: new URL('../assets/audio/polar.m4a', import.meta.url).href, len: (36 * 4 * 60) / 132, gain: 1, bpm: 132, bar: 4 },
+  polar: { url: new URL('../assets/audio/polar.m4a', import.meta.url).href, len: (36 * 4 * 60) / 132, lufs: -18.2, gain: 1, bpm: 132, bar: 4 },
   // for the Nightmare scene: a spooky, whimsical waltz in D minor at 150 — oompah tuba, pizzicato, a xylophone of bones,
   // a wordless choir (tools/nightmare-compose.py), 44 bars, looping exactly
-  nightmare: { url: new URL('../assets/audio/nightmare-waltz.m4a', import.meta.url).href, len: (44 * 3 * 60) / 150, gain: 1, bpm: 150, bar: 3 },
+  nightmare: { url: new URL('../assets/audio/nightmare-waltz.m4a', import.meta.url).href, len: (44 * 3 * 60) / 150, lufs: -18.4, gain: 1, bpm: 150, bar: 3 },
   // for Home Alone: in the manner of a big family Christmas film score — a 3/4 in G at 150, a celesta twinkling in
   // running eighths, sleigh bells, a children's choir with its own tune, cheeky chromatic clarinet and bassoon, soft
   // brass (tools/homealone-compose.py), 44 bars, looping exactly
-  homealone: { url: new URL('../assets/audio/homealone.m4a', import.meta.url).href, len: (44 * 3 * 60) / 150, gain: 1, bpm: 150, bar: 3 },
+  homealone: { url: new URL('../assets/audio/homealone.m4a', import.meta.url).href, len: (44 * 3 * 60) / 150, lufs: -17.6, gain: 1, bpm: 150, bar: 3 },
 }
 export type MusicTrack = keyof typeof TRACKS
 const HITS_URL = new URL('../assets/audio/bauble-hits.wav', import.meta.url).href
@@ -55,7 +58,7 @@ type Partial = [number, number, number]
 
 export class Sound {
   /** the levels (the ?debug panel edits them) */
-  readonly mix = { master: 0.8, music: 0.3, pullDuck: 0.35, menuDuck: 0.5, menuSfx: 0.7, tickBig: 0, tickSmall: 0, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1, farCut: 0.55, farRoom: 0.6, duck: 0.45 }
+  readonly mix = { master: 0.8, music: 0.3, pullDuck: 0.35, menuDuck: 0.5, menuSfx: 0.7, clock: 0.9, glass: 0.8, tickBig: 0, tickSmall: 0, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1, farCut: 0.55, farRoom: 0.6, duck: 0.45 }
   private on = (() => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } })()
   private ctx: AudioContext | null = null
   private master!: GainNode
@@ -343,7 +346,7 @@ export class Sound {
     const mu = this.music
     if (!mu) return
     // soft, under the wind; held down while a tornado blows or a squall passes, rising as it dies
-    const level = this.mix.music * 0.6 * tr.gain * this.musicWant * (1 - 0.85 * clamp(twister)) * (1 - 0.4 * clamp(squall))
+    const level = this.mix.music * 0.6 * tr.gain * 10 ** ((MUSIC_LUFS - tr.lufs) / 20) * this.musicWant * (1 - 0.85 * clamp(twister)) * (1 - 0.4 * clamp(squall))
     this.follow(mu.g.gain, level, Math.max(0.02, this.musicFade / 3)) // (there, near enough, in musicFade s)
     if (this.musicWant === 0 && mu.g.gain.value < 0.002) {
       mu.src.stop()
@@ -580,6 +583,70 @@ export class Sound {
     }
   }
   /** a wooden stick dropping onto a hard floor: a hollow clack (a ringing band of noise) and a dull knock under it */
+  /** the glass giving: a sharp crack — a snap of noise with a glassy ring over it (k: how big) */
+  glassCrack(k = 1) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const now = ctx.currentTime, v = this.mix.glass * k
+    const done = (...n: AudioNode[]) => () => { this.voices--; for (const x of n) x.disconnect() }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    s.buffer = this.white; f.type = 'highpass'; f.frequency.value = 1800 + Math.random() * 1500
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.9 * v, now + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.06 + 0.08 * k)
+    s.connect(f).connect(g).connect(this.voiceOut); this.voices++; s.start(now, Math.random() * 2); s.stop(now + 0.2); s.onended = done(s, f, g)
+    for (let i = 0; i < 2; i++) {
+      const o = ctx.createOscillator(), og = ctx.createGain()
+      o.type = 'sine'; o.frequency.value = 2400 + Math.random() * 3600
+      og.gain.setValueAtTime(0, now); og.gain.linearRampToValueAtTime(0.05 * v, now + 0.002); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.3 + Math.random() * 0.4)
+      o.connect(og).connect(this.voiceOut); this.voices++; o.start(now); o.stop(now + 0.8); o.onended = done(o, og)
+    }
+  }
+  /** the witch's hat melting: a long hiss of steam, swelling and dying away, with the water bubbling and spitting under it */
+  meltHiss(seconds = 4) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const now = ctx.currentTime, v = this.mix.glass
+    const done = (...n: AudioNode[]) => () => { this.voices--; for (const x of n) x.disconnect() }
+    { // the hiss
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      s.buffer = this.white; s.loop = true; f.type = 'highpass'; f.frequency.value = 3200
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.32 * v, now + 0.25); g.gain.setTargetAtTime(0.14 * v, now + 0.6, seconds * 0.35); g.gain.setTargetAtTime(0, now + seconds * 0.85, 0.5)
+      s.connect(f).connect(g).connect(this.voiceOut); this.voices++; s.start(now); s.stop(now + seconds + 2); s.onended = done(s, f, g)
+    }
+    for (let i = 0; i < Math.round(seconds * 9); i++) { // the bubbling
+      const at = now + Math.random() * seconds * 0.9, o = ctx.createOscillator(), g = ctx.createGain()
+      o.type = 'sine'; const f0 = 500 + Math.random() * 900
+      o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f0 * 2.2, at + 0.05)
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.06 * v, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07)
+      o.connect(g).connect(this.voiceOut); this.voices++; o.start(at); o.stop(at + 0.1); o.onended = done(o, g)
+    }
+  }
+  /** the glass bursting: a heavy low thump, a crash of noise, then a long scatter of glassy tinkles as the pieces fall */
+  glassShatter() {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const now = ctx.currentTime, v = this.mix.glass
+    const done = (...n: AudioNode[]) => () => { this.voices--; for (const x of n) x.disconnect() }
+    { // the thump
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.type = 'sine'; o.frequency.setValueAtTime(120, now); o.frequency.exponentialRampToValueAtTime(40, now + 0.35)
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.9 * v, now + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5)
+      o.connect(g).connect(this.voiceOut); this.voices++; o.start(now); o.stop(now + 0.55); o.onended = done(o, g)
+    }
+    { // the crash
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      s.buffer = this.white; f.type = 'highpass'; f.frequency.value = 900
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.8 * v, now + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9)
+      s.connect(f).connect(g).connect(this.voiceOut); this.voices++; s.start(now, Math.random() * 2); s.stop(now + 1); s.onended = done(s, f, g)
+    }
+    for (let i = 0; i < 46; i++) { // the pieces: tinkles, thick at first, thinning out over a couple of seconds
+      const at = now + 0.05 + Math.pow(Math.random(), 1.8) * 2.4
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.type = 'sine'; o.frequency.value = 2200 + Math.random() * 5200
+      const peak = (0.03 + Math.random() * 0.06) * v * (1 - (at - now) / 3)
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(peak, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.08 + Math.random() * 0.35)
+      o.connect(g).connect(this.voiceOut); this.voices++; o.start(at); o.stop(at + 0.5); o.onended = done(o, g)
+    }
+  }
   /** the menu: a low breath of air that rises while the globe is held, and one deep distant clock bell as the dial
    *  appears (assets/audio/menu-open: the bell 1.4 s in). Begun with the hold, so the bell lands as the menu opens;
    *  opened without a hold, it starts just before the bell. Let go too soon, and the breath fades away */
@@ -622,6 +689,31 @@ export class Sound {
     g.gain.value = big ? this.mix.tickBig : this.mix.tickSmall // (each marker its own volume: the films' louder)
     void pan
     s.connect(g).connect(this.voiceOut); this.voices++; s.start(); s.onended = () => { this.voices--; s.disconnect(); g.disconnect() }
+  }
+  /** the crooked clock: one step of a hand — the clock's own tick (the hour hand's a little heavier) */
+  clockStep(hour: boolean) {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    if (!(this.tickBuf instanceof AudioBuffer)) { this.warmTick(); return }
+    const s = ctx.createBufferSource(), g = ctx.createGain()
+    s.buffer = this.tickBuf; s.playbackRate.value = hour ? 0.82 : 1.05; g.gain.value = this.mix.clock * (hour ? 1.3 : 0.9)
+    s.connect(g).connect(this.voiceOut); this.voices++; s.start(); s.onended = () => { this.voices--; s.disconnect(); g.disconnect() }
+  }
+  /** midnight: a great old bell, struck — deep, its overtones beating, ringing a long time */
+  toll() {
+    const ctx = this.ctx
+    if (!ctx || ctx.state !== 'running') return
+    const now = ctx.currentTime, v = this.mix.clock
+    for (const [f, a, len] of [[98, 0.5, 6], [196, 0.28, 4.5], [233, 0.18, 3.5], [294, 0.14, 3], [392, 0.08, 2.2], [523, 0.05, 1.6], [98.6, 0.3, 6]] as const) {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.type = 'sine'; o.frequency.value = f
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(a * v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + len)
+      o.connect(g).connect(this.voiceOut); this.voices++; o.start(now); o.stop(now + len + 0.1); o.onended = () => { this.voices--; o.disconnect(); g.disconnect() }
+    }
+    const s = ctx.createBufferSource(), f2 = ctx.createBiquadFilter(), g2 = ctx.createGain() // (the clapper's strike)
+    s.buffer = this.white; f2.type = 'bandpass'; f2.frequency.value = 1400; f2.Q.value = 2
+    g2.gain.setValueAtTime(0, now); g2.gain.linearRampToValueAtTime(0.5 * v, now + 0.002); g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
+    s.connect(f2).connect(g2).connect(this.voiceOut); this.voices++; s.start(now); s.stop(now + 0.15); s.onended = () => { this.voices--; s.disconnect(); f2.disconnect(); g2.disconnect() }
   }
   /** fetched ahead (the first tick must not be late): called as the menu starts to gather */
   warmTick() { if (this.ctx && !this.tickBuf) { this.tickBuf = 'loading'; const ctx = this.ctx; void fetch(CLOCK_TICK).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { this.tickBuf = b }).catch(() => { this.tickBuf = null }) } }

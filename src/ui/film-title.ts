@@ -142,7 +142,15 @@ export class FilmTitle {
   /** the title has been struck and is only being held now (or none is showing): the film's scene is there to use */
   get settled() { if (!this.showing) return true; const s = this.cinema?.busy ? this.cinema.since : this.t; return s >= FILM_TITLE.strike }
   /** take the title away at once (leaving its film) */
-  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide() }
+  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide(); this.at = null }
+
+  /** the same lettering, struck in the same way, but placed where it is wanted (centre and width, in page pixels) and
+   *  held there — still slowly drawing back — until it is hidden: the menu's line in the glass */
+  private at: { x: number; y: number; w: number } | null = null
+  showHeld(text: string, at: { x: number; y: number; w: number }) { this.burn(text); this.framed = false; this.at = at }
+  /** move it with what it sits on */
+  place(at: { x: number; y: number; w: number }) { if (this.at) this.at = at }
+  get held() { return this.at !== null }
 
   /** forget which have been found (debug) */
   forget() { this.found.clear() }
@@ -268,6 +276,18 @@ export class FilmTitle {
     this.t += dt
     const t = this.t, S = C.strike, H = S + C.hold, E = H + C.out
     const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)
+    if (this.at) {
+      // held: struck in, then kept — drawing back slowly, ever more slowly, never still and never gone
+      const r0 = ease(t / S)
+      this.reveal.value = r0
+      this.heatK.value = 1 - ease(t / (S * 1.3))
+      const shrink = 1 + C.drift / 2 - C.drift * (1 - Math.exp(-t / (S + C.hold + C.out)))
+      const w = (this.at.w * shrink) / innerWidth, hh = (w * innerWidth) / (this.aspect * innerHeight)
+      this.rect.value.set(this.at.x / innerWidth, 1 - this.at.y / innerHeight, w, hh)
+      const pxH = innerHeight * hh
+      this.sparks.update(dt, t < S ? { cx: this.at.x, cy: this.at.y, rx: r0 * (pxH * this.aspect) * 0.5, ry: pxH * 0.35, rate: C.sparks } : null)
+      return
+    }
     const r = t < S ? ease(t / S) : t < H ? 1 : 1 - ease((t - H) / C.out)
     this.reveal.value = r
     this.heatK.value = t < H ? 1 - ease(t / (S * 1.3)) : 0
