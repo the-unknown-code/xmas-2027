@@ -11,6 +11,8 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
 import { texNoise, texNoiseXYZ } from './noise'
 import { drawDirt } from './dirt-draw'
+import { TU } from './twist-cam'
+import { SI } from './swirl-in'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
 /** the wave's travel: how far out real distance counts, and how much the sky adds per screen height */
@@ -130,6 +132,10 @@ export class Post {
   readonly strobe = uniform(0)
   /** 0…1: the picture is burnt out to white */
   readonly blind = uniform(0)
+  /** what the flash floods the picture with: 1.25 = white (as ever), 0 = black (into the Nightmare) */
+  readonly blindTone = uniform(1.25)
+  /** Polar Express: the ambience darker as the train goes by (0 … 1) */
+  readonly trainDim = uniform(0)
   /** dreaming (the idle): the whole picture softened into a pale mist, thickest at the edges (0 none … 1 full) */
   readonly dream = uniform(0)
   /** the NeverEnding Story: the edges of the picture rippling like a dream (0 … 1) */
@@ -304,6 +310,25 @@ export class Post {
         }).Else(() => {
           out.assign(sample(screenUV))
         })
+        // (the tornado's camera: the picture smeared along the way the shaking camera moved this frame, and rushing in
+        //  toward the globe — 8 reads along the way; only while the tornado is up: render/twist-cam.ts)
+        If(TU.dir.length().add(TU.rush).greaterThan(0.00005), () => {
+          let acc: any = vec3(0)
+          for (let i = 0; i < 8; i++) { const f = i / 7 - 0.5; acc = acc.add(sample(screenUV.add(TU.dir.mul(f)).add(screenUV.sub(TU.at).mul(TU.rush.mul(f))))) }
+          out.assign(acc.mul(1 / 8))
+        })
+        // (Wonka's world coming in: the picture spun round the globe, unwinding to rest; a little closer at first —
+        //  render/swirl-in.ts. Only in its first moment)
+        If(SI.k.greaterThan(0.001), () => {
+          const A = vec2(asp, 1)
+          const p0 = screenUV.sub(SI.at).mul(A).mul(float(1).sub(SI.zoom))
+          const r = p0.length()
+          const fall = smoothstep(SI.reach, 0, r) // (strongest near the globe, none at its reach)
+          // in waves: each ring twisted its own way, the ripples running outward
+          const a = SI.k.mul(fall).mul(sin(r.div(SI.reach).mul(SI.waves).mul(Math.PI * 2).sub(SI.phase)))
+          const p1 = vec2(p0.x.mul(a.cos()).sub(p0.y.mul(a.sin())), p0.x.mul(a.sin()).add(p0.y.mul(a.cos())))
+          out.assign(sample(SI.at.add(p1.div(A))))
+        })
         // (the dream's edge, the NeverEnding Story only: toward the frame the picture melts — it wavers in slow
         //  rings, goes soft, and a pale haze breathes in it, as if remembered rather than seen)
         If(this.dreamEdge.greaterThan(0.001), () => {
@@ -464,7 +489,7 @@ export class Post {
       // open up — which is what the light picture has by nature.
       const dark: any = lens ? graded : pow(mix(shown, shown.pow(0.72).mul(0.82).add(0.18), this.lift3d), vec3(2.2))
       const turned: any = mix(dark, pow(shown.oneMinus(), vec3(2.2)), negative)
-      const toned: any = mix(turned, vec3(1.25), this.blind)
+      const toned: any = mix(turned.mul(this.trainDim.oneMinus()), vec3(this.blindTone), this.blind)
       const v = screenUV.sub(0.5).length()
       // the frame's light gathers on the globe: brighter round it, falling away toward the edges (an ellipse a little
       // wider than tall, as a pool of light on the backdrop would be), so the eye goes to the globe first

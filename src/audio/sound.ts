@@ -58,7 +58,7 @@ type Partial = [number, number, number]
 
 export class Sound {
   /** the levels (the ?debug panel edits them) */
-  readonly mix = { lessonMusic: 0.1, master: 0.8, music: 0.3, pullDuck: 0.35, menuDuck: 0.5, menuSfx: 0.7, clock: 0.9, glass: 0.8, tickBig: 0, tickSmall: 0, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1, farCut: 0.55, farRoom: 0.6, duck: 0.45 }
+  readonly mix = { sceneSwap: 0.3, lessonMusic: 0.1, master: 0.8, music: 0.3, pullDuck: 0.35, menuDuck: 0.5, menuSfx: 0.7, clock: 0.9, glass: 0.8, tickBig: 0, tickSmall: 0, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1, farCut: 0.55, farRoom: 0.6, duck: 0.45 }
   private on = (() => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } })()
   private ctx: AudioContext | null = null
   private master!: GainNode
@@ -524,7 +524,25 @@ export class Sound {
     this.voices++
     src.start(start)
     src.stop(end)
-    src.onended = () => { this.voices--; src.disconnect() }
+    this.live.add(src)
+    src.onended = () => { this.voices--; this.live.delete(src); src.disconnect() }
+  }
+  /** every one-off sound still playing (so a scene change can cut them) */
+  private live = new Set<AudioScheduledSourceNode>()
+  /** a scene changing by a shake: whatever is still sounding from the old one stops — Santa mid-line, the one-off sounds
+   *  (a hiss, a crackle, a ring), the music — faded out in a breath, not clicked off. Returns when the air is clear (s from now). */
+  cutForScene() {
+    this.stopHintVoice()
+    if (!this.ctx) return 0
+    const now = this.ctx.currentTime, F = 0.09
+    for (const k of ['objects', 'events', 'globe'] as const) {
+      const g = this.bus[k].gain
+      g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + F)
+      g.setValueAtTime(0, now + F + 0.01); g.linearRampToValueAtTime(this.groups[k], now + F + 0.03)
+    }
+    for (const s of this.live) { try { s.stop(now + F) } catch { /* not started or done */ } }
+    this.hushMusic(0.6) // (the old scene's music let go; the new one's comes in with it)
+    return F + 0.03
   }
   /** no more than one from `key` every `gap` seconds */
   private spaced(key: string, gap: number) {
@@ -1563,6 +1581,32 @@ export class Sound {
     lfo.start(now); lfo.stop(now + 1.7)
   }
 
+  /** a paper frog clicked: rib-bit — two short buzzing croaks, the second lower and longer (made here: a buzzing tone
+   *  pulsed fast, through a throat's formants) */
+  croak(pan = 0) {
+    this.interruptVoice()
+    if (!this.room(30) || !this.spaced('croak', 0.25)) return
+    const ctx = this.ctx!, now = ctx.currentTime
+    const out = ctx.createGain(), p = ctx.createStereoPanner()
+    out.gain.value = 0.55; p.pan.value = clamp(pan * 0.8, -1, 1)
+    out.connect(p).connect(this.bus.objects)
+    const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 720; f1.Q.value = 3.5
+    const f2 = ctx.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 1700; f2.Q.value = 2; f2.gain.value = 8
+    f1.connect(f2).connect(out)
+    const syl = (at: number, len: number, hi: number, lo: number, rate: number) => {
+      const o = ctx.createOscillator(), am = ctx.createOscillator(), amG = ctx.createGain(), g = ctx.createGain(), env = ctx.createGain()
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(hi, now + at); o.frequency.exponentialRampToValueAtTime(lo, now + at + len)
+      am.type = 'square'; am.frequency.value = rate // (the buzz: the throat's pulses)
+      g.gain.value = 0.5; amG.gain.value = 0.5; am.connect(amG).connect(g.gain)
+      env.gain.setValueAtTime(0.0001, now + at); env.gain.exponentialRampToValueAtTime(1, now + at + 0.012)
+      env.gain.setValueAtTime(1, now + at + len * 0.7); env.gain.exponentialRampToValueAtTime(0.0001, now + at + len)
+      o.connect(g).connect(env).connect(f1)
+      this.release(o, now + at + len + 0.02, now + at); this.release(am, now + at + len + 0.02, now + at)
+    }
+    const v = 1 + (Math.random() - 0.5) * 0.12
+    syl(0, 0.085, 165 * v, 140 * v, 42)
+    syl(0.13, 0.13, 150 * v, 105 * v, 34)
+  }
   boing(strength: number, pan: number, big = false) {
     this.interruptVoice()
     if (!this.room(40) || !this.spaced('boing', 0.08)) return
@@ -1605,6 +1649,49 @@ export class Sound {
   }
 
   /** a note ornament's chime; `loud` × its usual volume */
+  /** a scene changing by a shake. As the storm gathers: a soft breath of air sweeping up, a high shimmer under it.
+   *  As the new world appears: three glass-bell notes rising (a chord, each time its own shape), ringing long and soft,
+   *  drifting the way the storm blew. Made here, quiet: an accent, not a fanfare. */
+  sceneSwish(dir = 1, after = 0) {
+    if (!this.room(30) || !this.spaced('sceneSwish', 0.4) || this.mix.sceneSwap <= 0) return
+    const ctx = this.ctx!, now = ctx.currentTime + after, L = this.mix.sceneSwap
+    const out = ctx.createGain(), p = ctx.createStereoPanner()
+    out.gain.value = L; p.pan.setValueAtTime(-0.4 * dir, now); p.pan.linearRampToValueAtTime(0.4 * dir, now + 0.6)
+    out.connect(p).connect(this.bus.events)
+    // the air: noise through a band that sweeps up, swelling, gone as the world turns over
+    const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain()
+    n.buffer = this.white; bp.type = 'bandpass'; bp.Q.value = 1.4
+    bp.frequency.setValueAtTime(380, now); bp.frequency.exponentialRampToValueAtTime(3200, now + 0.5)
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.22, now + 0.38); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.75)
+    n.connect(bp).connect(g).connect(out); this.release(n, now + 0.8, now)
+    // the shimmer: two high, faintly beating tones coming up under it
+    for (const f of [2637, 2649]) {
+      const o = ctx.createOscillator(), og = ctx.createGain()
+      o.type = 'sine'; o.frequency.value = f
+      og.gain.setValueAtTime(0.0001, now); og.gain.exponentialRampToValueAtTime(0.025, now + 0.42); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.8)
+      o.connect(og).connect(out); this.release(o, now + 0.85, now)
+    }
+  }
+  sceneArrive(dir = 1) {
+    if (!this.room(30) || !this.spaced('sceneArrive', 0.4) || this.mix.sceneSwap <= 0) return
+    const ctx = this.ctx!, now = ctx.currentTime, L = this.mix.sceneSwap
+    // (D major, its voicings taken in turn, so no two changes ring quite alike)
+    const CHORDS = [[587.3, 740, 880], [740, 880, 1174.7], [880, 1174.7, 1480], [587.3, 880, 1174.7]]
+    const chord = CHORDS[(this.arriveN++) % CHORDS.length]
+    chord.forEach((f0, i) => {
+      const at = now + i * 0.07, out = ctx.createGain(), p = ctx.createStereoPanner()
+      out.gain.value = L * (0.32 - i * 0.04); p.pan.value = clamp((i - 1) * 0.35 * dir, -1, 1)
+      out.connect(p).connect(this.bus.events)
+      // a glass bell: its fundamental and two inharmonic partials, the high ones dying first; a soft strike
+      for (const [r, a, dec] of [[1, 0.7, 2.6], [2.76, 0.18, 1.1], [5.4, 0.06, 0.5]] as const) {
+        const o = ctx.createOscillator(), g = ctx.createGain()
+        o.frequency.value = f0 * r
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(a, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + dec)
+        o.connect(g).connect(out); this.release(o, at + dec + 0.05, at)
+      }
+    })
+  }
+  private arriveN = 0
   chime(note: number, pan: number, loud = 1) {
     this.interruptVoice()
     if (!this.room(40) || !this.spaced('chime' + note, 0.05)) return

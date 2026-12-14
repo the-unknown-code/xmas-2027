@@ -9,7 +9,12 @@ import { FLOOR } from '../../physics/baubles'
  *  takes (s) · sink: how far it slumps (0 … 1) · spread: how wide the brim spreads as it slumps · puddle: the water's
  *  width (× radius) · pool: the melt's dark pool (× radius) · steam: how much steam · fling: how high it is thrown ·
  *  landX, landZ: where it comes down, in front of the globe where it can be seen (× radius from its middle) */
-export const WITCH_MELT = { on: true, landX: -0.95, landZ: 1.05, after: 0.5, melt: 4.5, sink: 0.88, spread: 0.4, puddle: 0.75, pool: 0.45, steam: 1.8, fling: 1, dark: uniform(0.04) }
+export const WITCH_MELT = { on: true, landX: -0.95, landZ: 1.05, after: 0.5, melt: 4.5, sink: 0.88, spread: 0.4, puddle: 0.75, pool: 0.45, steam: 1.8, fling: 1, dark: uniform(0.04),
+  /** the landing: how much it squashes on impact, how far it slides on, how much it rocks as it rights itself */
+  squash: 1, slide: 1, rock: 1,
+  /** the melt (vertex by vertex, from where it stands in the water, up): how ragged its line is and how long the drips
+   *  run down the sides · how far the tip droops and buckles over as it softens · how much it wobbles */
+  drips: 1, buckle: 1, wobble: 1 }
 
 const PUFFS = 72
 
@@ -30,6 +35,18 @@ export class WitchMelt {
   private upright = new THREE.Quaternion()
   private R = 1
   private puffDebt = 0
+  // (the hat's own shape, kept, so it can be melted vertex by vertex: each part's positions as it was, in the hat's space)
+  private parts: { pos: THREE.BufferAttribute; base: Float32Array }[] = []
+  private hMin = 0
+  private hMax = 1
+  private rimR = 1
+  private droopDir = 0
+  // (the landing's springs: squash, and the rocking as it rights itself)
+  private sq = 0
+  private sqV = 0
+  private rockA = 0
+  private rockV = 0
+  private rockDir = new THREE.Vector3(1, 0, 0)
   /** the hissing starts (and how long it lasts, s) */
   onHiss: ((seconds: number) => void) | null = null
 
@@ -82,6 +99,25 @@ export class WitchMelt {
     hat.matrixWorld.decompose(c.position, c.quaternion, c.scale)
     this.group.add(c)
     this.hat = c; this.R = radius; this.s0.copy(c.scale)
+    // each part's shape its own (not the real hat's), baked into the hat's space so it can be melted as one
+    this.parts = []; this.hMin = Infinity; this.hMax = -Infinity; this.rimR = 0
+    c.updateMatrixWorld(true)
+    const toRoot = new THREE.Matrix4().copy(c.matrixWorld).invert(), m4 = new THREE.Matrix4()
+    c.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      m4.multiplyMatrices(toRoot, mesh.matrixWorld)
+      mesh.geometry = mesh.geometry.clone().applyMatrix4(m4)
+      if (mesh.parent !== c) { mesh.removeFromParent(); c.add(mesh) }
+      mesh.position.set(0, 0, 0); mesh.quaternion.identity(); mesh.scale.set(1, 1, 1); mesh.frustumCulled = false
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute
+      pos.setUsage(THREE.DynamicDrawUsage)
+      const base = new Float32Array(pos.array as Float32Array)
+      for (let i = 0; i < pos.count; i++) { const y = base[i * 3 + 1]; this.hMin = Math.min(this.hMin, y); this.hMax = Math.max(this.hMax, y); this.rimR = Math.max(this.rimR, Math.hypot(base[i * 3], base[i * 3 + 2])) }
+      this.parts.push({ pos, base })
+    })
+    this.droopDir = Math.random() * Math.PI * 2
+    this.sq = this.sqV = this.rockA = this.rockV = 0
     // thrown up and over to land where it can be seen, on the floor in front of the globe: an arc worked out to end there
     const g = 5 * radius, T = 0.75 + 0.35 * WITCH_MELT.fling
     const to = new THREE.Vector3(globeCenter.x + WITCH_MELT.landX * radius, FLOOR, globeCenter.z + WITCH_MELT.landZ * radius)
@@ -104,13 +140,21 @@ export class WitchMelt {
       h.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(this.tmpAxis(), this.w.length() * dt))
       if (h.position.y <= FLOOR) {
         h.position.y = FLOOR
-        if (this.v.y < -1.2 * R) { this.v.y *= -0.25; this.v.x *= 0.15; this.v.z *= 0.15; this.w.multiplyScalar(0.4) } // (one small bounce, staying where it fell)
-        else { this.state = 'landed'; this.t = 0; this.v.set(0, 0, 0) }
+        // the impact: squashed by how hard it hit (and set rocking the way it was going)
+        const hit = -this.v.y / R
+        this.sqV -= hit * 0.9 * C.squash
+        this.rockDir.set(this.v.z, 0, -this.v.x).normalize(); this.rockV += hit * 2.2 * C.rock
+        if (this.v.y < -1.2 * R) { this.v.y *= -0.25; this.v.x *= 0.35; this.v.z *= 0.35; this.w.multiplyScalar(0.4) } // (one small bounce)
+        else { this.state = 'landed'; this.t = 0; this.v.y = 0; this.v.x *= 0.6 * C.slide; this.v.z *= 0.6 * C.slide }
       }
+      this.springs(dt)
       return
     }
-    // on the floor: it rights itself; the water spreads under it
-    h.quaternion.slerp(this.upright, Math.min(1, dt * 10))
+    // on the floor: it slides on a little (friction), rights itself — rocking, settling — and the water spreads under it
+    h.position.x += this.v.x * dt; h.position.z += this.v.z * dt
+    const fr = Math.exp(-dt * 6); this.v.x *= fr; this.v.z *= fr
+    h.quaternion.slerp(this.upright, Math.min(1, dt * 7))
+    this.springs(dt)
     this.puddle.position.set(h.position.x, FLOOR + 0.002, h.position.z)
     this.pool.position.set(h.position.x, FLOOR + 0.003, h.position.z)
     const wet = Math.min(1, (this.state === 'landed' ? this.t : this.t + C.after) / 1.2)
@@ -121,15 +165,60 @@ export class WitchMelt {
     }
     // the melting: it slumps (and spreads as it goes down), wobbling; steam pours off it; a dark pool widens round its foot
     const k = Math.min(1, this.t / C.melt), e = 1 - Math.pow(1 - k, 2.2)
-    const wob = Math.sin(this.t * 9) * 0.04 * (1 - k)
-    h.scale.set(this.s0.x * (1 + C.spread * e + wob), this.s0.y * (1 - C.sink * e), this.s0.z * (1 + C.spread * e - wob))
-    h.rotation.y += dt * 0.25 * (1 - k)
+    this.deform(k, this.t)
     this.pool.scale.setScalar(Math.max(1e-4, C.pool * R * e))
     this.puffDebt += dt * 26 * C.steam * (1 - k * 0.7)
     if (this.state !== 'melting') this.puffDebt = 0 // (melted: the last of the steam drifts off, no more comes)
     while (this.puffDebt >= 1) { this.puffDebt -= 1; this.emit(h.position, R, e) }
     if (k >= 1 && this.state === 'melting') this.state = 'done'
     this.runSteam(dt)
+  }
+
+  /** the landing's springs: the squash (stiff, quick), and the rock as it rights itself (slower, a few swings) */
+  private springs(dt: number) {
+    const h = this.hat!
+    this.sqV += (-260 * this.sq - 14 * this.sqV) * dt; this.sq += this.sqV * dt
+    this.rockV += (-90 * this.rockA - 5 * this.rockV) * dt; this.rockA += this.rockV * dt
+    const q = Math.max(-0.45, Math.min(0.45, this.sq))
+    h.scale.set(this.s0.x * (1 - q * 0.5), this.s0.y * (1 + q), this.s0.z * (1 - q * 0.5))
+    if (this.state !== 'flying') h.quaternion.multiply(this.rockQ.setFromAxisAngle(this.rockDir, this.rockA * 0.12))
+  }
+  private rockQ = new THREE.Quaternion()
+
+  /** melts the hat, vertex by vertex. k: how far the melting has gone (0 … 1); t: its clock (s).
+   *  The water is at its foot, so it goes from the bottom up: a ragged line climbs it (ragged round it, so drips run
+   *  down the sides in streaks); below the line it is liquid — sinking to the floor and flowing out into a puddle; above
+   *  it, still solid, it sinks down onto what has gone, and softening, its tip droops and buckles over to one side. */
+  private deform(k: number, t: number) {
+    const C = WITCH_MELT, H = Math.max(1e-4, this.hMax - this.hMin), rim = this.rimR
+    const front = Math.pow(k, 0.85) * 1.15 // (the melt line, as a share of its height: over 1 by the end — all of it gone)
+    const dx = Math.cos(this.droopDir), dz = Math.sin(this.droopDir)
+    const wob = Math.sin(t * 7.3) * 0.025 * C.wobble * (1 - k)
+    for (const { pos, base } of this.parts) {
+      const a = pos.array as Float32Array
+      for (let i = 0; i < pos.count; i++) {
+        const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2]
+        const h = (y - this.hMin) / H, r = Math.hypot(x, z), ang = Math.atan2(z, x)
+        // the line, ragged round the hat: where it runs ahead, a drip runs down the side
+        const drip = (Math.sin(ang * 5 + 1.3) * 0.5 + Math.sin(ang * 9 - 0.6) * 0.3 + Math.sin(ang * 14 + 2.1) * 0.2) * 0.09 * C.drips
+        const f = front + drip * Math.min(1, k * 4)
+        const liquid = Math.max(0, Math.min(1, (f - h) / 0.12))
+        // solid: it sinks by what has melted under it, and the softening tip droops (more the higher, the further on)
+        const above = Math.max(0, (h - f) / Math.max(0.05, 1 - f))
+        const droop = C.buckle * Math.pow(k, 1.3) * above * above * H * 0.8
+        let nx = x + dx * droop + x * wob, nz = z + dz * droop + z * wob
+        let ny = y - Math.min(f, 1) * H * C.sink - droop * 0.45
+        // liquid: down to a thin film on the floor, flowing out (a little further where the drips are)
+        if (liquid > 0) {
+          const out = (rim * C.spread * 2.2 * (1 + drip * 4)) * liquid * Math.min(1, k * 1.5)
+          const rr = Math.max(r, 1e-4)
+          nx += (x / rr) * out; nz += (z / rr) * out
+          ny = ny + (this.hMin + H * 0.012 * (1 - liquid) - ny) * liquid
+        }
+        a[i * 3] = nx; a[i * 3 + 1] = Math.max(this.hMin, ny); a[i * 3 + 2] = nz
+      }
+      pos.needsUpdate = true
+    }
   }
 
   private axis = new THREE.Vector3()

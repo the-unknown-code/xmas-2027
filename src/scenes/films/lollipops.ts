@@ -13,6 +13,9 @@ export const LOLLIPOPS = {
   leftX: -1.35, leftZ: 1.25, leftHeight: 0.95, leftSize: 0.38,
   rightX: 2.15, rightZ: 0.15, rightHeight: 1.15, rightSize: 0.34,
   lean: 0.12, sway: 1, spin: 0.12, seed: 3,
+  /** as the scene comes they drop out of the sky one by one and stick in the floor: after (s), one every (s), from how
+   *  high (× radius), how deep the stick goes in (× radius), how hard it quivers when it hits */
+  drop: true, dropAfter: 0.6, stagger: 0.28, dropHeight: 4.5, sink: 0.05, quiver: 1,
 }
 /** their look: the swirl (how many turns out to the rim, how many arms, how sharp its edges), its two tones, how glossy
  *  (the highlight's strength and tightness, the bright rim), how strongly they are mirrored in the floor, the sticks' tone */
@@ -61,7 +64,9 @@ export class Lollipops {
   readonly group = new THREE.Group()
   private items: { g: THREE.Group; disc: THREE.Mesh; mDisc: THREE.Mesh; mirror: THREE.Group; phase: number; lean: number; spin: number; yaw: number
     /** the tornado: standing, taken up and carried round, falling, or lying where it fell */
-    mode: 'stand' | 'fly' | 'fall' | 'down'; a: number; r: number; h: number; y: number; vy: number; tumble: THREE.Vector3; x: number; z: number }[] = []
+    mode: 'stand' | 'fly' | 'fall' | 'down' | 'drop'; a: number;
+    /** dropping in as the scene comes: when it lets go (s), where it stands (y), its quiver once stuck */
+    at: number; standY: number; q: number; r: number; h: number; y: number; vy: number; tumble: THREE.Vector3; x: number; z: number }[] = []
   private centre = new THREE.Vector3()
   private R = 1
   private mats = looks(false)
@@ -70,6 +75,8 @@ export class Lollipops {
   private stickGeo = new THREE.CylinderGeometry(0.035, 0.035, 1, 12).translate(0, 0.5, 0)
   private placed = false
   private t = 0
+  /** a lollipop has stuck in the floor (how hard: 0 … 1) */
+  onLand: ((hard: number) => void) | null = null
 
   constructor() { this.group.name = 'lollipops'; this.group.visible = false }
 
@@ -112,9 +119,15 @@ export class Lollipops {
       const dx = x - globe.x, dz = z - globe.z
       this.items.push({ g: real.g, disc: real.disc, mDisc: mir.disc, mirror: mir.g, phase: rnd() * 6.28, lean: (rnd() - 0.5) * 2 * C.lean, spin: (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.8), yaw: real.g.rotation.y,
         mode: 'stand', a: Math.atan2(dz, dx), r: Math.min(2.2, Math.max(1.35, Math.hypot(dx, dz) / radius)) * radius, h: (0.5 + rnd() * 1.1) * radius, y: FLOOR, vy: 0,
-        tumble: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(2 + rnd() * 3), x, z })
+        tumble: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(2 + rnd() * 3), x, z, at: 0, standY: FLOOR - C.sink * radius, q: 0 })
       real.disc.rotation.z = mir.disc.rotation.z = rnd() * 6.28
     }
+    // dropping in: one by one, in no order, from the sky — each held up there (unseen) until its turn
+    this.t = 0
+    if (C.drop) {
+      const order = this.items.map((_, i) => i).sort(() => rnd() - 0.5)
+      order.forEach((idx, k) => { const it = this.items[idx]; it.mode = 'drop'; it.at = C.dropAfter + k * C.stagger; it.y = FLOOR + C.dropHeight * radius; it.vy = 0; it.g.position.y = it.y; it.g.visible = false; it.mirror.visible = false })
+    } else for (const it of this.items) { it.g.position.y = it.standY; it.mirror.position.y = FLOOR - (it.standY - FLOOR) }
   }
 
   /** each frame: `tw` the tornado (0 … 1) and the way it turns */
@@ -125,6 +138,20 @@ export class Lollipops {
     for (const it of this.items) {
       // the tornado: pulled up off the floor and swept round the globe, tumbling — and when it drops, down they come
       // and lie where they land (planted again the next time the scene comes)
+      // dropping in: falls (gravity, fast, turning a little on its stick) and sticks in the floor point first, quivering
+      if (it.mode === 'drop') {
+        if (this.t < it.at) continue
+        it.g.visible = true
+        it.vy -= 9.8 * 1.1 * R * dt; it.y += it.vy * dt
+        it.g.rotation.y = it.yaw + Math.sin((this.t - it.at) * 9) * 0.25 * Math.min(1, -it.vy / (4 * R))
+        if (it.y <= it.standY) {
+          it.y = it.standY; it.mode = 'stand'; it.g.rotation.y = it.yaw
+          it.q = C.quiver * Math.min(1, -it.vy / (6 * R)); it.mirror.visible = true; it.mirror.position.y = FLOOR - (it.standY - FLOOR)
+          this.onLand?.(Math.min(1, -it.vy / (8 * R)))
+        }
+        it.g.position.y = it.y
+        continue
+      }
       if (tw > 0.02 && (it.mode === 'stand' || it.mode === 'down' || it.mode === 'fall')) { it.mode = 'fly'; it.y = it.g.position.y; it.mirror.visible = false }
       if (it.mode === 'fly') {
         if (tw > 0.02) {
@@ -143,8 +170,12 @@ export class Lollipops {
         continue
       }
       if (it.mode === 'down') continue
-      const sway = it.lean + Math.sin(this.t * 0.6 + it.phase) * 0.025 * C.sway
+      // (just stuck: it quivers — fast, dying away — the way an arrow does)
+      it.q *= Math.exp(-dt * 4.5)
+      const quiver = it.q > 0.002 ? Math.sin(this.t * 34 + it.phase) * it.q * 0.09 : 0
+      const sway = it.lean + Math.sin(this.t * 0.6 + it.phase) * 0.025 * C.sway + quiver
       it.g.rotation.z = sway; it.mirror.rotation.z = -sway
+      it.g.rotation.x = quiver * 0.5; it.mirror.rotation.x = -quiver * 0.5
       it.disc.rotation.z += it.spin * C.spin * dt; it.mDisc.rotation.z = it.disc.rotation.z
     }
   }

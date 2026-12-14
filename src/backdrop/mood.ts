@@ -114,6 +114,8 @@ const moonCraters = () => ktx('moon-craters')
 /** the picture of the moon once it has been struck (grey + transparency) */
 const struckMoon = () => ktx('moon-struck')
 /** the night train of the Polar Express secret */
+/** Polar Express: the train's lit windows as lamps — how bright they burn (over white: they glow), and how far their light spills round them */
+export const TRAIN_WIN = { glow: uniform(3), spill: uniform(1.8) }
 const polarTrain = () => ktx('polar-train')
 /** the engine coming at us, for the backdrop of the Polar Express scene */
 
@@ -1262,8 +1264,9 @@ export class MoodController {
           // its windows, every one lit, as the train in the film: bright squares, and their light spilling
         // out round them into the mist (a blurred read of the same windows, from a small mip level)
         const spill = (texture as any)(polarTrain(), vec2(upx.div(2048), v), 4).g.mul(there)
-        col = col.add(fogTone.mul(spill.mul(0.9)).mul(L))
+        col = col.add(fogTone.mul(spill.mul(0.9).mul(TRAIN_WIN.spill)).mul(L))
         col = mix(col, vec3(1), px.g.mul(there).mul(0.95).mul(L))
+        col = col.add(vec3(px.g.mul(there).mul(TRAIN_WIN.glow.sub(1).max(0)))) // (burning brighter than white, whatever the light: lamps — they bloom)
           // the headlight, and the long beam it throws through the fog ahead
           const lampAt = vec2(fx.sub(H.mul(18 / 256)), G.add(H.mul(114 / 256)))
           const lq = vec2(p.x, up).sub(lampAt)

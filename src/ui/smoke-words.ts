@@ -4,7 +4,7 @@
  * gone again in a breath when the smoke clears. Placed over the glass, wherever the globe is on screen.
  */
 export const SMOKE_WORDS = {
-  lines: ['Snowreel', 'Drag the globe to shake it.', 'Scroll sideways to turn it.', 'Films hide in here — pull, knock, spin, listen…', '…and sometimes, shake the whole world.', 'Snowreel · Christmas 2026'],
+  lines: ['Snowreel', 'A snow globe that dreams in films.', 'Shake it. Spin it. Hold it still.', 'Seven films, thirty-five secrets.', 'Pull, knock, play — shake the world.', 'An Unknown Christmas Experiment'],
   size: 1,
 }
 

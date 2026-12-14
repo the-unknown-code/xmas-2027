@@ -12,7 +12,7 @@ const POSES = 3 // wings up, level, down
 const FLAP = [0, 1, 2, 1] // (the order they snap through)
 
 /** one original bat cut-out per pose, side by side on a canvas: red = the shape */
-function batSheet() {
+export function batSheet() {
   const c = document.createElement('canvas'), W = 256, H = 160
   c.width = W * POSES; c.height = H
   const x = c.getContext('2d')!

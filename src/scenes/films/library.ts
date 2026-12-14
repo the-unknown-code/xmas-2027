@@ -293,10 +293,10 @@ export class Library {
         f.spin.set(Math.random() * 6 - 3, Math.random() * 8 - 4, Math.random() * 6 - 3); f.y = FLOOR; f.vy = 0; f.s = 0
         f.g.visible = true
       }
-      // the candle (out at once), the stack it stood on, and the frog in front go up with them
+      // the candle (out at once) and the frog in front go up with them (its stack of books stays where it is)
       this.litTo = 0
       this.frogFlying = true
-      this.flyers = [this.candleStack, this.candle, this.frog.group].filter(o => o.visible).map((o, i) => {
+      this.flyers = [this.candle, this.frog.group].filter(o => o.visible).map((o, i) => {
         const d = Math.hypot(o.position.x - globe.x, o.position.z - globe.z)
         return { o, a: Math.atan2(o.position.z - globe.z, o.position.x - globe.x), r: Math.min(1.8 * R, Math.max(1.2 * R, d)), h: (0.4 + i * 0.35 + Math.random() * 0.4) * R,
           spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), y: o.position.y, vy: 0, cx: globe.x, cz: globe.z, flying: true }

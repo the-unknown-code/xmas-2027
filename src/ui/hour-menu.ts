@@ -18,7 +18,7 @@ export const HOUR_MENU = {
   /** the secrets' icons at the small markers' tips: how tall on screen (px) */
   eggPx: 24,
   /** show each secret's own icon at its marker (off: the question mark, as before — until secrets can be found) */
-  eggIcons: false, intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, smokeSeen: 1, askSize: 1, askOpacity: 1, eggOpacity: 1, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')), askColor: uniform(new THREE.Color('#ffffff')), eggColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
+  eggIcons: false, intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, smokeSeen: 1, eggOpacity: 1, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')), eggColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
 // (hold: seconds held for the dark to gather and the menu to open; thick: the markers' width in pixels; draw: seconds from
 //  stagger: seconds between one marker starting and the next (on average: the ring is eased, so closer in the middle); each: how long one takes to draw its line; slide: how long it takes to move in
 //  to its place; travel: how far out each starts, × its place)
@@ -55,7 +55,6 @@ export const HOUR_HINTS = [
 
 /** the marks at the tips of markers not yet found: a padlock on a film's, a question mark on an easter egg's */
 const LOCK = { parts: [['r', [-11, -2, 22, 18], 3], ['l', [-7, -2, -7, -10, -4, -14, 4, -14, 7, -10, 7, -2], 3, 3]] } as Parameters<typeof iconGeometry>[0]
-const ASK = { parts: [['l', [-7, -10, -5, -15, 0, -17, 5, -15, 7, -10, 5, -5, 0, -2, 0, 4], 3.4, 3], ['r', [-2.2, 9, 4.4, 4.4], 3]] } as Parameters<typeof iconGeometry>[0]
 
 // ── the riddles' lettering: measured as the film titles letter it (Didot, capitals, spaced), on their 2048 × 512 picture ──
 const LW = 2048 * 0.92, LH = 512 * 0.88
@@ -107,11 +106,9 @@ export class HourMenu {
   private icons: THREE.Mesh[] = []
   private iconFade: any[] = []
   private locks!: THREE.InstancedMesh
-  private asks!: THREE.InstancedMesh
   /** each secret's own little icon, at the tip of its small marker (EGG_ICONS, drawn `eggPx` px tall on screen) */
   private eggs: THREE.Mesh[] = []
   private eggMat: THREE.Material | null = null
-  private askMat: THREE.Material | null = null
   /** the secrets found (by id): their markers show their icons in place of the question mark */
   secrets: Set<string> = new Set()
   private zero = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -133,6 +130,8 @@ export class HourMenu {
   onPick: ((i: number, film: string | null, known: boolean) => void) | null = null
   /** the words to letter in the glass ('/' between lines) */
   onText: ((text: string, kind: 'title' | 'main' | 'secret', px: number) => void) | null = null
+  /** a marker picked: the found secret's id (its picture behind the words), or null */
+  onEgg: ((id: string | null) => void) | null = null
   /** the letter sizes the riddles are actually set at (worked out as the menu opens: see sizeForAll) */
   private hintSize = 80
   /** the opening line, broken and sized as the secrets' riddles are */
@@ -184,9 +183,8 @@ export class HourMenu {
     mm.colorNode = mix(HOUR_MENU.smallColor as any, HOUR_MENU.bigColor as any, instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(N).map((_, i) => (i % (BETWEEN + 1) === 0 ? 1 : 0)), 1)) as any).mul(HOUR_MENU.tone).mul(this.boost)
     mm.fog = false
     const flat = (d: Parameters<typeof iconGeometry>[0]) => { const g = iconGeometry(d); g.scale(1, 1, 0.001); return g }
-    const am = mm.clone() as THREE.MeshBasicNodeMaterial; am.colorNode = (HOUR_MENU.askColor as any).mul(HOUR_MENU.tone).mul(this.boost); this.askMat = am // (the question marks: their own material, for their own opacity)
-    this.locks = new THREE.InstancedMesh(flat(LOCK), mm, N); this.asks = new THREE.InstancedMesh(flat(ASK), am, N)
-    for (const im of [this.locks, this.asks]) { im.frustumCulled = false; im.renderOrder = 21; this.dial.add(im) }
+    this.locks = new THREE.InstancedMesh(flat(LOCK), mm, N)
+    for (const im of [this.locks]) { im.frustumCulled = false; im.renderOrder = 21; this.dial.add(im) }
     { const em = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, depthTest: false, side: THREE.DoubleSide })
       em.colorNode = (HOUR_MENU.eggColor as any).mul(HOUR_MENU.tone).mul(this.boost); em.fog = false; this.eggMat = em
       for (const e of EGG_ICONS) { const m = new THREE.Mesh(flat(e), em); m.renderOrder = 21; m.frustumCulled = false; this.eggs.push(m); this.dial.add(m) } }
@@ -234,6 +232,7 @@ export class HourMenu {
     const scene = mk.big ? REEL_FILMS[mk.film]?.scene ?? '' : ''
     const known = mk.big && this.found.has(scene)
     this.onPick?.(i, film, known)
+    { const id = !mk.big && mk.egg >= 0 ? EGG_ICONS[mk.egg]?.id : undefined; this.onEgg?.(id && this.secrets.has(id) ? id : null) } // (a secret found: its picture fills the glass)
     // lettered in the glass as a film's title is (see onText): the film's own title, or the riddle, set on a few lines;
     // under a found film's title, the play mark
     const text = known ? FILM_TITLES[scene] ?? film ?? '' : mk.big ? HOUR_HINTS[mk.film] ?? '…' : EGG_ICONS[mk.egg]?.hint ?? '…' // (a small marker: its secret's riddle)
@@ -299,9 +298,8 @@ export class HourMenu {
         // not found yet: a padlock in its place
         this.m.compose(this.v.copy(ic.position), this.q.identity(), this.s.setScalar(known ? 0 : C.icon * 0.085 * R * p * (1 + mk.hover * 0.25 + mk.press * 0.2)))
         this.locks.setMatrixAt(i, known ? this.zero : this.m)
-        this.asks.setMatrixAt(i, this.zero)
       } else {
-        // an easter egg (none found yet): a small question mark at its tip
+        // an easter egg: its icon at the tip once found (nothing there until then)
         const p = inOut((this.t - at - C.each * 0.5) / C.each)
         const tip = out + C.small * R * (1 + mk.hover * 0.2) + C.icon * 0.07 * R
         this.locks.setMatrixAt(i, this.zero)
@@ -312,16 +310,11 @@ export class HourMenu {
           const k = (HOUR_MENU.eggPx * px) / this.fit / 1.344 * p * (1 + mk.hover * 0.3 + mk.press * 0.2)
           const t2 = tip + (HOUR_MENU.eggPx * 0.5 * px) / this.fit
           eg.position.set(sx * t2, sy * t2, 0); eg.scale.setScalar(Math.max(1e-4, k)); eg.visible = p > 0.001
-          this.asks.setMatrixAt(i, this.zero)
-        } else {
-          this.m.compose(this.v.set(sx * tip, sy * tip, 0), this.q.identity(), this.s.setScalar(C.icon * 0.055 * R * HOUR_MENU.askSize * p * (1 + mk.hover * 0.3 + mk.press * 0.2)))
-          this.asks.setMatrixAt(i, this.m)
         }
       }
     }
     if (this.eggMat) this.eggMat.opacity = HOUR_MENU.eggOpacity
-    if (this.askMat) this.askMat.opacity = HOUR_MENU.askOpacity
-    this.locks.instanceMatrix.needsUpdate = this.asks.instanceMatrix.needsUpdate = true
+    this.locks.instanceMatrix.needsUpdate = true
     this.ticks.instanceMatrix.needsUpdate = true
     this.writer.update()
   }

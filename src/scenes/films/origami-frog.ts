@@ -29,6 +29,22 @@ export class OrigamiFrog {
   private dir = 1
   private t = 0
   private phase: 'wait' | 'crouch' | 'air' | 'land' | 'turn' = 'wait'
+  /** how high the hop in the air is (× its usual): startled, it leaps */
+  private leap = 1
+  private ray = new THREE.Raycaster()
+  /** is the pointer on it (shown, in sight) */
+  over(x: number, y: number, camera: THREE.Camera) {
+    if (!this.group.visible) return false
+    let shown = true; this.group.traverseAncestors((a) => { if (!a.visible) shown = false })
+    if (!shown) return false
+    this.ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera)
+    return this.ray.intersectObject(this.group, true).length > 0
+  }
+  /** clicked: startled, it leaps — at once, twice as high (not while already in the air) */
+  startle() {
+    if (this.phase === 'air') return
+    this.leap = 2.2; this.phase = 'crouch'; this.t = 0.12
+  }
   private from = 0
   private to = 0
   private at = new THREE.Vector3()
@@ -94,10 +110,10 @@ export class OrigamiFrog {
     } else if (this.phase === 'air') {
       const T = 0.42, u = Math.min(1, this.t / T)
       this.x = this.from + (this.to - this.from) * u
-      y = 4 * u * (1 - u) * C.height * R
+      y = 4 * u * (1 - u) * C.height * R * this.leap
       sy = 1 + 0.18 * Math.sin(Math.PI * u); sx = 1 - 0.08 * Math.sin(Math.PI * u) // (stretched long in the air)
       pitch = 0.5 * Math.cos(Math.PI * u) // (nose up as it leaves, down as it comes in)
-      if (u >= 1) { this.phase = 'land'; this.t = 0 }
+      if (u >= 1) { this.phase = 'land'; this.t = 0; this.leap = 1 }
     } else if (this.phase === 'land') {
       const u = Math.min(1, this.t / 0.16)
       sy = 1 - 0.25 * Math.sin(Math.PI * u); sx = 1 + 0.15 * Math.sin(Math.PI * u) // (a squash)

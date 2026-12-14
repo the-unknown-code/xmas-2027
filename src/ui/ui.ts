@@ -7,6 +7,8 @@ import { WindowShake, CAN_SHAKE } from './window-shake'
 import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
 import type { Experience } from '../core/experience'
 import { SCENE_LABEL } from '../scenes/scenes'
+/** the page opened with ?debug (dev only): no lesson on the way in */
+const DEBUG_PAGE = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug')
 import { ShakeInput } from '../physics/shake'
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
@@ -47,7 +49,7 @@ export class UI {
     const cfg = this.xp.config
     const needsTap = isGift || (ShakeInput.isTouch && ShakeInput.needsMotionPermission)
     if (!needsTap) {
-      if (!this.xp.tutorial.play()) this.xp.playIntro() // (the title card opens the scene with the ink, when on)
+      if (DEBUG_PAGE || !this.xp.tutorial.play()) this.xp.playIntro() // (the title card opens the scene with the ink, when on; ?debug: no lesson, straight in)
       if (ShakeInput.isTouch) this.xp.shake.enableMotion()
       return
     }
@@ -66,7 +68,7 @@ export class UI {
     this.gate.querySelector('button')!.addEventListener('click', async () => {
       await this.xp.shake.enableMotion()
       this.gate.classList.remove('is-open')
-      if (isGift || !this.xp.tutorial.play()) this.xp.playIntro()
+      if (isGift || DEBUG_PAGE || !this.xp.tutorial.play()) this.xp.playIntro()
       if (isGift && (cfg.message || cfg.from)) {
         this.giftPending = true
         this.hint.textContent = ShakeInput.isTouch ? 'Shake to reveal the message' : 'Drag to shake & reveal the message'

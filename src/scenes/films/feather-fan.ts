@@ -99,6 +99,8 @@ export class FeatherFan {
   }
   /** how fast the fan runs now (0 still … 1 full): for its sound */
   get level() { return this.bladeSpeed / 28 }
+  /** are any feathers still in the air (falling, or blown up again) */
+  get airborne() { return this.group.visible && this.feathers.some((f) => this.t >= f.at && !f.down) }
   private ray = new THREE.Raycaster()
 
   constructor() {

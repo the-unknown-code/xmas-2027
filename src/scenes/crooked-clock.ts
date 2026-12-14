@@ -7,7 +7,7 @@ import { type Rand } from './shared'
 /** the crooked clock tower (the home scene): its height, how far it leans, how much it twists, the clock's starting time,
  *  how many degrees of spin move a hand one step, how long midnight holds before the Nightmare comes (s), how bright the
  *  wood, the stone, the lantern */
-export const CROOKED = { size: 1, lean: 1, twist: 1, hour: 9, minute: 45, step: 50, stepsPerSecond: 3, minuteStep: 5, batBurst: 1, midnight: 2, dark: 0.9, hold: 0.6, wood: uniform(0.62), stone: uniform(0.55), lamp: uniform(1.6) }
+export const CROOKED = { size: 1, lean: 1, twist: 1, step: 50, stepsPerSecond: 3, batBurst: 1, bats: 120, circling: 5, midnight: 2, dark: 1.15, hold: 0.6, wood: uniform(0.62), stone: uniform(0.55), lamp: uniform(1.6) }
 
 // ---------------------------------------------------------------------------------------------------------------- looks
 
@@ -359,9 +359,9 @@ export function crookedClock(r: Rand) {
   batShape.moveTo(0, 0.01); batShape.quadraticCurveTo(0.02, 0.02, 0.045, 0.012); batShape.lineTo(0.036, 0.002); batShape.lineTo(0.03, 0.008); batShape.lineTo(0.022, -0.002); batShape.lineTo(0.016, 0.004); batShape.lineTo(0.008, -0.006); batShape.lineTo(0, -0.004)
   batShape.lineTo(-0.008, -0.006); batShape.lineTo(-0.016, 0.004); batShape.lineTo(-0.022, -0.002); batShape.lineTo(-0.03, 0.008); batShape.lineTo(-0.036, 0.002); batShape.lineTo(-0.045, 0.012); batShape.quadraticCurveTo(-0.02, 0.02, 0, 0.01)
   const batGeo = new THREE.ShapeGeometry(batShape), batM = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); batM.colorNode = vec3(0.03); batM.fog = false
-  const bats = [0, 1].map(() => { const b = new THREE.Mesh(batGeo, batM); g.add(b); return b })
+  const bats = [...Array(Math.max(0, Math.round(C.circling)))].map(() => { const b = new THREE.Mesh(batGeo, batM); g.add(b); return b })
   // midnight: a swarm of them bursts out of the clock face and whirls up round the inside of the glass
-  const SWARM = 50
+  const SWARM = 200 // (room for as many as CROOKED.bats asks)
   const swarm = new THREE.InstancedMesh(batGeo, batM, SWARM); swarm.frustumCulled = false; swarm.visible = false; g.add(swarm)
   const swarmBats = [...Array(SWARM)].map(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), wing: 11 + Math.random() * 8, delay: 0, s: 0, spin: 1 }))
   let swarmT = -1
@@ -369,7 +369,8 @@ export function crookedClock(r: Rand) {
   const clockAt = new THREE.Vector3()
 
   // ---- the clock's time, and turning it
-  const time = { hour: C.hour % 12, minute: C.minute }
+  // a time of its own each visit — never midnight, always a clean one: on the hour or on a five (1 … 11 o'clock)
+  const time = { hour: 1 + Math.floor(Math.random() * 11), minute: Math.floor(Math.random() * 12) * 5 }
   let shownH = 0, shownM = 0, vH = 0, vM = 0, t = 0
   // (the two hands kept apart: the hour hand points at its hour, whatever the minutes — it does not creep on with them)
   const target = () => ({ h: -(time.hour % 12) / 12 * Math.PI * 2, m: -(time.minute / 60) * Math.PI * 2 })
@@ -384,10 +385,10 @@ export function crookedClock(r: Rand) {
       return { hour: time.hour, minute: time.minute }
     },
     get midnight() { return time.hour === 0 && time.minute === 0 },
-    set(h: number, m: number) { time.hour = ((h % 12) + 12) % 12; time.minute = m },
+    set(h: number, m: number) { time.hour = ((h % 12) + 12) % 12; time.minute = ((Math.round(m / 5) * 5) % 60 + 60) % 60 }, // (minutes always on a five)
     /** midnight struck: the bats burst out of the clock */
     burst() {
-      swarmT = 0; swarm.visible = true
+      swarmT = 0; swarm.visible = true; swarm.count = Math.min(SWARM, Math.max(0, Math.round(C.bats)))
       clock.getWorldPosition(clockAt); g.worldToLocal(clockAt)
       // (all at once, as from a burst: flung out every way from the clock face — most toward us and up — fast)
       for (const b of swarmBats) {
@@ -410,8 +411,8 @@ export function crookedClock(r: Rand) {
     // the lantern sways on its chain; the bats circle the spire, at different heights and speeds
     lantern.rotation.z = Math.sin(t * 1.1) * 0.06
     bats.forEach((b, i) => {
-      const ang = t * (0.55 + i * 0.2) + i * 2.4, rr = 0.24 + i * 0.07
-      b.position.set(Math.cos(ang) * rr + top[3], tower.position.y + (0.95 + i * 0.08 + Math.sin(t * 1.3 + i) * 0.03) * tower.scale.y, Math.sin(ang) * rr * 0.6 - 0.1)
+      const j = i % 4, ang = t * (0.55 + j * 0.2 + i * 0.03) + i * 2.4, rr = 0.24 + j * 0.07 + Math.floor(i / 4) * 0.05
+      b.position.set(Math.cos(ang) * rr + top[3], tower.position.y + (0.95 + j * 0.08 + Math.floor(i / 4) * 0.05 + Math.sin(t * 1.3 + i) * 0.03) * tower.scale.y, Math.sin(ang) * rr * 0.6 - 0.1)
       b.rotation.set(0, -ang + Math.PI / 2, Math.sin(t * 2 + i) * 0.2)
       b.scale.set(1, 0.6 + 0.4 * Math.abs(Math.sin(t * (11 + i * 3))), 1)
     })
@@ -421,6 +422,7 @@ export function crookedClock(r: Rand) {
       swarmT += dt
       const R = 0.85
       swarmBats.forEach((b, i) => {
+        if (i >= swarm.count) return
         const on = swarmT > b.delay
         if (on) {
           // the blast slows (drag); then they are caught in a whirl round the tower, and turned back off the glass
