@@ -1,49 +1,108 @@
+import { applyIcons, fitIcon, riseWhenShown } from './icon-fit'
 /**
  * The page's few controls — sound, red/cyan 3-D and about — as minimal signs in a pale line, the weight of the mark's
  * own strokes, nothing round them.
  *  · hover: the sign rocks a little, as if nudged
  *  · press: it squashes and springs back
- *  · sound: two sound waves ripple out from a small speaker; off, they fold away and a stroke crosses it
+ *  · Santa's voice: his hat, the bobble bobbing; off, dimmed and crossed
+ *  · each: a small white tooltip above it on hover (data-tip)
+ *  · sound: a Christmas bell, swinging as loud as what is playing; off, still, crossed
  *  · 3-D: two lenses side by side, drifting a little apart and together; off, they slide into one, crossed
- *  · about: a small "i"; black smoke fills the globe with a few words written in it (a press anywhere, or Esc, clears it)
+ *  · 3-D: shown only once it has been found (the window shaken)
+ *  · about: a Didot "i" with a twinkling star for its dot; black smoke fills the globe with a few words written in it (a press anywhere, or Esc, clears it)
  */
-export const ICON_BAR = { size: 34, gap: 6, right: 16, bottom: 14 }
+export const ICON_BAR = { size: 34 } // (spacing and height: ICONS in ui/icon-fit.ts)
 
 const NS = 'http://www.w3.org/2000/svg'
 const GLOBE = `<g class="ib__globe"><g class="ib__sign"></g></g>`
 
 const SIGNS = {
+  // Santa's voice: his hat, its tip bent over and the bobble bobbing while he may speak; off, crossed
+  // Santa's voice: his hat, the bobble bobbing while he may speak; off, it dims and a stroke crosses it
+  voice: `
+    <path class="ib__ink-fill" d="M70 106 C72 84 86 62 110 56 C124 52 138 58 142 70 C143 74 140 77 136 76 C130 70 122 69 116 73 C106 80 102 92 102 106 Z"/>
+    <rect class="ib__ink-fill" x="60" y="104" width="64" height="18" rx="9"/>
+    <circle class="ib__ink-fill ib__bobble" cx="140" cy="84" r="9"/>
+    <path class="ib__cross" d="M56 62 L144 126"/>`,
+  // sound: a Christmas bell, swinging as loud as what is playing (its clapper a beat behind); off, still, crossed
   sound: `
-    <path class="ib__ink-fill" d="M62 80 h14 l20 -18 v60 l-20 -18 h-14 z"/>
-    <path class="ib__wave ib__wave--1" d="M108 76 q10 16 0 32"/>
-    <path class="ib__wave ib__wave--2" d="M122 66 q18 26 0 52"/>
-    <path class="ib__cross" d="M110 70 L140 114"/>`,
+    <g class="ib__bell">
+      <path class="ib__line" d="M100 50 V58"/>
+      <path class="ib__line" d="M72 112 C76 104 76 96 76 86 C76 72 86 60 100 60 C114 60 124 72 124 86 C124 96 124 104 128 112 Z"/>
+      <circle class="ib__ink-fill ib__clapper" cx="100" cy="124" r="7"/>
+    </g>
+    <path class="ib__cross" d="M58 60 L142 124"/>`,
   deep: `
     <circle class="ib__lens ib__lens--l" cx="84" cy="92" r="24"/>
     <circle class="ib__lens ib__lens--r" cx="116" cy="92" r="24"/>
     <path class="ib__cross" d="M60 122 L140 62"/>`,
+  // about: a Didot "i", its dot a small twinkling star
   info: `
-    <circle class="ib__ink-fill" cx="100" cy="60" r="8"/>
-    <path class="ib__stem" d="M100 80 V124"/>`,
+    <text class="ib__glyph" x="98" y="130" text-anchor="middle">ı</text>
+    <path class="ib__ink-fill ib__star" d="M104 44 L107.5 55.5 L119 59 L107.5 62.5 L104 74 L100.5 62.5 L89 59 L100.5 55.5 Z"/>`,
 }
+
+const TIPS: Record<string, string> = { voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
 
 export class IconBar {
   private root = document.createElement('div')
   private buttons = new Map<string, HTMLButtonElement>()
 
-  constructor(private on: { sound: () => boolean; setSound: (on: boolean) => void; deep: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
+  constructor(private on: { voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
     if (!document.getElementById('icon-bar-css')) { const s = document.createElement('style'); s.id = 'icon-bar-css'; s.textContent = CSS; document.head.append(s) }
     this.root.className = 'icon-bar'
+    this.add('voice', "Santa's voice on / off", () => { const v = !this.on.voice(); this.on.setVoice(v); return v }, this.on.voice())
     this.add('sound', 'Sound on / off', () => { const v = !this.on.sound(); this.on.setSound(v); return v }, this.on.sound())
     this.add('deep', 'Red/cyan 3-D on / off — needs red/cyan glasses', () => this.on.toggleDeep(), this.on.deep())
     this.add('info', 'About', () => this.on.info(), false)
     document.body.append(this.root)
+    requestAnimationFrame(() => applyIcons()) // (all one height, and spaced: ICONS)
+    riseWhenShown(this.root, 2) // (after the two on the left)
     // (the sign closes with Esc, or a press anywhere but on these controls)
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close() })
     addEventListener('pointerdown', (e) => { if (this.on.infoShown() && !(e.target as HTMLElement | null)?.closest?.('.icon-bar')) this.close() }, { capture: true })
     // (the 3-D can also be switched by shaking the window: keep the icon true to it)
-    setInterval(() => { this.set('deep', this.on.deep()); this.set('info', this.on.infoShown()) }, 400)
+    // (and the 3-D only once it has been found — shaking the window — and kept found in this browser)
+    setInterval(() => { this.set('voice', this.on.voice() && this.on.sound()) /* (no sound: no Santa either) */; this.set('deep', this.on.deep()); this.set('info', this.on.infoShown()); this.buttons.get('deep')!.hidden = !this.on.deepFound(); const d = this.buttons.get('deep')!; if (!d.hidden && !d.dataset.fit) { d.dataset.fit = '1'; fitIcon(d.querySelector('svg')!) } }, 400)
+    this.buttons.get('deep')!.hidden = !this.on.deepFound()
+    // the bell, live: it swings as loud as what is playing (a slow sway of its own when quiet), its clapper lagging
+    const bell = this.buttons.get('sound')!.querySelector<SVGGElement>('.ib__bell')!, clap = bell.querySelector<SVGCircleElement>('.ib__clapper')!
+    const lv = [0, 0, 0, 0, 0]; let amp = 0, ph = 0, last = performance.now(), cl = 0
+    const tick = (now: number) => {
+      requestAnimationFrame(tick)
+      const dt = Math.min(0.1, (now - last) / 1000); last = now
+      if (document.hidden) return
+      const on = this.on.sound()
+      this.on.levels(lv)
+      const loud = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4]) / 5
+      const want = on ? 4 + loud * 22 : 0 // (degrees)
+      amp += (want - amp) * (1 - Math.exp(-dt * (want > amp ? 8 : 2)))
+      ph += dt * (2.2 + loud * 3)
+      const a = Math.sin(ph) * amp
+      cl += (-a * 0.9 - cl) * (1 - Math.exp(-dt * 6))
+      bell.style.transform = `rotate(${a.toFixed(2)}deg)`
+      clap.style.transform = `translateX(${(cl * 0.35).toFixed(2)}px)`
+    }
+    requestAnimationFrame(tick)
   }
+
+  /** the tooltip: a small white label over the icon, settling in with a spring out of a blur, a few sparks of snow
+   *  rising off it as it comes */
+  private tip = (() => { const t = document.createElement('div'); t.className = 'ib-tip'; document.body.append(t); return t })()
+  private tipShow(b: HTMLButtonElement) {
+    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 8
+    this.tip.textContent = b.dataset.tip ?? ''
+    this.tip.style.left = `${x}px`; this.tip.style.top = `${y}px`
+    this.tip.classList.remove('is-on'); void this.tip.offsetWidth; this.tip.classList.add('is-on')
+    const w = this.tip.getBoundingClientRect().width || 60
+    for (let i = 0; i < 7; i++) {
+      const p = document.createElement('i'); p.className = 'ib-spark'
+      const sx = x + (Math.random() - 0.5) * w, sy = y - 6 - Math.random() * 18, sz = 2 + Math.random() * 2.5
+      p.style.cssText = `left:${sx}px;top:${sy}px;width:${sz}px;height:${sz}px;--x:${((Math.random() - 0.5) * 26).toFixed(1)}px;--y:${(-18 - Math.random() * 26).toFixed(1)}px;--d:${(0.7 + Math.random() * 0.6).toFixed(2)}s;animation-delay:${(Math.random() * 0.18).toFixed(2)}s`
+      document.body.append(p); setTimeout(() => p.remove(), 1600)
+    }
+  }
+  private tipHide() { this.tip.classList.remove('is-on') }
 
   private close() { this.on.info(false); this.set('info', false) }
 
@@ -51,7 +110,7 @@ export class IconBar {
     const b = document.createElement('button')
     b.className = `ib ib--${id}`
     b.setAttribute('aria-label', label)
-    b.title = label
+    b.dataset.tip = TIPS[id] // (the tooltip above it; no browser tooltip as well)
     const svg = document.createElementNS(NS, 'svg')
     svg.setAttribute('viewBox', '48 40 104 104')
     svg.innerHTML = GLOBE
@@ -62,6 +121,9 @@ export class IconBar {
       b.classList.remove('is-pressed'); void b.offsetWidth; b.classList.add('is-pressed')
       this.set(id, act())
     })
+    b.addEventListener('pointerenter', () => this.tipShow(b))
+    b.addEventListener('pointerleave', () => this.tipHide())
+    b.addEventListener('focus', () => this.tipShow(b)); b.addEventListener('blur', () => this.tipHide())
     this.buttons.set(id, b)
     this.root.append(b)
     this.set(id, on)
@@ -76,13 +138,34 @@ export class IconBar {
 }
 
 const CSS = `
-.icon-bar { position: fixed; right: ${ICON_BAR.right}px; bottom: ${ICON_BAR.bottom}px; z-index: 70; display: flex; gap: ${ICON_BAR.gap}px; }
-.ib { width: ${ICON_BAR.size}px; height: ${ICON_BAR.size}px; padding: 6px; border: 0; background: none; cursor: pointer; opacity: .82; transition: opacity .25s ease; -webkit-tap-highlight-color: transparent; }
+.icon-bar { position: fixed; right: var(--ic-side, 18px); bottom: var(--ic-bottom, 14px); z-index: 70; display: flex; gap: var(--ic-gap, 12px); } /* (ICONS in ui/icon-fit.ts) */
+.ib { height: ${ICON_BAR.size}px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; cursor: pointer; opacity: .82; transition: opacity .25s ease; -webkit-tap-highlight-color: transparent; }
 .ib:hover { opacity: 1; }
-.ib svg { width: 100%; height: 100%; overflow: visible; display: block; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.ib svg { overflow: visible; display: block; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .ib__globe { transform-origin: 100px 120px; transform-box: view-box; }
 .ib__ink-fill { fill: #ececec; }
 .ib__wave, .ib__stem, .ib__cross, .ib__lens { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; }
+.ib__line { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.ib__bell { transform-box: view-box; transform-origin: 100px 50px; } .ib__clapper { transform-box: view-box; }
+.ib__talk circle { transform-box: fill-box; transform-origin: center; }
+.ib--voice.is-on .ib__talk circle { animation: ib-talk 1.1s ease-in-out infinite; } .ib--voice.is-on .ib__talk circle:nth-child(2) { animation-delay: .15s } .ib--voice.is-on .ib__talk circle:nth-child(3) { animation-delay: .3s }
+@keyframes ib-talk { 0%,100% { transform: translateY(0); opacity: 1 } 40% { transform: translateY(-5px); opacity: .55 } }
+.ib--voice:not(.is-on) .ib__talk { opacity: 0; transition: opacity .3s; }
+.ib--voice:not(.is-on) .ib__ink-fill { opacity: .55; }
+.ib__glyph { fill: #ececec; font: italic 400 92px Didot, 'Bodoni 72', 'Playfair Display', Georgia, serif; }
+.ib__star { transform-box: fill-box; transform-origin: center; animation: ib-twinkle 3.2s ease-in-out infinite; }
+@keyframes ib-twinkle { 0%,100% { transform: scale(1) rotate(0) } 45% { transform: scale(.7) rotate(20deg) } 55% { transform: scale(1.15) rotate(45deg) } }
+.ib__bobble { transform-box: fill-box; transform-origin: 50% 0; }
+.ib--voice.is-on .ib__bobble { animation: ib-bob 1.8s ease-in-out infinite; }
+@keyframes ib-bob { 0%,100% { transform: translate(0,0) } 50% { transform: translate(-2px,4px) } }
+.ib[hidden] { display: none; }
+.ib-tip { position: fixed; z-index: 100001; left: 0; top: 0; pointer-events: none; padding: 6px 12px 7px; border-radius: 10px; background: #fff; color: #0a0a0a !important; -webkit-text-fill-color: #0a0a0a;
+  font: italic 400 14px/1 Didot, 'Bodoni 72', 'Playfair Display', Georgia, serif; letter-spacing: .04em; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  opacity: 0; transform: translate(-50%, calc(-100% + 6px)) scale(.86); transition: opacity .22s ease, transform .45s cubic-bezier(.3,1.6,.5,1); } /* (no blur filter: Safari draws text under one faint or not at all) */
+.ib-tip.is-on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.ib-tip::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 1px; }
+.ib-spark { position: fixed; z-index: 76; left: 0; top: 0; width: 4px; height: 4px; border-radius: 50%; background: #fff; pointer-events: none; box-shadow: 0 0 6px 1px rgba(255,255,255,.8); animation: ib-spark var(--d) ease-out forwards; }
+@keyframes ib-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) } 20% { opacity: 1 } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) } }
 .ib__lens { stroke-width: 7; }
 .ib:hover .ib__globe { animation: ib-rock 0.9s ease-in-out; }
 .ib:focus-visible { outline: 1px solid #ececec; outline-offset: 2px; border-radius: 6px; }
@@ -109,6 +192,4 @@ const CSS = `
 .ib--deep.is-on .ib__lens--r { animation: ib-lens-r 2.4s ease-in-out infinite; }
 @keyframes ib-lens-l { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-6px) } }
 @keyframes ib-lens-r { 0%,100% { transform: translateX(0) } 50% { transform: translateX(6px) } }
-body.intro-hold .icon-bar { opacity: 0; pointer-events: none; }
-body.intro-show .icon-bar { animation: intro-show 1.4s ease both; }
 `

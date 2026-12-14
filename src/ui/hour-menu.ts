@@ -18,7 +18,7 @@ export const HOUR_MENU = {
   /** the secrets' icons at the small markers' tips: how tall on screen (px) */
   eggPx: 24,
   /** show each secret's own icon at its marker (off: the question mark, as before — until secrets can be found) */
-  eggIcons: false, intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
+  eggIcons: false, intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, smokeSeen: 1, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
 // (hold: seconds held for the dark to gather and the menu to open; thick: the markers' width in pixels; draw: seconds from
 //  stagger: seconds between one marker starting and the next (on average: the ring is eased, so closer in the middle); each: how long one takes to draw its line; slide: how long it takes to move in
 //  to its place; travel: how far out each starts, × its place)

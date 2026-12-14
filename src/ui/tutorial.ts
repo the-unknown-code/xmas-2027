@@ -5,12 +5,12 @@
  * the visitor to do it for real (shake, spin, hold still for the menu), ticks, and the next comes. Santa says each step
  * when his line is there (assets/audio/hints/tut-shake, tut-spin, tut-menu). Skippable; by default shown once per browser.
  *
- * lessonAt: the lesson comes in once the ink has opened this much of the scene (0 … 1) · dark: how dark the room goes behind the lesson's cards (0 … 1) · on: the title card and lesson play at all · once: the lesson only on the first visit (the title card always) · ink: the
+ * lessonAt: the lesson comes in once the ink has opened this much of the scene (0 … 1) · free: the last step, the send-off (no task) · freeHold: how long it stays (s) · lightsUp: then the room's light comes back over (s) · dark: how dark the room goes behind the lesson's cards (0 … 1) · on: the title card and lesson play at all · once: the lesson only on the first visit (the title card always) · ink: the
  * title is alone on black this long, then the ink opens the scene behind it (s) · fade (s) · after: the lesson starts this long after the title has gone (s) · min: each step
  * stays at least this long before it can be done (s) · shake: how hard a shake counts (0 … 1) · spin: how fast a spin
  * counts (turns a second) · done: the tick held before the next step (s)
  */
-export const TUTORIAL = { on: true, once: true, dark: 0.85, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3 }
+export const TUTORIAL = { on: true, once: true, dark: 0.85, free: true, freeHold: 4.5, lightsUp: 3, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3 }
 
 export type TutorialProbe = { shook: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void }
 
@@ -24,12 +24,15 @@ const ART: Record<string, string> = {
   shake: `<g class="tu-shake">${globe}${flakes}${CUR('grabbing', 27, 21)}</g>`,
   spin: `${globe}<ellipse class="tu-spin" cx="40" cy="36" rx="21" ry="21" fill="none" stroke="${RIM}" stroke-width="0.9" opacity="0.55"/><path d="M12 72 q28 9 56 0" fill="none" stroke="${RIM}" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/><path d="M68 72 l-6 -2 l2 5" fill="none" stroke="${RIM}" stroke-width="1" opacity="0.7"/><g class="tu-sweep">${CUR('grabbing', 10, 52, 24)}</g>`,
   menu: `${globe}${flakes}<circle class="tu-hold" cx="40" cy="36" r="28" fill="none" stroke="${RIM}" stroke-width="1.2" stroke-dasharray="176" stroke-dashoffset="176" transform="rotate(-90 40 36)"/>${CUR('grab', 27, 23)}`,
+  free: `<circle class="tu-ring" cx="40" cy="36" r="22" fill="none" stroke="${RIM}" stroke-width="1" stroke-dasharray="139" stroke-dashoffset="139" transform="rotate(-90 40 36)"/><g fill="${INK}" stroke="${RIM}" stroke-width="1.3"><circle cx="40" cy="30" r="8"/><path d="M36 36 L44 36 L42 52 L38 52 Z"/></g><g class="tu-motes" fill="${RIM}"><circle cx="50" cy="22" r="1.2"/><circle cx="56" cy="15" r="1"/><circle cx="47" cy="12" r="0.9"/><circle cx="60" cy="25" r="0.8"/></g>`,
 }
 /** the lesson's steps (their words editable in the debug panel; | breaks the line) */
 export const STEPS = [
   { art: 'shake', num: 'I', text: 'Take hold of the globe, and shake it', key: 'tut-shake' },
   { art: 'spin', num: 'II', text: 'Drag the base, or scroll sideways, to turn it', key: 'tut-spin' },
   { art: 'menu', num: 'III', text: 'Hold it still, and the clock tells its secrets', key: 'tut-menu' },
+  // (IV, the send-off: no task — it holds TUTORIAL.freeHold s, then the lights come up. Off with TUTORIAL.free)
+  { art: 'free', num: 'IV', text: "Now it's yours. Pull, knock, spin, listen…", key: 'tut-free' },
 ]
 
 export class Tutorial {
@@ -42,6 +45,8 @@ export class Tutorial {
   get inLesson() { return this.alive && this.stepping }
   private stepping = false
   private stepKey = ''
+  /** the steps this time (the send-off only when TUTORIAL.free) */
+  private get steps() { return STEPS.filter((s) => s.art !== 'free' || TUTORIAL.free) }
   /** the menu may be opened: not during the lesson, but for its step III */
   get menuOk() { return !this.alive || this.stepKey === 'menu' }
   /** skip it (Esc) */
@@ -73,7 +78,7 @@ export class Tutorial {
     if (!force && TUTORIAL.once && this.seen()) { this.stop(); return }
     await this.wait(TUTORIAL.after)
     this.stepping = true
-    for (let i = 0; i < STEPS.length && this.alive; i++) await this.step(el, i)
+    for (let i = 0; i < this.steps.length && this.alive; i++) await this.step(el, i)
     this.stepping = false
     if (this.alive) { this.remember(); this.stop() }
   }
@@ -98,7 +103,8 @@ export class Tutorial {
     this.alive = false
     cancelAnimationFrame(this.raf)
     const el = this.el; this.el = null
-    if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), TUTORIAL.fade * 1000) }
+    const out = Math.max(0.9, TUTORIAL.fade) // (all of it — drawing, words, strip, skip — fading out together)
+    if (el) { el.style.transition = `opacity ${out}s ease`; el.style.opacity = '0'; setTimeout(() => el.remove(), out * 1000) }
   }
 
   private build() {
@@ -106,7 +112,7 @@ export class Tutorial {
     const el = document.createElement('div'); el.className = 'tutorial'
     el.style.setProperty('--tu-fade', `${TUTORIAL.fade}s`)
     this.revealed = false
-    el.innerHTML = `<div class="tu-card"><svg class="tu-art" viewBox="0 0 80 80" width="110" height="110"></svg><div class="tu-words"><div class="tu-text"><span></span></div><div class="tu-strip">${STEPS.map(() => '<i></i>').join('')}</div></div></div>
+    el.innerHTML = `<div class="tu-card"><svg class="tu-art" viewBox="0 0 80 80" width="86" height="86"></svg><div class="tu-words"><div class="tu-text"><span></span></div><div class="tu-strip">${this.steps.map(() => '<i></i>').join('')}</div></div></div>
 <button class="tu-skip" type="button">skip</button>`
     el.querySelector('.tu-skip')!.addEventListener('click', () => { this.remember(); this.stop() })
     document.body.appendChild(el); this.el = el
@@ -134,13 +140,20 @@ export class Tutorial {
   }
 
   private step(el: HTMLElement, i: number) {
-    const s = STEPS[i], card = el.querySelector<HTMLElement>('.tu-card')!
+    const s = this.steps[i], card = el.querySelector<HTMLElement>('.tu-card')!
     card.querySelector('.tu-art')!.innerHTML = ART[s.art]
     const span = card.querySelector('.tu-text span')!
-    span.replaceChildren(...s.text.split('|').flatMap((t, k) => (k ? [document.createElement('br'), t.trim()] : [t.trim()])))
+    // always two lines: where | says, else at the space nearest the middle (or after a comma or stop near it)
+    let parts = s.text.split('|').map((t) => t.trim())
+    if (parts.length < 2) {
+      const t = s.text, mid = t.length / 2
+      const at = [...t.matchAll(/ /g)].map((m) => m.index!).map((i) => ({ i, d: Math.abs(i - mid) - (/[,.…;]/.test(t[i - 1]) ? t.length * 0.12 : 0) })).sort((a, b) => a.d - b.d)[0]?.i
+      parts = at ? [t.slice(0, at), t.slice(at + 1)] : [t]
+    }
+    span.replaceChildren(...parts.flatMap((t, k) => (k ? [document.createElement('br'), t] : [t])))
     el.querySelector('.tu-skip')!.classList.add('is-on') // (skip shows once the first step is up)
     card.querySelectorAll('.tu-strip i').forEach((d, k) => d.classList.toggle('is-done', k < i))
-    card.classList.remove('is-done', 'is-out'); void card.offsetWidth; card.classList.add('is-on', 'is-shown') // (reflow: the step comes in from its start)
+    card.classList.add('tu-snap'); card.classList.remove('is-done', 'is-out'); void card.offsetWidth; card.classList.remove('tu-snap'); card.classList.add('is-on', 'is-shown') // (back to its start at once — not wiped back — then the wipe in)
     this.probe.say(s.key)
     this.stepKey = s.art
     return new Promise<void>((done) => {
@@ -148,14 +161,25 @@ export class Tutorial {
       const tick = () => {
         if (!this.alive) return done()
         const ok = (performance.now() - t0) / 1000 > TUTORIAL.min && (
-          s.art === 'shake' ? this.probe.shook()
+          s.art === 'free' ? (performance.now() - t0) / 1000 > TUTORIAL.freeHold
+          : s.art === 'shake' ? this.probe.shook()
             : s.art === 'spin' ? Math.abs(this.probe.spinRate()) / (Math.PI * 2) > TUTORIAL.spin
               : this.probe.menuOpen() && !wasOpen)
         if (!ok) { this.raf = requestAnimationFrame(tick); return }
+        if (s.art === 'menu') {
+          // the clock is open: the card steps aside; the next step only once the clock is closed again
+          this.probe.say('tut-welcome') // (Santa wakes, and welcomes you: assets/audio/hints/tut-welcome.mp3, when there)
+          card.querySelectorAll('.tu-strip i')[i]?.classList.add('is-done')
+          card.classList.remove('is-on'); card.classList.add('is-out', 'is-away')
+          const closed = () => { if (!this.alive) return done(); if (this.probe.menuOpen()) { this.raf = requestAnimationFrame(closed); return } card.classList.remove('is-away'); setTimeout(done, 500) }
+          this.raf = requestAnimationFrame(closed)
+          return
+        }
         card.classList.add('is-done')
         card.querySelectorAll('.tu-strip i')[i]?.classList.add('is-done')
         if (i === 0) this.probe.fill() // (the first shake: the woods come into the empty globe)
-        setTimeout(() => { card.classList.remove('is-on'); card.classList.add('is-out'); setTimeout(done, 750) }, TUTORIAL.done * 1000) // (out: it lifts away)
+        if (i === this.steps.length - 1) { setTimeout(done, TUTORIAL.done * 1000); return } // (the last: no wipe — everything fades out together, stop())
+        setTimeout(() => { card.classList.remove('is-on'); card.classList.add('is-out'); setTimeout(done, 950) }, TUTORIAL.done * 1000) // (out: the wipe carries on and takes it away)
       }
       this.raf = requestAnimationFrame(tick)
     })

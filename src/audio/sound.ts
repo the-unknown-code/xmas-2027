@@ -98,6 +98,19 @@ export class Sound {
   private t = 0
 
   get enabled() { return this.on }
+  private meter: AnalyserNode | null = null
+  private meterBuf = new Uint8Array(128)
+  /** how loud the output is now (0 … 1), and its five bands (bass … treble): the sound icon's bars */
+  levels(out: number[]) {
+    if (!this.meter || !this.on) { out.fill(0); return out }
+    this.meter.getByteFrequencyData(this.meterBuf)
+    const edges = [1, 3, 7, 15, 31, 64]
+    for (let b = 0; b < out.length; b++) { let s = 0, n = 0; for (let i = edges[b]; i < edges[b + 1]; i++) { s += this.meterBuf[i]; n++ } out[b] = Math.min(1, (s / Math.max(1, n) / 255) * 1.6) }
+    return out
+  }
+  /** Santa's voice (every recorded line) on or off — remembered in this browser */
+  voiceOn = (() => { try { return localStorage.getItem('snowreel-voice') !== 'off' } catch { return true } })()
+  setVoice(on: boolean) { this.voiceOn = on; try { localStorage.setItem('snowreel-voice', on ? 'on' : 'off') } catch { /* */ } if (!on) this.stopHintVoice() }
   setEnabled(on: boolean) {
     this.on = on
     try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* private mode */ }
@@ -192,6 +205,8 @@ export class Sound {
       ceiling.oversample = '2x'
     }
     limit.connect(makeup).connect(ceiling).connect(ctx.destination)
+    // (what goes out, read for the sound icon's level bars: a small analyser, off the path)
+    this.meter = ctx.createAnalyser(); this.meter.fftSize = 256; this.meter.smoothingTimeConstant = 0.6; ceiling.connect(this.meter)
 
     const loop = (buf: AudioBuffer, type: BiquadFilterType, f: number, q: number) => {
       const s = ctx.createBufferSource()
@@ -1712,6 +1727,7 @@ export class Sound {
   async hintSay(url: string, force = false): Promise<number | undefined> {
     if (!this.ctx || !this.on) return
     if (!force && this.voiceBlocked()) return
+    if (!this.voiceOn) return // (Santa's voice switched off: the caption still shows)
     if (this.hintVoice && this.hintVoiceUrl === url) return // already saying it: let it finish, never restart it
     const ctx = this.ctx
     let b = this.voiceBufs.get(url)

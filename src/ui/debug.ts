@@ -78,6 +78,8 @@ import { SCRATCH } from '../render/glass-scratches'
 import { FRAME } from './film-title'
 import { LAMPLIGHTER } from '../scenes/films/lamplighter'
 import { TUTORIAL, STEPS } from './tutorial'
+import { FOUND } from './found-counter'
+import { ICONS, applyIcons } from './icon-fit'
 import { INK_TITLE } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN } from '../scenes/films/coffin-gift'
@@ -1320,10 +1322,23 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add(CROOKED.lamp, 'value', 0, 4, 0.05).name('lantern brightness')
     fk.add(xp.sound.mix, 'clock', 0, 2, 0.01).name('sound: ticks and the bell (volume)')
     fk.add({ go: () => xp.setClock(11, 59) }, 'go').name('▶ set to 11:59 (test)') }
+  { const ff = gui.addFolder('🔎 Bottom icons and found counter'); ff.close()
+    ff.add(FOUND, 'on').name('shown')
+    ff.add(FOUND, 'sparks', 0, 60, 1).name('found: sparks in the burst')
+    ff.add(FOUND, 'burst', 0.2, 3, 0.05).name('found: how far the burst flies')
+    ff.add(ICONS, 'h', 8, 30, 1).name('all bottom icons: height (px)').onChange(applyIcons)
+    ff.add(ICONS, 'gap', 0, 40, 1).name('all bottom icons: gap between (px)').onChange(applyIcons)
+    ff.add(ICONS, 'side', 0, 80, 1).name('all bottom icons: distance from the sides (px)').onChange(applyIcons)
+    ff.add(ICONS, 'bottom', 0, 80, 1).name('all bottom icons: distance from the bottom (px)').onChange(applyIcons)
+    ff.add(FOUND, 'secrets', 1, 60, 1).name('secrets: out of')
+    ff.add({ go: () => { for (let i = 1; i <= 3; i++) (xp as any).secretsFound.add('TEST' + Math.random()) } }, 'go').name('▶ find 3 secrets (test)') }
   { const ft = gui.addFolder('🎬 Title card and lesson'); ft.close()
     ft.add(TUTORIAL, 'on').name('on (after the preloader)').onChange((v: boolean) => { if (!v) xp.tutorial.stop() })
     ft.add(TUTORIAL, 'once').name('lesson only the first visit')
     ft.add(TUTORIAL, 'dark', 0, 1, 0.01).name('room dark behind the lesson')
+    ft.add(TUTORIAL, 'free').name('step IV: the send-off (no task) — off removes it')
+    ft.add(TUTORIAL, 'freeHold', 1, 12, 0.5).name('step IV: stays for (s)')
+    ft.add(TUTORIAL, 'lightsUp', 0.3, 8, 0.1).name('after: the room\'s light comes back over (s)')
     ft.add(xp, 'baseSpin', 0.2, 5, 0.05).name('base dragged sideways: how far it turns (× scroll)')
     ft.add(xp.sound.mix, 'lessonMusic', 0, 1, 0.01).name('music during it (× its level)')
     ft.add(TUTORIAL, 'ink', 0, 8, 0.1).name('title alone on black, then the ink opens the scene (s)')
@@ -1341,7 +1356,7 @@ export function initDebug(xp: Experience, visible = true) {
       fi.add(INK_TITLE, 'size', 0.05, 0.8, 0.01).name('height (× screen)')
       fi.add(INK_TITLE, 'drift', 0, 0.1, 0.001).name('creeps toward us (a second)')
       fi.add(INK_TITLE, 'bright', 0, 1.5, 0.01).name('brightness') }
-    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III'][i] ?? i + 1}`)) }
+    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III', 'IV'][i] ?? i + 1}`)) }
     ft.add({ go: () => xp.tutorial.play(true) }, 'go').name('▶ play it now')
     ft.add({ go: () => xp.tutorial.stop() }, 'go').name('■ stop it now')
     ft.add({ go: () => xp.tutorial.reset() }, 'go').name('forget it was seen') }
@@ -1362,6 +1377,7 @@ export function initDebug(xp: Experience, visible = true) {
     fm.addColor({ c: '#' + HOUR_MENU.smallColor.value.getHexString() }, 'c').name('Colour: small markers').onChange((v: string) => HOUR_MENU.smallColor.value.set(v))
     fm.add(HOUR_MENU, 'dark', 0, 2, 0.01).name('room goes this dark (1 = as the about sign)')
     fm.add(HOUR_MENU, 'filmDark', 0, 2, 0.01).name('…and inside a film\'s scene, this dark')
+    fm.add(HOUR_MENU, 'smokeSeen', 0.1, 4, 0.05).name('smoke in the glass: how much it shows through the dark (×)')
     fm.add(xp.sound.mix, 'menuDuck', 0, 1, 0.01).name('music drops to (× while open)')
     fm.add(xp.sound.mix, 'menuSfx', 0, 2, 0.01).name('sound: opening — breath and bell (volume)')
     fm.add(xp.sound.mix, 'tickBig', 0, 3, 0.01).name('tick: big markers (volume, 0 = silent)')

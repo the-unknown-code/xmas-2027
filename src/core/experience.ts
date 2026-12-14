@@ -1039,6 +1039,7 @@ export class Experience {
     this.glassRay.setFromCamera(this.glassNdc.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), this.camera)
     const g = this.globe.group
     if (!this.lamplighter.blowOut(this.glassRay.ray, GLOBE.radius * g.scale.x)) return
+    this.foundSecret('E26')
     e.stopImmediatePropagation()
     // Santa can't help it (assets/audio/hints/lantern.mp3, when there)
     if (HINT_VOICES.lantern) { this.hint.show(this.lanternSay, true, 'lantern'); void this.sound.hintSay(HINT_VOICES.lantern) }
@@ -1048,7 +1049,7 @@ export class Experience {
     if (this.caughtT >= 0 || this.overGlobe(e.clientX, e.clientY)) return
     void this.sky.owlAt(this.renderer, e.clientX, e.clientY).then((hit) => {
       if (!hit || this.caughtT >= 0 || this.sky.beasts.owlFlying) return
-      this.sky.beasts.owlFly() // (off it flies, fading; back on its limb in the next scene)
+      this.foundSecret('E09'); this.sky.beasts.owlFly() // (off it flies, fading; back on its limb in the next scene)
       this.owlGoneIn = this.cfg.scene
       this.catchEyes()
     })
@@ -1136,7 +1137,8 @@ export class Experience {
     if (this.cfg.scene !== 'crooked') this.midnightDark = 0 /* (the Nightmare come: its light at once) */
     this.post.titleStep(dt)
     this.shake.windowOff = this.tutorial.active // (the lesson: the browser window's moves don't reach the globe)
-    this.lessonDark += ((this.tutorial.active ? TUTORIAL.dark : 0) - this.lessonDark) * (1 - Math.exp(-dt * 2.5)) // (the title and lesson: the room already dark as the ink opens it, and behind the cards)
+    { const want = this.tutorial.active ? TUTORIAL.dark : 0; this.lessonDark += (want - this.lessonDark) * (1 - Math.exp(-dt * (want > this.lessonDark ? 2.5 : 3 / Math.max(0.1, TUTORIAL.lightsUp)))) } // (and after it, the light comes back slowly, like a theatre's)
+    void 0 // (the title and lesson: the room already dark as the ink opens it, and behind the cards)
     this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK, this.midnightDark, this.lessonDark)
     if (this.emptyGlobe) this.heroShown(false) // (the lesson's first globe: no central tree, until the first shake)
     this.post.eyesMany.value = dark
@@ -1214,7 +1216,7 @@ export class Experience {
       const e = darkK * darkK * (3 - 2 * darkK)
       sp.smoke.value = Math.max(sp.smoke.value, e)
       sp.lit.value = 1; sp.burst = 0; sp.night.value = 1; sp.eyes.value = 0
-      sp.dim.value = 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value)) // (the smoke and its words kept clear of the dimming)
+      sp.dim.value = Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))) / Math.max(0.05, HOUR_MENU.smokeSeen) // (the smoke and its words kept clear of the dimming: divided by just what the picture is dimmed by — never under its floor, 0.02, or past full dark in a film's scene it came out white; × HOUR_MENU.smokeSeen)
     } else sp.eyes.value = 1
     // while the smoke fills the glass there is nothing else in it: the scene, the snow and the
     // bubbles are put away (the smoke hides the moment they go and the moment they come back)
@@ -1304,6 +1306,11 @@ export class Experience {
 
   /** is the red/cyan 3-D picture on */
   get anaglyphOn() { return this.anaglyph }
+  /** the secrets found this visit (by their id in ui/egg-icons.ts: 'E09'…) — counted bottom left */
+  readonly secretsFound = new Set<string>()
+  foundSecret(id: string) { if (!this.tutorial.active) this.secretsFound.add(id) }
+  /** the 3-D has been found (turned on once, in this browser): its icon shows from then on */
+  deepFound = (() => { try { return localStorage.getItem('snowreel-3d') === '1' } catch { return false } })()
   /** red/cyan 3-D picture on or off; returns the new state */
   /** (Santa's line after the glass breaks, s) */
   glassSayAfter = 0.8
@@ -1311,6 +1318,8 @@ export class Experience {
   toggleAnaglyph() {
     if (this.tutorial.active) return this.anaglyph // (the lesson: nothing but it)
     this.anaglyph = !this.anaglyph
+    if (this.anaglyph) this.foundSecret('E28')
+    if (this.anaglyph && !this.deepFound) { this.deepFound = true; try { localStorage.setItem('snowreel-3d', '1') } catch { /* */ } }
     // Santa's first look at 3-D (only ever once)
     if (this.anaglyph && !this.said3d && HINT_VOICES['glass-3d']) { this.said3d = true; this.hint.hide(); void this.sound.hintSay(HINT_VOICES['glass-3d']) }
     this.post.setAnaglyph(this.anaglyph)
@@ -1370,6 +1379,7 @@ export class Experience {
   windowShookAt = -1e9
   /** the hidden ornaments let go by shaking the window: Santa, surprised (his recorded line, if there is one) */
   ropesFell() {
+    this.foundSecret('E02')
     this.hint.hide()
     const url = HINT_VOICES.shake
     if (url) void this.sound.hintSay(url)
@@ -1827,6 +1837,7 @@ export class Experience {
     this.scene.add(this.glassBreak.drops)
     this.glassBreak.onCrack = (k) => this.sound.glassCrack(k)
     this.glassBreak.onBurst = () => {
+      this.foundSecret(this.cfg.scene === 'plasma' ? 'E30' : this.cfg.scene === 'emerald' ? 'E06' : 'E05')
       this.sound.glassShatter()
       // Oz: the witch's hat goes with the top — flung off, it lands on the floor in the water, and melts
       if (this.cfg.scene === 'emerald' && this.ozHat?.visible && this.hatK > 0.9) this.witchMelt.start(this.ozHat, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x)
@@ -1987,11 +1998,11 @@ export class Experience {
     this.safe.onSet = () => { this.sound.clockStep(true); this.sound.gemClink(0.35, 0.6) }
     this.safe.onWrong = () => { this.sound.gemClink(0.2, 0.6); this.sound.clockStep(false) }
     this.safe.onOpen = () => { this.sound.clockStep(true); this.sound.gemClink(1, 0.6) }
-    this.safe.onGreet = () => { this.hint.show(this.safeGreetText, true); if (HINT_VOICES.safe) void this.sound.hintSay(HINT_VOICES.safe) } // (the caption, and hints/safe as he appears — always, even while a title holds the captions back)
+    this.safe.onGreet = () => { this.foundSecret('E20'); this.hint.show(this.safeGreetText, true); if (HINT_VOICES.safe) void this.sound.hintSay(HINT_VOICES.safe) } // (the caption, and hints/safe as he appears — always, even while a title holds the captions back)
     this.safe.onClose = () => { this.sound.clockStep(true); this.hint.hide() }
     this.scene.add(this.safe.group, this.lollipops.group)
     this.safeDrag()
-    this.emeralds.onShower = () => { this.sound.gemClink(1, 0); if (HINT_VOICES.riches) void this.sound.hintSay(HINT_VOICES.riches) } // (ten different stones taken up: twenty more fall, and Santa speaks — hints/riches)
+    this.emeralds.onShower = () => { this.foundSecret('E31'); this.sound.gemClink(1, 0); if (HINT_VOICES.riches) void this.sound.hintSay(HINT_VOICES.riches) } // (ten different stones taken up: twenty more fall, and Santa speaks — hints/riches)
     for (const o of [this.nutcracker.group, this.gifts.group, this.emeralds.group]) { o.visible = false; this.scene.add(o) }
     this.baubles.onClink = (s, size, pan, on, key, size2) => {
       this.sound.clink(s, size, pan, on, key, size2)
@@ -2856,7 +2867,7 @@ export class Experience {
       // (once they have come they stay, for as long as the lighthouse is there — and its lamp stays lit)
       if (!beam) { this.piratesHere = false; this.pirateK = 0; this.world.rain.value = 0; this.lensFill = 0 } // (another scene: all back to normal at once — snow, not rain; no drops on the lens)
       else if (!this.piratesHere && beam.on > 0.5 && this.sky.moonOut.value > 0.5 && this.phase === 'idle' && !this.changing) {
-        this.piratesHere = true
+        this.piratesHere = true; this.foundSecret('E08')
         // Santa, frightened, as the ship comes into sight
         if (HINT_VOICES.pirates) setTimeout(() => { if (this.piratesHere) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.pirates) } }, this.piratesSayAfter * 1000)
       }

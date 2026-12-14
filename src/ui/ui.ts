@@ -1,3 +1,4 @@
+import { FoundCounter, FOUND_FILMS } from './found-counter'
 import { IconBar } from './icon-bar'
 import { WindowShake, CAN_SHAKE } from './window-shake'
 import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
@@ -75,10 +76,15 @@ export class UI {
 
   private buildChrome() {
     // the few controls that always show: sound, 3-D, about (tiny snow globes in the mark's shape)
+    new FoundCounter(() => ({ films: FOUND_FILMS.filter((f) => this.xp.filmTitle.found.has(f)).length, secrets: this.xp.secretsFound.size }))
     new IconBar({
+      voice: () => this.xp.sound.voiceOn,
+      setVoice: (on) => this.xp.sound.setVoice(on),
       sound: () => this.xp.sound.enabled,
       setSound: (on) => this.xp.sound.setEnabled(on),
+      levels: (out) => this.xp.sound.levels(out),
       deep: () => this.xp.anaglyphOn,
+      deepFound: () => this.xp.deepFound,
       toggleDeep: () => this.xp.toggleAnaglyph(),
       info: (open) => this.xp.toggleInfo(open),
       infoShown: () => this.xp.infoShown,
