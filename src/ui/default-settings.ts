@@ -1610,7 +1610,7 @@ export const DEFAULT_SETTINGS: any = {
                 "twists (next build)": 1,
                 "degrees of spin per step of a hand": 50,
                 "spun left: minutes per step": 5,
-                "midnight: Nightmare comes after (s)": 2,
+                "midnight: goes dark over (s)": 2,
                 "wood brightness": 0.62,
                 "stone brightness": 0.55,
                 "lantern brightness": 1.6,

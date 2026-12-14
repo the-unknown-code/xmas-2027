@@ -79,6 +79,11 @@ body[data-cursor='grabbing'] #webgl { cursor: url(/cursors/grabbing.svg) 20 20, 
 body[data-cursor='shake'] #webgl { cursor: url(/cursors/shake.svg) 20 20, grabbing !important; }
 body[data-cursor='pull'] #webgl { cursor: url(/cursors/pull.svg) 20 20, grabbing !important; }
 body[data-cursor='moon'] #webgl { cursor: url(/cursors/moon.svg) 20 20, crosshair !important; }
+body[data-cursor='point'] #webgl { cursor: url(/cursors/point.svg) 17 4, pointer !important; }
+/* (busy: no cursor of its own — the turning ring follows the pointer in its place; see ui/cursors.ts) */
+body[data-cursor='wait'], body[data-cursor='wait'] * { cursor: none !important; }
+.wait-cursor svg { transform-origin: 50% 50%; }
+body[data-cursor='wait'] .lil-gui, body[data-cursor='wait'] .lil-gui * { cursor: url(/cursors/arrow.svg) 6 4, default !important; } /* (the debug panel stays usable) */
 /* (the menu up: anywhere a cross — a press puts it away; over a marker the pointing hand) */
 body[data-menu='close'][data-cursor] #webgl, body[data-menu='close'] { cursor: url(/cursors/close.svg) 20 20, pointer !important; }
 body[data-menu='point'][data-cursor] #webgl, body[data-menu='point'] { cursor: url(/cursors/point.svg) 17 4, pointer !important; }

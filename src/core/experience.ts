@@ -1012,6 +1012,17 @@ export class Experience {
     this.eyeT = 0
   }
   /** a click on the owl, when it is out on its limb: the eyes in the dark, all at once */
+  /** Nightmare: the lamplighter stopped with his lantern up — a click on it puts it out, and he runs */
+  lanternSay = 'Boo! Got you scared?'
+  private pressLantern = (e: PointerEvent) => {
+    if (this.cfg.scene !== 'nightmare' || this._menu?.isOpen || this._reel?.isOpen || !this.lamplighter.canBlow) return
+    this.glassRay.setFromCamera(this.glassNdc.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), this.camera)
+    const g = this.globe.group
+    if (!this.lamplighter.blowOut(this.glassRay.ray, GLOBE.radius * g.scale.x)) return
+    e.stopImmediatePropagation()
+    // Santa can't help it (assets/audio/hints/lantern.mp3, when there)
+    if (HINT_VOICES.lantern) { this.hint.show(this.lanternSay, true, 'lantern'); void this.sound.hintSay(HINT_VOICES.lantern) }
+  }
   private pressOwl = (e: PointerEvent) => {
     if (this.caughtT >= 0 || this.overGlobe(e.clientX, e.clientY)) return
     void this.sky.owlAt(this.renderer, e.clientX, e.clientY).then((hit) => {
@@ -1098,8 +1109,9 @@ export class Experience {
     // (the plasma lamp gone out — its glass broken: it was what lit the room, and the room goes dark with it)
     { const ps = this.cfg.scene === 'plasma' ? this.current?.userData.sound as { on: number } | undefined : undefined
       const want = ps && this.glassBreak.level !== null ? (1 - Math.min(1, ps.on)) * this.plasmaOffDark : 0
-      this.plasmaDarkK += (want - this.plasmaDarkK) * (1 - Math.exp(-dt * 2)) }
-    this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK)
+      this.plasmaDarkK = ps ? this.plasmaDarkK + (want - this.plasmaDarkK) * (1 - Math.exp(-dt * 2)) : 0 } // (another scene: the room's light back at once)
+    if (this.cfg.scene !== 'crooked') this.midnightDark = 0 /* (the Nightmare come: its light at once) */
+    this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK, this.midnightDark)
     this.post.eyesMany.value = dark
   }
 
@@ -1265,8 +1277,13 @@ export class Experience {
   /** is the red/cyan 3-D picture on */
   get anaglyphOn() { return this.anaglyph }
   /** red/cyan 3-D picture on or off; returns the new state */
+  /** (Santa's line after the glass breaks, s) */
+  glassSayAfter = 0.8
+  private said3d = false
   toggleAnaglyph() {
     this.anaglyph = !this.anaglyph
+    // Santa's first look at 3-D (only ever once)
+    if (this.anaglyph && !this.said3d && HINT_VOICES['glass-3d']) { this.said3d = true; this.hint.hide(); void this.sound.hintSay(HINT_VOICES['glass-3d']) }
     this.post.setAnaglyph(this.anaglyph)
     // 3-D draws the scene twice and may have pushed the resolution down: start again from full
     this.scale = 1
@@ -1400,6 +1417,8 @@ export class Experience {
   /** the plasma globe broken and out: how dark the room goes (0 … 1) */
   plasmaOffDark = 0.85
   private plasmaDarkK = 0
+  /** midnight in the crooked clock: how far the room has gone dark (0 … CROOKED.dark) */
+  private midnightDark = 0
   readonly safe = new WonkaSafe()
   /** Wonka: giant swirl lollipops planted round the globe */
   readonly lollipops = new Lollipops()
@@ -1691,11 +1710,12 @@ export class Experience {
   private midnightT = -1
   private crookedClock(dt: number) {
     const clk = this.current?.userData.clock as { step(h: number, m: number): unknown; midnight: boolean } | undefined
-    if (this.cfg.scene !== 'crooked' || !clk || this.logoMode || this.titleMode) { this.clockTurn = 0; this.midnightT = -1; return }
+    if (this.cfg.scene !== 'crooked' || !clk || this.logoMode || this.titleMode) { this.clockTurn = 0; this.midnightT = -1; if (this.flashToT < 0) this.midnightDark = 0; return }
     if (this.midnightT >= 0) {
-      // midnight struck: the bell tolls on; then the Nightmare comes
+      // midnight struck: the bats burst out, the room goes dark round them (over CROOKED.midnight); then a flash of light, and the Nightmare
       this.midnightT += dt
-      if (this.midnightT >= CROOKED.midnight && !this.changing) { this.midnightT = -1; this.prepare('nightmare'); this.flashToT = 0; this.flashTo = 'nightmare' }
+      const k = Math.min(1, this.midnightT / Math.max(0.05, CROOKED.midnight)); this.midnightDark = CROOKED.dark * k * k * (3 - 2 * k)
+      if (this.midnightT >= CROOKED.midnight + CROOKED.hold && !this.changing) { this.midnightT = -1; this.prepare('nightmare'); this.flashToT = 0; this.flashTo = 'nightmare' }
       return
     }
     // turning the globe turns a hand, one step for each few degrees: spun to the right, the hours go on one by one;
@@ -1771,6 +1791,9 @@ export class Experience {
       this.sound.glassShatter()
       // Oz: the witch's hat goes with the top — flung off, it lands on the floor in the water, and melts
       if (this.cfg.scene === 'emerald' && this.ozHat?.visible && this.hatK > 0.9) this.witchMelt.start(this.ozHat, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x)
+      // Santa: Oz — the witch melting; Plasma — the lights gone; anywhere else — careful!
+      const say = HINT_VOICES[this.cfg.scene === 'emerald' ? 'glass-oz' : this.cfg.scene === 'plasma' ? 'glass-lights-off' : 'glass-careful']
+      if (say) setTimeout(() => { this.hint.hide(); void this.sound.hintSay(say) }, this.glassSayAfter * 1000)
     }
     this.scene.add(this.witchMelt.group)
     this.witchMelt.onHiss = (s) => this.sound.meltHiss(s)
@@ -1784,6 +1807,7 @@ export class Experience {
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) addEventListener(ev, this.stir, { passive: true })
     addEventListener('pointerdown', this.pressEyes)
     addEventListener('pointerdown', this.pressOwl)
+    addEventListener('pointerdown', this.pressLantern)
     addEventListener('pointerdown', this.pressMoon)
     // the NeverEnding Story: a click on the book (a press and let go, not a drag) turns its page
     { let at = { x: 0, y: 0, t: 0 }
@@ -2757,7 +2781,7 @@ export class Experience {
       const beam = this.currentIsScene ? (this.current?.userData.beam as LighthouseBeam | undefined) : undefined
       // …and with its beam lit and the moon out, the pirates come: a shanty, the backdrop sinks into the dark, a ship
       // (once they have come they stay, for as long as the lighthouse is there — and its lamp stays lit)
-      if (!beam) { this.piratesHere = false; this.pirateK = 0 } // (another scene: all back to normal at once)
+      if (!beam) { this.piratesHere = false; this.pirateK = 0; this.world.rain.value = 0; this.lensFill = 0 } // (another scene: all back to normal at once — snow, not rain; no drops on the lens)
       else if (!this.piratesHere && beam.on > 0.5 && this.sky.moonOut.value > 0.5 && this.phase === 'idle' && !this.changing) {
         this.piratesHere = true
         // Santa, frightened, as the ship comes into sight
@@ -2824,11 +2848,17 @@ export class Experience {
       this.houseFor += dt
       if (this.houseFor > this.houseHintAfter && !this.houseHinted) { this.houseHinted = true; this.hint.show(this.houseHintText, true, 'house') }
     } else if (this.cfg.scene !== 'cabin') { this.houseFor = 0; this.houseHinted = false }
+    // the scene busy — changing, a tornado, a jump through time, the film's title, the intro: the waiting cursor
+    this.cursors.lock(!this._menu?.isOpen && !this._reel?.isOpen && (!this.menuAllowed || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
     {
       const c = this.cursors.state
       if (ph.holding && this.cursors.down && c !== 'pull' && c !== 'moon') this.cursors.set(ph.turbulence > 0.45 ? 'shake' : 'grabbing')
       else if (!this.cursors.down && (c === 'grabbing' || c === 'shake')) this.cursors.set('arrow')
       else if (this.aiming) this.cursors.set('moon')
+      // (Nightmare: over the lantern while it can be put out — the pointing hand)
+      const lan = this.cfg.scene === 'nightmare' && !this.cursors.down && this.pointerAt.x >= 0 && this.lamplighter.canBlow && (this.glassRay.setFromCamera(this.glassNdc.set((this.pointerAt.x / innerWidth) * 2 - 1, 1 - (this.pointerAt.y / innerHeight) * 2), this.camera), this.lamplighter.over(this.glassRay.ray, GLOBE.radius * g.scale.x))
+      if (lan && (c === 'arrow' || c === 'grab')) this.cursors.set('point')
+      else if (!lan && c === 'point') this.cursors.set('arrow')
     }
     let look: THREE.Vector3 | null = null
     if (this.pointerAt.x >= 0 && performance.now() - this.pointerAt.t < 20000) {
@@ -2951,6 +2981,7 @@ export class Experience {
       this.gate.group.visible = this.deadTree.group.visible = this.outsidePumpkin.group.visible = on
       if (on) this.outsidePumpkin.update(g.position, GLOBE.radius * g.scale.x)
       if (on) { this.gate.update(g.position, GLOBE.radius * g.scale.x); this.deadTree.update(dt, g.position, GLOBE.radius * g.scale.x, this.physics.turbulence, this.world.windNow * this.world.gustNow * this.world.windSign.value, this.shake.windowPush.x, this.world.twister.value, this.twistDir); if (this.deadTree.webStretch > 0) this.sound.stretch(this.deadTree.webStretch * 0.6, 0.6) }
+      this.lamplighter.pointer = this.pointerAt.x >= 0 ? (this.glassRay.setFromCamera(this.glassNdc.set((this.pointerAt.x / innerWidth) * 2 - 1, 1 - (this.pointerAt.y / innerHeight) * 2), this.camera), this.glassRay.ray) : null
       this.lamplighter.update(dt, on, g.position, GLOBE.radius * g.scale.x, this.world.twister.value, this.twistDir)
       hs.group.visible = on
       if (on) {

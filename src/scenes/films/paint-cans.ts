@@ -6,7 +6,8 @@ import { mergeByMaterial } from '../../render/merge-by-material'
  *  the same on any screen), how far out from its middle
  *  (each side), how far behind the globe they swing, how far out they start their swing (degrees from hanging), the ropes' length, the cans' size, how much they bounce off the glass (0 … 1), how quickly their swinging
  *  dies away, and how hard they knock the globe */
-export const PAINT_CANS = { top: 0.25, spread: 0.12, behind: 0.1, rope: 1.6, swing: 110, size: 1, bounce: 0.35, damping: 0.18, clash: 0.7 }
+/** (lower: how long they take to come down from out of sight into the picture, swinging (s); stagger: how much later the right one is let go, so they don't meet dead level (s); meet: each let go from high enough to reach the middle, so they knock together over the globe; reach: how far past the middle they would swing (°)) */
+export const PAINT_CANS = { top: 0.25, spread: 0.12, behind: 0.1, rope: 1.6, swing: 110, size: 1, bounce: 0.35, damping: 0.18, clash: 0.7, lower: 0.9, stagger: 0.15, meet: true, reach: 25 }
 
 type Can = { side: number; th: number; w: number; mesh: THREE.Group; rope: THREE.Mesh }
 
@@ -24,6 +25,7 @@ export class PaintCans {
   private lastClash = -1
   private cans: Can[] = []
   private state: 'up' | 'swinging' = 'up'
+  private aimed = false
   private seen = -1e9
   private t = 0
   private anchor = new THREE.Vector3()
@@ -59,8 +61,8 @@ export class PaintCans {
     // let go from high out to the side (above the rope's top, out of sight): gravity brings each one down round its
     // rope's arc, so it comes into the picture already swinging, and fast
     this.state = 'swinging'
-    this.lift = 0
     this.t = 0
+    this.aimed = false
     for (const c of this.cans) { c.w = 0; c.th = c.side * this.held() }
     return true
   }
@@ -70,7 +72,10 @@ export class PaintCans {
   update(dt: number, globe: THREE.Vector3, radius: number, restY: number, camDist = 6, topY = restY + PAINT_CANS.rope) {
     // the rope always reaches up past the top of the picture (never a can hanging from nothing): at least `rope` long,
     // longer when the top of the frame is further up than that
-    const C = PAINT_CANS, L = Math.max(C.rope, topY - restY + 0.35), g = 9.8 // (real gravity: they come in fast)
+    const C = PAINT_CANS, g = 9.8
+    // (to knock together over the globe the ropes must be long enough to reach the middle: longer, from higher up, the cans still resting where they did)
+    const reachOut = (radius + 0.1 * C.size + C.spread) * (camDist + radius + 0.1 * C.size + C.behind) / camDist + 0.1 * C.size
+    const L = Math.max(C.rope, topY - restY + 0.35, C.meet ? reachOut * 1.25 : 0) // (real gravity: they come in fast)
     // (the scene come again: they are back up, out of sight, waiting — once let go they stay down, for this visit)
     const now = performance.now() / 1000
     if (now - this.seen > 0.5) { this.state = 'up'; this.lift = L + 2; for (const c of this.cans) { c.th = c.side * this.held(); c.w = 0 } }
@@ -86,8 +91,13 @@ export class PaintCans {
     const at = (c: Can, th: number) => new THREE.Vector3(this.anchor.x + c.side * out + Math.sin(th) * L, this.anchor.y + this.lift - Math.cos(th) * L, z)
     if (this.state === 'up') { this.lift = L + 2; for (const c of this.cans) c.th = c.side * this.held() }
     if (this.state === 'swinging') {
+      // they come down from above, out of sight, already swinging (the rope's top lowered into place, eased)
+      if (!this.aimed) { this.aimed = true; if (C.meet) { const need = Math.asin(Math.min(1, (out + cr) / L)) + (C.reach * Math.PI) / 180; for (const c of this.cans) c.th = c.side * Math.max(this.held(), Math.min(Math.PI * 0.85, need)) } } /* (high enough to meet in the middle) */
+      const k = Math.min(1, this.t / Math.max(0.01, C.lower)), e = 1 - (1 - k) * (1 - k) * (1 - k)
+      this.lift = (L + 2) * (1 - e)
       const sub = 6, h = Math.min(0.05, dt) / sub
       for (const c of this.cans) for (let i = 0; i < sub; i++) {
+        if (c === this.cans[1] && this.t < C.stagger) break /* (the right one let go a moment later) */
         c.w += (-(g / L) * Math.sin(c.th) - C.damping * c.w) * h
         c.th += c.w * h
       }

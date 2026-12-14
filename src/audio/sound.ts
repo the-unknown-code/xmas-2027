@@ -1109,6 +1109,7 @@ export class Sound {
   readonly plasmaMix = { hum: 0.12, sizzle: 0.05, crackle: 0.35, touch: 1 }
   private plasma: { hum: GainNode; whine: OscillatorNode; sizzle: GainNode; crack: GainNode; bp: BiquadFilterNode; nodes: AudioNode[] } | null = null
   private crackNext = 0
+  private plasmaQuietAt = -1
   plasmaSound(on: number, touch: number) {
     if (!this.ctx || !this.on || this.ctx.state !== 'running') return
     const ctx = this.ctx, now = ctx.currentTime, M = this.plasmaMix
@@ -1133,6 +1134,16 @@ export class Sound {
       this.crackNext = now
     }
     const P = this.plasma
+    // (the lamp off — another scene, or broken — for a couple of seconds: its sources stopped and let go, not left running silent)
+    if (on < 0.01) {
+      if (this.plasmaQuietAt < 0) this.plasmaQuietAt = now
+      else if (now - this.plasmaQuietAt > 2) {
+        for (const n of P.nodes) { try { (n as AudioScheduledSourceNode).stop?.() } catch { /* (already stopped) */ } n.disconnect() }
+        for (const n of [P.hum, P.sizzle, P.crack, P.bp]) n.disconnect()
+        this.plasma = null; this.plasmaQuietAt = -1
+        return
+      }
+    } else this.plasmaQuietAt = -1
     P.hum.gain.setTargetAtTime(M.hum * on * (1 + 0.4 * touch * M.touch), now, 0.05)
     P.sizzle.gain.setTargetAtTime(M.sizzle * on * (0.7 + 0.3 * Math.random()) * (1 + 1.5 * touch * M.touch), now, 0.03)
     P.whine.frequency.setTargetAtTime(7800 + touch * 900, now, 0.1)

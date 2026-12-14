@@ -7,7 +7,7 @@ import { type Rand } from './shared'
 /** the crooked clock tower (the home scene): its height, how far it leans, how much it twists, the clock's starting time,
  *  how many degrees of spin move a hand one step, how long midnight holds before the Nightmare comes (s), how bright the
  *  wood, the stone, the lantern */
-export const CROOKED = { size: 1, lean: 1, twist: 1, hour: 9, minute: 45, step: 50, stepsPerSecond: 3, minuteStep: 5, batBurst: 1, midnight: 2, wood: uniform(0.62), stone: uniform(0.55), lamp: uniform(1.6) }
+export const CROOKED = { size: 1, lean: 1, twist: 1, hour: 9, minute: 45, step: 50, stepsPerSecond: 3, minuteStep: 5, batBurst: 1, midnight: 2, dark: 0.9, hold: 0.6, wood: uniform(0.62), stone: uniform(0.55), lamp: uniform(1.6) }
 
 // ---------------------------------------------------------------------------------------------------------------- looks
 
