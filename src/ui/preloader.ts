@@ -78,7 +78,7 @@ export class Preloader {
 }
 
 const CSS = `
-.preloader { position: fixed; inset: 0; z-index: 100; background: #0b0b0b; transition: opacity .9s ease; }
+.preloader { position: fixed; inset: 0; z-index: 100; background: #0a0a0a; transition: opacity .9s ease; }
 .preloader canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .preloader.is-done { opacity: 0; pointer-events: none; }
 .preloader canvas { transition: opacity .6s ease; }

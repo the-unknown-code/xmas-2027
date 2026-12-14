@@ -63,8 +63,10 @@ export class ShakeInput {
   windowMovedAt = -1e9
   private winRawX: number | null = null
   private winRawY: number | null = null
+  /** (the lesson: moving or shaking the browser window does nothing to the globe) */
+  windowOff = false
   windowMotion(dt: number) {
-    if (this.motionEnabled || dt <= 0 || dt > 0.1) {
+    if (this.windowOff || this.motionEnabled || dt <= 0 || dt > 0.1) {
       this.winAt = null // (a phone has the real thing; after a stall, start again)
       this.windowPush.set(0, 0)
       return

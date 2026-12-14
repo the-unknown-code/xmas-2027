@@ -43,10 +43,11 @@ export class UI {
     const cfg = this.xp.config
     const needsTap = isGift || (ShakeInput.isTouch && ShakeInput.needsMotionPermission)
     if (!needsTap) {
-      this.xp.playIntro()
+      if (!this.xp.tutorial.play()) this.xp.playIntro() // (the title card opens the scene with the ink, when on)
       if (ShakeInput.isTouch) this.xp.shake.enableMotion()
       return
     }
+    document.body.classList.remove('intro-hold') // (the gate is part of the chrome: shown; the opening hides the chrome again)
     this.gate.replaceChildren(
       ...(isGift
         ? [
@@ -61,7 +62,7 @@ export class UI {
     this.gate.querySelector('button')!.addEventListener('click', async () => {
       await this.xp.shake.enableMotion()
       this.gate.classList.remove('is-open')
-      this.xp.playIntro()
+      if (isGift || !this.xp.tutorial.play()) this.xp.playIntro()
       if (isGift && (cfg.message || cfg.from)) {
         this.giftPending = true
         this.hint.textContent = ShakeInput.isTouch ? 'Shake to reveal the message' : 'Drag to shake & reveal the message'
@@ -99,6 +100,7 @@ export class UI {
     // there the window lets the paint cans go.)
     let fellAt = -1e9
     const windowShaken = () => {
+      if (this.xp.tutorial.active) return // (the lesson: shaking the window does nothing)
       const now = performance.now() / 1000
       this.xp.windowShookAt = now
       if (this.xp.cans.group.visible) return

@@ -88,6 +88,7 @@ if (import.meta.env.PROD && !import.meta.env.VITE_NO_PASSWORD) await passwordGat
 prefetchTextures() // (the pictures start downloading now, while the graphics engine starts)
 
 const canvas = document.querySelector<HTMLCanvasElement>('#webgl')!
+document.body.classList.add('pre-open', 'intro-hold') // (the picture kept hidden until the opening has made it black, and the page's chrome until the opening shot ends: style.css)
 // A visit always opens on the dark woods. Only a gift link (one carrying a message) opens its own globe.
 const fromUrl = readFromUrl()
 const isGift = !!fromUrl && !!(fromUrl.from || fromUrl.message)
@@ -98,7 +99,7 @@ const preloader = new Preloader()
 const trail = new MouseTrail()
 const xp = new Experience(canvas, cfg)
 const audioReady = xp.prefetchAudio() // (voices and music too, behind the pictures)
-trail.overGlobe = (x, y) => xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
+trail.overGlobe = (x, y) => !xp.tutorial.active && xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
 trail.globeCircle = () => xp.globeCircle()
 trail.onStroke = (s) => xp.drawnOnGlass(s) // (an ∞ drawn on the glass: The NeverEnding Story)
 trail.onSmear = (v, pan) => xp.sound.smear(v, pan) // (and the finger squeaks on it)

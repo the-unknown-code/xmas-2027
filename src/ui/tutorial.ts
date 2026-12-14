@@ -1,0 +1,163 @@
+/**
+ * The opening and the lesson: after the preloader, the title card — SNOWREEL, "A Christmas Experiment" — then a short
+ * guided lesson in the manner of a silent film's intertitles. Each step is a small card at the foot of the picture with
+ * a drawn illustration (not the real thing pointed at): a globe and a paper hand acting out the move. The step waits for
+ * the visitor to do it for real (shake, spin, hold still for the menu), ticks, and the next comes. Santa says each step
+ * when his line is there (assets/audio/hints/tut-shake, tut-spin, tut-menu). Skippable; by default shown once per browser.
+ *
+ * lessonAt: the lesson comes in once the ink has opened this much of the scene (0 … 1) · dark: how dark the room goes behind the lesson's cards (0 … 1) · on: the title card and lesson play at all · once: the lesson only on the first visit (the title card always) · ink: the
+ * title is alone on black this long, then the ink opens the scene behind it (s) · fade (s) · after: the lesson starts this long after the title has gone (s) · min: each step
+ * stays at least this long before it can be done (s) · shake: how hard a shake counts (0 … 1) · spin: how fast a spin
+ * counts (turns a second) · done: the tick held before the next step (s)
+ */
+export const TUTORIAL = { on: true, once: true, dark: 0.85, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3 }
+
+export type TutorialProbe = { shook: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void }
+
+const KEY = 'snowreel-lesson-seen'
+const INK = '#050505', RIM = '#e8e8e8'
+// the illustrations: a little globe on its base, and the hand — the site's own cut-paper cursors — acting out each step
+const CUR = (k: string, x: number, y: number, size = 30) => `<image href="${import.meta.env.BASE_URL}cursors/${k}.svg" x="${x}" y="${y}" width="${size}" height="${size}"/>`
+const globe = `<g fill="${INK}" stroke="${RIM}" stroke-width="1.2"><circle cx="40" cy="36" r="21"/><path d="M25 55 h30 l4 9 h-38 z"/></g>`
+const flakes = `<g fill="${RIM}"><circle cx="33" cy="31" r="1.2"/><circle cx="46" cy="40" r="1"/><circle cx="39" cy="45" r="0.9"/><circle cx="48" cy="28" r="0.9"/><circle cx="31" cy="42" r="0.8"/></g>`
+const ART: Record<string, string> = {
+  shake: `<g class="tu-shake">${globe}${flakes}${CUR('grabbing', 27, 21)}</g>`,
+  spin: `${globe}<ellipse class="tu-spin" cx="40" cy="36" rx="21" ry="21" fill="none" stroke="${RIM}" stroke-width="0.9" opacity="0.55"/><path d="M12 72 q28 9 56 0" fill="none" stroke="${RIM}" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/><path d="M68 72 l-6 -2 l2 5" fill="none" stroke="${RIM}" stroke-width="1" opacity="0.7"/><g class="tu-sweep">${CUR('grabbing', 10, 52, 24)}</g>`,
+  menu: `${globe}${flakes}<circle class="tu-hold" cx="40" cy="36" r="28" fill="none" stroke="${RIM}" stroke-width="1.2" stroke-dasharray="176" stroke-dashoffset="176" transform="rotate(-90 40 36)"/>${CUR('grab', 27, 23)}`,
+}
+/** the lesson's steps (their words editable in the debug panel; | breaks the line) */
+export const STEPS = [
+  { art: 'shake', num: 'I', text: 'Take hold of the globe, and shake it', key: 'tut-shake' },
+  { art: 'spin', num: 'II', text: 'Drag the base, or scroll sideways, to turn it', key: 'tut-spin' },
+  { art: 'menu', num: 'III', text: 'Hold it still, and the clock tells its secrets', key: 'tut-menu' },
+]
+
+export class Tutorial {
+  private el: HTMLDivElement | null = null
+  private raf = 0
+  private alive = false
+  /** the title card or the lesson is up: nothing else can be done meanwhile */
+  get active() { return this.alive }
+  /** the lesson's steps are up (after the title) */
+  get inLesson() { return this.alive && this.stepping }
+  private stepping = false
+  private stepKey = ''
+  /** the menu may be opened: not during the lesson, but for its step III */
+  get menuOk() { return !this.alive || this.stepKey === 'menu' }
+  /** skip it (Esc) */
+  skip() { this.remember(); this.stop() }
+
+  constructor(private probe: TutorialProbe) {}
+
+  private seen() { try { return localStorage.getItem(KEY) === '1' } catch { return false } }
+  private remember() { try { localStorage.setItem(KEY, '1') } catch { /* (no storage: shown again next time) */ } }
+  /** forget it was seen (debug) */
+  reset() { try { localStorage.removeItem(KEY) } catch { /* */ } }
+
+  /** the title card, then the lesson (if on, and — when `once` — not seen before); `force` plays it regardless */
+  /** returns false when off (then the caller opens the scene itself) */
+  play(force = false) {
+    if (this.alive) this.stop()
+    if (!force && !TUTORIAL.on) return false
+    this.alive = true
+    document.body.dataset.lesson = '1' // (the 3-D and about buttons stand aside: style.css)
+    void this.run(force)
+    return true
+  }
+  private async run(force: boolean) {
+    const el = this.build()
+    this.probe.black() // (black again — played a second time, the scene is already open)
+    this.probe.empty(true) // (the globe empty: the first shake brings the woods in)
+    await this.titleCard(el)
+    if (!this.alive) return
+    if (!force && TUTORIAL.once && this.seen()) { this.stop(); return }
+    await this.wait(TUTORIAL.after)
+    this.stepping = true
+    for (let i = 0; i < STEPS.length && this.alive; i++) await this.step(el, i)
+    this.stepping = false
+    if (this.alive) { this.remember(); this.stop() }
+  }
+  private revealed = false
+  private lift: HTMLDivElement | null = null
+  /** the ink opens the scene (once) */
+  private reveal() {
+    if (this.revealed) return
+    this.revealed = true
+    const lift = this.lift; lift?.classList.add('is-off'); setTimeout(() => { lift?.remove(); if (this.lift === lift) this.lift = null }, 2000) // (the page's black lifts off as the ink opens)
+    this.probe.reveal()
+  }
+
+  /** skip / switch off now */
+  stop() {
+    delete document.body.dataset.lesson
+    this.stepping = false
+    this.stepKey = ''
+    this.reveal()
+    this.probe.title(false)
+    this.probe.empty(false) // (stopped during the black: the scene opens anyway)
+    this.alive = false
+    cancelAnimationFrame(this.raf)
+    const el = this.el; this.el = null
+    if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), TUTORIAL.fade * 1000) }
+  }
+
+  private build() {
+    this.el?.remove()
+    const el = document.createElement('div'); el.className = 'tutorial'
+    el.style.setProperty('--tu-fade', `${TUTORIAL.fade}s`)
+    this.revealed = false
+    el.innerHTML = `<div class="tu-card"><svg class="tu-art" viewBox="0 0 80 80" width="110" height="110"></svg><div class="tu-words"><div class="tu-text"><span></span></div><div class="tu-strip">${STEPS.map(() => '<i></i>').join('')}</div></div></div>
+<button class="tu-skip" type="button">skip</button>`
+    el.querySelector('.tu-skip')!.addEventListener('click', () => { this.remember(); this.stop() })
+    document.body.appendChild(el); this.el = el
+    // (the lift sits straight on the page, not in the lesson's layer: a blend inside a layer of its own sees nothing under it)
+    this.lift?.remove(); this.lift = document.createElement('div'); this.lift.className = 'tu-lift'; document.body.appendChild(this.lift)
+    return el
+  }
+
+  private wait(s: number) { return new Promise<void>((r) => setTimeout(r, s * 1000)) }
+
+  /** the title, in ink on the black (drawn in the picture itself: see post.ts INK_TITLE), always moving while it is up —
+   *  then the scene's ink opens, and takes the title away with the black as it spreads */
+  private async titleCard(_el: HTMLElement) {
+    await this.wait(0.05); this.probe.title(true)
+    await this.wait(TUTORIAL.ink)
+    if (!this.alive) return
+    this.reveal()
+    await new Promise<void>((done) => {
+      const tick = () => { if (!this.alive || this.probe.ink().k >= TUTORIAL.lessonAt) return done(); this.raf = requestAnimationFrame(tick) }
+      this.raf = requestAnimationFrame(tick)
+    })
+    // (the title stays until the ink has taken it all; the lesson comes in meanwhile)
+    const wait = () => (!this.alive || this.probe.ink().k >= 0.999 ? this.probe.title(false) : requestAnimationFrame(wait))
+    wait()
+  }
+
+  private step(el: HTMLElement, i: number) {
+    const s = STEPS[i], card = el.querySelector<HTMLElement>('.tu-card')!
+    card.querySelector('.tu-art')!.innerHTML = ART[s.art]
+    const span = card.querySelector('.tu-text span')!
+    span.replaceChildren(...s.text.split('|').flatMap((t, k) => (k ? [document.createElement('br'), t.trim()] : [t.trim()])))
+    el.querySelector('.tu-skip')!.classList.add('is-on') // (skip shows once the first step is up)
+    card.querySelectorAll('.tu-strip i').forEach((d, k) => d.classList.toggle('is-done', k < i))
+    card.classList.remove('is-done', 'is-out'); void card.offsetWidth; card.classList.add('is-on', 'is-shown') // (reflow: the step comes in from its start)
+    this.probe.say(s.key)
+    this.stepKey = s.art
+    return new Promise<void>((done) => {
+      const t0 = performance.now(), wasOpen = this.probe.menuOpen()
+      const tick = () => {
+        if (!this.alive) return done()
+        const ok = (performance.now() - t0) / 1000 > TUTORIAL.min && (
+          s.art === 'shake' ? this.probe.shook()
+            : s.art === 'spin' ? Math.abs(this.probe.spinRate()) / (Math.PI * 2) > TUTORIAL.spin
+              : this.probe.menuOpen() && !wasOpen)
+        if (!ok) { this.raf = requestAnimationFrame(tick); return }
+        card.classList.add('is-done')
+        card.querySelectorAll('.tu-strip i')[i]?.classList.add('is-done')
+        if (i === 0) this.probe.fill() // (the first shake: the woods come into the empty globe)
+        setTimeout(() => { card.classList.remove('is-on'); card.classList.add('is-out'); setTimeout(done, 750) }, TUTORIAL.done * 1000) // (out: it lifts away)
+      }
+      this.raf = requestAnimationFrame(tick)
+    })
+  }
+}

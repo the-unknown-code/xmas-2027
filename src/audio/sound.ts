@@ -58,7 +58,7 @@ type Partial = [number, number, number]
 
 export class Sound {
   /** the levels (the ?debug panel edits them) */
-  readonly mix = { master: 0.8, music: 0.3, pullDuck: 0.35, menuDuck: 0.5, menuSfx: 0.7, clock: 0.9, glass: 0.8, tickBig: 0, tickSmall: 0, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1, farCut: 0.55, farRoom: 0.6, duck: 0.45 }
+  readonly mix = { lessonMusic: 0.1, master: 0.8, music: 0.3, pullDuck: 0.35, menuDuck: 0.5, menuSfx: 0.7, clock: 0.9, glass: 0.8, tickBig: 0, tickSmall: 0, wind: 0.55, blizzard: 0.6, hush: 0.3, slosh: 0.6, bubbles: 0.5, knock: 0.7, clink: 0.6, elastic: 0.6, boing: 1.5, smear: 1, sword: 1, gifts: 1, gems: 1, fan: 0.18, tap: 0.45, muffle: 0.45, room: 0.35, hintVoice: 1, shanty: 1, farCut: 0.55, farRoom: 0.6, duck: 0.45 }
   private on = (() => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } })()
   private ctx: AudioContext | null = null
   private master!: GainNode
@@ -1699,13 +1699,19 @@ export class Sound {
   private menuing = false
   /** the menu is up: the music steps back (to mix.menuDuck) */
   menuDuckOn(on: boolean) { if (on === this.menuing || !this.ctx) return; this.menuing = on; this.musicDuck.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, on ? 0.4 : 0.8) }
+  /** the lesson up: the music held low (mix.lessonMusic) */
+  private lessoning = false
+  lessonMusic(on: boolean) { if (on === this.lessoning) return; this.lessoning = on; if (this.ctx) this.musicDuck.gain.setTargetAtTime(this.musicLevel(), this.ctx.currentTime, on ? 0.3 : 1.2) }
   private musicLevel(voice = !!this.hintVoice) {
-    return (this.on ? this.mix.master : 0) * (voice ? this.mix.duck : 1) * (this.pulling ? this.mix.pullDuck : 1) * (this.menuing ? this.mix.menuDuck : 1)
+    return (this.on ? this.mix.master : 0) * (voice ? this.mix.duck : 1) * (this.pulling ? this.mix.pullDuck : 1) * (this.menuing ? this.mix.menuDuck : 1) * (this.lessoning ? this.mix.lessonMusic : 1)
   }
   /** a hint spoken (its recorded clip): the one before stops, so two never talk over each other */
   /** say a hint's line; resolves with how long it lasts (s) once it has started, or undefined if it did not play */
-  async hintSay(url: string): Promise<number | undefined> {
+  /** (set by the experience: true while only the lesson's own lines may be said) */
+  voiceBlocked: () => boolean = () => false
+  async hintSay(url: string, force = false): Promise<number | undefined> {
     if (!this.ctx || !this.on) return
+    if (!force && this.voiceBlocked()) return
     if (this.hintVoice && this.hintVoiceUrl === url) return // already saying it: let it finish, never restart it
     const ctx = this.ctx
     let b = this.voiceBufs.get(url)

@@ -10,6 +10,7 @@ import { RABBIT } from '../scenes/classic'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
+import { Tutorial, TUTORIAL } from '../ui/tutorial'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
 import { FilmReel } from '../ui/film-reel'
@@ -123,6 +124,20 @@ export class Experience {
   readonly renderer: THREE.WebGPURenderer
   readonly shake: ShakeInput
   readonly physics = new GlobePhysics()
+  /** the opening title card and the lesson (after the preloader) */
+  readonly tutorial = new Tutorial({
+    // a real shake (swung back and forth — as the scene change counts it), not the snow stirred by turning the globe
+    shook: () => performance.now() / 1000 - this.shake.shookAt < 0.3 || (this.shake.motionEnabled && TOUCH && this.physics.turbulence > this.swapThreshold),
+    spinRate: () => this.physics.spinRate,
+    menuOpen: () => !!this._menu?.isOpen,
+    say: (k) => { const u = HINT_VOICES[k]; if (u) { this.hint.hide(); void this.sound.hintSay(u, true) } },
+    reveal: () => this.playIntro(),
+    title: (on) => this.post.titleShow(on),
+    black: () => { this.inkIn = 0; this.post.reveal.value = 0; this.post.setInk(true); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('pre-open'))) }, // (shown again two frames later: black by then)
+    ink: () => ({ k: this.post.reveal.value, spots: [this.post.inkAt.value, this.post.inkAt2.value, this.post.inkAt3.value], far: this.post.inkFar.value }),
+    empty: (on) => { this.emptyGlobe = on; this.sound.lessonMusic(on); this.heroShown(!on) },
+    fill: () => { if (!this.emptyGlobe || this.phase !== 'idle') { this.tutorialFill(); return } this.pending = { ...this.cfg }; this.phase = 'rising' },
+  })
   /** the NeverEnding sword, falling beside the globe */
   sword!: FallingSword
   /** the NeverEnding stone spires either side of the globe, and the light falling on it from above */
@@ -271,7 +286,7 @@ export class Experience {
   private spinScene = ''
   private spinNow = 0
   /** how far the globe turns per pixel of sideways scroll, in radians */
-  spinPerPixel = 0.0016
+  spinPerPixel = 0.0026
   /** how quickly it eases round to where the scroll left it (higher = snappier) */
   spinEase = 1.8
   private yAxis = new THREE.Vector3(0, 1, 0)
@@ -506,7 +521,7 @@ export class Experience {
     this.prepareOz()
   }
   /** debug: raise the tornado now */
-  tornadoNow() { if (!this.changing) this.startTwist(1) }
+  tornadoNow() { if (this.tutorial.active) return; if (!this.changing) this.startTwist(1) }
   private twistStep(dt: number) {
     if (this.twistT >= 0) this.sound.whirl(0) // (the tornado has its own roar: the gathering whirl gives way to it)
     // (in the music box turning the globe winds the box, in the town square it is the race to 88: no tornado, no Oz hint, no whirl)
@@ -529,7 +544,7 @@ export class Experience {
       const gathering = this.cfg.scene !== 'emerald' ? Math.max(0, (this.spinFastFor - this.whirlFrom) / Math.max(0.1, this.twistAfter - this.whirlFrom)) : 0
       this.whirlK += (Math.max(bySpeed * this.whirlBySpeed, gathering) - this.whirlK) * (1 - Math.exp(-dt * 6))
       this.sound.whirl(this.whirlK)
-      if (this.spinFastFor >= this.twistAfter && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
+      if (this.spinFastFor >= this.twistAfter && !this.tutorial.active && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
         this.ozFound = true
         this.startTwist(-this.spinDir || 1)
         this.spinFastFor = 0
@@ -736,6 +751,7 @@ export class Experience {
   /** open or close the about sign; returns whether it is open */
   toggleInfo(open = !this.infoOpen) {
     if (open === this.infoOpen) return open
+    if (open && this.tutorial.active) return this.infoOpen // (the lesson: nothing but it)
     this.infoOpen = open
     if (open) this.smokeWords.show(0.9); else this.smokeWords.hide()
     return open
@@ -815,6 +831,7 @@ export class Experience {
   private speedAdded = false
   /** held on 88: the time-travel secret (its effect to come) */
   eightyEight() {
+    if (this.tutorial.active) return // (the lesson: nothing but it)
     this.spinFastFor = 0 // (and not the tornado)
     if (this.jumpT >= 0 || this.jumped) return
     this.jumpT = 0
@@ -981,6 +998,7 @@ export class Experience {
   }
   /** start it now (the debug button) */
   playSeance() {
+    if (this.tutorial.active) return // (the lesson: nothing but it)
     if (this.seanceT >= 0) return
     if (!SECRET_SCENES.includes(this.cfg.scene)) this.seanceVisits++ // (Scrooge: the third visit brings the ghosts — counted only in an ordinary scene: a secret one is not left by it)
     this.seanceT = 0
@@ -998,6 +1016,7 @@ export class Experience {
   private caughtT = -1 // seconds since it was caught, or −1
   /** open a pair of eyes now, in one of the backdrop's trees (also the debug button) */
   async showEyes() {
+    if (this.tutorial.active) return // (the lesson: nothing but it)
     // a tree to one side of the globe, above the ground, on the screen
     const half = innerWidth / innerHeight / 2
     const spots = (await this.sky.treeSpots(this.renderer)).filter((s) => Math.abs(s.x) > 0.5 && Math.abs(s.x) < half - 0.04 && s.y > -0.05 && s.y < 0.4)
@@ -1015,6 +1034,7 @@ export class Experience {
   /** Nightmare: the lamplighter stopped with his lantern up — a click on it puts it out, and he runs */
   lanternSay = 'Boo! Got you scared?'
   private pressLantern = (e: PointerEvent) => {
+    if (this.tutorial.active) return // (the lesson: nothing else meanwhile)
     if (this.cfg.scene !== 'nightmare' || this._menu?.isOpen || this._reel?.isOpen || !this.lamplighter.canBlow) return
     this.glassRay.setFromCamera(this.glassNdc.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), this.camera)
     const g = this.globe.group
@@ -1024,6 +1044,7 @@ export class Experience {
     if (HINT_VOICES.lantern) { this.hint.show(this.lanternSay, true, 'lantern'); void this.sound.hintSay(HINT_VOICES.lantern) }
   }
   private pressOwl = (e: PointerEvent) => {
+    if (this.tutorial.active) return // (the lesson: nothing else meanwhile)
     if (this.caughtT >= 0 || this.overGlobe(e.clientX, e.clientY)) return
     void this.sky.owlAt(this.renderer, e.clientX, e.clientY).then((hit) => {
       if (!hit || this.caughtT >= 0 || this.sky.beasts.owlFlying) return
@@ -1058,6 +1079,7 @@ export class Experience {
   private lookNdc = new THREE.Vector2()
   private moonHovered = false
   private pressMoon = (ev: PointerEvent) => {
+    if (this.tutorial.active) return // (the lesson: nothing else meanwhile)
     if (!this.rocketReady || this.launchT >= 0) return
     if (!this.onMoon(ev.clientX, ev.clientY, ev.pointerType === 'mouse')) return
     this.aiming = true
@@ -1070,6 +1092,7 @@ export class Experience {
     this.aiming = false
   }
   private pressEyes = (ev: PointerEvent) => {
+    if (this.tutorial.active) return // (the lesson: nothing else meanwhile)
     if (this.eyeT < 0 || this.post.eyeAt.value.z < 0.15) return
     const x = (ev.clientX / innerWidth - 0.5) * (innerWidth / innerHeight)
     const y = 0.5 - ev.clientY / innerHeight
@@ -1111,7 +1134,11 @@ export class Experience {
       const want = ps && this.glassBreak.level !== null ? (1 - Math.min(1, ps.on)) * this.plasmaOffDark : 0
       this.plasmaDarkK = ps ? this.plasmaDarkK + (want - this.plasmaDarkK) * (1 - Math.exp(-dt * 2)) : 0 } // (another scene: the room's light back at once)
     if (this.cfg.scene !== 'crooked') this.midnightDark = 0 /* (the Nightmare come: its light at once) */
-    this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK, this.midnightDark)
+    this.post.titleStep(dt)
+    this.shake.windowOff = this.tutorial.active // (the lesson: the browser window's moves don't reach the globe)
+    this.lessonDark += ((this.tutorial.active ? TUTORIAL.dark : 0) - this.lessonDark) * (1 - Math.exp(-dt * 2.5)) // (the title and lesson: the room already dark as the ink opens it, and behind the cards)
+    this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK, this.midnightDark, this.lessonDark)
+    if (this.emptyGlobe) this.heroShown(false) // (the lesson's first globe: no central tree, until the first shake)
     this.post.eyesMany.value = dark
   }
 
@@ -1132,6 +1159,7 @@ export class Experience {
       // (not over a film or its title card: someone sitting quietly watching one is not idle)
       const watching = !this.idleInFilms && (SECRET_SCENES.includes(this.cfg.scene) || this.titleMode)
       this.idle = watching || this._menu?.isOpen ? 0 : this.idle + dt // (the menu up: the scene is held, nothing comes)
+      if (this.tutorial.active) this.idle = 0 // (no idle scene during the lesson)
       if (this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
     } else {
       this.seanceT += dt
@@ -1281,6 +1309,7 @@ export class Experience {
   glassSayAfter = 0.8
   private said3d = false
   toggleAnaglyph() {
+    if (this.tutorial.active) return this.anaglyph // (the lesson: nothing but it)
     this.anaglyph = !this.anaglyph
     // Santa's first look at 3-D (only ever once)
     if (this.anaglyph && !this.said3d && HINT_VOICES['glass-3d']) { this.said3d = true; this.hint.hide(); void this.sound.hintSay(HINT_VOICES['glass-3d']) }
@@ -1361,6 +1390,7 @@ export class Experience {
   }
   private polarHit(hit: number): boolean {
     const ph = this.physics, now = this.elapsed
+    if (this.tutorial.active) { this.polarTimes = []; ph.peakSinceLand = 0; return false } // (the lesson: no knocks count)
     // (a knock that comes of the browser window being shaken about is not a ring of the bell: no hint, no count)
     const t = performance.now() / 1000
     if (t - this.shake.windowMovedAt < 1.5 || t - this.windowShookAt < 1.5) { this.polarTimes = []; ph.peakSinceLand = 0; return false }
@@ -1419,6 +1449,12 @@ export class Experience {
   private plasmaDarkK = 0
   /** midnight in the crooked clock: how far the room has gone dark (0 … CROOKED.dark) */
   private midnightDark = 0
+  private lessonDark = 0
+  /** the lesson's first globe: empty until the first shake */
+  private emptyGlobe = false
+  private tutorialFill() { if (this.emptyGlobe) { this.emptyGlobe = false; this.heroShown(true) } }
+  /** the woods' central tree (and its star): hidden for the lesson's first globe */
+  private heroShown(on: boolean) { for (const o of ((this.current?.userData.hero as THREE.Object3D[] | undefined) ?? [])) o.visible = on }
   readonly safe = new WonkaSafe()
   /** Wonka: giant swirl lollipops planted round the globe */
   readonly lollipops = new Lollipops()
@@ -1432,7 +1468,7 @@ export class Experience {
   private safeDrag() {
     const opts = { capture: true }
     addEventListener('pointerdown', (ev) => {
-      if (this.cfg.scene !== 'wonka' || !this.safe.over(ev.clientX, ev.clientY, this.camera)) return
+      if (this.tutorial.active || this.cfg.scene !== 'wonka' || !this.safe.over(ev.clientX, ev.clientY, this.camera)) return
       ev.stopImmediatePropagation(); ev.preventDefault()
       this.safeDragY = ev.clientY
     }, opts)
@@ -1447,6 +1483,7 @@ export class Experience {
   /** the Christmas balls have rained down (it happens once) */
   private ballsFell = false
   private wonkaNote(c: number) {
+    if (this.tutorial.active) return // (the lesson: nothing but it)
     // (no hurry: only the order counts, however long between the notes)
     if (c === this.wonkaSeq) this.wonkaSeq++
     else { this.wonkaDone = 0; this.wonkaSeq = c === 0 ? 1 : 0 } // (a wrong note: start again — from it, if it is the first)
@@ -1492,7 +1529,7 @@ export class Experience {
   /** leaving a film by shaking it: time since the flash began (−1 = not), how long the white takes to come up, and to clear (s) */
   private filmExitT = -1
   /** the window shaken side to side: in Home Alone the paint cans are let go (true if they were) */
-  dropCans() { return this.cans.group.visible && this.cans.drop() }
+  dropCans() { return !this.tutorial.active && this.cans.group.visible && this.cans.drop() }
   /** debug: Home Alone now (as if the tab had been left from the House) */
   homeAloneNow() { if (this.cfg.scene !== 'homealone' && !this.changing) { this.homePending = true; this.homeForced = true } }
   private homeForced = false
@@ -1573,7 +1610,7 @@ export class Experience {
     if (t >= IN + OUT) { this.filmExitT = -1; this.post.blind.value = 0 }
   }
   get changing() { return this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.nesT >= 0 || this.filmExitT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 }
-  wonkaNow() { if (this.wonkaT < 0 && this.twistT < 0 && !this.polarBusy && this.nesT < 0 && this.cfg.scene !== 'wonka') { this.wonkaT = 0; this.wonkaFound = true; this.wonkaSwapped = false; this.oompaSaid = false; this.prepare('wonka'); this.prepareOz() } }
+  wonkaNow() { if (this.tutorial.active) return; if (this.wonkaT < 0 && this.twistT < 0 && !this.polarBusy && this.nesT < 0 && this.cfg.scene !== 'wonka') { this.wonkaT = 0; this.wonkaFound = true; this.wonkaSwapped = false; this.oompaSaid = false; this.prepare('wonka'); this.prepareOz() } }
   private wonkaStep(dt: number) {
     if (this.wonkaT < 0) return
     const t = (this.wonkaT += dt)
@@ -1599,6 +1636,7 @@ export class Experience {
   private signDrawing = false
   /** the line on the glass so far (from the mouse trail): is it an ∞? Then the sign fogs up on the glass, a flash, and the scene */
   drawnOnGlass(stroke: readonly { x: number; y: number; t: number }[]) {
+    if (this.tutorial.active) return
     if (stroke) return // (the ∞ no longer opens the NeverEnding Story: falling asleep under the idle smoke does)
     if (this.nesT >= 0 || this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.phase !== 'idle') { this.infinity.info = `not looking: ${this.phase !== 'idle' ? 'phase ' + this.phase : 'a scene change is under way'}`; return }
     const circle = this.globeCircle()
@@ -1636,7 +1674,7 @@ export class Experience {
     }
     if (t > F + 1.5) { this.nesT = -1; this.post.blind.value = 0 }
   }
-  polarNow() { if (this.polarT < 0 && this.twistT < 0 && this.wonkaT < 0 && this.cfg.scene !== 'polar') { this.polarT = 0; this.polarFound = true; this.prepare('polar'); this.prepareOz() } }
+  polarNow() { if (this.tutorial.active) return; if (this.polarT < 0 && this.twistT < 0 && this.wonkaT < 0 && this.cfg.scene !== 'polar') { this.polarT = 0; this.polarFound = true; this.prepare('polar'); this.prepareOz() } }
   /** how fast the far train runs (backdrop widths per second) */
   trainSpeed = 1.1
   /** seconds from the polar trigger to the scene change (the train comes, runs by and the white takes it in this time) */
@@ -1740,6 +1778,7 @@ export class Experience {
   private ozFrogOn = false
   private sceneWas: SceneId | null = null
   private swapNow(scene: SceneId) {
+    if (this.tutorial.active) return // (the lesson: no scene changes)
     if (scene === 'neverending' && this.cfg.scene !== 'neverending') this.dreamFrom = this.cfg.scene
     const next = { ...this.cfg, scene }
     this.applyAll(next, true)
@@ -1800,11 +1839,40 @@ export class Experience {
     // the mouse passing over the glass (no button held) leaves fine scratches on it
     addEventListener('pointermove', (e) => {
       const ok = e.pointerType === 'mouse' && e.buttons === 0 && this.phase === 'idle' && !this.changing && !this.logoMode
-      this.globe.scratches.move(ok ? this.glassPointAt(e.clientX, e.clientY) : null, GLOBE.radius)
+      this.globe.scratches.move(ok && !this.tutorial.active ? this.glassPointAt(e.clientX, e.clientY) : null, GLOBE.radius)
     })
     setReflections(this.sky.backdropAt) // (what polished metal in a scene shows: the picture around it)
     ;(this as { spectre: Spectre }).spectre = new Spectre(this.globe.group, this.sky.eyeMid, this.sky.eyeRight)
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) addEventListener(ev, this.stir, { passive: true })
+    // the lesson: every other key does nothing (S still shakes; Esc skips it), and no caption or voice but its own
+    addEventListener('keydown', (e) => {
+      if (!this.tutorial.active || (e.target as HTMLElement)?.closest?.('.lil-gui')) return
+      if (e.key === 'Escape') { this.tutorial.skip(); e.stopImmediatePropagation(); return }
+      if (e.key.toLowerCase() !== 's') { e.stopImmediatePropagation(); e.preventDefault() }
+    }, { capture: true })
+    Hint.blocked = () => this.tutorial.active
+    this.sound.voiceBlocked = () => this.tutorial.active
+    // the base, dragged sideways, turns the globe (for those without a sideways scroll): it does not take hold of the globe
+    {
+      let lastX = -1, id = -1
+      addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || this._menu?.isOpen || this._reel?.isOpen || !this.overBase(e.clientX, e.clientY)) return
+        e.stopImmediatePropagation(); lastX = e.clientX; id = e.pointerId; this.cursors.set('spin')
+      }, { capture: true })
+      let hover = false
+      addEventListener('pointermove', (e) => {
+        // over the base, the open hand: it can be taken and turned
+        if (id < 0 && e.pointerType === 'mouse' && e.buttons === 0) {
+          const on = !this._menu?.isOpen && !this._reel?.isOpen && this.overBase(e.clientX, e.clientY)
+          if (on && (this.cursors.state === 'arrow' || this.cursors.state === 'grab')) { this.cursors.set('spin'); hover = true } else if (!on && hover) { hover = false; if (this.cursors.state === 'spin') this.cursors.set('arrow') }
+        }
+        if (e.pointerId !== id || lastX < 0) return
+        const px = e.clientX - lastX; lastX = e.clientX
+        this.spinTo += THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel * this.baseSpin // (the front follows the hand)
+      }, { capture: true })
+      const end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; lastX = -1; this.cursors.set(this.overBase(e.clientX, e.clientY) ? 'spin' : 'arrow'); hover = this.cursors.state === 'spin' }
+      addEventListener('pointerup', end, { capture: true }); addEventListener('pointercancel', end, { capture: true })
+    }
     addEventListener('pointerdown', this.pressEyes)
     addEventListener('pointerdown', this.pressOwl)
     addEventListener('pointerdown', this.pressLantern)
@@ -1821,7 +1889,7 @@ export class Experience {
       }) }
     // Nightmare: the spider web on the dead tree can be taken by its middle and pulled; after a few pulls it snaps
     addEventListener('pointerdown', (e) => {
-      if (this.cfg.scene !== 'nightmare' || this.logoMode || this.phase !== 'idle' || !this.deadTree.grabWeb(e.clientX, e.clientY, this.camera)) return
+      if (this.tutorial.active || this.cfg.scene !== 'nightmare' || this.logoMode || this.phase !== 'idle' || !this.deadTree.grabWeb(e.clientX, e.clientY, this.camera)) return
       e.stopImmediatePropagation()
     }, { capture: true })
     addEventListener('pointermove', (e) => this.deadTree.dragWeb(e.clientX, e.clientY, this.camera), { passive: true })
@@ -1876,7 +1944,7 @@ export class Experience {
     this.hangSpider.onLand = () => this.sound.skitter()
     // the reel of found films: a still hold on the globe brings it up; a press picks a film, or puts it away
     addEventListener('pointerdown', (e) => {
-      if (HOUR_MENU.enabled && this.menuAllowed && this.overGlobe(e.clientX, e.clientY)) { this.holdAt = performance.now(); this.holdFrom = { x: e.clientX, y: e.clientY } }
+      if (HOUR_MENU.enabled && this.menuAllowed && this.tutorial.menuOk && this.overGlobe(e.clientX, e.clientY)) { this.holdAt = performance.now(); this.holdFrom = { x: e.clientX, y: e.clientY } }
     }, { capture: true })
     addEventListener('pointermove', (e) => {
       if (this.holdAt >= 0 && Math.hypot(e.clientX - this.holdFrom.x, e.clientY - this.holdFrom.y) > 6) this.holdAt = -1 // (it moved: a shake, not a hold)
@@ -2093,7 +2161,7 @@ export class Experience {
       this.scrollLast = size
       this.lastWheel = now
       const px = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX
-      this.spinTo -= THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel
+      this.spinTo += THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel // (the globe's front follows the scroll)
     }, { passive: false })
 
     // Easter egg: typing a letter of the studio's name lights that letter on its face of the base
@@ -2125,6 +2193,7 @@ export class Experience {
       let pullK = 0
       let loop = -1
       this.shake.onTap = (ev) => {
+        if (this.tutorial.active) return false // (the lesson: nothing but the globe meanwhile)
         // a Christmas ball on the floor can be picked up and dragged about
         if (this.feathers.tap(ev.clientX, ev.clientY, this.camera)) return true // (the Home Alone fan: on, or off)
         if (this.nutcracker.overMouth(ev.clientX, ev.clientY, this.camera)) { this.nutcracker.bite(); return true } // (the nutcracker's mouth: it cracks its walnut)
@@ -2170,7 +2239,8 @@ export class Experience {
         }
         if (ball < 0) {
           if (ev.pointerType === 'mouse') {
-            const hot = this.sky.ballAt(ev.clientX, ev.clientY) >= 0 || this.sky.loopHit(ev.clientX, ev.clientY) >= 0 || this.onCap(ev.clientX, ev.clientY) || this.nutcracker.overMouth(ev.clientX, ev.clientY, this.camera) || this.overGlobe(ev.clientX, ev.clientY) || !!this.baubles.over(ev.clientX, ev.clientY, this.camera)
+            if (this.cursors.state === 'spin' && this.overBase(ev.clientX, ev.clientY)) return // (the base: its own cursor)
+            const hot = (this.tutorial.active && this.overGlobe(ev.clientX, ev.clientY)) || !this.tutorial.active && (this.sky.ballAt(ev.clientX, ev.clientY) >= 0 || this.sky.loopHit(ev.clientX, ev.clientY) >= 0 || this.onCap(ev.clientX, ev.clientY) || this.nutcracker.overMouth(ev.clientX, ev.clientY, this.camera) || this.overGlobe(ev.clientX, ev.clientY) || !!this.baubles.over(ev.clientX, ev.clientY, this.camera))
             this.cursors.set(this.physics.holding ? 'grabbing' : hot ? 'grab' : 'arrow')
           }
           return
@@ -2286,6 +2356,7 @@ export class Experience {
   }
 
   playIntro() {
+    document.body.classList.remove('pre-open')
     this.openT = 0
     document.body.classList.add('intro-hold') // (the page's chrome waits for the end of the opening shot)
     this.inkIn = 0.0001
@@ -2329,6 +2400,7 @@ export class Experience {
   // ---------------------------------------------------------------
 
   private transitionTo(next: GlobeConfig) {
+    if (this.tutorial.active) return // (the lesson: no scene changes)
     if (this.phase === 'settling' && this.hold <= 0) return // mid-reveal: ignore
     this.pending = next
     // the blizzard comes in from the way the hand was shaking it (the last push), and blows the snow outside that way too
@@ -2450,7 +2522,7 @@ export class Experience {
       this.sky.moonLit.value = this.lit * this.holdGlow
       this.post.moonSurge.value = this.lit * this.holdSurge
       // the pointer over the moon, while the rocket waits: a soft glow round it, and a hand
-      const hov = ready && !flying && !this.aiming && this.mouseAt.x >= 0 && this.onMoon(this.mouseAt.x, this.mouseAt.y, true)
+      const hov = !this.tutorial.active && ready && !flying && !this.aiming && this.mouseAt.x >= 0 && this.onMoon(this.mouseAt.x, this.mouseAt.y, true)
       if (hov !== this.moonHovered) { this.moonHovered = hov; if (!this.physics.holding) this.cursors.set(hov ? 'moon' : 'arrow') }
       this.sky.moonHover.value += ((hov ? 1 : 0) - this.sky.moonHover.value) * (1 - Math.exp(-dt * 6))
       const flight = flying ? 0.2 * tf + 2.6 * tf * tf : 0
@@ -2543,11 +2615,11 @@ export class Experience {
     // (never the window being moved about: that stirs the globe too, but it is not a hand on it)
     const windowStill = performance.now() / 1000 - this.shake.windowMovedAt > 1.5
     const shook = performance.now() / 1000 - this.shake.shookAt < 0.2 || (this.shake.motionEnabled && TOUCH && windowStill && ph.turbulence > this.swapThreshold)
-    if (inFilm && this.filmExitT < 0 && shook && !this.changing && this.dramaT < 0 && !this.signDrawing) this.filmExitNow()
+    if (inFilm && !this.tutorial.active && this.filmExitT < 0 && shook && !this.changing && this.dramaT < 0 && !this.signDrawing) this.filmExitNow()
     this.filmExitStep(dt)
     this.flashToStep(dt)
     // (a real shake: swung back and forth — at least ShakeInput.SHAKE.turns swings left and right — never a single push to one side)
-    if (!inFilm && this.phase === 'idle' && this.cooldown <= 0 && this.swapOnShake && shook && !this.signDrawing && this.dramaT < 0 && this.twistT < 0 && this.spinFastFor === 0 && performance.now() / 1000 - this.shake.windowMovedAt > 1.5) { // (nor while the globe is spun fast, the tornado is up, or the window has been moved in the last 1.5 s: spinning stirs the liquid, and that must not swap a random scene in before the tornado) // (not the shake the spelt word sets off: that one brings the studio's mark)
+    if (!inFilm && !this.tutorial.active && this.phase === 'idle' && this.cooldown <= 0 && this.swapOnShake && shook && !this.signDrawing && this.dramaT < 0 && this.twistT < 0 && this.spinFastFor === 0 && performance.now() / 1000 - this.shake.windowMovedAt > 1.5) { // (nor while the globe is spun fast, the tornado is up, or the window has been moved in the last 1.5 s: spinning stirs the liquid, and that must not swap a random scene in before the tornado) // (not the shake the spelt word sets off: that one brings the studio's mark)
       ph.randomizeModes()
       this.transitionTo(randomize(this.cfg))
     }
@@ -2590,6 +2662,7 @@ export class Experience {
         this.shake.release() // (the new scene comes free of the hand: the globe is let go, held or not)
         this.applyAll(this.pending)
         this.cfg = this.pending
+        this.tutorialFill() // (the lesson's empty globe: the woods come in under the blizzard)
         this.pending = null
         this.snow.scatter()
         this.globe.contents.scale.setScalar(0.88)
@@ -2849,14 +2922,14 @@ export class Experience {
       if (this.houseFor > this.houseHintAfter && !this.houseHinted) { this.houseHinted = true; this.hint.show(this.houseHintText, true, 'house') }
     } else if (this.cfg.scene !== 'cabin') { this.houseFor = 0; this.houseHinted = false }
     // the scene busy — changing, a tornado, a jump through time, the film's title, the intro: the waiting cursor
-    this.cursors.lock(!this._menu?.isOpen && !this._reel?.isOpen && (!this.menuAllowed || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
+    this.cursors.lock(!this.tutorial.active && !this._menu?.isOpen && !this._reel?.isOpen && (!this.menuAllowed || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
     {
       const c = this.cursors.state
       if (ph.holding && this.cursors.down && c !== 'pull' && c !== 'moon') this.cursors.set(ph.turbulence > 0.45 ? 'shake' : 'grabbing')
       else if (!this.cursors.down && (c === 'grabbing' || c === 'shake')) this.cursors.set('arrow')
       else if (this.aiming) this.cursors.set('moon')
       // (Nightmare: over the lantern while it can be put out — the pointing hand)
-      const lan = this.cfg.scene === 'nightmare' && !this.cursors.down && this.pointerAt.x >= 0 && this.lamplighter.canBlow && (this.glassRay.setFromCamera(this.glassNdc.set((this.pointerAt.x / innerWidth) * 2 - 1, 1 - (this.pointerAt.y / innerHeight) * 2), this.camera), this.lamplighter.over(this.glassRay.ray, GLOBE.radius * g.scale.x))
+      const lan = !this.tutorial.active && this.cfg.scene === 'nightmare' && !this.cursors.down && this.pointerAt.x >= 0 && this.lamplighter.canBlow && (this.glassRay.setFromCamera(this.glassNdc.set((this.pointerAt.x / innerWidth) * 2 - 1, 1 - (this.pointerAt.y / innerHeight) * 2), this.camera), this.lamplighter.over(this.glassRay.ray, GLOBE.radius * g.scale.x))
       if (lan && (c === 'arrow' || c === 'grab')) this.cursors.set('point')
       else if (!lan && c === 'point') this.cursors.set('arrow')
     }
@@ -2910,7 +2983,7 @@ export class Experience {
       L.group.visible = on
       if (on) { const g = this.globe.group; L.place(g.position, GLOBE.radius * g.scale.x, this.camera); L.update(dt, this.world.twister.value, this.twistDir) } else L.unplace() }
     this.safe.overlay(this.camera, this.safe.group.visible && !this._menu?.isOpen && !this._reel?.isOpen) // (his silhouette, sharp, over the picture)
-    this.glassBreak.enabled = this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
+    this.glassBreak.enabled = !this.tutorial.active && this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
     this.glassBreak.update(dt)
     { const ps = this.cfg.scene === 'plasma' && !this.logoMode ? this.current?.userData.sound as { on: number; touch: number } | undefined : undefined; this.sound.plasmaSound(ps ? Math.min(1, ps.on) : 0, ps ? ps.touch : 0) } // (its hum and crackle)
     if (this.cfg.scene === 'plasma' && this.current) this.current.userData.power = this.glassBreak.level !== null ? 0 : 1 // (the glass burst: the plasma goes out)
@@ -2949,7 +3022,7 @@ export class Experience {
     {
       { // the reel of found films: brought up by a still hold on the globe
         if (this.holdAt >= 0 && !this.menuAllowed) this.holdAt = -1 // (a change of scene began meanwhile: the hold counts for nothing)
-        if (this.holdAt >= 0 && performance.now() - this.holdAt > HOUR_MENU.hold * 1000 && !this._menu?.isOpen && this.menuAllowed) {
+        if (this.holdAt >= 0 && performance.now() - this.holdAt > HOUR_MENU.hold * 1000 && !this._menu?.isOpen && this.menuAllowed && this.tutorial.menuOk) {
           this.holdAt = -1
           this.shake.release(); this.shake.frozen = true // (the globe let go of, and kept still while the menu is up)
           this.filmTitle.hide() // (the film's title, if it is still held, gives way to the menu)
@@ -3299,8 +3372,14 @@ export class Experience {
     const y = (clientY / innerHeight - (0.5 - c.y * 0.5)) / rim
     const onGlass = Math.hypot(x, y) < 1.03
     const onBase = Math.abs(x) < 0.92 && y > 0.55 && y < 1.22
+    this.lastOnBase = Math.abs(x) < 0.95 && y > 0.6 && y < 1.08 // (the whole base, from under the glass to its foot — measured on screen: dragged sideways, it turns the globe)
     return onGlass || onBase
   }
+  private lastOnBase = false
+  /** over the globe's base (below the glass)? */
+  overBase(clientX: number, clientY: number) { this.overGlobe(clientX, clientY); return this.lastOnBase }
+  /** how far the globe turns for a pixel the base is dragged sideways (× the scroll's own) */
+  baseSpin = 2.6
 
   /** pixel ratio for the current window: the device's, capped by the tier and by a total pixel budget */
   basePixelRatio() {

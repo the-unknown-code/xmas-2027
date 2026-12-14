@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, float, hash, length, max, min, mix, screenSize, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, float, hash, length, log2, max, min, mix, screenSize, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
 import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
 
@@ -107,9 +107,14 @@ export class FilmTitle {
           // The lettering's picture: r each letter's shape (soft edged), g when it comes (0 first … 1 last), b how far each
           // point is from the middle of its letter. Its edges are not clean: the ink's edge wanders (the picture read a
           // hair off, by noise), and the ink is uneven within.
-          const wob = vec2(texNoise(vec3(p.x.mul(90), p.y.mul(24), 1.0)), texNoise(vec3(p.x.mul(90), p.y.mul(24), 7.0))).sub(0.5).mul(this.rough.mul(0.0022))
-          const ink = (this.inkNode = texture(this.tex, p.add(wob))) // (the canvas picture's rows run top down, as p does once flipped)
-          const edgeNoise = texNoise(vec3(p.x.mul(260), p.y.mul(66), 3.0)).sub(0.5).mul(this.rough.mul(0.22))
+          // (smooth as it shrinks: the picture is read at the detail its size on screen wants — a sample inside a branch gets
+          // no mip level of its own, so it is given one — and the finest raggedness fades as the letters get small, or it
+          // shimmers and crawls along the edges as the size changes)
+          const lod = log2(max(float(CW).div(R.z.mul(screenSize.x)), 1))
+          const fine = float(1).sub(lod.mul(0.35)).clamp(0.25, 1)
+          const wob = vec2(texNoise(vec3(p.x.mul(90), p.y.mul(24), 1.0)), texNoise(vec3(p.x.mul(90), p.y.mul(24), 7.0))).sub(0.5).mul(this.rough.mul(0.0022).mul(fine))
+          const ink = (this.inkNode = texture(this.tex, p.add(wob)).level(lod)) // (the canvas picture's rows run top down, as p does once flipped)
+          const edgeNoise = texNoise(vec3(p.x.mul(260), p.y.mul(66), 3.0)).sub(0.5).mul(this.rough.mul(0.22).mul(fine))
           const shape = smoothstep(0.42, 0.58, ink.r.add(edgeNoise))
           // each letter soaks in from its own middle, raggedly, in its turn; the whole takes `reveal` 0 → 1
           const SPREAD = 1.6

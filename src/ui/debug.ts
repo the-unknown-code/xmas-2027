@@ -77,6 +77,8 @@ import { SCENE_LABEL } from '../scenes/scenes'
 import { SCRATCH } from '../render/glass-scratches'
 import { FRAME } from './film-title'
 import { LAMPLIGHTER } from '../scenes/films/lamplighter'
+import { TUTORIAL, STEPS } from './tutorial'
+import { INK_TITLE } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN } from '../scenes/films/coffin-gift'
 import { SPIDER_WEB } from '../scenes/films/dead-tree'
@@ -1318,6 +1320,31 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add(CROOKED.lamp, 'value', 0, 4, 0.05).name('lantern brightness')
     fk.add(xp.sound.mix, 'clock', 0, 2, 0.01).name('sound: ticks and the bell (volume)')
     fk.add({ go: () => xp.setClock(11, 59) }, 'go').name('▶ set to 11:59 (test)') }
+  { const ft = gui.addFolder('🎬 Title card and lesson'); ft.close()
+    ft.add(TUTORIAL, 'on').name('on (after the preloader)').onChange((v: boolean) => { if (!v) xp.tutorial.stop() })
+    ft.add(TUTORIAL, 'once').name('lesson only the first visit')
+    ft.add(TUTORIAL, 'dark', 0, 1, 0.01).name('room dark behind the lesson')
+    ft.add(xp, 'baseSpin', 0.2, 5, 0.05).name('base dragged sideways: how far it turns (× scroll)')
+    ft.add(xp.sound.mix, 'lessonMusic', 0, 1, 0.01).name('music during it (× its level)')
+    ft.add(TUTORIAL, 'ink', 0, 8, 0.1).name('title alone on black, then the ink opens the scene (s)')
+    ft.add(TUTORIAL, 'lessonAt', 0, 1, 0.01).name('lesson comes in once the ink has opened (0 … 1)')
+    ft.add(TUTORIAL, 'fade', 0.1, 3, 0.05).name('fades (s)')
+    ft.add(TUTORIAL, 'after', 0, 4, 0.1).name('lesson starts after the title (s)')
+    ft.add(TUTORIAL, 'min', 0, 5, 0.1).name('each step shown at least (s)')
+    ft.add(TUTORIAL, 'spin', 0.05, 3, 0.05).name('step II: how fast a spin counts (turns/s)')
+    ft.add(TUTORIAL, 'done', 0, 4, 0.1).name('tick held before the next step (s)')
+    { const fi = ft.addFolder('Title'); fi.close()
+      fi.add(INK_TITLE, 'soak', 0.2, 8, 0.1).name('title fades in, middle to ends (s)')
+      fi.add(INK_TITLE, 'subAfter', 0, 6, 0.1).name('subtitle starts after (s)')
+      fi.add(INK_TITLE, 'subSoak', 0.2, 6, 0.1).name('subtitle letters come over (s)')
+      fi.add(INK_TITLE, 'subThin', 0, 4, 0.1).name('subtitle lighter (px off each stroke)').onFinishChange(() => xp.post.redrawTitle())
+      fi.add(INK_TITLE, 'size', 0.05, 0.8, 0.01).name('height (× screen)')
+      fi.add(INK_TITLE, 'drift', 0, 0.1, 0.001).name('creeps toward us (a second)')
+      fi.add(INK_TITLE, 'bright', 0, 1.5, 0.01).name('brightness') }
+    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III'][i] ?? i + 1}`)) }
+    ft.add({ go: () => xp.tutorial.play(true) }, 'go').name('▶ play it now')
+    ft.add({ go: () => xp.tutorial.stop() }, 'go').name('■ stop it now')
+    ft.add({ go: () => xp.tutorial.reset() }, 'go').name('forget it was seen') }
   { const fm = gui.addFolder('🕰 Menu (hold the globe still: hour markers)'); fm.close()
     fm.add(HOUR_MENU, 'enabled').name('on: hold the globe to open the menu')
     fm.add(HOUR_MENU, 'hold', 0.2, 4, 0.05).name('hold for (s, the dark gathers meanwhile) ')

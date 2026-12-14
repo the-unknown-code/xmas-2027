@@ -19,8 +19,10 @@ export class Hint {
   /** take the hint on screen away now */
   hide() { this.cap.hide(); this.stopSpeaking?.() }
   /** `always`: shown every time it is asked for (no waiting between) */
+  /** (set by the experience: true while nothing but the lesson may speak) */
+  static blocked: () => boolean = () => false
   show(text: string, always = false, key?: string) {
-    if (SparkleCaption.isBlocked) return // (a film coming or going: no caption, and no voice for it)
+    if (SparkleCaption.isBlocked || Hint.blocked()) return // (a film coming or going: no caption, and no voice for it)
     const now = performance.now() / 1000
     if (!always && now - (this.shownAt.get(text) ?? -1e9) < HINT.again) return
     this.shownAt.set(text, now)

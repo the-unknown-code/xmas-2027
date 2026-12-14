@@ -36,7 +36,7 @@ export interface GlobeConfig {
 export const LIMITS = { engraving: 24, to: 32, from: 32, message: 140 }
 
 export const defaultConfig = (): GlobeConfig => ({
-  scene: 'crooked',
+  scene: 'woods',
   seed: 0x8f2a,
   snow: 'paper',
   density: 0.1,

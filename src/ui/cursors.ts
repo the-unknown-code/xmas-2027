@@ -10,7 +10,7 @@
  *  wait     — the scene is busy (changing, a tornado, a jump, a title…): nothing can be done; a small hourglass turning over
  *             follows the pointer in place of the cursor (a cursor picture cannot move by itself)
  */
-export type CursorState = 'arrow' | 'grab' | 'grabbing' | 'shake' | 'pull' | 'moon' | 'point'
+export type CursorState = 'arrow' | 'grab' | 'grabbing' | 'shake' | 'pull' | 'moon' | 'point' | 'spin'
 
 /** the busy cursor: its size (px) and how often it turns over (a second) */
 export const WAIT_CURSOR = { size: 30, speed: 0.8 }
@@ -25,7 +25,7 @@ export class Cursors {
     addEventListener('pointerup', () => { this.down = false }, { capture: true })
     addEventListener('pointercancel', () => { this.down = false }, { capture: true })
     // (the pictures are fetched now, so the first change of cursor never shows a blank)
-    for (const k of ['arrow', 'grab', 'grabbing', 'shake', 'pull', 'moon', 'close', 'point']) new Image().src = `${import.meta.env.BASE_URL}cursors/${k}.svg`
+    for (const k of ['arrow', 'grab', 'grabbing', 'shake', 'pull', 'moon', 'close', 'point', 'spin']) new Image().src = `${import.meta.env.BASE_URL}cursors/${k}.svg`
     document.body.dataset.cursor = 'arrow'
   }
   set(s: CursorState) {

@@ -1,4 +1,4 @@
-// The panel's values as exported on 14 December 2026 (12:44): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 14 December 2026 (15:02): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -151,7 +151,7 @@ export const DEFAULT_SETTINGS: any = {
                         "swap: flash fades in (s)": 0.9,
                         "swap: rim glows up as you shake (share of the flash)": 0.23,
                         "swap: flash only round the edge (1) … all over (0)": 0.84,
-                        "turbulence (live)": 4.956752559098916e-09,
+                        "turbulence (live)": 0.15163914595245306,
                         "typical sink speed": "4.74 mm/s"
                     },
                     "folders": {}
@@ -310,7 +310,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 61.67718469317654,
+                        "backdrop seed": 73.87858180794305,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -1069,6 +1069,10 @@ export const DEFAULT_SETTINGS: any = {
                         "Home Alone fan: how far its wind reaches": 4.6,
                         "Paint cans: where they hang (share of the screen, from the top)": 0.25,
                         "Paint cans: how loud they clang together": 0.7,
+                        "Paint cans: how long they take to swing down into the picture (s)": 0.9,
+                        "Paint cans: right one let go later (s)": 0.15,
+                        "Paint cans: swing high enough to knock together": true,
+                        "Paint cans: how far past the middle they would swing (°)": 25,
                         "Paint cans: gap from the glass edge at rest": 0.12,
                         "Paint cans: how far behind the glass they swing (clear of it)": 0.1,
                         "Paint cans: window shake, each swing at least (px)": 18,
@@ -1368,7 +1372,12 @@ export const DEFAULT_SETTINGS: any = {
                         "behind the railings by (× radius)": 0.55,
                         "starts / ends this far out (× radius)": 5.5,
                         "chance he stops to raise his lantern": 0.5,
-                        "lantern window brightness": 1.35
+                        "lantern window brightness": 1.35,
+                        "lantern click: how near counts (× his height)": 0.12,
+                        "lantern out: how long he jumps (s)": 0.35,
+                        "lantern out: how fast he runs off (× walking)": 3.2,
+                        "after: holds the lantern toward the pointer for (s)": 4,
+                        "after: how much the lantern follows the pointer": 1
                     },
                     "folders": {}
                 },
@@ -1536,6 +1545,7 @@ export const DEFAULT_SETTINGS: any = {
         },
         "💥 Broken glass (scratch it enough)": {
             "controllers": {
+                "Santa speaks after (s) — hints/glass-careful, glass-oz, glass-lights-off": 0.8,
                 "on": true,
                 "breaks after this many scratches": 392,
                 "cracks spread for (s)": 0.7,
@@ -1608,15 +1618,57 @@ export const DEFAULT_SETTINGS: any = {
                 "size (next build)": 1,
                 "leans (next build)": 1,
                 "twists (next build)": 1,
-                "degrees of spin per step of a hand": 50,
+                "degrees of spin per step of a hand": 22,
+                "hands: most steps a second": 3,
+                "midnight: how hard the bats burst out": 1,
                 "spun left: minutes per step": 5,
                 "midnight: goes dark over (s)": 2,
+                "midnight: how dark the room goes": 0.9,
+                "midnight: dark held before the flash (s)": 0.6,
                 "wood brightness": 0.62,
                 "stone brightness": 0.55,
                 "lantern brightness": 1.6,
                 "sound: ticks and the bell (volume)": 0.9
             },
             "folders": {}
+        },
+        "🎬 Title card and lesson": {
+            "controllers": {
+                "on (after the preloader)": true,
+                "lesson only the first visit": false,
+                "room dark behind the lesson": 0.89,
+                "base dragged sideways: how far it turns (× scroll)": 3.4,
+                "music during it (× its level)": 0.1,
+                "title alone on black, then the ink opens the scene (s)": 3,
+                "lesson comes in once the ink has opened (0 … 1)": 0,
+                "fades (s)": 0.4,
+                "lesson starts after the title (s)": 0.5,
+                "each step shown at least (s)": 1.5,
+                "step II: how fast a spin counts (turns/s)": 0.55,
+                "tick held before the next step (s)": 0.2
+            },
+            "folders": {
+                "Title": {
+                    "controllers": {
+                        "title fades in, middle to ends (s)": 3,
+                        "subtitle starts after (s)": 1.1,
+                        "subtitle letters come over (s)": 1.2,
+                        "subtitle lighter (px off each stroke)": 0.5,
+                        "height (× screen)": 0.2,
+                        "creeps toward us (a second)": 0.054,
+                        "brightness": 0.48
+                    },
+                    "folders": {}
+                },
+                "Step words (| breaks the line)": {
+                    "controllers": {
+                        "step I": "Take hold of the globe, and shake it",
+                        "step II": "Drag or Scroll sideways to turn it round",
+                        "step III": "Hold it still, and the clock tells its secrets"
+                    },
+                    "folders": {}
+                }
+            }
         },
         "🕰 Menu (hold the globe still: hour markers)": {
             "controllers": {

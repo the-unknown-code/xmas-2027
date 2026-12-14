@@ -770,6 +770,7 @@ export function woods(r: Rand) {
   star.material = glow('#ffffff', 7)
   star.position.set(0, y0 + treeH + 0.03, -0.12)
   g.add(star)
+  g.userData.hero = [hero, star] // (the lesson hides the central tree until the first shake: experience.ts)
 
   // Depth, the way Limbo builds it: what is near is black, what is far is grey. The tone of every
   // trunk is worked out from where it really is in the globe as seen from here — how far behind
