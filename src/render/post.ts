@@ -134,6 +134,15 @@ export class Post {
   readonly dream = uniform(0)
   /** the NeverEnding Story: the edges of the picture rippling like a dream (0 … 1) */
   readonly dreamEdge = uniform(0)
+  /** rain on the lens (the pirates' storm): 0 … 1 — drops on the glass in front of the camera, each bending the picture
+   *  behind it, some sitting, some running down; how big, how many, how strongly they bend it */
+  readonly lensRain = uniform(0)
+  /** how far the lens has filled with drops yet (0 … 1): they gather, not all at once */
+  readonly lensFill = uniform(0)
+  readonly lensRainLook = {
+    amount: uniform(1), size: uniform(1), speed: uniform(0.25), bend: uniform(0.22),
+    fog: uniform(1), fogBlur: uniform(1.5), fogDark: uniform(0.2), fogLight: uniform(0.2),
+  }
   /** ink reveal: 0 = the screen is black, 1 = the whole picture has bled in */
   readonly reveal = uniform(1)
   /** where on the screen the ink starts, and how far the farthest corner is from there (in screen heights) */
@@ -288,6 +297,36 @@ export class Post {
           const soft = sample(uv0.add(vec2(s, 0))).add(sample(uv0.sub(vec2(s, 0)))).add(sample(uv0.add(vec2(0, s)))).add(sample(uv0.sub(vec2(0, s)))).mul(0.25)
           const breathe = sin(time.mul(0.7)).mul(0.3).add(0.7)
           out.assign(mix(out, soft, edge.min(1)).add(edge.mul(edge).mul(DREAM_EDGE.haze).mul(breathe)))
+        })
+        // (rain on the lens — the pirates' storm. The way of greentec's "rain drops" (after eliemichel's): the picture
+        //  behind the glass blurred; over it, four grids of drops from big to small. In each cell a lump where two
+        //  crossing waves (bent by a slow noise, so no lump is round) rise past a level; it is there only by its own
+        //  chance, and only for a while — it appears, then shrinks away. Each lump's surface leans by the waves' slope,
+        //  and that lean sends the eye off to another part of the picture: the world seen through a bead of water.)
+        If(this.lensRain.greaterThan(0.001), () => {
+          const R = this.lensRainLook
+          const P = screenUV.mul(vec2(asp, 1)) // (square units: the picture's height = 1)
+          // the glass: the picture behind it out of focus
+          const b = R.fogBlur.mul(0.006)
+          let blur: any = sample(screenUV).mul(2)
+          for (let n = 0; n < 8; n++) { const a = (n / 8) * Math.PI * 2; blur = blur.add(sample(screenUV.add(vec2(Math.cos(a), Math.sin(a)).mul(vec2(b.div(asp), b))))) }
+          blur = blur.div(10).mul(float(1).sub(R.fogDark.mul(0.25))).add(R.fogLight.mul(0.04))
+          out.assign(mix(out, blur, R.fog.mul(this.lensRain).mul(this.lensFill.mul(2.5).min(1)))) // (the mist comes up first, quickly)
+          // the slow noise that bends the waves (so the drops are lumpy, each its own shape)
+          const nz = vec2(sin(P.x.mul(23).add(P.y.mul(9)).add(sin(P.y.mul(31)).mul(1.5))), sin(P.y.mul(19).sub(P.x.mul(13)).add(sin(P.x.mul(27)).mul(1.5)))).mul(0.5).add(0.5)
+          for (const r of [4, 3, 2, 1]) {
+            const G = P.mul(float(15 * r).div(R.size))
+            const cell = floor(G), f = G.sub(cell)
+            const id = cell.x.mul(13.71).add(cell.y.mul(71.37)).add(r * 101)
+            const dr = hash(id), dg = hash(id.add(1.7)), db = hash(id.add(3.3))
+            const p = f.mul(Math.PI * 2).add(nz.sub(0.5).mul(1.1)) // (bent, but not so far a lump is cut off at its cell's edge)
+            const life = float(1).sub(time.mul(R.speed).mul(db.add(0.1)).add(dg).fract().mul(2)).max(0)
+            const t = sin(p.x).add(sin(p.y)).mul(life)
+            const here = step(dr, float((5 - r) * 0.08).mul(R.amount).mul(this.lensFill.mul(this.lensFill))).mul(smoothstep(0.5, 0.62, t)).mul(this.lensRain) // (its edge softened a touch: a hard step crawled)
+            const v = (vec3 as any)(p.x.cos(), p.y.cos(), mix(0.2, 2, t.sub(0.5))).negate().normalize()
+            const seen = sample(screenUV.sub(vec2(v.x, v.y).mul(R.bend).mul(0.3)))
+            out.assign(mix(out, seen, here))
+          }
         })
         return out
       })()

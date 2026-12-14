@@ -9,7 +9,7 @@ import { type Rand, GEO, mesh } from './shared'
 /** the lighthouse (the beam's `start`: how wide it is where it leaves the lamp, filling the lantern): how big (next time it is built), the pirate ship's size, how fast it sails in, how much it rocks, how hard a shake must be to light it (turbulence), how long it stays lit after the last shake (s),
  *  how fast its beam goes round (turns a second), the beam's reach and spread (half angle, rad) and brightness, how
  *  high the waves are at rest and how hard they crash on a shake, and how much spray a crash throws */
-export const LIGHTHOUSE = { size: 1.45, ship: 1.05, shipSpeed: 0.18, shipRock: 0.08, lightAt: 0.35, stay: 25, sweep: 0.22, reach: 1.2, spread: 0.24, start: 0.07, bright: 1.6, swell: 0.012, crash: 1, spray: 1 }
+export const LIGHTHOUSE = { size: 1.45, ship: 1.05, shipSpeed: 0.18, shipRock: 0.08, lightAt: 0.35, stay: 25, sweep: 0.22, reach: 1.2, spread: 0.24, start: 0.07, bright: 1.6, swell: 0.012, crash: 1, spray: 1, pirateLong: 1.7, pirateBright: 1.9 }
 
 /** what the experience reads from the lighthouse each frame: whether the beam is on (0 … 1), and where it starts and
  *  which way it points (in the scene's own space, for the snow it lights) */
@@ -122,6 +122,7 @@ export function lighthouse(r: Rand) {
   g.add(ship)
   let shipK = 0
   let lit = 0, sinceShake = 99, swell = 0, angle = r() * Math.PI * 2, t = 0, flick = 0, wasCalm = true
+  let pirK = 0
   const info: LighthouseBeam = { on: 0, at: beamPivot.position.clone(), dir: new THREE.Vector3(1, 0, 0), cos: Math.cos(L.spread), pirates: 0 }
   g.userData.beam = info
   g.userData.update = (dt: number, f: SceneFrame) => {
@@ -160,13 +161,16 @@ export function lighthouse(r: Rand) {
     lit = want ? Math.min(1, lit + dt * 1.4) : Math.max(0, lit - dt * 0.5)
     const on = lit * (lit < 1 && want ? (Math.sin(flick * 47) > -0.2 ? 1 : 0.3) : 1)
     if (!want) flick = 0
-    onU.value = on; brightU.value = L.bright
+    // with the pirates here, the beam reaches farther and burns brighter (coming in and going out over a second or two)
+    pirK += ((info.pirates ? 1 : 0) - pirK) * (1 - Math.exp(-dt * 1.5))
+    const longer = 1 + (L.pirateLong - 1) * pirK
+    onU.value = on; brightU.value = L.bright * (1 + (L.pirateBright - 1) * pirK)
     // the beam goes round and round
     angle += dt * L.sweep * Math.PI * 2
     beamPivot.rotation.y = angle
     const bk = `${L.start}|${L.spread}|${L.reach}`
     if (bk !== beamKey) { beamKey = bk; beam.geometry.dispose(); beam.geometry = beamGeoFor() }
-    beam.scale.set(L.reach, 1, 1)
+    beam.scale.set(L.reach * longer, longer, longer) // (longer, keeping its angle)
     beam.visible = on > 0.01
     info.on = on
     info.dir.set(Math.cos(angle), 0, -Math.sin(angle))

@@ -7,7 +7,7 @@ import { type Rand } from './shared'
 /** the crooked clock tower (the home scene): its height, how far it leans, how much it twists, the clock's starting time,
  *  how many degrees of spin move a hand one step, how long midnight holds before the Nightmare comes (s), how bright the
  *  wood, the stone, the lantern */
-export const CROOKED = { size: 1, lean: 1, twist: 1, hour: 9, minute: 45, step: 22, minuteStep: 5, midnight: 2, wood: uniform(0.62), stone: uniform(0.55), lamp: uniform(1.6) }
+export const CROOKED = { size: 1, lean: 1, twist: 1, hour: 9, minute: 45, step: 50, stepsPerSecond: 3, minuteStep: 5, batBurst: 1, midnight: 2, wood: uniform(0.62), stone: uniform(0.55), lamp: uniform(1.6) }
 
 // ---------------------------------------------------------------------------------------------------------------- looks
 
@@ -360,24 +360,42 @@ export function crookedClock(r: Rand) {
   batShape.lineTo(-0.008, -0.006); batShape.lineTo(-0.016, 0.004); batShape.lineTo(-0.022, -0.002); batShape.lineTo(-0.03, 0.008); batShape.lineTo(-0.036, 0.002); batShape.lineTo(-0.045, 0.012); batShape.quadraticCurveTo(-0.02, 0.02, 0, 0.01)
   const batGeo = new THREE.ShapeGeometry(batShape), batM = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); batM.colorNode = vec3(0.03); batM.fog = false
   const bats = [0, 1].map(() => { const b = new THREE.Mesh(batGeo, batM); g.add(b); return b })
+  // midnight: a swarm of them bursts out of the clock face and whirls up round the inside of the glass
+  const SWARM = 50
+  const swarm = new THREE.InstancedMesh(batGeo, batM, SWARM); swarm.frustumCulled = false; swarm.visible = false; g.add(swarm)
+  const swarmBats = [...Array(SWARM)].map(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), wing: 11 + Math.random() * 8, delay: 0, s: 0, spin: 1 }))
+  let swarmT = -1
+  const sm = new THREE.Matrix4(), sq = new THREE.Quaternion(), se = new THREE.Euler(), sp = new THREE.Vector3(), ss = new THREE.Vector3()
+  const clockAt = new THREE.Vector3()
 
   // ---- the clock's time, and turning it
   const time = { hour: C.hour % 12, minute: C.minute }
   let shownH = 0, shownM = 0, vH = 0, vM = 0, t = 0
-  const target = () => ({ h: -((time.hour % 12) + time.minute / 60) / 12 * Math.PI * 2, m: -(time.minute / 60) * Math.PI * 2 })
+  // (the two hands kept apart: the hour hand points at its hour, whatever the minutes — it does not creep on with them)
+  const target = () => ({ h: -(time.hour % 12) / 12 * Math.PI * 2, m: -(time.minute / 60) * Math.PI * 2 })
   { const a = target(); shownH = a.h; shownM = a.m }
   /** turn the hands: hours (+1 forward, −1 back), minutes likewise; returns the time it now shows */
   g.userData.clock = {
     get hour() { return time.hour }, get minute() { return time.minute },
     step(hours: number, minutes: number) {
       time.minute += minutes
-      while (time.minute >= 60) { time.minute -= 60; time.hour++ }
-      while (time.minute < 0) { time.minute += 60; time.hour-- }
+      time.minute = ((time.minute % 60) + 60) % 60 // (round past twelve and on: the hour is left as it is)
       time.hour = ((time.hour + hours) % 12 + 12) % 12
       return { hour: time.hour, minute: time.minute }
     },
     get midnight() { return time.hour === 0 && time.minute === 0 },
     set(h: number, m: number) { time.hour = ((h % 12) + 12) % 12; time.minute = m },
+    /** midnight struck: the bats burst out of the clock */
+    burst() {
+      swarmT = 0; swarm.visible = true
+      clock.getWorldPosition(clockAt); g.worldToLocal(clockAt)
+      // (all at once, as from a burst: flung out every way from the clock face — most toward us and up — fast)
+      for (const b of swarmBats) {
+        const d = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 - 0.15, Math.random() * 0.9 - 0.2).normalize()
+        b.p.copy(clockAt).addScaledVector(d, 0.02); b.v.copy(d).multiplyScalar((1.6 + Math.random() * 2.2) * C.batBurst)
+        b.delay = Math.random() * 0.12; b.s = 0.7 + Math.random() * 0.7; b.spin = Math.random() < 0.5 ? -1 : 1
+      }
+    },
   }
   g.userData.update = (dt: number) => {
     dt = Math.min(dt, 1 / 30); t += dt
@@ -397,6 +415,31 @@ export function crookedClock(r: Rand) {
       b.rotation.set(0, -ang + Math.PI / 2, Math.sin(t * 2 + i) * 0.2)
       b.scale.set(1, 0.6 + 0.4 * Math.abs(Math.sin(t * (11 + i * 3))), 1)
     })
+    // the swarm: out of the clock face one after another, wheeling round inside the glass, rising and spreading,
+    // kept inside it (they turn back from the glass), wings beating
+    if (swarmT >= 0) {
+      swarmT += dt
+      const R = 0.85
+      swarmBats.forEach((b, i) => {
+        const on = swarmT > b.delay
+        if (on) {
+          // the blast slows (drag); then they are caught in a whirl round the tower, and turned back off the glass
+          b.v.multiplyScalar(Math.exp(-dt * 2.2))
+          const whirl = Math.min(1, swarmT / 0.8)
+          b.v.x += -b.p.z * b.spin * 2.2 * whirl * dt; b.v.z += b.p.x * b.spin * 2.2 * whirl * dt
+          b.v.y += Math.sin(t * 2 + i) * 0.4 * dt
+          b.p.addScaledVector(b.v, dt)
+          const L = b.p.length(); if (L > R) { b.p.multiplyScalar(R / L); const n = b.p.clone().normalize(); b.v.addScaledVector(n, -1.6 * b.v.dot(n)) }
+          if (b.p.y < -0.45) { b.p.y = -0.45; b.v.y = Math.abs(b.v.y) }
+        }
+        const k = on ? Math.min(1, (swarmT - b.delay) * 10) : 0
+        sp.copy(b.p)
+        se.set(0, Math.atan2(-b.v.z, b.v.x), Math.sin(t * 3 + i) * 0.3); sq.setFromEuler(se)
+        const flap = 0.35 + 0.65 * Math.abs(Math.sin(t * b.wing + i))
+        swarm.setMatrixAt(i, sm.compose(sp, sq, ss.set(b.s * k, b.s * k * flap, b.s * k)))
+      })
+      swarm.instanceMatrix.needsUpdate = true
+    }
   }
   void r
   return g

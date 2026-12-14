@@ -1,7 +1,7 @@
 // Single source of truth: drives the scene, the share URL and the UI.
 
 /** the scenes: the first four come by shaking the globe; the rest only by their own triggers (SECRET_SCENES) */
-export const SCENES = ['crooked', 'woods', 'cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare'] as const
+export const SCENES = ['crooked', 'plasma', 'woods', 'cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare'] as const
 /** scenes found only by their own secret (never in the random rotation) */
 export const SECRET_SCENES: readonly string[] = ['emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']
 /** one kind of snow: white paper scraps */

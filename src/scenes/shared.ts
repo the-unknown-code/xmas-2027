@@ -59,6 +59,8 @@ export interface SceneFrame {
   push: number
   /** a point out in front of the globe where the pointer is (world space), or null when it has not moved for a while */
   look: THREE.Vector3 | null
+  /** the pointer's line into the picture (world space), or null when it has not moved for a while */
+  ray?: THREE.Ray | null
 }
 
 /** A sheet of fog standing across the globe at depth z: thicker low down, with slow drifting holes. */

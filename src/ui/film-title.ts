@@ -25,7 +25,7 @@ export const FILM_TITLES: Record<string, string> = {
 
 /** the page frame round the picture, in page pixels (style.css: body::after): its width at rest, its width while a
  *  film's bands are in (it widens with them), and the rounding of its inner corners */
-export const FRAME = { rest: 12, wide: 12, round: 12 }
+export const FRAME = { rest: 16, wide: 16, round: 12 }
 const CW = 2048, CH = 512 // (the lettering's picture)
 
 /**
@@ -147,7 +147,10 @@ export class FilmTitle {
   /** the same lettering, struck in the same way, but placed where it is wanted (centre and width, in page pixels) and
    *  held there — still slowly drawing back — until it is hidden: the menu's line in the glass */
   private at: { x: number; y: number; w: number } | null = null
-  showHeld(text: string, at: { x: number; y: number; w: number }) { this.burn(text); this.framed = false; this.at = at }
+  /** `px`: its letters at this one size (in the lettering's picture), so every riddle reads the same size — not
+   *  each fitted to its own length (a text too long for it still shrinks to fit) */
+  showHeld(text: string, at: { x: number; y: number; w: number }, px: number | null = null) { this.fixedPx = px; this.burn(text); this.fixedPx = null; this.framed = false; this.at = at }
+  private fixedPx: number | null = null
   /** move it with what it sits on */
   place(at: { x: number; y: number; w: number }) { if (this.at) this.at = at }
   get held() { return this.at !== null }
@@ -187,7 +190,7 @@ export class FilmTitle {
 
   /** titles painted ahead, by their text and the look they were painted with */
   private painted = new Map<string, HTMLCanvasElement>()
-  private key(text: string) { return text + JSON.stringify(FILM_TITLE) }
+  private key(text: string) { return text + (this.fixedPx ?? '') + JSON.stringify(FILM_TITLE) }
   /** paint every film's title ahead, one at a time while the browser is idle, so none costs a frame when it comes */
   warm() {
     const todo = [...new Set(Object.values(FILM_TITLES))]
@@ -205,20 +208,20 @@ export class FilmTitle {
     const cv = document.createElement('canvas')
     cv.width = CW; cv.height = CH
     this.painted.set(this.key(text), cv)
-    const lines = text.toUpperCase().split('/')
+    const lines = text.toUpperCase().split(/[/|]/).map((l) => l.trim()) // ('/' or '|': a new line)
     const C = FILM_TITLE, W = CW, H = CH, SP = C.spacing, k = C.rough, r = Math.random
     const font = (px: number) => `500 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
     const m = cv.getContext('2d')!
     // one size for every line: the largest at which the longest line fits and the lines fit the height
-    let px = lines.length > 1 ? 190 : 250
+    let px = this.fixedPx ?? (lines.length > 1 ? 190 : 250)
     m.font = font(px)
     const widthOf = (s: string) => [...s].reduce((w, ch) => w + m.measureText(ch).width, 0) + Math.max(0, s.length - 1) * SP * px
     const widest = Math.max(...lines.map(widthOf))
     const fitW = 0.94
-    if (widest > W * fitW) px *= (W * fitW) / widest
+    if (widest > W * fitW && this.fixedPx === null) px *= (W * fitW) / widest // (a fixed size is kept: the lines are broken to fit it)
     const tall = px * (1 + (lines.length - 1) * C.lineHeight) // (and the lines must fit the picture's height)
     const fitH = 0.9
-    if (tall > H * fitH) px *= (H * fitH) / tall
+    if (tall > H * fitH && this.fixedPx === null) px *= (H * fitH) / tall
     m.font = font(px)
     const lineH = px * C.lineHeight, top = H / 2 - (lineH * (lines.length - 1)) / 2
     // every letter, where it stands and its own little imperfection

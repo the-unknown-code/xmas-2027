@@ -165,7 +165,7 @@ export class Experience {
     return this.phase === 'idle' && !this.changing && !this.titleMode && !this.logoMode && this.filmTitle.settled && !this.filmOwed // (`changing` covers every crossing between scenes — a scene's own life after it has come, its train going by, say, does not hold the menu back)
   }
   get menu() {
-    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.onText = (text) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onClose = () => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
+    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.onText = (text, kind, px) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onClose = () => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
     return this._menu
   }
   get reel() {
@@ -864,6 +864,13 @@ export class Experience {
   piratesSayAfter = 1.5
   /** with the pirates about, how far the backdrop sinks into the dark (0 … 1) */
   pirateDark = 0.7
+  /** with the pirates: how far the snow outside turns to rain (0 … 1), and how much rain on the lens */
+  pirateRain = 1
+  /** with the pirates: how long the snow takes to turn to rain (s), and how long the lens takes to fill with drops (s) */
+  pirateRainIn = 0.8
+  pirateLensFill = 12
+  private lensFill = 0
+  pirateLens = 1
   private sceneDarkK = 0
   private spiderPtr = new THREE.Vector3()
   private spiderTop = new THREE.Vector3()
@@ -898,7 +905,7 @@ export class Experience {
   private owlStep(dt: number) {
     if ((this.owlPoll -= dt) > 0 || this.owlBusy || !HINT_VOICES.owl) return
     this.owlPoll = 0.5
-    if (this.changing || this.phase !== 'idle' || this.cfg.scene === 'wonka' || this.cfg.scene === 'cabin') { this.owlSeen.at = -1; return }
+    if (this.changing || this.phase !== 'idle' || this.cfg.scene === 'wonka' || this.cfg.scene === 'cabin' || this.cfg.scene === 'lighthouse') { this.owlSeen.at = -1; return }
     this.owlBusy = true
     void this.sky.owlShown(this.renderer).then(({ key, shown }) => {
       this.owlBusy = false
@@ -1088,7 +1095,11 @@ export class Experience {
     const openK = Math.max(this.infoK, this._reel?.k ?? 0)
     const mk = this._menu?.k ?? 0
     const info = Math.max(openK * openK * (3 - 2 * openK) * this.infoDark, mk * mk * (3 - 2 * mk) * (SECRET_SCENES.includes(this.cfg.scene) ? HOUR_MENU.filmDark : HOUR_MENU.dark)) // (the menu: the room darker still)
-    this.post.dusk.value = Math.max(dark, info)
+    // (the plasma lamp gone out — its glass broken: it was what lit the room, and the room goes dark with it)
+    { const ps = this.cfg.scene === 'plasma' ? this.current?.userData.sound as { on: number } | undefined : undefined
+      const want = ps && this.glassBreak.level !== null ? (1 - Math.min(1, ps.on)) * this.plasmaOffDark : 0
+      this.plasmaDarkK += (want - this.plasmaDarkK) * (1 - Math.exp(-dt * 2)) }
+    this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK)
     this.post.eyesMany.value = dark
   }
 
@@ -1386,6 +1397,9 @@ export class Experience {
   /** Wonka: the safe-door beside the globe (99, 44, 100), and the number shown over its dial while the pointer is on it */
   /** Santa's line as the tornado takes the Oompa-Loompas up: this long after it starts (s) */
   wonkaTornadoSayAfter = 1.2
+  /** the plasma globe broken and out: how dark the room goes (0 … 1) */
+  plasmaOffDark = 0.85
+  private plasmaDarkK = 0
   readonly safe = new WonkaSafe()
   /** Wonka: giant swirl lollipops planted round the globe */
   readonly lollipops = new Lollipops()
@@ -1673,6 +1687,7 @@ export class Experience {
   /** debug: set the crooked clock's hands */
   setClock(h: number, m: number) { (this.current?.userData.clock as { set(h: number, m: number): void } | undefined)?.set(h, m) }
   private clockTurn = 0
+  private clockWait = 0
   private midnightT = -1
   private crookedClock(dt: number) {
     const clk = this.current?.userData.clock as { step(h: number, m: number): unknown; midnight: boolean } | undefined
@@ -1688,12 +1703,16 @@ export class Experience {
     if (Math.abs(this.physics.spinRate) < 1e-3) { this.clockTurn *= 0.9; return }
     this.clockTurn += this.physics.spinRate * dt
     const step = (CROOKED.step * Math.PI) / 180
-    while (Math.abs(this.clockTurn) >= step) {
+    this.clockWait -= dt
+    // (no faster than `stepsPerSecond` steps: spun hard, the hand still goes one step at a time; the extra turn is let go)
+    if (Math.abs(this.clockTurn) > step) this.clockTurn = Math.sign(this.clockTurn) * step
+    while (Math.abs(this.clockTurn) >= step && this.clockWait <= 0) {
+      this.clockWait = 1 / Math.max(0.2, CROOKED.stepsPerSecond)
       const right = this.clockTurn > 0
       this.clockTurn -= (right ? 1 : -1) * step
       clk.step(right ? 1 : 0, right ? 0 : CROOKED.minuteStep)
       this.sound.clockStep(right)
-      if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.clockTurn = 0; break }
+      if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.clockTurn = 0; (clk as { burst?: () => void }).burst?.(); break } // (and the bats burst out of the clock)
     }
   }
   /** Oz: the paper frog from the NeverEnding Story, carried along by its tornado — there only when Oz was reached from it */
@@ -2745,6 +2764,12 @@ export class Experience {
         if (HINT_VOICES.pirates) setTimeout(() => { if (this.piratesHere) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.pirates) } }, this.piratesSayAfter * 1000)
       }
       const pirates = this.piratesHere
+      // (with them, the snow outside turns to rain, and rain beads on the lens)
+      // (quickly, not at once: snow turns to rain over `pirateRainIn` s; the lens fills with drops slowly, over `pirateLensFill` s,
+      //  and clears again in a moment when they go)
+      this.world.rain.value += ((pirates ? this.pirateRain : 0) - this.world.rain.value) * (1 - Math.exp(-dt / Math.max(0.02, this.pirateRainIn / 3)))
+      this.lensFill = pirates ? Math.min(1, this.lensFill + dt / Math.max(0.1, this.pirateLensFill)) : Math.max(0, this.lensFill - dt / 1.2)
+      this.post.lensRain.value = this.lensFill > 0 ? this.pirateLens : 0; this.post.lensFill.value = this.lensFill
       if (beam) beam.pirates = pirates ? 1 : 0
       this.pirateK += ((pirates ? 1 : 0) - this.pirateK) * (1 - Math.exp(-dt * (pirates ? 0.8 : 1.2)))
       // (a scene may darken the room round it too: the pumpkin's)
@@ -2793,8 +2818,7 @@ export class Experience {
     // no captions while a film comes or goes (or its title is up)
     SparkleCaption.block(this.changing || this.phase !== 'idle' || this.twistT >= 0 || this.polarT >= 0 || this.wonkaT >= 0 || this.nesT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 || this.filmExitT >= 0 || !!this.filmOwed || this.filmTitle.showing)
     if (this.owlGoneIn && this.owlGoneIn !== this.cfg.scene) { this.owlGoneIn = ''; this.sky.beasts.owlBack() }
-    const moonUp = this.sky.moonWanted || this.sky.moonOut.value > 0.5
-    this.sky.noOwl.value = this.cfg.scene === 'cabin' || (this.cfg.scene === 'lighthouse' && moonUp) ? 1 : 0 // (no owl in the House; none in the Lighthouse once the moon is pulled)
+    this.sky.noOwl.value = this.cfg.scene === 'cabin' || this.cfg.scene === 'lighthouse' ? 1 : 0 // (no owl in the House, nor ever in the Lighthouse)
     if (!this.logoMode && !this.titleMode) this.owlStep(dt)
     if (this.cfg.scene === 'cabin' && this.phase === 'idle' && !this.logoMode && !this.titleMode && !this.homeFound) {
       this.houseFor += dt
@@ -2815,6 +2839,7 @@ export class Experience {
       turbulence: ph.turbulence,
       push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
       look,
+      ray: look ? this.lookRay.ray : null,
     })
     if (this.scene.visible) this.snow.update(dt, ph)
     // the squall blows on what is outside the globe: the balls on the floor and the hanging ornaments
@@ -2857,6 +2882,8 @@ export class Experience {
     this.safe.overlay(this.camera, this.safe.group.visible && !this._menu?.isOpen && !this._reel?.isOpen) // (his silhouette, sharp, over the picture)
     this.glassBreak.enabled = this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
     this.glassBreak.update(dt)
+    { const ps = this.cfg.scene === 'plasma' && !this.logoMode ? this.current?.userData.sound as { on: number; touch: number } | undefined : undefined; this.sound.plasmaSound(ps ? Math.min(1, ps.on) : 0, ps ? ps.touch : 0) } // (its hum and crackle)
+    if (this.cfg.scene === 'plasma' && this.current) this.current.userData.power = this.glassBreak.level !== null ? 0 : 1 // (the glass burst: the plasma goes out)
     this.witchMelt.update(dt)
     this.crookedClock(dt)
     if (this.glassBreak.jolt > 0.05) this.canvas.style.transform = `translate(${(Math.random() - 0.5) * this.glassBreak.jolt}px, ${(Math.random() - 0.5) * this.glassBreak.jolt}px)`
@@ -2906,7 +2933,7 @@ export class Experience {
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()
           const at = c ? { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide } : null
-          if (this.introAt >= 0 && performance.now() >= this.introAt && at && this._menu?.isOpen) { this.introAt = -1; this.filmTitle.showHeld(HOUR_MENU.intro, at) }
+          if (this.introAt >= 0 && performance.now() >= this.introAt && at && this._menu?.isOpen) { this.introAt = -1; this.filmTitle.showHeld(this._menu.introLines(), at, this._menu.introPx) }
           else if (at && this.filmTitle.held) this.filmTitle.place(at)
         }
         if (this._reel) {

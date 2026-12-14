@@ -24,7 +24,7 @@ export const REEL_FILMS: { scene: string; name: string }[] = [
 
 /** each film's clue, built in 3D on a 64-unit grid (y down), extruded: 'p' a plate, 'r' a box (x, y, w, h),
  *  'l' a squared stroke of width w; the last number is how thick */
-type Part = ['p', number[], number] | ['r', number[], number] | ['l', number[], number, number]
+export type Part = ['p', number[], number] | ['r', number[], number] | ['l', number[], number, number]
 export const ICONS: { parts: Part[]; turn?: number }[] = [
   { parts: [['p', [-12, 15, 12, 15, 9, -5, -9, -5], 10], ['p', [-9, -5, 9, -5, 3, -12, -3, -12], 8], ['r', [-2, -17, 4, 5], 4], ['p', [8, 1, 27, -14, 28, -12, 10, 5], 4], ['l', [-9, -1, -18, -1, -18, 10, -12, 10], 3, 3]] }, // the oil can
   { parts: [['l', [-10, 16, -10, -12, 10, 16, 10, -12], 3.4, 3.4], ['p', [0, -28, 5, -19, 0, -21, -5, -19], 3]] }, // the N of the North, its arrow above (The Polar Express)

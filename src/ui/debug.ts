@@ -40,6 +40,8 @@ import { EMERALDS, EmeraldDrop, GEM_FIRE } from '../scenes/films/emerald-drop'
 import { PAPER_CLOUD } from '../scenes/films/paper-cloud'
 import { SAFE, SAFE_LOOK, SAFE_FIGURE } from '../scenes/films/wonka-safe'
 import { LOLLIPOPS, LOLLI_LOOK } from '../scenes/films/lollipops'
+import { PLASMA } from '../scenes/plasma'
+import { EGG_ICONS } from './egg-icons'
 import { WONKA_CUE } from './wonka-cue'
 import { WINDOW_SHAKE } from './window-shake'
 import { FILM_TITLE } from './film-title'
@@ -622,10 +624,33 @@ export function initDebug(xp: Experience, visible = true) {
   fLight.add(LIGHTHOUSE, 'spread', 0.04, 0.5, 0.005).name('Beam: spread (rad)')
   fLight.add(LIGHTHOUSE, 'start', 0, 0.2, 0.005).name('Beam: width where it leaves the lamp')
   fLight.add(LIGHTHOUSE, 'bright', 0, 4, 0.05).name('Beam: brightness')
+  fLight.add(LIGHTHOUSE, 'pirateLong', 1, 4, 0.05).name('Beam with the pirates: longer by (×)')
+  fLight.add(LIGHTHOUSE, 'pirateBright', 1, 4, 0.05).name('Beam with the pirates: brighter by (×)')
   fLight.add(LIGHTHOUSE, 'swell', 0, 0.05, 0.001).name('Sea: swell at rest')
   fLight.add(LIGHTHOUSE, 'crash', 0, 3, 0.05).name('Waves: how hard they crash')
   fLight.add(LIGHTHOUSE, 'spray', 0, 3, 0.05).name('Waves: spray')
   fLight.add(xp, 'pirateDark', 0, 1, 0.01).name('Pirates (beam + moon): backdrop darkens by')
+  { const fr = fLight.addFolder('Pirates: rain'), W = xp.world.rainLook, R = xp.post.lensRainLook
+    { const o = { much: R.amount.value }
+      fr.add(o, 'much', 0, 2, 0.01).name('RAIN: how much (outside and on the lens)').onChange((v: number) => { R.amount.value = v; W.amount = Math.min(1, v) }) }
+    fr.add(xp, 'pirateRain', 0, 1, 0.01).name('rain outside: on (0 … 1)')
+    fr.add(xp, 'pirateRainIn', 0, 5, 0.05).name('rain outside: snow turns to rain over (s)')
+    fr.add(xp, 'pirateLensFill', 0.5, 60, 0.5).name('rain on the lens: fills with drops over (s)')
+    fr.add(W, 'amount', 0.05, 1, 0.01).name('rain outside: how much')
+    fr.add(W, 'speed', 0, 25, 0.1).name('rain outside: falls faster by (× snow)')
+    fr.add(W, 'wind', 0, 1, 0.01).name('rain outside: how much the wind slants it')
+    fr.add(W, 'length', 1, 30, 0.1).name('rain outside: streak length')
+    fr.add(W, 'thin', 0.01, 0.4, 0.005).name('rain outside: streak thickness')
+    fr.add(W, 'bright', 0, 1.5, 0.01).name('rain outside: brightness')
+    fr.add(xp, 'pirateLens', 0, 1, 0.01).name('rain on the lens: on (0 … 1)')
+    fr.add(R.amount, 'value', 0, 2, 0.01).name('lens: how much water (all drops)')
+    fr.add(R.size, 'value', 0.3, 3, 0.01).name('lens: drop size')
+    fr.add(R.speed, 'value', 0, 2, 0.01).name('lens: how fast drops come and go')
+    fr.add(R.bend, 'value', 0, 3, 0.01).name('lens: how much a drop bends the picture')
+    fr.add(R.fog, 'value', 0, 1, 0.01).name('glass mist: how misted')
+    fr.add(R.fogBlur, 'value', 0, 5, 0.05).name('glass mist: blur')
+    fr.add(R.fogDark, 'value', 0, 1, 0.01).name('glass mist: darkens')
+    fr.add(R.fogLight, 'value', 0, 2, 0.01).name('glass mist: pale haze') }
   fLight.add(LIGHTHOUSE, 'ship', 0.2, 1.2, 0.01).name('Pirates: ship size')
   fLight.add(LIGHTHOUSE, 'shipSpeed', 0.03, 1, 0.01).name('Pirates: ship sails in (speed)')
   fLight.add(LIGHTHOUSE, 'shipRock', 0, 0.3, 0.005).name('Pirates: ship rocks')
@@ -1245,11 +1270,35 @@ export function initDebug(xp: Experience, visible = true) {
     fw.add(WITCH_MELT, 'pool', 0, 2, 0.01).name('dark melted pool (× radius)')
     fw.add(WITCH_MELT.dark, 'value', 0, 0.5, 0.01).name('pool darkness')
     fw.add(WITCH_MELT, 'steam', 0, 3, 0.05).name('steam') }
+  { const fpl = gui.addFolder('🔮 Plasma Globe'), P = PLASMA; fpl.close()
+    fpl.add(P, 'count', 1, 32, 1).name('filaments: how many')
+    fpl.add(P, 'width', 0.002, 0.04, 0.0005).name('filaments: thickness')
+    fpl.add(P, 'wander', 0, 15, 0.05).name('filaments: how fast they sweep round the glass')
+    fpl.add(P, 'pace', 0.2, 10, 0.05).name('filaments: how often they change direction')
+    fpl.add(P, 'writhe', 0, 10, 0.05).name('filaments: how fast they writhe')
+    fpl.add(P, 'kink', 0.2, 3, 0.05).name('filaments: how kinked')
+    fpl.add(P, 'crackle', 0, 4, 0.05).name('filaments: fine crackle')
+    fpl.add(P, 'jitter', 0, 4, 0.05).name('filaments: flicker and shiver')
+    fpl.add(P, 'pull', 0, 40, 0.1).name('pointer: how strongly it draws them')
+    fpl.add(P, 'reach', 0.1, 3, 0.01).name('pointer: from how far round (rad)')
+    fpl.add(P, 'touchWidth', 1, 6, 0.05).name('pointer: the one that reaches it, thicker by')
+    fpl.add(P, 'touchBright', 1, 5, 0.05).name('pointer: the one that reaches it, brighter by')
+    fpl.add(P.bright, 'value', 0, 5, 0.01).name('brightness')
+    fpl.add(xp, 'plasmaOffDark', 0, 1, 0.01).name('glass broken, lamp out: the room goes dark by')
+    const SM = xp.sound.plasmaMix
+    fpl.add(SM, 'hum', 0, 0.6, 0.005).name('sound: hum')
+    fpl.add(SM, 'sizzle', 0, 0.4, 0.005).name('sound: sizzle')
+    fpl.add(SM, 'crackle', 0, 1.5, 0.01).name('sound: crackles')
+    fpl.add(SM, 'touch', 0, 3, 0.05).name('sound: how much louder when touched')
+    fpl.add(P.haze, 'value', 0, 2, 0.01).name('glow round the electrode')
+    for (const [k, n] of [['color', 'light'], ['core', 'core of the filaments']] as const) { const u = P[k], o = { c: '#' + u.value.getHexString() }; fpl.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v)) } }
   { const fk = gui.addFolder('🏚 Crooked clock tower (home scene)'); fk.close()
     fk.add(CROOKED, 'size', 0.5, 1.5, 0.01).name('size (next build)')
     fk.add(CROOKED, 'lean', 0, 3, 0.05).name('leans (next build)')
     fk.add(CROOKED, 'twist', 0, 3, 0.05).name('twists (next build)')
-    fk.add(CROOKED, 'step', 5, 90, 1).name('degrees of spin per step of a hand')
+    fk.add(CROOKED, 'step', 5, 360, 1).name('degrees of spin per step of a hand')
+    fk.add(CROOKED, 'stepsPerSecond', 0.5, 12, 0.1).name('hands: most steps a second')
+    fk.add(CROOKED, 'batBurst', 0.2, 3, 0.05).name('midnight: how hard the bats burst out')
     fk.add(CROOKED, 'minuteStep', 1, 15, 1).name('spun left: minutes per step')
     fk.add(CROOKED, 'midnight', 0, 8, 0.1).name('midnight: Nightmare comes after (s)')
     fk.add(CROOKED.wood, 'value', 0, 1.5, 0.01).name('wood brightness')
@@ -1278,10 +1327,16 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(xp.sound.mix, 'menuSfx', 0, 2, 0.01).name('sound: opening — breath and bell (volume)')
     fm.add(xp.sound.mix, 'tickBig', 0, 3, 0.01).name('tick: big markers (volume, 0 = silent)')
     fm.add(xp.sound.mix, 'tickSmall', 0, 3, 0.01).name('tick: small markers (volume, 0 = silent) ')
-    fm.add(HOUR_MENU, 'intro').name('lettered in the glass as it opens (/ = new line)')
+    fm.add(HOUR_MENU, 'intro').name('lettered in the glass as it opens (| or / = new line)')
     fm.add(HOUR_MENU, 'introAfter', 0, 5, 0.1).name('…after (s)')
     fm.add(HOUR_MENU, 'introWide', 0.2, 1.4, 0.01).name('…this wide (× the glass)')
     HOUR_HINTS.forEach((_, i) => fm.add(HOUR_HINTS as unknown as Record<string, string>, String(i)).name(`riddle ${i + 1} (written in the glass)`))
+    fm.add(HOUR_MENU, 'hintPx', 30, 200, 1).name('hints: letter size (all hints and the opening line)')
+    fm.add(HOUR_MENU, 'filmPx', 30, 200, 1).name('hints: letter size of the films\' riddles')
+    fm.add(HOUR_MENU, 'eggIcons').name('secrets: show their icons at the small markers (off: ?)')
+    fm.add(HOUR_MENU, 'eggPx', 8, 48, 1).name('secrets\' icons at the small markers: height (px)')
+    { const fe = fm.addFolder('Secrets: the small markers\' riddles (in order round the dial)'); fe.close()
+      EGG_ICONS.forEach((e) => fe.add(e, 'hint').name(`${e.id} · ${e.name} (| = new line)`)) }
     fm.add({ go: () => xp.menu.open(xp.filmTitle.found) }, 'go').name('▶ open (icons: films found so far)')
     fm.add({ go: () => xp.menu.open(new Set(['emerald', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare', 'rocket'])) }, 'go').name('▶ open, all found (test)')
     fm.add({ go: () => xp.menu.close() }, 'go').name('▶ close') }

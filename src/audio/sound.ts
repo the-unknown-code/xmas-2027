@@ -1103,6 +1103,53 @@ export class Sound {
     hg.gain.setValueAtTime(0, t0); hg.gain.linearRampToValueAtTime(k * 0.5, t0 + seconds * 0.8); hg.gain.linearRampToValueAtTime(0, t0 + seconds)
     hum.connect(lp).connect(hg).connect(this.bus.events); hum.start(t0); hum.stop(t0 + seconds + 0.05); hum.onended = () => { hum.disconnect(); lp.disconnect(); hg.disconnect() }
   }
+  /** the plasma globe's sound, set each frame: `on` 0 … 1 (the lamp lit), `touch` 0 … 1 (a fingertip on the glass).
+   *  A low mains buzz and its high whine, always there while it is lit; over them a fine, restless sizzle, and — the
+   *  harder it is touched — sharp crackles, snapping at random (a new handful every frame). */
+  readonly plasmaMix = { hum: 0.12, sizzle: 0.05, crackle: 0.35, touch: 1 }
+  private plasma: { hum: GainNode; whine: OscillatorNode; sizzle: GainNode; crack: GainNode; bp: BiquadFilterNode; nodes: AudioNode[] } | null = null
+  private crackNext = 0
+  plasmaSound(on: number, touch: number) {
+    if (!this.ctx || !this.on || this.ctx.state !== 'running') return
+    const ctx = this.ctx, now = ctx.currentTime, M = this.plasmaMix
+    if (!this.plasma) {
+      if (on < 0.01) return
+      const out = this.bus.objects
+      // the buzz: mains hum (a saw at 120 Hz, softened) and its thin high whine
+      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), hum = ctx.createGain()
+      o.type = 'sawtooth'; o.frequency.value = 120; lp.type = 'lowpass'; lp.frequency.value = 520; hum.gain.value = 0
+      const w = ctx.createOscillator(), wg = ctx.createGain(); w.type = 'sine'; w.frequency.value = 7800; wg.gain.value = 0.05
+      o.connect(lp).connect(hum).connect(out); w.connect(wg).connect(hum)
+      // the sizzle: white noise high up, always there, a little restless
+      const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), sizzle = ctx.createGain()
+      n.buffer = this.white; n.loop = true; hp.type = 'highpass'; hp.frequency.value = 4200; sizzle.gain.value = 0
+      n.connect(hp).connect(sizzle).connect(out)
+      // the crackles: noise through a band that jumps about, gated in short snaps
+      const n2 = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), crack = ctx.createGain()
+      n2.buffer = this.white; n2.loop = true; bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.8; crack.gain.value = 0
+      n2.connect(bp).connect(crack).connect(out)
+      o.start(); w.start(); n.start(); n2.start()
+      this.plasma = { hum, whine: w, sizzle, crack, bp, nodes: [o, lp, w, wg, n, hp, n2] }
+      this.crackNext = now
+    }
+    const P = this.plasma
+    P.hum.gain.setTargetAtTime(M.hum * on * (1 + 0.4 * touch * M.touch), now, 0.05)
+    P.sizzle.gain.setTargetAtTime(M.sizzle * on * (0.7 + 0.3 * Math.random()) * (1 + 1.5 * touch * M.touch), now, 0.03)
+    P.whine.frequency.setTargetAtTime(7800 + touch * 900, now, 0.1)
+    // crackles: a few snaps scheduled ahead, more and louder when touched
+    if (on > 0.01 && now >= this.crackNext - 0.05) {
+      const rate = 6 + 40 * touch * M.touch
+      let t = Math.max(now, this.crackNext)
+      for (let i = 0; i < 6; i++) {
+        const a = M.crackle * on * (0.15 + 0.85 * touch * M.touch) * (0.3 + Math.random() * 0.7)
+        P.bp.frequency.setValueAtTime(1500 + Math.random() * 4000, t)
+        P.crack.gain.setValueAtTime(a, t); P.crack.gain.exponentialRampToValueAtTime(0.0005, t + 0.008 + Math.random() * 0.025)
+        t += (0.3 + Math.random() * 1.4) / rate
+      }
+      this.crackNext = t
+    }
+    if (on < 0.01) { P.crack.gain.cancelScheduledValues(now); P.crack.gain.setTargetAtTime(0, now, 0.02) }
+  }
   /** the crack of the time jump: a sharp bang and a deep boom rolling away, with a whoosh */
   timeBoom(level = 1) {
     if (!this.ctx || !this.on) return

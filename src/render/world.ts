@@ -76,6 +76,13 @@ export class World {
   readonly wind = uniform(3) // u/s, left → right
   readonly gust = uniform(0.45)
   readonly fall = uniform(0.4)
+  /** 0 snow … 1 rain (the pirates' storm): the pieces become thin streaks of rain, falling fast, a little driven */
+  readonly rain = uniform(0)
+  /** with the rain: how much faster it falls than snow, and how long and thin its streaks are */
+  readonly rainLook = { speed: 7, wind: 0.2, length: 9, thin: 0.06, bright: 0.45, amount: 1 }
+  /** the angle the rain falls at on screen (worked out each frame from the wind and its fall: the streaks lie along it) */
+  private readonly rainAngle = uniform(-Math.PI / 2)
+  private readonly rainAmount = uniform(1)
   // How far the wind has carried the snow and how far it has fallen, summed frame by frame — so
   // the wind and fall speeds can change smoothly (time × speed would leap when the speed moved).
   private readonly blown = uniform(0)
@@ -133,15 +140,21 @@ export class World {
     this.boostVeils.value = b.veils
     this.thick.value = Math.min(1, Math.max(q * b.density, this.twister.value, this.twistLinger))
     const calm = 1 - 0.88 * this.still.value
-    const wind = (this.wind.value + q * b.wind) * calm * this.windSign.value
+    const rr = this.rain.value, wind = (this.wind.value + q * b.wind) * calm * this.windSign.value * (1 - rr * (1 - this.rainLook.wind)) // (rain: the wind drives it only a little)
     this.blown.value += wind * (1 + Math.sin(t * 0.5) * g + Math.sin(t * 1.3 + 1) * g * 0.35) * dt
-    this.fallen.value += this.fall.value * (1 + q * b.fall) * calm * dt
+    const fallNow = this.fall.value * (1 + q * b.fall) * calm * (1 + rr * this.rainLook.speed)
+    this.fallen.value += fallNow * dt
+    this.rainAngle.value = Math.atan2(-fallNow, wind); this.rainAmount.value = this.rainLook.amount
+    this.rainLen.value = this.rainLook.length; this.rainThin.value = this.rainLook.thin; this.rainBright.value = this.rainLook.bright
     if (!this.ceasing && this.cease.value > 0) this.cease.value = Math.max(0, this.cease.value - dt / 1.5) // (back, over a second and a half)
     this.drifted.value += wind * dt
   }
   readonly swirl = uniform(1)
   /** stretch along the direction of travel (0 = none) */
   readonly streak = uniform(0.55)
+  private readonly rainLen = uniform(6)
+  private readonly rainThin = uniform(0.1)
+  private readonly rainBright = uniform(0.55)
   /** brightness of the middle and the far layer of pieces (the near layer is white = 1) */
   readonly toneMid = uniform(0.68)
   readonly toneFar = uniform(0.42)
@@ -257,7 +270,7 @@ export class World {
     // they tumble freely. `streak` moves between the two.
     const along = this.streakE.mul(4).min(1)
     const spin = time.mul(mix(-1.6, 1.6, h2)).add(h1.mul(6.28)).mul(along.oneMinus())
-    mat.rotationNode = spin.add(atan(vy, vx).mul(along))
+    mat.rotationNode = mix(spin.add(atan(vy, vx).mul(along)), this.rainAngle, this.rain) // (rain: every streak along the way it is falling — nearly straight down)
     const flipPhase = time.mul(mix(0.8, 2.6, h3)).add(h4.mul(6.28))
     const flip = cos(flipPhase).abs().mul(0.85).add(0.15) // seen edge-on ↔ face-on
     const size = mix(mix(float(0.018), float(0.05), h2.mul(h2)), float(0.085), near).mul(mix(float(1), fs.max(0.3), this.depthPace)) // (and kept from growing huge by the lens)
@@ -265,14 +278,18 @@ export class World {
     const stretch = float(1).add(vec2(vx, vy).length().mul(this.streakE.add(this.twister.mul(1.2)))).min(mix(float(7).add(this.twister.mul(5)), float(1.8), near))
     const outside = smoothstep(1.05, 1.3, p.length()) // never inside the globe
     const out = step(hash(i.add(99)), mix(float(1 / 3), float(1), this.thick)) // (two thirds of them only in a squall)
-    mat.scaleNode = vec2(size.mul(mix(0.6, 1.3, h1)).mul(stretch), size.mul(flip)).mul(outside).mul(out).mul(gone.oneMinus())
+    const snowScale = vec2(size.mul(mix(0.6, 1.3, h1)).mul(stretch), size.mul(flip))
+    const rainScale = vec2(size.mul(this.rainLen).mul(mix(0.7, 1.3, h1)), size.mul(this.rainThin))
+    const rainKept = mix(float(1), step(hash(i.add(733)), this.rainAmount), this.rain) // (how much rain: a share of the pieces)
+    mat.scaleNode = mix(snowScale, rainScale, this.rain).mul(outside).mul(out).mul(gone.oneMinus()).mul(rainKept)
 
     // Motion blur: the faster a piece goes (the harder the blizzard blows), the more it is a soft dash
     // than a crisp scrap — its ends feathered, a little fainter for being spread out (`blur` scales it)
     const smear = smoothstep(1.3, 4.5, stretch).mul(this.blur).min(1).toVarying() as unknown as THREE.Node<'float'>
     const c2 = uv().sub(0.5).mul(2)
     const dash = smoothstep(1, 0.15, c2.x.abs()).mul(smoothstep(1, 0.35, c2.y.abs())).mul(0.85)
-    mat.opacityNode = mix(paperScrap(i), dash, smear)
+    const streakShape = smoothstep(1, 0.1, c2.x.abs()).mul(smoothstep(1, 0, c2.y.abs())).mul(this.rainBright) // (a raindrop's streak: thin, fading at both ends, half seen)
+    mat.opacityNode = mix(mix(paperScrap(i), dash, smear), streakShape, this.rain)
     // three tones by distance from the camera, like layers of cut paper: the nearest pieces are
     // white, the middle ones very light grey, the far ones light grey — never darker than `toneFloor`
     // (in a blizzard the far ones would otherwise read as dark specks against the bright mist)

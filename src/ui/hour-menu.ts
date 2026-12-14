@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
+import { EGG_ICONS } from './egg-icons'
 import { float, instancedBufferAttribute, mix, uniform } from 'three/tsl'
 import { ICONS, iconGeometry, REEL_FILMS } from './film-reel'
-import { FILM_TITLES } from './film-title'
+import { FILM_TITLE, FILM_TITLES } from './film-title'
 
 /** the menu: hold the globe still and hour markers draw themselves round it, like a clock's face — seven big ones (the
  *  films, each with its clue at its tip) and between each two, four small ones (easter eggs, to come). Each can be
@@ -10,7 +11,14 @@ import { FILM_TITLES } from './film-title'
  *  (s, all of them); how fast the clues turn; how bright the markers */
 /** (intro: what is lettered in the glass as it opens, as a film's title is ('/' breaks the line) — after how long (s), and
  *  how wide (× the glass's width)) */
-export const HOUR_MENU = { intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
+export const HOUR_MENU = {
+  /** the riddles' letter size (in the lettering's picture): one size for every hint — the secrets' and the opening line — and
+   *  one for the films' riddles. Never shrunk to fit: lines break at a '|', or else wrap to the width at that size */
+  hintPx: 80, filmPx: 88,
+  /** the secrets' icons at the small markers' tips: how tall on screen (px) */
+  eggPx: 24,
+  /** show each secret's own icon at its marker (off: the question mark, as before — until secrets can be found) */
+  eggIcons: false, intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
 // (hold: seconds held for the dark to gather and the menu to open; thick: the markers' width in pixels; draw: seconds from
 //  stagger: seconds between one marker starting and the next (on average: the ring is eased, so closer in the middle); each: how long one takes to draw its line; slide: how long it takes to move in
 //  to its place; travel: how far out each starts, × its place)
@@ -49,13 +57,36 @@ export const HOUR_HINTS = [
 const LOCK = { parts: [['r', [-11, -2, 22, 18], 3], ['l', [-7, -2, -7, -10, -4, -14, 4, -14, 7, -10, 7, -2], 3, 3]] } as Parameters<typeof iconGeometry>[0]
 const ASK = { parts: [['l', [-7, -10, -5, -15, 0, -17, 5, -15, 7, -10, 5, -5, 0, -2, 0, 4], 3.4, 3], ['r', [-2.2, 9, 4.4, 4.4], 3]] } as Parameters<typeof iconGeometry>[0]
 
-/** a riddle broken into short, even lines ('/' between them) to letter in the glass */
-function lines(text: string, most = 20) {
+// ── the riddles' lettering: measured as the film titles letter it (Didot, capitals, spaced), on their 2048 × 512 picture ──
+const LW = 2048 * 0.92, LH = 512 * 0.88
+const measurer = document.createElement('canvas').getContext('2d')!
+function widthAt(line: string, px: number) {
+  measurer.font = `500 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
+  const s = line.toUpperCase()
+  return [...s].reduce((w, ch) => w + measurer.measureText(ch).width, 0) + Math.max(0, s.length - 1) * FILM_TITLE.spacing * px
+}
+/** a riddle broken into lines ('/' between them) at a letter size: at every '|' (or '/'), and wherever a line would run
+ *  past the width, between words */
+function lines(text: string, px: number) {
   const out: string[] = []
-  let line = ''
-  for (const w of text.split(' ')) { if (line && (line + ' ' + w).length > most) { out.push(line); line = w } else line = line ? line + ' ' + w : w }
-  if (line) out.push(line)
+  for (const seg of text.split(/[|/]/)) {
+    let line = ''
+    for (const w of seg.trim().split(/\s+/).filter(Boolean)) { const t = line ? line + ' ' + w : w; if (line && widthAt(t, px) > LW) { out.push(line); line = w } else line = t }
+    if (line) out.push(line)
+  }
   return out.join('/')
+}
+/** does it fit, broken into lines at that size? (no line too wide for a word of its own, all the lines within the height) */
+function fits(text: string, px: number) {
+  const ls = lines(text, px).split('/')
+  return ls.length * px * FILM_TITLE.lineHeight <= LH && ls.every((l) => widthAt(l, px) <= LW)
+}
+/** one letter size for a whole set of riddles: the one asked for, or — if any of them would not fit at it — the largest
+ *  at which every one of them does (so they all stay the same size, and none is ever cut) */
+export function sizeForAll(texts: string[], want: number) {
+  let px = want
+  while (px > 16 && !texts.every((t) => fits(t, px))) px *= 0.96
+  return Math.floor(px)
 }
 
 export const BIG = 7, BETWEEN = 5
@@ -64,7 +95,8 @@ const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (x * 6
 /** ease in and out (cubic): slow away, quick through the middle, slow to rest */
 const inOut = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
 
-type Mark = { big: boolean; film: number; a: number; hover: number; press: number; rang: boolean }
+/** `egg`: for a small marker, which secret's riddle it carries (EGG_ICONS, in order round the dial; −1 none) */
+type Mark = { big: boolean; film: number; egg: number; a: number; hover: number; press: number; rang: boolean }
 
 export class HourMenu {
   readonly group = new THREE.Group()
@@ -76,6 +108,8 @@ export class HourMenu {
   private iconFade: any[] = []
   private locks!: THREE.InstancedMesh
   private asks!: THREE.InstancedMesh
+  /** each secret's own little icon, at the tip of its small marker (EGG_ICONS, drawn `eggPx` px tall on screen) */
+  private eggs: THREE.Mesh[] = []
   private zero = new THREE.Matrix4().makeScale(0, 0, 0)
   private charged = 0 // (the hold, before it opens: 0 … 1)
   private marks: Mark[] = []
@@ -94,7 +128,13 @@ export class HourMenu {
   /** what a press on a marker writes in the glass (by its place round the dial, 0 = twelve o'clock, clockwise) */
   onPick: ((i: number, film: string | null, known: boolean) => void) | null = null
   /** the words to letter in the glass ('/' between lines) */
-  onText: ((text: string) => void) | null = null
+  onText: ((text: string, kind: 'title' | 'main' | 'secret', px: number) => void) | null = null
+  /** the letter sizes the riddles are actually set at (worked out as the menu opens: see sizeForAll) */
+  private hintSize = 80
+  /** the opening line, broken and sized as the secrets' riddles are */
+  introLines() { return lines(HOUR_MENU.intro, this.hintSize) }
+  get introPx() { return this.hintSize }
+  private filmSize = 88
   /** it has been put away (the scene is let go again) */
   onClose: (() => void) | null = null
   /** the play button under a found film's title: go to its scene */
@@ -115,9 +155,10 @@ export class HourMenu {
     this.ticks = new THREE.InstancedMesh(bar, mat, N)
     this.ticks.frustumCulled = false
     this.ticks.renderOrder = 20
+    let egg = 0
     for (let i = 0; i < N; i++) {
       const big = i % (BETWEEN + 1) === 0
-      this.marks.push({ big, film: big ? i / (BETWEEN + 1) : -1, a: (i / N) * Math.PI * 2, hover: 0, press: 0, rang: false })
+      this.marks.push({ big, film: big ? i / (BETWEEN + 1) : -1, egg: big ? -1 : egg < EGG_ICONS.length ? egg++ : -1, a: (i / N) * Math.PI * 2, hover: 0, press: 0, rang: false })
     }
     // each film's clue, at the tip of its marker
     for (let f = 0; f < BIG; f++) {
@@ -141,6 +182,9 @@ export class HourMenu {
     const flat = (d: Parameters<typeof iconGeometry>[0]) => { const g = iconGeometry(d); g.scale(1, 1, 0.001); return g }
     this.locks = new THREE.InstancedMesh(flat(LOCK), mm, N); this.asks = new THREE.InstancedMesh(flat(ASK), mm, N)
     for (const im of [this.locks, this.asks]) { im.frustumCulled = false; im.renderOrder = 21; this.dial.add(im) }
+    { const em = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, depthTest: false, side: THREE.DoubleSide })
+      em.colorNode = (HOUR_MENU.smallColor as any).mul(HOUR_MENU.tone).mul(this.boost); em.fog = false
+      for (const e of EGG_ICONS) { const m = new THREE.Mesh(flat(e), em); m.renderOrder = 21; m.frustumCulled = false; this.eggs.push(m); this.dial.add(m) } }
     this.dial.add(this.ticks)
     this.group.add(this.dial)
     this.group.visible = false
@@ -150,7 +194,7 @@ export class HourMenu {
   get isOpen() { return this.want > 0 }
   /** the films found so far: only theirs show their icon at the tip (a film not yet found is a bare marker) */
   private found = new Set<string>()
-  open(found?: Set<string>) { if (this.want) return; this.found = new Set(found ?? []); lockedBy = this; document.body.dataset.menu = 'close'; this.marks.forEach((m) => (m.rang = false)); this.onOpen?.(); this.want = 1; this.t = 0; this.group.visible = true; this.writer.clear() }
+  open(found?: Set<string>) { if (this.want) return; this.hintSize = sizeForAll([HOUR_MENU.intro, ...EGG_ICONS.map((e) => e.hint)], HOUR_MENU.hintPx); this.filmSize = sizeForAll(HOUR_HINTS, HOUR_MENU.filmPx); this.found = new Set(found ?? []); lockedBy = this; document.body.dataset.menu = 'close'; this.marks.forEach((m) => (m.rang = false)); this.onOpen?.(); this.want = 1; this.t = 0; this.group.visible = true; this.writer.clear() }
   /** while the globe is held, before it opens: the dark gathers with the hold (0 … 1) */
   charge(p: number) { if (p > 0 && !this.charged) this.onGather?.(); else if (p <= 0 && this.charged > 0 && !this.want) this.onLetGo?.(); this.charged = p }
   /** the hold let go before it opened */
@@ -187,8 +231,9 @@ export class HourMenu {
     this.onPick?.(i, film, known)
     // lettered in the glass as a film's title is (see onText): the film's own title, or the riddle, set on a few lines;
     // under a found film's title, the play mark
-    const text = known ? FILM_TITLES[scene] ?? film ?? '' : mk.big ? HOUR_HINTS[mk.film] ?? '…' : '…'
-    this.onText?.(known ? text : lines(text))
+    const text = known ? FILM_TITLES[scene] ?? film ?? '' : mk.big ? HOUR_HINTS[mk.film] ?? '…' : EGG_ICONS[mk.egg]?.hint ?? '…' // (a small marker: its secret's riddle)
+    const px = mk.big ? this.filmSize : this.hintSize
+    this.onText?.(known ? text : lines(text, px), known ? 'title' : mk.big ? 'main' : 'secret', px) // (a found film's title: fitted as ever; a film's riddle: the main size; a secret's: the other)
     if (known) this.writer.write('', true, scene); else this.writer.clear()
   }
 
@@ -254,9 +299,19 @@ export class HourMenu {
         // an easter egg (none found yet): a small question mark at its tip
         const p = inOut((this.t - at - C.each * 0.5) / C.each)
         const tip = out + C.small * R * (1 + mk.hover * 0.2) + C.icon * 0.07 * R
-        this.m.compose(this.v.set(sx * tip, sy * tip, 0), this.q.identity(), this.s.setScalar(C.icon * 0.055 * R * p * (1 + mk.hover * 0.3 + mk.press * 0.2)))
-        this.asks.setMatrixAt(i, this.m)
         this.locks.setMatrixAt(i, this.zero)
+        const eg = HOUR_MENU.eggIcons ? this.eggs[mk.egg] : undefined
+        for (const e of this.eggs) if (e !== eg && mk.egg >= 0 && e === this.eggs[mk.egg]) e.visible = false
+        if (eg) {
+          // its secret's icon, its 56-unit drawing box a fixed `eggPx` px tall whatever the size of the page (1.344 units)
+          const k = (HOUR_MENU.eggPx * px) / this.fit / 1.344 * p * (1 + mk.hover * 0.3 + mk.press * 0.2)
+          const t2 = tip + (HOUR_MENU.eggPx * 0.5 * px) / this.fit
+          eg.position.set(sx * t2, sy * t2, 0); eg.scale.setScalar(Math.max(1e-4, k)); eg.visible = p > 0.001
+          this.asks.setMatrixAt(i, this.zero)
+        } else {
+          this.m.compose(this.v.set(sx * tip, sy * tip, 0), this.q.identity(), this.s.setScalar(C.icon * 0.055 * R * p * (1 + mk.hover * 0.3 + mk.press * 0.2)))
+          this.asks.setMatrixAt(i, this.m)
+        }
       }
     }
     this.locks.instanceMatrix.needsUpdate = this.asks.instanceMatrix.needsUpdate = true

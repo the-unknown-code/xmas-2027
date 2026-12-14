@@ -1,4 +1,4 @@
-// The panel's values as exported on 14 December 2026 (10:12): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 14 December 2026 (12:44): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -151,7 +151,7 @@ export const DEFAULT_SETTINGS: any = {
                         "swap: flash fades in (s)": 0.9,
                         "swap: rim glows up as you shake (share of the flash)": 0.23,
                         "swap: flash only round the edge (1) … all over (0)": 0.84,
-                        "turbulence (live)": 0,
+                        "turbulence (live)": 4.956752559098916e-09,
                         "typical sink speed": "4.74 mm/s"
                     },
                     "folders": {}
@@ -310,7 +310,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 18.149832902136033,
+                        "backdrop seed": 61.67718469317654,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -571,10 +571,47 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "🍫 Willy Wonka": {
                     "controllers": {
+                        "tornado: Santa speaks after (s) — hints/wonka-tornado": 1.2,
                         "Times the three chimes are played in order": 3,
                         "Each round of the chimes louder by (0.6 = +60%)": 0.6
                     },
                     "folders": {
+                        "Lollipops round the globe": {
+                            "controllers": {
+                                "lollipops: shown": true,
+                                "behind: how many": 5,
+                                "behind: how far out (× globe)": 1.97,
+                                "behind: arc round the back (°)": 123,
+                                "behind: pushed back by": 0.33,
+                                "behind: stick height": 1.26,
+                                "behind: swirl size": 0.42,
+                                "behind: how different from one another": 0.27,
+                                "behind: shuffle": 19,
+                                "front left: across": -2.21,
+                                "front left: toward us": 0.82,
+                                "front left: stick height": 0.96,
+                                "front left: swirl size (0 = none)": 0.42,
+                                "front right: across": 2.15,
+                                "front right: toward us": 0.15,
+                                "front right: stick height": 1.15,
+                                "front right: swirl size (0 = none)": 0.34,
+                                "lean": 0.11,
+                                "sway": 1.55,
+                                "swirls turning": 0.58,
+                                "spiral: turns to the rim": 3.85,
+                                "spiral: arms": 2,
+                                "spiral: edge softness": 0.19,
+                                "reflection: highlight": 0.57,
+                                "reflection: highlight tightness": 32,
+                                "reflection: bright rim": 0.62,
+                                "reflection: in the floor": 0.36,
+                                "reflection: in the floor, fades over": 0.9,
+                                "colour: spiral light": "#d6d6d6",
+                                "colour: spiral dark": "#636363",
+                                "colour: sticks": "#d4d4d4"
+                            },
+                            "folders": {}
+                        },
                         "Safe-door beside the globe (99 · 44 · 100)": {
                             "controllers": {
                                 "safe-door: shown": true,
@@ -584,16 +621,21 @@ export const DEFAULT_SETTINGS: any = {
                                 "safe-door: turned toward us": 0.51,
                                 "dial: scroll per number (px)": 86,
                                 "dial: drag per number (px)": 7,
-                                "silhouette: height (doorway = 0.86)": 0.805,
+                                "door: opens after the last number (s)": 0.35,
+                                "door: stays open for (s)": 8,
+                                "Santa, as he appears: text": "Hello, my old friend… still making the impossible, I see.",
+                                "sweets: size (× a snow scrap)": 4.5,
+                                "sweets: how many (share of the snow)": 0.07,
+                                "silhouette: height (doorway = 0.86)": 0.675,
                                 "silhouette: across": 0.002,
-                                "silhouette: up": -0.002,
-                                "silhouette: blur (soft edge)": 0.012,
+                                "silhouette: up": 0.042,
+                                "silhouette: blur (soft edge)": 0.0115,
                                 "colour: door boards": "#e5aeae",
                                 "colour: iron (frame, straps, curls)": "#9e9e9e",
                                 "colour: brass (rivets, rays, swirl, handle)": "#b5a1a1",
                                 "colour: steps": "#dfb4b4",
                                 "colour: dial face": "#e3e3e3",
-                                "colour: silhouette": "#bababa",
+                                "colour: silhouette": "#e0e0e0",
                                 "colour: dial marks and numbers": "#ffffff",
                                 "colour: number in the middle": "#828282",
                                 "colour: light when it opens": "#ffffff",
@@ -1153,8 +1195,10 @@ export const DEFAULT_SETTINGS: any = {
                 "Beam: turns a second": 0.22,
                 "Beam: reach": 1.15,
                 "Beam: spread (rad)": 0.16,
-                "Beam: width where it leaves the lamp": 0.07,
+                "Beam: width where it leaves the lamp": 0.015,
                 "Beam: brightness": 1.6,
+                "Beam with the pirates: longer by (×)": 3.1,
+                "Beam with the pirates: brighter by (×)": 1.95,
                 "Sea: swell at rest": 0.012,
                 "Waves: how hard they crash": 1,
                 "Waves: spray": 1,
@@ -1168,7 +1212,32 @@ export const DEFAULT_SETTINGS: any = {
                 "Pirates: camera rolls (rad)": 0.035,
                 "Pirates: swell speed": 1
             },
-            "folders": {}
+            "folders": {
+                "Pirates: rain": {
+                    "controllers": {
+                        "RAIN: how much (outside and on the lens)": 2,
+                        "rain outside: on (0 … 1)": 1,
+                        "rain outside: snow turns to rain over (s)": 0.8,
+                        "rain on the lens: fills with drops over (s)": 12,
+                        "rain outside: how much": 1,
+                        "rain outside: falls faster by (× snow)": 16.9,
+                        "rain outside: how much the wind slants it": 0.77,
+                        "rain outside: streak length": 4.3,
+                        "rain outside: streak thickness": 0.115,
+                        "rain outside: brightness": 1.17,
+                        "rain on the lens: on (0 … 1)": 0.71,
+                        "lens: how much water (all drops)": 2,
+                        "lens: drop size": 0.91,
+                        "lens: how fast drops come and go": 0.04,
+                        "lens: how much a drop bends the picture": 0.27,
+                        "glass mist: how misted": 0.23,
+                        "glass mist: blur": 1.35,
+                        "glass mist: darkens": 0.5,
+                        "glass mist: pale haze": 0.61
+                    },
+                    "folders": {}
+                }
+            }
         },
         "🕰 Clock tower": {
             "controllers": {
@@ -1508,12 +1577,38 @@ export const DEFAULT_SETTINGS: any = {
                 }
             }
         },
+        "🔮 Plasma Globe": {
+            "controllers": {
+                "filaments: how many": 32,
+                "filaments: thickness": 0.0095,
+                "filaments: how fast they sweep round the glass": 12.25,
+                "filaments: how often they change direction": 0.85,
+                "filaments: how fast they writhe": 10,
+                "filaments: how kinked": 1,
+                "filaments: fine crackle": 1,
+                "filaments: flicker and shiver": 0.55,
+                "pointer: how strongly it draws them": 40,
+                "pointer: from how far round (rad)": 1.1,
+                "pointer: the one that reaches it, thicker by": 2.4,
+                "pointer: the one that reaches it, brighter by": 2,
+                "brightness": 1.6,
+                "glass broken, lamp out: the room goes dark by": 0.85,
+                "sound: hum": 0.12,
+                "sound: sizzle": 0.05,
+                "sound: crackles": 0.35,
+                "sound: how much louder when touched": 1,
+                "glow round the electrode": 0.91,
+                "colour: light": "#d9b8ff",
+                "colour: core of the filaments": "#ffffff"
+            },
+            "folders": {}
+        },
         "🏚 Crooked clock tower (home scene)": {
             "controllers": {
                 "size (next build)": 1,
                 "leans (next build)": 1,
                 "twists (next build)": 1,
-                "degrees of spin per step of a hand": 22,
+                "degrees of spin per step of a hand": 50,
                 "spun left: minutes per step": 5,
                 "midnight: Nightmare comes after (s)": 2,
                 "wood brightness": 0.62,
@@ -1545,18 +1640,60 @@ export const DEFAULT_SETTINGS: any = {
                 "sound: opening — breath and bell (volume)": 0.7,
                 "tick: big markers (volume, 0 = silent)": 0,
                 "tick: small markers (volume, 0 = silent) ": 0,
-                "lettered in the glass as it opens (/ = new line)": "The clock knows/more than it shows.",
+                "lettered in the glass as it opens (| or / = new line)": "The clock knows/more than it shows.",
                 "…after (s)": 0.8,
-                "…this wide (× the glass)": 0.78,
+                "…this wide (× the glass)": 0.9,
                 "riddle 1 (written in the glass)": "Some houses travel. They only need a push.",
                 "riddle 2 (written in the glass)": "Three times, and the silence starts to hum.",
                 "riddle 3 (written in the glass)": "Absence is an invitation.",
                 "riddle 4 (written in the glass)": "A melody is a key with no teeth.",
                 "riddle 5 (written in the glass)": "Close your eyes before the story does.",
                 "riddle 6 (written in the glass)": "Wind it forward. Something waits at the last hour.",
-                "riddle 7 (written in the glass)": "The night has one eye. Make it blink."
+                "riddle 7 (written in the glass)": "The night has one eye. Make it blink.",
+                "hints: letter size (all hints and the opening line)": 175,
+                "hints: letter size of the films' riddles": 200,
+                "secrets: show their icons at the small markers (off: ?)": false,
+                "secrets' icons at the small markers: height (px)": 24
             },
-            "folders": {}
+            "folders": {
+                "Secrets: the small markers' riddles (in order round the dial)": {
+                    "controllers": {
+                        "E01 · Preloader shake (| = new line)": "Before the world is built, it can already be stirred.",
+                        "E02 · Window shake (| = new line)": "Even the frame around you can tremble.",
+                        "E03 · Pulling the moon (| = new line)": "Some lights are hung where no one looks. Pull long, and the night comes down.",
+                        "E04 · Pulling the baubles (| = new line)": "A thread that gives a little… may give a lot.",
+                        "E05 · Breaking the glass (| = new line)": "Every wall forgets how strong it was, if you wear at it long enough.",
+                        "E06 · Oz witch dissolve (| = new line)": "In the city of green, glass is all that keeps her dry.",
+                        "E07 · The frog goes to Oz (| = new line)": "A paper traveller, a story without end, and a wind that does not ask where.",
+                        "E08 · Lighthouse pirates (| = new line)": "When the moon and the lamp are both awake, the sea remembers its outlaws.",
+                        "E09 · Owl (| = new line)": "Someone in the trees has been watching you. Return the favour.",
+                        "E10 · Ballerina (| = new line)": "She dances only when the music keeps its time.",
+                        "E11 · Back to the future (| = new line)": "Hold the turn steady at a certain speed, and the clock forgets what year it is.",
+                        "E12 · Snowman magic (| = new line)": "A hat that falls is never just a hat.",
+                        "E13 · Snowman sleep (| = new line)": "Be still long enough, and someone else will close their eyes.",
+                        "E14 · Where is Ms Claus (| = new line)": "Wait at her door. She is never far from it.",
+                        "E15 · Polar Express: believe (| = new line)": "The third crack sounds different, for those who listen.",
+                        "E16 · Polar Express: walnut (| = new line)": "Ten times is not too many, for something worth finding.",
+                        "E17 · Polar Express: conductor whistle (| = new line)": "Every journey begins with a hat and a breath.",
+                        "E18 · Home Alone: paint (| = new line)": "An empty house still has a few tricks up its sleeve, and a tin of paint.",
+                        "E19 · Willy Wonka tornado (| = new line)": "Small hands, big wind. Hold on to your little men.",
+                        "E20 · Willy Wonka lock combination (| = new line)": "Pure, almost. Then all the way.",
+                        "E21 · NeverEnding: books fall (| = new line)": "Stamp your foot, and the stories will come looking for you.",
+                        "E22 · NeverEnding: the hourglass ends (| = new line)": "Every dream runs out. Watch the sand to its last grain.",
+                        "E23 · Nightmare: the web breaks (| = new line)": "What holds, holds only until it doesn't.",
+                        "E24 · Nightmare: the spiders (| = new line)": "Tug at the one who spins. She has company.",
+                        "E25 · Nightmare: the man flies away (| = new line)": "In the Nightmare, the wind takes those it likes best.",
+                        "E26 · Nightmare: the lantern goes out (| = new line)": "When he stops, so should his light.",
+                        "E27 · Text by keyboard (| = new line)": "Some doors open only to the right words, typed in the dark.",
+                        "E28 · 3D (| = new line)": "Shake the world twice and it grows a third dimension.",
+                        "E29 · QR code scene (| = new line)": "There is another globe, in your pocket.",
+                        "E30 · Electrical blackout (| = new line)": "Lightning in a jar is only polite while the jar is whole.",
+                        "E31 · I wanna be rich (| = new line)": "Greed is just counting to ten in green.",
+                        "E32 · Gremlins poster (| = new line)": "Some posters were never meant to stay flat."
+                    },
+                    "folders": {}
+                }
+            }
         },
         "⛄ Snowman (rim light, sleep, hat, rabbit, hockey stick)": {
             "controllers": {

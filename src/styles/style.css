@@ -95,7 +95,7 @@ body.intro-show .ui { animation: intro-show 1.4s ease both; }
    (a rounded box 12 px in from the edges, its shadow spread outward fills the border; nothing under it is clickable-
    blocked: pointer events pass through) */
 body::after {
-  content: ''; position: fixed; inset: var(--frame, 12px); border-radius: var(--frame-round, 12px); pointer-events: none; z-index: 40;
+  content: ''; position: fixed; inset: var(--frame, 16px); border-radius: var(--frame-round, 12px); pointer-events: none; z-index: 40;
   box-shadow: 0 0 0 48px #000; /* (pure black: the same as the cinema bands drawn in the picture) */
 }
 
