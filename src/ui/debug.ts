@@ -1346,6 +1346,7 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL, 'freeHold', 1, 12, 0.5).name('step IV: stays for (s)')
     ft.add(TUTORIAL, 'lightsUp', 0.3, 8, 0.1).name('after: the room\'s light comes back over (s)')
     ft.add(xp, 'baseSpin', 0.2, 5, 0.05).name('base dragged sideways: how far it turns (× scroll)')
+    ft.add(xp, 'invertWheel').name('wheel / sideways scroll: turns the other way')
     ft.add(xp.sound.mix, 'lessonMusic', 0, 1, 0.01).name('music during it (× its level)')
     ft.add(TUTORIAL, 'ink', 0, 8, 0.1).name('title alone on black, then the ink opens the scene (s)')
     ft.add(TUTORIAL, 'lessonAt', 0, 1, 0.01).name('lesson comes in once the ink has opened (0 … 1)')

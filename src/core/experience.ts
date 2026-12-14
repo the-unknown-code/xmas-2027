@@ -2176,11 +2176,8 @@ export class Experience {
       }
       this.scrollLast = size
       this.lastWheel = now
-      // a mouse wheel (shift + wheel, or a tilting wheel) turns the other way round from a trackpad's swipe: flipped, so
-      // both turn the globe the way the hand means (a mouse: lines, or whole notches of 120, or the shift key held)
-      const wdx = (ev as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX ?? 0
-      const mouse = ev.deltaMode !== 0 || ev.shiftKey || (wdx !== 0 && wdx % 120 === 0)
-      const px = (ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX) * (mouse ? -1 : 1)
+      // the wheel's sideways turn, the other way round (invertWheel): the drag on the base is not touched
+      const px = (ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX) * (this.invertWheel ? -1 : 1)
       this.spinTo += THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel // (the globe's front follows the scroll)
     }, { passive: false })
 
@@ -3402,6 +3399,8 @@ export class Experience {
   overBase(clientX: number, clientY: number) { this.overGlobe(clientX, clientY); return this.lastOnBase }
   /** how far the globe turns for a pixel the base is dragged sideways (× the scroll's own) */
   baseSpin = 2.6
+  /** scrolling sideways turns the globe the other way round */
+  invertWheel = true
 
   /** pixel ratio for the current window: the device's, capped by the tier and by a total pixel budget */
   basePixelRatio() {
