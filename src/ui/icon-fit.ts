@@ -25,7 +25,7 @@ export function riseWhenShown(box: HTMLElement, from = 0, lasts = 3) {
 }
 
 export function fitIcon(svg: SVGSVGElement, h = ICONS.h) {
-  const parts = [...svg.querySelectorAll<SVGGraphicsElement>('path, circle, rect, ellipse, line, text')].filter((e) => !e.classList.contains('ib__cross'))
+  const parts = [...svg.querySelectorAll<SVGGraphicsElement>('path, circle, rect, ellipse, line, text')].filter((e) => !e.classList.contains('ib__cross') && !e.closest('.ib__hover, defs')) /* (crossing strokes and parts that only move on hover: not measured) */
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const e of parts) {
     let b: DOMRect

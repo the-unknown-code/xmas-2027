@@ -12,7 +12,7 @@
  */
 export const TUTORIAL = { on: true, once: true, dark: 0.85, free: true, freeHold: 4.5, lightsUp: 3, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3 }
 
-export type TutorialProbe = { shook: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void }
+export type TutorialProbe = { shook: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void }
 
 const KEY = 'snowreel-lesson-seen'
 const INK = '#050505', RIM = '#e8e8e8'
@@ -50,7 +50,7 @@ export class Tutorial {
   /** the menu may be opened: not during the lesson, but for its step III */
   get menuOk() { return !this.alive || this.stepKey === 'menu' }
   /** skip it (Esc) */
-  skip() { this.remember(); this.stop() }
+  skip() { this.remember(); this.probe.shake(); this.stop() } // (skipped: the globe is shaken — and if still empty, the woods come in with it)
 
   constructor(private probe: TutorialProbe) {}
 
@@ -116,7 +116,7 @@ export class Tutorial {
     this.revealed = false
     el.innerHTML = `<div class="tu-card"><svg class="tu-art" viewBox="0 0 80 80" width="86" height="86"></svg><div class="tu-words"><div class="tu-text"><span></span></div><div class="tu-strip">${this.steps.map(() => '<i></i>').join('')}</div></div></div>
 <button class="tu-skip" type="button" aria-label="Skip the lesson"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 4 L15 12 L5 20 Z M17 4 L27 12 L17 20 Z" /><path class="tu-skip__bar" d="M32 4 V20"/></svg></button>`
-    el.querySelector('.tu-skip')!.addEventListener('click', () => { this.remember(); this.stop() })
+    el.querySelector('.tu-skip')!.addEventListener('click', () => this.skip())
     document.body.appendChild(el); this.el = el
     // (the lift sits straight on the page, not in the lesson's layer: a blend inside a layer of its own sees nothing under it)
     this.lift?.remove(); this.lift = document.createElement('div'); this.lift.className = 'tu-lift'; document.body.appendChild(this.lift)

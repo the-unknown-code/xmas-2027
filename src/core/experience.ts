@@ -137,7 +137,9 @@ export class Experience {
     title: (on) => this.post.titleShow(on),
     black: () => { this.inkIn = 0; this.post.reveal.value = 0; this.post.setInk(true); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('pre-open'))) }, // (shown again two frames later: black by then)
     ink: () => ({ k: this.post.reveal.value, spots: [this.post.inkAt.value, this.post.inkAt2.value, this.post.inkAt3.value], far: this.post.inkFar.value }),
-    empty: (on) => { this.emptyGlobe = on; this.sound.lessonMusic(on); this.heroShown(!on) },
+    // (emptied again while its blizzard is up — skipped mid-shake: the woods still come in with the snow, not before)
+    empty: (on) => { this.sound.lessonMusic(on); if (on || this.phase === 'idle') { this.emptyGlobe = on; this.heroShown(!on) } },
+    shake: () => { this.shakeNow(1.4); if (this.emptyGlobe && this.phase === 'idle') { this.pending = { ...this.cfg }; this.phase = 'rising' } },
     fill: () => { if (!this.emptyGlobe || this.phase !== 'idle') { this.tutorialFill(); return } this.pending = { ...this.cfg }; this.phase = 'rising' },
   })
   /** the NeverEnding sword, falling beside the globe */
@@ -3395,6 +3397,22 @@ export class Experience {
     return onGlass || onBase
   }
   private lastOnBase = false
+  /** the globe as it is this frame, cut out where it sits on screen (`frame` × its width, `aspect` tall; `lower`: the cut sits that many radii below its middle, leaving room under it) — for the share card */
+  globeShot(frame = 1.3, aspect = 1.25, lower = 0.5) {
+    if (!this.globe) return null
+    const g = this.globe.group.position, c = this.tmpV.copy(g).project(this.camera)
+    const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), dist = this.camera.position.distanceTo(g)
+    const W = innerWidth, H = innerHeight, rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5 * H
+    const w = rim * 2 * frame, h = w * aspect, x = (c.x * 0.5 + 0.5) * W - w / 2, y = (0.5 - c.y * 0.5) * H + rim * lower - h / 2
+    this.post.render() // (read straight after drawing, in the same task)
+    const k = this.canvas.width / W, out = document.createElement('canvas')
+    out.width = Math.round(w * k); out.height = Math.round(h * k)
+    const ctx = out.getContext('2d')!; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, out.width, out.height)
+    // (the part of the cut that is on the canvas — Safari draws nothing for a source rectangle past its edge)
+    const sx = Math.max(0, x), sy = Math.max(0, y), sw = Math.min(W, x + w) - sx, sh = Math.min(H, y + h) - sy
+    if (sw > 0 && sh > 0) ctx.drawImage(this.canvas, sx * k, sy * k, sw * k, sh * k, (sx - x) * k, (sy - y) * k, sw * k, sh * k)
+    return { img: out, x, y, w, h }
+  }
   /** over the globe's base (below the glass)? */
   overBase(clientX: number, clientY: number) { this.overGlobe(clientX, clientY); return this.lastOnBase }
   /** how far the globe turns for a pixel the base is dragged sideways (× the scroll's own) */

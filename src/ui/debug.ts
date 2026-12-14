@@ -78,7 +78,8 @@ import { SCRATCH } from '../render/glass-scratches'
 import { FRAME } from './film-title'
 import { LAMPLIGHTER } from '../scenes/films/lamplighter'
 import { TUTORIAL, STEPS } from './tutorial'
-import { FOUND, SCORE } from './found-counter'
+import { FOUND, SCORE, FOUND_RIBBON, foundCounter } from './found-counter'
+import { SHARE, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
 import { INK_TITLE } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
@@ -1322,6 +1323,24 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add(CROOKED.lamp, 'value', 0, 4, 0.05).name('lantern brightness')
     fk.add(xp.sound.mix, 'clock', 0, 2, 0.01).name('sound: ticks and the bell (volume)')
     fk.add({ go: () => xp.setClock(11, 59) }, 'go').name('▶ set to 11:59 (test)') }
+  { const sf = gui.addFolder('📮 Share card'); sf.close()
+    sf.add(SHARE, 'flash', 0, 1, 0.01).name('shutter flash: how bright')
+    sf.add(SHARE, 'lift', 0.4, 3, 0.05).name('the frame flies into the card over (s)')
+    sf.add(SHARE, 'develop', 0.3, 4, 0.05).name('the print develops over (s)')
+    sf.add(SHARE, 'crop', 1, 2.2, 0.01).name('picture: room round the globe (× its width)')
+    sf.add(SHARE, 'lower', -0.5, 1.5, 0.01).name('picture: globe sits higher (room for the words below)')
+    sf.add(SHARE, 'size', 260, 700, 5).name('card: width (px — kept inside the window)')
+    sf.add(SHARE, 'border', 0, 40, 1).name('card: striped edge (px)')
+    sf.add(SHARE, 'bottom', 0, 80, 1).name('card: space under the scores (px)')
+    sf.add(SHARE, 'gap', 0, 60, 1).name('card: space between the title and the scores (px)')
+    sf.add(SHARE, 'tilt', 0, 15, 0.5).name('card tilts with the mouse (°)')
+    sf.add(SHARE, 'flakes', 0, 60, 1).name('snow falling in the picture')
+    sf.add(SHARE, 'out', 0.05, 1.5, 0.05).name('closing: fades out over (s)')
+    sf.add(SHARE, 'dim', 0, 1, 0.01).name('the room behind: how dark')
+    { const rf = sf.addFolder('Ranks (by points)'); rf.close()
+      RANKS.forEach((r, i) => { rf.add(r, 'name').name(`${i + 1}: name`); rf.add(r, 'from', 0, 200, 1).name(`${i + 1}: from points`); rf.add(r, 'say').name(`${i + 1}: Santa's line`) }) }
+    sf.add({ play: () => { shareCard?.close(); setTimeout(() => shareCard?.open(), 800) } }, 'play').name('▶ open the card')
+  }
   { const ff = gui.addFolder('🔎 Bottom icons and found counter'); ff.close()
     ff.add(FOUND, 'on').name('shown')
     ff.add({ get score() { return (xp as any).score } }, 'score').name('score so far (not shown yet)').listen().disable()
@@ -1329,6 +1348,17 @@ export function initDebug(xp: Experience, visible = true) {
     { const fp = ff.addFolder('Secrets: points'); fp.close()
       EGG_ICONS.forEach((e) => fp.add(e, 'pts', 0, 10, 1).name(`${e.id} · ${e.name}: points`)) }
     ff.add(FOUND, 'sparks', 0, 60, 1).name('found: sparks in the burst')
+    ff.add(FOUND, 'ribbon').name('found: a ribbon of light round the corner')
+    { const fr = ff.addFolder('Found: the ribbon'); fr.close()
+      fr.add(FOUND_RIBBON, 'size', 0.3, 3, 0.05).name('size')
+      fr.add(FOUND_RIBBON, 'loops', 0, 4, 0.05).name('curls round the counter')
+      fr.add(FOUND_RIBBON, 'strands', 1, 4, 1).name('strands')
+      fr.add(FOUND_RIBBON, 'delay', 0, 1, 0.01).name('delay between strands (s)')
+      fr.add(FOUND_RIBBON, 'duration', 0.3, 5, 0.05).name('runs for (s)')
+      fr.add(FOUND_RIBBON, 'length', 0.05, 1, 0.01).name('lit at once (of each strand)')
+      fr.add(FOUND_RIBBON, 'thick', 0.3, 6, 0.05).name('thickness (px)')
+      fr.add(FOUND_RIBBON, 'glow', 0, 3, 0.05).name('glow behind')
+      fr.add({ go: () => foundCounter?.play() }, 'go').name('▶ play the found effect') }
     ff.add(FOUND, 'burst', 0.2, 3, 0.05).name('found: how far the burst flies')
     ff.add(ICONS, 'h', 8, 30, 1).name('all bottom icons: height (px)').onChange(applyIcons)
     ff.add(ICONS, 'gap', 0, 40, 1).name('all bottom icons: gap between (px)').onChange(applyIcons)

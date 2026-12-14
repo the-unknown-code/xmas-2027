@@ -17,6 +17,15 @@ const NS = 'http://www.w3.org/2000/svg'
 const GLOBE = `<g class="ib__globe"><g class="ib__sign"></g></g>`
 
 const SIGNS = {
+  // share: an envelope, its postcard (a star on it) just peeking out; on hover the card rises out of it, pressed it flies off
+  share: `
+    <defs><clipPath id="ib-env-slot"><rect x="40" y="0" width="120" height="80"/></clipPath></defs>
+    <g clip-path="url(#ib-env-slot)"><g class="ib__card">
+      <rect class="ib__line" x="78" y="62" width="44" height="40" rx="3"/>
+      <path class="ib__ink-fill" d="M100 69 L102.9 75.9 L110 76.6 L104.6 81.3 L106.2 88.4 L100 84.6 L93.8 88.4 L95.4 81.3 L90 76.6 L97.1 75.9 Z"/>
+    </g></g>
+    <rect class="ib__ink-fill" x="60" y="80" width="80" height="50" rx="6"/>
+    <path class="ib__flap" d="M64 84 L100 109 L136 84"/>`,
   // Santa's voice: his hat, its tip bent over and the bobble bobbing while he may speak; off, crossed
   // Santa's voice: his hat, the bobble bobbing while he may speak; off, it dims and a stroke crosses it
   voice: `
@@ -42,15 +51,41 @@ const SIGNS = {
     <path class="ib__ink-fill ib__star" d="M104 44 L107.5 55.5 L119 59 L107.5 62.5 L104 74 L100.5 62.5 L89 59 L100.5 55.5 Z"/>`,
 }
 
-const TIPS: Record<string, string> = { voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
+/** the tooltip (shared by every icon along the bottom): a small white label over the icon, settling in with a spring,
+ *  a few sparks of snow rising off it as it comes — not while they are hidden or still coming in */
+let tipEl: HTMLDivElement | null = null
+export function tipShow(b: HTMLElement) {
+  if (b.closest('.is-rising') || document.body.classList.contains('intro-hold') || 'lesson' in document.body.dataset) return
+  const tip = (tipEl ??= (() => { const t = document.createElement('div'); t.className = 'ib-tip'; document.body.append(t); return t })())
+  const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 8
+  tip.textContent = b.dataset.tip ?? ''
+  tip.style.left = `${x}px`; tip.style.top = `${y}px`
+  tip.classList.remove('is-on'); void tip.offsetWidth; tip.classList.add('is-on')
+  const w = tip.getBoundingClientRect().width || 60
+  for (let i = 0; i < 7; i++) {
+    const p = document.createElement('i'); p.className = 'ib-spark'
+    const sx = x + (Math.random() - 0.5) * w, sy = y - 6 - Math.random() * 18, sz = 2 + Math.random() * 2.5
+    p.style.cssText = `left:${sx}px;top:${sy}px;width:${sz}px;height:${sz}px;--x:${((Math.random() - 0.5) * 26).toFixed(1)}px;--y:${(-18 - Math.random() * 26).toFixed(1)}px;--d:${(0.7 + Math.random() * 0.6).toFixed(2)}s;animation-delay:${(Math.random() * 0.18).toFixed(2)}s`
+    document.body.append(p); setTimeout(() => p.remove(), 1600)
+  }
+}
+export function tipHide() { tipEl?.classList.remove('is-on') }
+/** give an element the tooltip */
+export function withTip(el: HTMLElement, text: string) {
+  el.dataset.tip = text
+  el.addEventListener('pointerenter', () => tipShow(el)); el.addEventListener('pointerleave', () => tipHide())
+}
+
+const TIPS: Record<string, string> = { share: 'Share', voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
 
 export class IconBar {
   private root = document.createElement('div')
   private buttons = new Map<string, HTMLButtonElement>()
 
-  constructor(private on: { voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
+  constructor(private on: { share: () => void; voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
     if (!document.getElementById('icon-bar-css')) { const s = document.createElement('style'); s.id = 'icon-bar-css'; s.textContent = CSS; document.head.append(s) }
     this.root.className = 'icon-bar'
+    this.add('share', 'Share your card', () => { this.on.share(); return false }, false)
     this.add('voice', "Santa's voice on / off", () => { const v = !this.on.voice(); this.on.setVoice(v); return v }, this.on.voice())
     this.add('sound', 'Sound on / off', () => { const v = !this.on.sound(); this.on.setSound(v); return v }, this.on.sound())
     this.add('deep', 'Red/cyan 3-D on / off — needs red/cyan glasses', () => this.on.toggleDeep(), this.on.deep())
@@ -86,24 +121,8 @@ export class IconBar {
     requestAnimationFrame(tick)
   }
 
-  /** the tooltip: a small white label over the icon, settling in with a spring out of a blur, a few sparks of snow
-   *  rising off it as it comes */
-  private tip = (() => { const t = document.createElement('div'); t.className = 'ib-tip'; document.body.append(t); return t })()
-  private tipShow(b: HTMLButtonElement) {
-    if (b.closest('.is-rising') || document.body.classList.contains('intro-hold') || 'lesson' in document.body.dataset) return // (not until they have come in)
-    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 8
-    this.tip.textContent = b.dataset.tip ?? ''
-    this.tip.style.left = `${x}px`; this.tip.style.top = `${y}px`
-    this.tip.classList.remove('is-on'); void this.tip.offsetWidth; this.tip.classList.add('is-on')
-    const w = this.tip.getBoundingClientRect().width || 60
-    for (let i = 0; i < 7; i++) {
-      const p = document.createElement('i'); p.className = 'ib-spark'
-      const sx = x + (Math.random() - 0.5) * w, sy = y - 6 - Math.random() * 18, sz = 2 + Math.random() * 2.5
-      p.style.cssText = `left:${sx}px;top:${sy}px;width:${sz}px;height:${sz}px;--x:${((Math.random() - 0.5) * 26).toFixed(1)}px;--y:${(-18 - Math.random() * 26).toFixed(1)}px;--d:${(0.7 + Math.random() * 0.6).toFixed(2)}s;animation-delay:${(Math.random() * 0.18).toFixed(2)}s`
-      document.body.append(p); setTimeout(() => p.remove(), 1600)
-    }
-  }
-  private tipHide() { this.tip.classList.remove('is-on') }
+  private tipShow(b: HTMLButtonElement) { tipShow(b) }
+  private tipHide() { tipHide() }
 
   private close() { this.on.info(false); this.set('info', false) }
 
@@ -142,6 +161,11 @@ const CSS = `
 .icon-bar { position: fixed; right: var(--ic-side, 18px); bottom: var(--ic-bottom, 14px); z-index: 70; display: flex; gap: var(--ic-gap, 12px); } /* (ICONS in ui/icon-fit.ts) */
 .ib { height: ${ICON_BAR.size}px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; cursor: pointer; opacity: .82; transition: opacity .25s ease; -webkit-tap-highlight-color: transparent; }
 .ib:hover { opacity: 1; }
+.ib__flap { fill: none; stroke: #0a0a0a; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.ib__card { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .55s cubic-bezier(.3,1.5,.5,1); }
+.ib--share:hover .ib__card { transform: translateY(-20px) rotate(-7deg); }
+.ib--share.is-pressed .ib__card { animation: ib-send .55s cubic-bezier(.5,0,.8,.4); }
+@keyframes ib-send { 40% { transform: translateY(-30px) rotate(-9deg); } 100% { transform: translateY(-90px) rotate(-16deg); opacity: 0; } }
 .ib svg { overflow: visible; display: block; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .ib__globe { transform-origin: 100px 120px; transform-box: view-box; }
 .ib__ink-fill { fill: #ececec; }

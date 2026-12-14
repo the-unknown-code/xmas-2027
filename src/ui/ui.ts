@@ -1,6 +1,8 @@
 import { FoundCounter, FOUND_FILMS } from './found-counter'
 import { riseWhenShown } from './icon-fit'
 import { IconBar } from './icon-bar'
+import { ShareCard, SHARE } from './share-card'
+import { FOUND, SCORE } from './found-counter'
 import { WindowShake, CAN_SHAKE } from './window-shake'
 import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
 import type { Experience } from '../core/experience'
@@ -83,8 +85,14 @@ export class UI {
       ;[...'Snowreel — An Unknown Christmas Experiment'].forEach((c, i) => { const s = h('i', {}, c); s.style.setProperty('--l', String(i)); line.append(s) })
       m.append(line); document.body.append(m); riseWhenShown(m, 0, 5)
     }
-    new FoundCounter(() => ({ films: FOUND_FILMS.filter((f) => this.xp.filmTitle.found.has(f)).length, secrets: this.xp.secretsFound.size }))
+    new FoundCounter(() => ({ films: FOUND_FILMS.filter((f) => this.xp.filmTitle.found.has(f)).length, secrets: this.xp.secretsFound.size, points: this.xp.score }))
+    const shareCard = new ShareCard({
+      shot: (aspect) => this.xp.globeShot(SHARE.crop, aspect, SHARE.lower),
+      stats: () => ({ films: FOUND_FILMS.filter((f) => this.xp.filmTitle.found.has(f)).length, filmsOf: FOUND_FILMS.length, filmPts: FOUND_FILMS.filter((f) => this.xp.filmTitle.found.has(f)).length * SCORE.film, secrets: this.xp.secretsFound.size, secretsOf: FOUND.secrets, points: this.xp.score }),
+      blocked: () => this.xp.tutorial.active,
+    })
     new IconBar({
+      share: () => shareCard.open(),
       voice: () => this.xp.sound.voiceOn,
       setVoice: (on) => this.xp.sound.setVoice(on),
       sound: () => this.xp.sound.enabled,
