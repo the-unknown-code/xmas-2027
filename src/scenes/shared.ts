@@ -53,6 +53,8 @@ export function ring(g: THREE.Group, r: Rand, n: number, minR: number, size: [nu
 
 /** what the scene is told every frame, so things in it can react */
 export interface SceneFrame {
+  /** the globe in the visitor's hand right now, or let go of it less than a second ago (a shake of theirs, not a stir that came by itself) */
+  handled?: boolean
   /** how stirred the liquid is: 0 calm … above 1 a hard shake */
   turbulence: number
   /** which side the shake pushes toward: −1 left … 1 right */

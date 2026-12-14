@@ -1,3 +1,5 @@
+import { EGG_ICONS } from '../ui/egg-icons'
+import { FOUND_FILMS, SCORE } from '../ui/found-counter'
 import type { MusicTrack } from '../audio/sound'
 import { FallingSword, SWORD } from '../scenes/films/falling-sword'
 import { StoneSpires } from '../scenes/films/stone-spires'
@@ -180,7 +182,7 @@ export class Experience {
     return this.phase === 'idle' && !this.changing && !this.titleMode && !this.logoMode && this.filmTitle.settled && !this.filmOwed // (`changing` covers every crossing between scenes — a scene's own life after it has come, its train going by, say, does not hold the menu back)
   }
   get menu() {
-    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.onText = (text, kind, px) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onClose = () => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
+    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.secrets = this.secretsFound; this._menu.onText = (text, kind, px) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onClose = () => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
     return this._menu
   }
   get reel() {
@@ -1309,6 +1311,8 @@ export class Experience {
   /** the secrets found this visit (by their id in ui/egg-icons.ts: 'E09'…) — counted bottom left */
   readonly secretsFound = new Set<string>()
   foundSecret(id: string) { if (!this.tutorial.active) this.secretsFound.add(id) }
+  /** the score so far (shown later; for now in the debug panel): SCORE.film for each film found, each secret its own points */
+  get score() { return FOUND_FILMS.filter((f) => this.filmTitle.found.has(f)).length * SCORE.film + [...this.secretsFound].reduce((n, id) => n + (EGG_ICONS.find((e) => e.id === id)?.pts ?? 0), 0) }
   /** the 3-D has been found (turned on once, in this browser): its icon shows from then on */
   deepFound = (() => { try { return localStorage.getItem('snowreel-3d') === '1' } catch { return false } })()
   /** red/cyan 3-D picture on or off; returns the new state */
@@ -1460,6 +1464,7 @@ export class Experience {
   /** midnight in the crooked clock: how far the room has gone dark (0 … CROOKED.dark) */
   private midnightDark = 0
   private lessonDark = 0
+  private handledAt = -1e9
   /** the lesson's first globe: empty until the first shake */
   private emptyGlobe = false
   private tutorialFill() { if (this.emptyGlobe) { this.emptyGlobe = false; this.heroShown(true) } }
@@ -2171,7 +2176,11 @@ export class Experience {
       }
       this.scrollLast = size
       this.lastWheel = now
-      const px = ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX
+      // a mouse wheel (shift + wheel, or a tilting wheel) turns the other way round from a trackpad's swipe: flipped, so
+      // both turn the globe the way the hand means (a mouse: lines, or whole notches of 120, or the shift key held)
+      const wdx = (ev as WheelEvent & { wheelDeltaX?: number }).wheelDeltaX ?? 0
+      const mouse = ev.deltaMode !== 0 || ev.shiftKey || (wdx !== 0 && wdx % 120 === 0)
+      const px = (ev.deltaMode === 1 ? ev.deltaX * 16 : ev.deltaX) * (mouse ? -1 : 1)
       this.spinTo += THREE.MathUtils.clamp(px, -120, 120) * this.spinPerPixel // (the globe's front follows the scroll)
     }, { passive: false })
 
@@ -2263,7 +2272,7 @@ export class Experience {
         if (pulled > 0.62 && !fired) {
           fired = true
           // the secret is found: Christmas balls rain down onto the floor, and stay
-          if (this.sky.isSecret(ball)) { if (!this.ballsFell) { this.ballsFell = true; this.baubles.scatter(this.camera, this.globe.group.position); this.sky.retire(ball); this.ballsVoiceDue = true } } // (once only: after the shower, that ornament does nothing more)
+          if (this.sky.isSecret(ball)) { if (!this.ballsFell) { this.ballsFell = true; this.foundSecret('E04'); this.baubles.scatter(this.camera, this.globe.group.position); this.sky.retire(ball); this.ballsVoiceDue = true } } // (once only: after the shower, that ornament does nothing more)
           else if (this.sky.isMoonCord(ball)) { // (the moon drops into the sky, and stays)
             if (!this.sky.moonWanted && this.cfg.scene !== 'lighthouse') { this.hint.hide(); const url = HINT_VOICES.moon; if (url) setTimeout(() => void this.sound.hintSay(url), this.moonSayAfter * 1000) } // (Santa, in wonder)
             this.sky.moonWanted = true
@@ -2944,6 +2953,7 @@ export class Experience {
       if (lan && (c === 'arrow' || c === 'grab')) this.cursors.set('point')
       else if (!lan && c === 'point') this.cursors.set('arrow')
     }
+    if (ph.holding) this.handledAt = performance.now() / 1000 // (the last moment the globe was in the visitor's hand)
     let look: THREE.Vector3 | null = null
     if (this.pointerAt.x >= 0 && performance.now() - this.pointerAt.t < 20000) {
       this.lookRay.setFromCamera(this.lookNdc.set((this.pointerAt.x / innerWidth) * 2 - 1, 1 - (this.pointerAt.y / innerHeight) * 2), this.camera)
@@ -2951,6 +2961,7 @@ export class Experience {
     }
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
+      handled: ph.holding || performance.now() / 1000 - this.handledAt < 1 || (this.shake.motionEnabled && TOUCH && ph.turbulence > 0.2),
       push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
       look,
       ray: look ? this.lookRay.ray : null,

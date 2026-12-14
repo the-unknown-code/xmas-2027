@@ -1,4 +1,5 @@
 import { FoundCounter, FOUND_FILMS } from './found-counter'
+import { riseWhenShown } from './icon-fit'
 import { IconBar } from './icon-bar'
 import { WindowShake, CAN_SHAKE } from './window-shake'
 import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
@@ -76,6 +77,12 @@ export class UI {
 
   private buildChrome() {
     // the few controls that always show: sound, 3-D, about (tiny snow globes in the mark's shape)
+    // top left, small: the name of the thing
+    { // (letter by letter, slowly, as the icons come in: each its own span, --l its place)
+      const m = h('div', { class: 'top-mark' }), line = h('span', {})
+      ;[...'Snowreel — An Unknown Christmas Experiment'].forEach((c, i) => { const s = h('i', {}, c); s.style.setProperty('--l', String(i)); line.append(s) })
+      m.append(line); document.body.append(m); riseWhenShown(m, 0, 5)
+    }
     new FoundCounter(() => ({ films: FOUND_FILMS.filter((f) => this.xp.filmTitle.found.has(f)).length, secrets: this.xp.secretsFound.size }))
     new IconBar({
       voice: () => this.xp.sound.voiceOn,

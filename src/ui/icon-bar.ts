@@ -90,6 +90,7 @@ export class IconBar {
    *  rising off it as it comes */
   private tip = (() => { const t = document.createElement('div'); t.className = 'ib-tip'; document.body.append(t); return t })()
   private tipShow(b: HTMLButtonElement) {
+    if (b.closest('.is-rising') || document.body.classList.contains('intro-hold') || 'lesson' in document.body.dataset) return // (not until they have come in)
     const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 8
     this.tip.textContent = b.dataset.tip ?? ''
     this.tip.style.left = `${x}px`; this.tip.style.top = `${y}px`

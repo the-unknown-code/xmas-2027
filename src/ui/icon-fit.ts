@@ -3,23 +3,23 @@
  * (its strokes included, its off-stroke not) and its picture framed to it.
  */
 /** the icons along the bottom: their height (px), the gap between them (px), how far in from the sides and up from the bottom (px) */
-export const ICONS = { h: 15, gap: 12, side: 18, bottom: 14 }
+export const ICONS = { h: 15, gap: 12, side: 18, bottom: 14, markColor: '#ececec', markOpacity: 0.7 }
 /** put ICONS into effect: the spacing (CSS variables) and every icon framed to the height again */
 export function applyIcons() {
   const r = document.documentElement.style
-  r.setProperty('--ic-gap', `${ICONS.gap}px`); r.setProperty('--ic-side', `${ICONS.side}px`); r.setProperty('--ic-bottom', `${ICONS.bottom}px`)
+  r.setProperty('--ic-gap', `${ICONS.gap}px`); r.setProperty('--ic-side', `${ICONS.side}px`); r.setProperty('--ic-bottom', `${ICONS.bottom}px`); r.setProperty('--mark-color', ICONS.markColor); r.setProperty('--mark-opacity', String(ICONS.markOpacity))
   document.querySelectorAll<SVGSVGElement>('.ib svg, .fc svg').forEach((v) => fitIcon(v))
 }
 
 /** when the page's chrome comes back (the opening over, the lesson finished or skipped), the icons in `box` rise into
  *  place one after another (--i: their order; `from`: the first's number) */
-export function riseWhenShown(box: HTMLElement, from = 0) {
+export function riseWhenShown(box: HTMLElement, from = 0, lasts = 3) {
   ;[...box.children].forEach((c, i) => (c as HTMLElement).style.setProperty('--i', String(from + i)))
   const hidden = () => document.body.classList.contains('intro-hold') || 'lesson' in document.body.dataset
   let was = hidden()
   new MutationObserver(() => {
     const h = hidden()
-    if (was && !h) { box.classList.remove('is-rising'); void box.offsetWidth; box.classList.add('is-rising'); setTimeout(() => box.classList.remove('is-rising'), 3500) }
+    if (was && !h) { box.classList.remove('is-rising'); void box.offsetWidth; box.classList.add('is-rising'); setTimeout(() => box.classList.remove('is-rising'), lasts * 1000) }
     was = h
   }).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-lesson'] })
 }

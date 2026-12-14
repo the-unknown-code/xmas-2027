@@ -1,5 +1,6 @@
 // (debug aid: the last errors and warnings, readable from the console as window.__logs)
 { const logs: string[] = ((window as any).__logs = []); for (const k of ['error', 'warn'] as const) { const f = console[k].bind(console); console[k] = (...a: unknown[]) => { logs.push(k + ': ' + a.map(String).join(' ').slice(0, 600)); if (logs.length > 40) logs.shift(); f(...a) } } }
+import '@fontsource/fragment-mono/latin-400.css' // (Fragment Mono, OFL: the small top-left line)
 import './styles/style.css'
 // dev only (?report): every error, then what this browser can do and whether it got going, sent to the dev server
 if (import.meta.hot && new URLSearchParams(location.search).has('report')) {

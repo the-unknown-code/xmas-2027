@@ -608,7 +608,7 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
     })
     // a hard enough shake knocks the hat clean off: it flies, tumbles, lands in the snow beside him and lies there; after a
     // while of calm it hops back up onto his head
-    if (armed && !off.on && off.back < 0 && turb > R.hatFall && R.hatFall > 0) {
+    if (armed && f.handled && !off.on && off.back < 0 && turb > R.hatFall && R.hatFall > 0) { // (only a real shake: not the stir of turning the globe or of him arriving)
       off.on = true; off.rest = false; off.calm = 0
       scene.attach(hat) // (into the scene's own space, where it was)
       bunny.reveal() // (and there, where it sat, a rabbit)

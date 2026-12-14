@@ -78,7 +78,7 @@ import { SCRATCH } from '../render/glass-scratches'
 import { FRAME } from './film-title'
 import { LAMPLIGHTER } from '../scenes/films/lamplighter'
 import { TUTORIAL, STEPS } from './tutorial'
-import { FOUND } from './found-counter'
+import { FOUND, SCORE } from './found-counter'
 import { ICONS, applyIcons } from './icon-fit'
 import { INK_TITLE } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
@@ -1324,12 +1324,18 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add({ go: () => xp.setClock(11, 59) }, 'go').name('▶ set to 11:59 (test)') }
   { const ff = gui.addFolder('🔎 Bottom icons and found counter'); ff.close()
     ff.add(FOUND, 'on').name('shown')
+    ff.add({ get score() { return (xp as any).score } }, 'score').name('score so far (not shown yet)').listen().disable()
+    ff.add(SCORE, 'film', 0, 50, 1).name('score: points a film')
+    { const fp = ff.addFolder('Secrets: points'); fp.close()
+      EGG_ICONS.forEach((e) => fp.add(e, 'pts', 0, 10, 1).name(`${e.id} · ${e.name}: points`)) }
     ff.add(FOUND, 'sparks', 0, 60, 1).name('found: sparks in the burst')
     ff.add(FOUND, 'burst', 0.2, 3, 0.05).name('found: how far the burst flies')
     ff.add(ICONS, 'h', 8, 30, 1).name('all bottom icons: height (px)').onChange(applyIcons)
     ff.add(ICONS, 'gap', 0, 40, 1).name('all bottom icons: gap between (px)').onChange(applyIcons)
     ff.add(ICONS, 'side', 0, 80, 1).name('all bottom icons: distance from the sides (px)').onChange(applyIcons)
     ff.add(ICONS, 'bottom', 0, 80, 1).name('all bottom icons: distance from the bottom (px)').onChange(applyIcons)
+    ff.addColor(ICONS, 'markColor').name('top-left line: colour').onChange(applyIcons)
+    ff.add(ICONS, 'markOpacity', 0, 1, 0.01).name('top-left line: opacity').onChange(applyIcons)
     ff.add(FOUND, 'secrets', 1, 60, 1).name('secrets: out of')
     ff.add({ go: () => { for (let i = 1; i <= 3; i++) (xp as any).secretsFound.add('TEST' + Math.random()) } }, 'go').name('▶ find 3 secrets (test)') }
   { const ft = gui.addFolder('🎬 Title card and lesson'); ft.close()
@@ -1377,6 +1383,11 @@ export function initDebug(xp: Experience, visible = true) {
     fm.addColor({ c: '#' + HOUR_MENU.smallColor.value.getHexString() }, 'c').name('Colour: small markers').onChange((v: string) => HOUR_MENU.smallColor.value.set(v))
     fm.add(HOUR_MENU, 'dark', 0, 2, 0.01).name('room goes this dark (1 = as the about sign)')
     fm.add(HOUR_MENU, 'filmDark', 0, 2, 0.01).name('…and inside a film\'s scene, this dark')
+    fm.add(HOUR_MENU, 'askSize', 0.2, 3, 0.05).name('secrets not found: question mark size (×)')
+    fm.add(HOUR_MENU, 'askOpacity', 0, 1, 0.01).name('secrets not found: question mark opacity')
+    fm.addColor({ c: '#' + HOUR_MENU.askColor.value.getHexString() }, 'c').name('secrets not found: question mark colour').onChange((v: string) => HOUR_MENU.askColor.value.set(v))
+    fm.addColor({ c: '#' + HOUR_MENU.eggColor.value.getHexString() }, 'c').name('secrets found: icon colour').onChange((v: string) => HOUR_MENU.eggColor.value.set(v))
+    fm.add(HOUR_MENU, 'eggOpacity', 0, 1, 0.01).name('secrets found: icon opacity')
     fm.add(HOUR_MENU, 'smokeSeen', 0.1, 4, 0.05).name('smoke in the glass: how much it shows through the dark (×)')
     fm.add(xp.sound.mix, 'menuDuck', 0, 1, 0.01).name('music drops to (× while open)')
     fm.add(xp.sound.mix, 'menuSfx', 0, 2, 0.01).name('sound: opening — breath and bell (volume)')

@@ -6,6 +6,9 @@ import { fitIcon, riseWhenShown } from './icon-fit'
  */
 export const FOUND = { on: true, secrets: 35, sparks: 22, burst: 1 }
 
+/** points (the score, shown later): a film; a secret, unless it has its own in `secrets` (by id) */
+export const SCORE = { film: 10 } // (a secret's own points: EGG_ICONS[…].pts, ui/egg-icons.ts)
+
 /** the films counted (the clock's seven big markers) */
 export const FOUND_FILMS = ['emerald', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare', 'rocket']
 

@@ -94,6 +94,8 @@ export class Tutorial {
 
   /** skip / switch off now */
   stop() {
+    // (the page's chrome back at once — not waiting for the opening shot's own end: style.css intro-hold)
+    if (document.body.classList.contains('intro-hold')) { document.body.classList.remove('intro-hold'); document.body.classList.add('intro-show') }
     delete document.body.dataset.lesson
     this.stepping = false
     this.stepKey = ''
@@ -113,7 +115,7 @@ export class Tutorial {
     el.style.setProperty('--tu-fade', `${TUTORIAL.fade}s`)
     this.revealed = false
     el.innerHTML = `<div class="tu-card"><svg class="tu-art" viewBox="0 0 80 80" width="86" height="86"></svg><div class="tu-words"><div class="tu-text"><span></span></div><div class="tu-strip">${this.steps.map(() => '<i></i>').join('')}</div></div></div>
-<button class="tu-skip" type="button">skip</button>`
+<button class="tu-skip" type="button" aria-label="Skip the lesson"><svg viewBox="0 0 40 24" aria-hidden="true"><path d="M5 4 L15 12 L5 20 Z M17 4 L27 12 L17 20 Z" /><path class="tu-skip__bar" d="M32 4 V20"/></svg></button>`
     el.querySelector('.tu-skip')!.addEventListener('click', () => { this.remember(); this.stop() })
     document.body.appendChild(el); this.el = el
     // (the lift sits straight on the page, not in the lesson's layer: a blend inside a layer of its own sees nothing under it)
