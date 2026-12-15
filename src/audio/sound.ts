@@ -820,7 +820,7 @@ export class Sound {
   /** a small bright ting: a riddle written in gold at the foot of the picture (level 0 … 1) */
   ting(level: number) {
     if (level < 0.01 || !this.spaced('ting', 0.3)) return
-    this.strike([[3150, 1.6, 0.7], [5240, 1.0, 0.38], [7900, 0.5, 0.2]], level * 0.55, 0, 0.05, 6400)
+    this.strike([[3150, 1.6, 0.7], [5240, 1.0, 0.38], [7900, 0.5, 0.2]], level * 0.12, 0, 0.01, 6400) // (soft: a hint, not an event — its click nearly gone too)
   }
   /** a tiny gold bell striking the floor and ringing (level 0 … 1) */
   tinyBell(level: number) {
@@ -1620,36 +1620,6 @@ export class Sound {
     const v = 1 + (Math.random() - 0.5) * 0.12
     syl(0, 0.085, 165 * v, 140 * v, 42)
     syl(0.13, 0.13, 150 * v, 105 * v, 34)
-  }
-  /** the wolf's howl, far off in the woods: level · distance (0 near → 1 far: duller, more room) · vibrato */
-  readonly howlMix = { level: 0.4, far: 0.6, vibrato: 1 }
-  /** a long, lonely howl: almost a pure tone — a soft glide up into a long high note that wavers, drifting up a touch,
-   *  then sinking away — with a little breath on it, far off; `len` seconds; `pitch` × its voice */
-  howl(len = 2.6, pitch = 1) {
-    if (!this.ctx || !this.spaced('howl', 0.8)) return
-    const ctx = this.ctx, now = ctx.currentTime, H = this.howlMix, end = now + len
-    const out = ctx.createGain(), p = ctx.createStereoPanner(); p.pan.value = -0.35
-    out.gain.setValueAtTime(0.0001, now); out.gain.linearRampToValueAtTime(H.level, now + 0.3)
-    out.gain.setValueAtTime(H.level, end - 0.65); out.gain.linearRampToValueAtTime(0.0001, end)
-    const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 3400 - H.far * 1800; dull.Q.value = 0.5
-    out.connect(dull).connect(p).connect(this.dry) // (dry: no echo)
-    const top = 560 * pitch, lo = top * 0.6
-    const vib = ctx.createOscillator(); vib.frequency.value = 5.3
-    const vibAmt = ctx.createGain(); vibAmt.gain.setValueAtTime(0, now); vibAmt.gain.linearRampToValueAtTime(top * 0.011 * H.vibrato, now + 1.1) // (the waver settles in)
-    vib.connect(vibAmt)
-    for (const [h, amp] of [[1, 0.9], [2, 0.07], [3, 0.015]]) {
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; g.gain.value = amp
-      const fq = o.frequency
-      fq.setValueAtTime(lo * h, now); fq.setTargetAtTime(top * h, now, 0.18) // (the glide up)
-      fq.setValueAtTime(top * h, now + 0.6); fq.linearRampToValueAtTime(top * 1.03 * h, end - 0.75) // (held, drifting up)
-      fq.linearRampToValueAtTime(top * 0.78 * h, end) // (sinking away)
-      const vg = ctx.createGain(); vg.gain.value = h; vibAmt.connect(vg).connect(fq)
-      o.connect(g).connect(out); this.release(o, end + 0.05, now)
-    }
-    this.release(vib, end + 0.05, now)
-    // breath on it
-    const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.6
-    const ng = ctx.createGain(); ng.gain.value = 0.05; n.connect(bp).connect(ng).connect(out); this.release(n, end + 0.05, now)
   }
   /** the hint ribbon's sound: a faint glittering sweep, a line of sparks drawn through the air — level · how high its sparkle sits */
   readonly ribbonMix = { level: 0.18, high: 1 }

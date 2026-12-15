@@ -353,7 +353,7 @@ export class Experience {
     // (a riddle up at the foot: its ting, and the ribbon flies to the thing it is about, if it has one in sight)
     l.onRiddle = (r) => {
       this.sound.ting(CLOCK_LEGEND.ting)
-      const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : undefined
+      const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
       if (t) this.hintRibbon.ringTarget(t, this.camera)
     }
     return l
@@ -453,6 +453,11 @@ export class Experience {
     if (!o || this.owlSeen.at < 0 || this.sky.beasts.owlFlying || this.owlGoneIn === this.cfg.scene) return null
     return { screen: { x: o.x, y: o.y, r: o.r } }
   } }
+  /** where a film's riddle points the ribbon, if anywhere: Oz's ("some houses travel… a push") — the globe's base, left to right, the way it is spun */
+  private filmTarget(film: string): RibbonTarget | undefined {
+    if (film === 'emerald') return { key: 'film-oz', flow: 'lr', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } }
+    return undefined
+  }
   private ribbonTargets(): RibbonTarget[] {
     const own = this.sceneTargets()
     // (and in every scene, the hanging ornaments' own: the moon's cord and the secret bauble — unless the scene has its own for them)
@@ -2426,7 +2431,6 @@ export class Experience {
     this.nutcracker.walnuts.onBell = (l) => this.sound.tinyBell(l)
     // the third walnut's bell: BELIEVE is punched into the ticket, letter by letter
     this.nutcracker.walnuts.onFound = () => { this.believeT = 0; this.foundSecret('E15') } // (a secret: the third crack, BELIEVE)
-    addEventListener('sf-howl', (e) => { const d = (e as CustomEvent<{ len: number; pitch: number }>).detail; this.sound.howl(d.len, d.pitch) }) // (the wolf in the woods)
     addEventListener('sf-secret', (e) => this.foundSecret((e as CustomEvent<string>).detail)) // (secrets the scenes find themselves: the snowman's)
     this.gifts = new GiftDrop()
     this.gifts.onLand = (hard, pan) => this.sound.giftThud(hard, pan)
@@ -3709,7 +3713,7 @@ export class Experience {
           if ((this.legendCheck -= dt) <= 0) {
             this.legendCheck = 1
             const g = this.menuGold()
-            this.legendRiddles = [...[...g.eggs].map((id) => ({ text: EGG_ICONS.find((e) => e.id === id)?.hint ?? '', egg: id })), ...[...g.films].map((f) => ({ text: HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === f)] ?? '' }))].filter((r) => !!r.text)
+            this.legendRiddles = [...[...g.eggs].map((id) => ({ text: EGG_ICONS.find((e) => e.id === id)?.hint ?? '', egg: id })), ...[...g.films].map((f) => ({ text: HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === f)] ?? '', film: f }))].filter((r) => !!r.text)
           }
           this.clockLegend.update(dt, open && !this.tutorial.active && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet, this.cfg.scene, this.legendRiddles) // (no gold words during the lesson)
         }

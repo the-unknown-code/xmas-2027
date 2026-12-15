@@ -757,11 +757,6 @@ export function initDebug(xp: Experience, visible = true) {
     fmh.add(xp, 'beetleWindow', 1, 6, 0.1).name('knocks: most seconds between them')
     fmh.add({ go: () => xp.beetleSummon() }, 'go').name('▶ the third knock (his sequence)')
     fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
-  { const fw = fev.addFolder('🐺 Wolf howl'); fw.close()
-    fw.add(xp.sound.howlMix, 'level', 0, 1.5, 0.01).name('how loud')
-    fw.add(xp.sound.howlMix, 'far', 0, 1, 0.01).name('how far off (duller)')
-    fw.add(xp.sound.howlMix, 'vibrato', 0, 3, 0.05).name('waver')
-    fw.add({ go: () => xp.sound.howl(2.4, 1) }, 'go').name('▶ howl') }
   { const fr = fev.addFolder('🎥 Rack focus (a film\'s scene comes in)'); fr.close()
     fr.add(RACK, 'on').name('on')
     fr.add(xp, 'filmInZoom', 0, 0.6, 0.01).name('the picture starts this much closer')
@@ -1833,7 +1828,11 @@ export function initDebug(xp: Experience, visible = true) {
       fl.add(CLOCK_LEGEND, 'hintFirst', 0, 120, 1).name('reminder: first after a scene comes (s)')
       fl.add(CLOCK_LEGEND, 'hintEvery', 5, 300, 1).name('reminder: then every (s)')
       fl.add(CLOCK_LEGEND, 'hintStay', 1, 15, 0.5).name('reminder: stays up (s)')
-      fl.add(CLOCK_LEGEND, 'ting', 0, 1, 0.01).name('riddle: its ting (0 = none)') }
+      fl.add(CLOCK_LEGEND, 'afterClock', 0, 10, 0.1).name('reminder: not until this long after the clock closes (s)')
+      fl.add(CLOCK_LEGEND, 'ting', 0, 1, 0.01).name('riddle: its ting (0 = none)')
+      fl.add(CLOCK_LEGEND, 'sparks', 0, 60, 1).name('gold sparks popping up off the words (0 = none)')
+      fl.add(CLOCK_LEGEND, 'sparkRise', 5, 150, 1).name('sparks: how high (px)')
+      fl.add(CLOCK_LEGEND, 'sparkLife', 0.3, 4, 0.05).name('sparks: last (s)') }
     fm.add(HOUR_MENU, 'introAfter', 0, 5, 0.1).name('…after (s)')
     fm.add(HOUR_MENU, 'introWide', 0.2, 1.4, 0.01).name('…this wide (× the glass)')
     HOUR_HINTS.forEach((_, i) => fm.add(HOUR_HINTS as unknown as Record<string, string>, String(i)).name(`riddle ${i + 1} (written in the glass)`))

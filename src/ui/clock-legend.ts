@@ -8,13 +8,15 @@ import { HOUR_MENU } from './hour-menu'
 export const CLOCK_LEGEND = {
   on: true, text: 'Hidden in this scene/Click a gold hand to know more', after: 0.6, fade: 0.6, opacity: 0.95,
   /** now and then, outside the clock, the riddle of something still hidden here: first after (s, from a scene's coming), then every (s), up for (s) */
-  hint: true, hintFirst: 3, hintEvery: 5, hintStay: 3,
+  hint: true, hintFirst: 3, hintEvery: 7, hintStay: 3, afterClock: 2,
   /** the ting it comes with (0 = none) */
-  ting: 0.6,
+  ting: 0.02,
+  /** gold sparks popping up off the words as they come: how many, how high (px), for how long (s) */
+  sparks: 16, sparkRise: 46, sparkLife: 1.3,
 }
 
 /** a riddle for the foot of the picture: its words, and the secret it is for (none: a film's) */
-export type Riddle = { text: string; egg?: string }
+export type Riddle = { text: string; egg?: string; film?: string }
 
 export class ClockLegend {
   private el = document.createElement('div')
@@ -27,6 +29,7 @@ export class ClockLegend {
   private words = ''
   private riddle = ''
   private source = ''
+  private closedFor = 1e9
 
   constructor() {
     const s = document.createElement('style'); s.textContent = CSS; document.head.append(s)
@@ -45,12 +48,14 @@ export class ClockLegend {
     if (scene !== this.scene) { this.scene = scene; this.since = 0; this.nextAt = L.hintFirst; this.hintT = -1 }
     this.since += dt
     if (!L.on) return this.show(false)
-    if (menu) { this.hintT = -1; this.t = this.t < 0 ? 0 : this.t + dt; return this.show(this.t > L.after, L.text) }
+    if (menu) { this.hintT = -1; this.closedFor = 0; this.t = this.t < 0 ? 0 : this.t + dt; return this.show(this.t > L.after, L.text) }
     this.t = -1
+    this.closedFor += dt
     // (the riddle: never with the clock open (it has its own key), nor over another line there — the film-exit line, a
     //  caption, Santa's words — nor while the scene is busy (the waiting cursor); and gone as soon as what it hints at is found)
     const others = !!document.querySelector('.film-exit.is-on, .wonka-cue.is-on:not(.is-out)') || document.body.dataset.cursor === 'wait'
-    const free = quiet && L.hint && !others && (this.hintT < 0 || riddles.some((r) => r.text === this.source))
+    // (and not until `afterClock` s after the clock has closed)
+    const free = quiet && L.hint && !others && this.closedFor >= L.afterClock && (this.hintT < 0 || riddles.some((r) => r.text === this.source))
     if (this.hintT >= 0) {
       this.hintT += dt
       if (!free || this.hintT > L.hintStay) { this.hintT = -1; this.nextAt = this.since + L.hintEvery }
@@ -59,6 +64,19 @@ export class ClockLegend {
       if (riddle) { this.source = riddle.text; this.riddle = twoLines(riddle.text); this.hintT = 0; this.onRiddle?.(riddle) } else this.nextAt = this.since + L.hintEvery
     }
     this.show(this.hintT >= 0, this.riddle)
+  }
+
+  /** gold sparks popping up off the words, from along their width, a little after each other */
+  private sparkle(r: DOMRect) {
+    const L = CLOCK_LEGEND, colour = this.el.style.color
+    for (let i = 0; i < L.sparks; i++) {
+      const p = document.createElement('i'); p.className = 'cl-spark'
+      const sz = 1.5 + Math.random() * 2.5
+      p.style.cssText = `left:${r.left + 8 + Math.random() * Math.max(10, r.width - 16)}px;top:${r.top + r.height * (0.3 + Math.random() * 0.5)}px;width:${sz}px;height:${sz}px;color:${colour};`
+        + `--x:${((Math.random() - 0.5) * 30).toFixed(1)}px;--y:${(-L.sparkRise * (0.5 + Math.random() * 0.7)).toFixed(1)}px;--d:${(L.sparkLife * (0.6 + Math.random() * 0.5)).toFixed(2)}s;animation-delay:${(Math.random() * 0.35).toFixed(2)}s`
+      document.body.append(p)
+      setTimeout(() => p.remove(), (L.sparkLife * 1.2 + 0.5) * 1000)
+    }
   }
 
   private show(on: boolean, text = '') {
@@ -75,6 +93,7 @@ export class ClockLegend {
       // (the captions kept above it while it is up)
       const r = this.el.getBoundingClientRect()
       document.documentElement.style.setProperty('--cap-min', `${Math.ceil(innerHeight - r.top + 14)}px`)
+      this.sparkle(r)
     } else document.documentElement.style.removeProperty('--cap-min')
     this.el.classList.toggle('is-on', on)
   }
@@ -95,5 +114,7 @@ const CSS = `
   text-shadow: 0 1px 3px rgba(0,0,0,.6); opacity: 0; filter: blur(3px); transition: opacity var(--f, .6s) ease, filter var(--f, .6s) ease, transform var(--f, .6s) cubic-bezier(.16,1,.3,1); }
 .clock-legend > span { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; } /* (centred, line under line) */
 .clock-legend.is-on { opacity: var(--o, .95); filter: blur(0); transform: translate(-50%, 0); }
+.cl-spark { position: fixed; z-index: 9101; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px 1px currentColor; pointer-events: none; opacity: 0; animation: cl-spark var(--d, 1.2s) cubic-bezier(.2,.7,.3,1) both; }
+@keyframes cl-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(.6) } }
 @media (max-width: 560px) { .clock-legend { bottom: calc(var(--ic-bottom, 14px) + 40px); } }
 `
