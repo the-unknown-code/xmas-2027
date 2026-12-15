@@ -717,12 +717,12 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
 export const TREES_SETTLE = { amount: 0.05, pace: 1, settle: 0.12 }
 /** a draught blowing through the woods (the train going by): 0 none … 1 full — the trees lean over with it (+: to the right), gusting */
 export const TREES_DRAUGHT = { push: 0, lean: 0.14 }
-function treesSettle(hero: THREE.Object3D, pines: THREE.InstancedMesh[], pose: { pos: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[][], star: THREE.Object3D) {
+function treesSettle(hero: THREE.Object3D, pines: THREE.InstancedMesh[], pose: { pos: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; lim: number }[][], star: THREE.Object3D) {
   const starOff = star.position.clone().sub(hero.position) // (the star rides the top of the tree)
   const T = TREES_SETTLE
   const heroQ = hero.quaternion.clone(), heroH = hero.scale.y
   // one spring for each tree: lean across (x) and toward us (z), and how fast it is going
-  const all = [{ h: heroH }, ...pose.flat().map((p) => ({ h: p.s.y }))].map((t, i) => ({ h: t.h, ax: 0, az: 0, vx: 0, vz: 0, w: 7 / Math.sqrt(Math.max(0.12, t.h)), k: 0.7 + ((i * 0.618) % 1) * 0.6 }))
+  const all = [{ h: heroH, lim: 0.35 }, ...pose.flat().map((p) => ({ h: p.s.y, lim: p.lim }))].map((t, i) => ({ h: t.h, lim: t.lim, ax: 0, az: 0, vx: 0, vz: 0, w: 7 / Math.sqrt(Math.max(0.12, t.h)), k: 0.7 + ((i * 0.618) % 1) * 0.6 }))
   const tilt = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), qq = new THREE.Quaternion()
   let lastTurb = 0, lastPush = 0, moving = false, clock = 0
   return (dt: number, f: SceneFrame) => {
@@ -738,8 +738,8 @@ function treesSettle(hero: THREE.Object3D, pines: THREE.InstancedMesh[], pose: {
       // the draught: it pushes them over toward a lean, gusting — each a little out of step with the next
       if (D.push !== 0) t.vx += w * w * D.push * D.lean * t.k * (0.7 + 0.3 * Math.sin(clock * 6 + i * 1.7)) * dt
       if (kick) { t.vx += (-dPush * 0.02 + (Math.random() - 0.5) * jolt * 0.06) * T.amount * 20 * t.k * dt * 60 / Math.max(1, w * 0.3); t.vz += (Math.random() - 0.5) * jolt * 0.03 * T.amount * 20 * t.k * dt * 60 / Math.max(1, w * 0.3) }
-      t.vx += (-w * w * t.ax - c * t.vx) * dt; t.ax = THREE.MathUtils.clamp(t.ax + t.vx * dt, -0.35, 0.35)
-      t.vz += (-w * w * t.az - c * t.vz) * dt; t.az = THREE.MathUtils.clamp(t.az + t.vz * dt, -0.35, 0.35)
+      t.vx += (-w * w * t.ax - c * t.vx) * dt; t.ax = THREE.MathUtils.clamp(t.ax + t.vx * dt, -t.lim, t.lim)
+      t.vz += (-w * w * t.az - c * t.vz) * dt; t.az = THREE.MathUtils.clamp(t.az + t.vz * dt, -t.lim, t.lim)
       energy += Math.abs(t.ax) + Math.abs(t.az) + Math.abs(t.vx) * 0.05
     }
     if (energy < 1e-4 && !moving) return
@@ -795,6 +795,7 @@ export function woods(r: Rand) {
 
   // Nothing may poke out through the glass: a trunk standing at (x, z) can only be as tall as the
   // globe is high above that spot (less a little for its lean and its barbs).
+  const GLAS = 0.93 // (the glass, inside, less a hair)
   const fits = (x: number, z: number, foot: number, want: number) =>
     Math.max(0.06, Math.min(want, Math.sqrt(Math.max(0, 0.9 ** 2 - x * x - z * z)) - foot - 0.03))
 
@@ -804,22 +805,36 @@ export function woods(r: Rand) {
   const N = 34
   const kinds = [0, 1, 2, 3].map(() => raggedPineGeometry(r, 8))
   const at: THREE.Matrix4[][] = kinds.map(() => [])
-  const pose: { pos: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[][] = kinds.map(() => [])
+  const pose: { pos: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; lim: number }[][] = kinds.map(() => [])
   const mt = new THREE.Matrix4(), qt = new THREE.Quaternion(), et = new THREE.Euler()
   for (let i = 0; i < N; i++) {
     const a = ((i + r() * 0.7) / N) * Math.PI * 2 // angle round the tree; 0 = straight in front
     const facing = Math.cos(a) // 1 in front … −1 behind
-    const d = 0.24 + r() ** 0.8 * (GLOBE.groundRadius * 0.97 - 0.24) // out to the very edge of the floor, by the glass
-    const x = Math.sin(a) * d
-    const z = -0.12 * (1 - d / GLOBE.groundRadius) + Math.cos(a) * d
+    let d = 0.24 + r() ** 0.8 * (GLOBE.groundRadius * 0.97 - 0.24) // out to the very edge of the floor, by the glass
     const open = THREE.MathUtils.smoothstep(facing, 0.25, 0.8) // how much it would be in the way
-    const want = (1.16 - (d - 0.24) * 0.9) * (0.82 + r() * 0.3) * (1 - open * 0.8)
-    const foot = groundHeight(x, z) - 0.03
-    const h = fits(x, z, foot, want * 0.72) // (lower than the tree in the middle, which must stand out)
+    const wantK = (0.82 + r() * 0.3) * (1 - open * 0.8)
+    // (its branches spread too: its widest tier — 0.28 of its height out from the trunk, a third of the way up — must
+    //  stay inside the glass as well, so a tree by the edge is drawn in until they do)
+    let x = 0, z = 0, foot = 0, h = 0, lim = 0.35
+    for (let k = 0; k < 4; k++) {
+      x = Math.sin(a) * d
+      z = -0.12 * (1 - d / GLOBE.groundRadius) + Math.cos(a) * d
+      foot = groundHeight(x, z) - 0.03
+      h = fits(x, z, foot, (1.16 - (d - 0.24) * 0.9) * wantK * 0.72) // (lower than the tree in the middle, which must stand out)
+      const R = (y: number) => Math.sqrt(Math.max(0, GLAS ** 2 - y * y)), r0 = Math.hypot(x, z)
+      const over = r0 + 0.28 * h - R(foot + 0.35 * h)
+      if (over <= 0) {
+        // how far it may lean when shaken before its widest tier or its tip touches the glass
+        const roomW = R(foot + 0.35 * h) - r0 - 0.28 * h, roomT = R(foot + h) - r0
+        lim = THREE.MathUtils.clamp(Math.min(Math.asin(Math.min(1, roomW / (0.35 * h))), Math.asin(Math.min(1, Math.max(0, roomT) / h))), 0.03, 0.35)
+        break
+      }
+      d = Math.max(0.24, d - over - 0.005)
+    }
     qt.setFromEuler(et.set((r() - 0.5) * 0.06, r() * 6.28, -Math.sin(a) * (0.01 + r() * 0.03))) // leaning a touch outward
     // (as wide as it is tall allows: a Christmas tree's proportions at every height)
     at[i % kinds.length].push(mt.clone().compose(new THREE.Vector3(x, foot, z), qt, new THREE.Vector3(h * 0.85, h, h * 0.85)))
-    pose[i % kinds.length].push({ pos: new THREE.Vector3(x, foot, z), q: qt.clone(), s: new THREE.Vector3(h * 0.85, h, h * 0.85) })
+    pose[i % kinds.length].push({ pos: new THREE.Vector3(x, foot, z), q: qt.clone(), s: new THREE.Vector3(h * 0.85, h, h * 0.85), lim })
   }
   const pines: THREE.InstancedMesh[] = []
   kinds.forEach((geo, k) => {

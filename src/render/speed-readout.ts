@@ -6,7 +6,7 @@ import { texture, uniform, vec3 } from 'three/tsl'
  *  0 is above the middle), how bright, the
  *  number that sets off the secret — the most it ever reads: spun faster it stays there — and how long it must be kept
  *  there (s) */
-export const SPEED_READOUT = { from: 25, perTurn: 100, climb: 0.3, size: 0.36, low: -0.55, across: 0, bright: uniform(1.6), target: 88, hold: 1 }
+export const SPEED_READOUT = { from: 25, perTurn: 90, climb: 0.42, size: 0.36, low: -0.55, across: 0, bright: uniform(1.6), target: 88, hold: 1 }
 
 /** which of the seven segments light for each digit: a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle */
 const SEGS: Record<string, string> = { '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg', '5': 'acdfg', '6': 'acdefg', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg' }

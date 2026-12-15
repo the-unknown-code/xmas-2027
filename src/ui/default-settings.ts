@@ -604,8 +604,6 @@ export const DEFAULT_SETTINGS: any = {
                                             "letters' height (of the screen: 1 = top to bottom)": 1,
                                             "blur (of the screen height)": 0.009,
                                             "how visible": 0.02,
-                                            "drifts left (screen widths a second)": 0.05,
-                                            "starts at (0 = centre, + right)": -0.5,
                                             "fades in over (s)": 0.9
                                         },
                                         "folders": {}
@@ -1684,9 +1682,9 @@ export const DEFAULT_SETTINGS: any = {
             },
             "⚡ 88 (speed readout)": {
                 "controllers": {
-                    "Readout: per turn a second": 64,
+                    "Readout: per turn a second": 90,
                     "mph readout: shows only from (mph)": 25,
-                    "Readout: climbs (lower = slower)": 0.3,
+                    "Readout: climbs (lower = slower)": 0.42,
                     "Readout: size": 0.31,
                     "Readout: brightness": 2.9,
                     "Readout: up / down (− is up)": -0.55,
