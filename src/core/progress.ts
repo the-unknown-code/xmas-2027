@@ -10,6 +10,16 @@ export const savedFlag = {
   clear(name: string) { try { localStorage.removeItem('snowreel-' + name) } catch { /* */ } },
 }
 
+// (dev only, once: an earlier build let the ?debug 'reveal everything' switch be applied on a plain visit, which marked
+// every film and secret found in this browser — that is undone here, so the hint ribbons and the counter come back)
+if (import.meta.env.DEV && !DEBUG) try {
+  if (!localStorage.getItem('snowreel-unreveal-v1')) {
+    const n = (JSON.parse(localStorage.getItem('snowreel-found-secrets') ?? '[]') as string[]).length
+    if (n >= 35) for (const k of ['secrets', 'films', 'titles']) localStorage.removeItem('snowreel-found-' + k)
+    localStorage.setItem('snowreel-unreveal-v1', '1')
+  }
+} catch { /* */ }
+
 export class SavedSet extends Set<string> {
   private key = ''
   constructor(name: string) {

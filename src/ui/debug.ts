@@ -111,6 +111,13 @@ export const SAVE_KEY = 'sf-xmas-settings-v1'
  * Puts saved values back, one control at a time: if one of them cannot take its value (it was
  * saved by an older version, or its change handler fails), the rest are still restored.
  */
+/** In the production build every label of this panel, and every name in the exported defaults, is written as a short
+ *  code ('~' and a hash: see 'scramble-panel' in vite.config.ts) — so the shipped files do not spell out the secrets.
+ *  `panelKey` gives the code of a label, whether it was written as a code or (made up at run time) in words; in dev
+ *  and with ?debug the labels stay as they are and it changes nothing. */
+const panelHash = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 } return h.toString(36) }
+const panelKey = (s: string) => (!import.meta.env.PROD || s.startsWith('~') ? s : `~${panelHash(s)}`)
+
 function restore(gui: GUI, saved: any) {
   // Each value goes back to the control in the same place (its folders and its name): many controls share a short name
   // in different folders ("Size", "Brightness", "Turn (°)"…), so the name alone is not enough. A value saved somewhere
@@ -118,26 +125,27 @@ function restore(gui: GUI, saved: any) {
   // shared — neither by other saved values nor by other controls.
   const byPath = new Map<string, unknown>(), byName = new Map<string, unknown>(), savedCount = new Map<string, number>()
   const collect = (part: any, path: string) => {
-    for (const [k, v] of Object.entries(part?.controllers ?? {})) {
+    for (const [k0, v] of Object.entries(part?.controllers ?? {})) {
+      const k = panelKey(k0)
       byPath.set(`${path}/${k}`, v)
       byName.set(k, v)
       savedCount.set(k, (savedCount.get(k) ?? 0) + 1)
     }
-    for (const [t, f] of Object.entries(part?.folders ?? {})) collect(f, `${path}/${t}`)
+    for (const [t, f] of Object.entries(part?.folders ?? {})) collect(f, `${path}/${panelKey(t)}`)
   }
   collect(saved, '')
   const all = gui.controllersRecursive()
   const liveCount = new Map<string, number>()
-  for (const c of all) { const n = (c as any)._name as string; liveCount.set(n, (liveCount.get(n) ?? 0) + 1) }
+  for (const c of all) { const n = panelKey((c as any)._name as string); liveCount.set(n, (liveCount.get(n) ?? 0) + 1) }
   const pathOf = (c: any) => {
     const parts: string[] = []
-    for (let f = c.parent; f && f.parent; f = f.parent) parts.unshift(f._title)
-    return `/${parts.length ? parts.join('/') + '/' : ''}${c._name}`
+    for (let f = c.parent; f && f.parent; f = f.parent) parts.unshift(panelKey(f._title))
+    return `/${parts.length ? parts.join('/') + '/' : ''}${panelKey(c._name)}`
   }
   for (const c of all) {
-    const name = (c as any)._name as string
+    const name = panelKey((c as any)._name as string)
     if (typeof c.getValue() === 'function') continue
-    if (name === 'backdrop seed') continue // (the backdrop is new on every visit)
+    if (name === panelKey('backdrop seed')) continue // (the backdrop is new on every visit)
     const at = pathOf(c)
     let v: unknown, has = false
     if (byPath.has(at)) { v = byPath.get(at); has = true } else if (savedCount.get(name) === 1 && liveCount.get(name) === 1) { v = byName.get(name); has = true }
@@ -1720,6 +1728,7 @@ export function initDebug(xp: Experience, visible = true) {
     fx.add(FILM_EXIT, 'times', 0, 10, 1).name('not shown again once a film has been shaken out of this many times') }
   { const fp = gui.addFolder('⏳ Preloader: lines under the globe (next load)'); fp.close()
     fp.add(PRELOADER_TIPS, 'on').name('on')
+    fp.add(PRELOADER_TIPS, 'delay', 0, 4, 0.1).name('first line after the globe is drawn (s)')
     fp.add(PRELOADER_TIPS, 'every', 0.8, 5, 0.1).name('each line is up for (s)')
     fp.add(PRELOADER_TIPS, 'fade', 0.05, 1.5, 0.05).name('fades in / out over (s)')
     fp.add(PRELOADER_TIPS, 'below', 1, 4, 0.05).name('under the globe (× its radius)')
@@ -2082,12 +2091,13 @@ export function initDebug(xp: Experience, visible = true) {
   const forgetCtl = fset.add(store, 'forget').name('✕ clear saved settings')
 
   // the built-in defaults first (the values exported on 15 Dec, 10:03, and changed since), then whatever was saved in this browser over them
-  restore(gui, DEFAULT_SETTINGS)
+  // (the defaults file is a whole export — { panel, mood } — and the panel's values are under `panel`)
+  restore(gui, DEFAULT_SETTINGS.panel ?? DEFAULT_SETTINGS)
   // apply what was saved last time
   try {
     const saved = localStorage.getItem(SAVE_KEY)
     // (the about sign's words and the lesson's step words always come from the code: a copy saved in this browser must not keep old wording)
-    const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line') || k === 'Step words (| breaks the line)') delete o[k]; else keepWords(o[k]) } }
+    const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line') || k === 'Step words (| breaks the line)' || k === 'Santa, as he appears: text') delete o[k]; else keepWords(o[k]) } }
     // (once: a 'cinema' title style saved before the reveal existed gives way to the reveal)
     const toReveal = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k === 'Title style' && o[k] === 'cinema') delete o[k]; else toReveal(o[k]) } }
     // (once: the secrets' points and the films' saved before the scoring was set to reach 200 give way to the new ones)

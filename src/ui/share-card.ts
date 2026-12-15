@@ -1,3 +1,4 @@
+import { cursorUrl } from './cursor-urls'
 /** The share card: the globe as it is right now, lifted out of the scene into a postcard, with a rank (Snowflake … Santa Claus) by points.
  *  Shutter flash → the frame flies off the glass into the card, developing like a print → the card's words come in from the middle → snow keeps falling in it.
  *  Only the image to download. */
@@ -253,12 +254,12 @@ const CSS = `
 .sc__found span:nth-of-type(3n) { text-align: right; } .sc__found b { font-weight: 400; }
 .sc__rule { grid-column: 1 / -1; height: 1px; margin: 1px 0; background: rgba(236,236,236,.25); }
 .sc.is-in .sc__paper { opacity: 1; transform: none; } .sc.is-in .sc__shade { opacity: 1; } .sc.is-in .sc__brand { opacity: .7; } .sc.is-in .sc__mark { opacity: .5; } .sc.is-in .sc__title i { opacity: 1; } .sc.is-in .sc__say { opacity: .7; } .sc.is-in .sc__found { opacity: .85; }
-.sc__copy, .sc__close { position: relative; padding: 8px 2px; border: 0; background: none; color: #ececec; font: 400 10px/1 ${MONO}; letter-spacing: .22em; text-transform: uppercase; cursor: url(/cursors/point.svg) 17 4, pointer; opacity: 0; transition: opacity .9s ease var(--t5); }
+.sc__copy, .sc__close { position: relative; padding: 8px 2px; border: 0; background: none; color: #ececec; font: 400 10px/1 ${MONO}; letter-spacing: .22em; text-transform: uppercase; cursor: url(${cursorUrl('point')}) 17 4, pointer; opacity: 0; transition: opacity .9s ease var(--t5); }
 .sc__copy::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: currentColor; transform: scaleX(0); transition: transform 1s cubic-bezier(.16,1,.3,1) calc(var(--t5) + .2s); }
 .sc.is-in .sc__copy { opacity: .8; } .sc.is-in .sc__copy::after { transform: scaleX(.35); } .sc__copy:hover { opacity: 1 !important; } .sc__copy:hover::after, .sc__copy.is-done::after { transform: scaleX(1); transition-delay: 0s; }
 .sc__acts { display: flex; gap: 34px; }
 /* Download: the word opens up, and a thread of snow drops into it from above, like a print slipping into your hand */
-.sc__save { cursor: url(/cursors/download.svg) 20 20, pointer; }
+.sc__save { cursor: url(${cursorUrl('download')}) 20 20, pointer; }
 .sc__save span { display: inline-block; transition: letter-spacing .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); }
 .sc__save:hover span { letter-spacing: .34em; transform: translateY(2px); }
 .sc__save::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 1px; height: 16px; background: linear-gradient(transparent, currentColor); transform: translate(-50%, -10px) scaleY(0); transform-origin: 50% 0; opacity: 0; transition: transform .6s cubic-bezier(.16,1,.3,1), opacity .4s ease; }

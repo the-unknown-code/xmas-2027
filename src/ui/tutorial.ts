@@ -1,3 +1,4 @@
+import { cursorUrl } from './cursor-urls'
 /**
  * The opening and the lesson: after the preloader, the title card — SNOWREEL, "A Christmas Experiment" — then a short
  * guided lesson in the manner of a silent film's intertitles. Each step is a small card at the foot of the picture with
@@ -17,7 +18,7 @@ export type TutorialProbe = { shook: () => boolean; knocks: () => number; train:
 const KEY = 'snowreel-lesson-seen'
 const INK = '#050505', RIM = '#e8e8e8'
 // the illustrations: a little globe on its base, and the hand — the site's own cut-paper cursors — acting out each step
-const CUR = (k: string, x: number, y: number, size = 30) => `<image href="${import.meta.env.BASE_URL}cursors/${k}.svg" x="${x}" y="${y}" width="${size}" height="${size}"/>`
+const CUR = (k: string, x: number, y: number, size = 30) => `<image href="${cursorUrl(k)}" x="${x}" y="${y}" width="${size}" height="${size}"/>`
 const globe = `<g fill="${INK}" stroke="${RIM}" stroke-width="1.2"><circle cx="40" cy="36" r="21"/><path d="M25 55 h30 l4 9 h-38 z"/></g>`
 const flakes = `<g fill="${RIM}"><circle cx="33" cy="31" r="1.2"/><circle cx="46" cy="40" r="1"/><circle cx="39" cy="45" r="0.9"/><circle cx="48" cy="28" r="0.9"/><circle cx="31" cy="42" r="0.8"/></g>`
 const ART: Record<string, string> = {

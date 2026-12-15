@@ -98,6 +98,7 @@ if (location.hash) history.replaceState(null, '', location.pathname + location.s
 
 const preloader = new Preloader()
 const trail = new MouseTrail()
+const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (the tuning panel shown: never in production)
 const xp = new Experience(canvas, cfg)
 const audioReady = xp.prefetchAudio() // (voices and music too, behind the pictures)
 trail.overGlobe = (x, y) => !xp.tutorial.active && xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
@@ -108,6 +109,10 @@ new LivingFavicon().start() // (the Snowreel mark in the tab, its reel turning)
 xp.onProgress = (k, what) => preloader.set(k, what)
 try {
   await xp.init()
+  // the panel's values (the defaults exported from it, then anything saved in this browser) applied NOW — before any
+  // scene is built — so the values read only when a thing is built (sizes, counts, the backdrop's seed…) are the
+  // exported ones too, on every visit, with or without ?debug (the panel is built hidden without it)
+  await import('./ui/debug').then((m) => m.initDebug(xp, wantPanel))
   preloader.set(0.6, 'Scenes')
   // (every scene built and compiled while the preloader holds the screen, and Santa's lines fetched — in production the
   // loader waits for all of it, so nothing compiles or loads mid-play; in dev it gives up after 5 s)
@@ -130,10 +135,7 @@ new UI(xp).start(isGift)
 
 // The tuning panel opens with ?debug. Its defaults, and settings saved with its Save button in this browser,
 // are applied on every visit, panel or not (the panel is then built hidden).
-const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (never in production)
 if (wantPanel) (window as any).xp = xp // (testing, from the console)
-// (always: the defaults are the panel's exported values, so the panel is built — hidden without ?debug — to apply them)
-import('./ui/debug').then((m) => m.initDebug(xp, wantPanel))
 
 // handy for tweaking in the console
 if (!import.meta.env.PROD) (window as unknown as { xp: Experience }).xp = xp

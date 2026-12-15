@@ -2,6 +2,8 @@
  *  held, fading out. A fresh random order every visit (and every time round), never the same line twice in a row. */
 export const PRELOADER_TIPS = {
   on: true,
+  /** the first line waits this long after the globe is drawn on screen (s) */
+  delay: 0.8,
   /** seconds each line is up (fades included) */
   every: 1.8,
   /** fade in / out (s) */
@@ -43,8 +45,15 @@ export class PreloaderTips {
     this.el.className = 'preloader__tips'
     this.el.setAttribute('aria-live', 'polite')
     parent.append(this.el)
-    if (PRELOADER_TIPS.on && PRELOADER_TIPS.lines.length) this.next()
   }
+
+  /** the globe is on screen: the first line after a beat */
+  begin() {
+    if (this.started || !PRELOADER_TIPS.on || !PRELOADER_TIPS.lines.length) return
+    this.started = true
+    this.timer = window.setTimeout(this.next, PRELOADER_TIPS.delay * 1000)
+  }
+  private started = false
 
   private next = () => {
     const T = PRELOADER_TIPS, el = this.el
@@ -63,7 +72,7 @@ export class PreloaderTips {
     }, Math.max(0.2, T.every - T.fade) * 1000)
   }
 
-  stop() { clearTimeout(this.timer); this.el.classList.remove('is-in'); this.el.classList.add('is-out') }
+  stop() { this.started = true; clearTimeout(this.timer); this.el.classList.remove('is-in'); this.el.classList.add('is-out') }
 }
 
 const CSS = `

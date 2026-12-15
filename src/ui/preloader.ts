@@ -37,11 +37,12 @@ export class Preloader {
       const off = this.cv.transferControlToOffscreen(), offT = this.titleCv.transferControlToOffscreen()
       this.worker = new Worker(new URL('./preloader-worker.ts', import.meta.url), { type: 'module' })
       this.worker.postMessage({ canvas: off, titleCanvas: offT, W, H }, [off, offT])
-      this.worker.addEventListener('message', (e) => { if (e.data.gap) ((window as any).__gaps ??= []).push(e.data.gap) }) // TEMP-GAP
+      this.worker.addEventListener('message', (e) => { if (e.data.drawn) this.tips.begin(); if (e.data.gap) ((window as any).__gaps ??= []).push(e.data.gap) }) // TEMP-GAP
       addEventListener('resize', this.resize)
     } catch {
       this.worker = null
       this.drawer = new GlobeDrawer(this.cv.getContext('2d')!)
+      requestAnimationFrame(() => requestAnimationFrame(() => this.tips.begin())) // (drawn here: on from the next frame)
       const tick = (now: number) => { this.drawer!.W = innerWidth; this.drawer!.H = innerHeight; this.drawer!.frame(now); this.raf = requestAnimationFrame(tick) }
       this.raf = requestAnimationFrame(tick)
     }

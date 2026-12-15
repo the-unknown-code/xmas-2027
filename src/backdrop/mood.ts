@@ -22,6 +22,8 @@ const DEPTHS: [number, number, number, number, number][] = [[4, 0.05, 2.55, 0.00
 /** each depth of trunks must stay paler than the row of pines painted in front of it and darker than the one behind (the rule: tone follows depth) */
 const TRUNK_TONE: [number, number][] = [[0.7, 0.95], [0.38, 0.5], [0.19, 0.34]]
 /** the nearest sequoias (the front layer, one always in sight): how dark, as a share of their usual tone (1 = as before) */
+/** a backdrop pixel's alpha read back on the CPU, without the 8 that marks 'the moon seen here' (see treesOut): what is left is the trees' nearness, and 4 more where the owl is */
+const noMoon = (a: number) => (a >= 7.5 ? a - 8 : a)
 export const SEQUOIA_FRONT = { tone: uniform(0.55) }
 const TRUNKS = DEPTHS.reduce((n, d) => n + d[0], 0)
 const trunkIndex = (d: number, k: number) => DEPTHS.slice(0, d).reduce((n, x) => n + x[0], 0) + k
@@ -829,7 +831,7 @@ export class MoodController {
       const px = (await renderer.readRenderTargetPixelsAsync(rt, c0, r0, cw, rh)) as unknown as ArrayLike<number>
       for (let i = 3; i < px.length; i += 4) {
         const a = px instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(px[i]) : px instanceof Uint8Array ? px[i] / 255 : px[i]
-        if (a >= 3.5) return true
+        if (noMoon(a) >= 3.5) return true
       }
     }
     return false
@@ -851,7 +853,7 @@ export class MoodController {
     for (let i = 3; i < px.length; i += 8) {
       const v = px[i]
       const a = px instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(v) : px instanceof Uint8Array ? v / 255 : v
-      if (a >= 3.5) { shown = true; const p = (i - 3) / 4, c = p % rt.width, r = Math.floor(p / rt.width); sx += c; sy += r; n++; x0 = Math.min(x0, c); x1 = Math.max(x1, c) }
+      if (noMoon(a) >= 3.5) { shown = true; const p = (i - 3) / 4, c = p % rt.width, r = Math.floor(p / rt.width); sx += c; sy += r; n++; x0 = Math.min(x0, c); x1 = Math.max(x1, c) }
     }
     // where it sits (screen px; the readback row order told apart by the click test's own way: the right one is where owlAt finds it)
     if (n) {
@@ -874,7 +876,7 @@ export class MoodController {
     const alpha = (c: number, r: number) => {
       const v = px[(r * w + c) * 4 + 3]
       const a = px instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(v) : px instanceof Uint8Array ? v / 255 : v
-      return a >= 3.5 ? 1 : a // (the owl's mark: a tree there)
+      const o = noMoon(a); return o >= 3.5 ? 1 : o // (the owl's mark: a tree there)
     }
     // which way up did the picture come back? Trees stand on the ground, so the band without any is the bottom.
     const band = (r0: number, r1: number) => {

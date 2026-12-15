@@ -1,4 +1,4 @@
-// The panel's values as exported on 15 December 2026 (15:36): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 15 December 2026 (16:09): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS: any = {
             },
             "⏱ Performance": {
                 "controllers": {
-                    "frames per second": 105,
+                    "frames per second": 60,
                     "resolution scale": "100% · pixel ratio 1.00",
                     "quality tier": "WebGPU · 90k snow",
                     "adaptive resolution": true,
@@ -153,7 +153,7 @@ export const DEFAULT_SETTINGS: any = {
                             "swap: flash fades in (s)": 0.9,
                             "swap: rim glows up as you shake (share of the flash)": 0.23,
                             "swap: flash only round the edge (1) … all over (0)": 0.84,
-                            "turbulence (live)": 0.0001942748614233784,
+                            "turbulence (live)": 0,
                             "typical sink speed": "4.74 mm/s"
                         },
                         "folders": {}
@@ -312,7 +312,7 @@ export const DEFAULT_SETTINGS: any = {
                 "folders": {
                     "Layout and mist": {
                         "controllers": {
-                            "backdrop seed": 95.53645741856727,
+                            "backdrop seed": 25.205082024092505,
                             "backdrop swap: takes (s)": 3.2,
                             "front sequoias: darkness (share of their usual tone)": 0.55,
                             "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -2200,6 +2200,46 @@ export const DEFAULT_SETTINGS: any = {
                     }
                 }
             },
+            "🚪 Inside a film: how to leave (foot of the picture)": {
+                "controllers": {
+                    "on": true,
+                    "text": "Shake the globe to leave the film",
+                    "comes in after the title has gone (s)": 0.8,
+                    "stays (s)": 3.5,
+                    "fades in / out over (s)": 0.8,
+                    "opacity": 0.6,
+                    "colour": "#ececec",
+                    "not shown again once a film has been shaken out of this many times": 2
+                },
+                "folders": {}
+            },
+            "⏳ Preloader: lines under the globe (next load)": {
+                "controllers": {
+                    "on": true,
+                    "first line after the globe is drawn (s)": 0.8,
+                    "each line is up for (s)": 1.8,
+                    "fades in / out over (s)": 0.35,
+                    "under the globe (× its radius)": 1.8,
+                    "how bright": 0.55,
+                    "line 1": "Shake the globe to change the scene.",
+                    "line 2": "Spin it, and see what happens.",
+                    "line 3": "Hold it still: the clock tells its secrets.",
+                    "line 4": "Lift it, and drop it three times in a row.",
+                    "line 5": "Drag sideways to turn the world round.",
+                    "line 6": "Pull the ornaments. Some give more than others.",
+                    "line 7": "Every film hides a secret or two.",
+                    "line 8": "Seven films. Thirty-five secrets.",
+                    "line 9": "Scratch the glass… gently.",
+                    "line 10": "Click what moves. Things answer back.",
+                    "line 11": "Shake the window itself, too.",
+                    "line 12": "Be still long enough, and it dreams.",
+                    "line 13": "Look into the trees. Someone looks back.",
+                    "line 14": "Pull the moon down by its cord.",
+                    "line 15": "Sound on: Santa has things to say.",
+                    "line 16": "Wrong world? Shake again."
+                },
+                "folders": {}
+            },
             "🎬 Title card and lesson": {
                 "controllers": {
                     "on (after the preloader)": true,
@@ -2215,6 +2255,7 @@ export const DEFAULT_SETTINGS: any = {
                     "lesson starts after the title (s)": 0.5,
                     "each step shown at least (s)": 1.5,
                     "step II: how fast a spin counts (turns/s)": 0.55,
+                    "step II done: swirl and bells, louder by (× the scene-change sound; 0 = none)": 2.5,
                     "tick held before the next step (s)": 0.2
                 },
                 "folders": {
@@ -2267,6 +2308,7 @@ export const DEFAULT_SETTINGS: any = {
                     "tick: big markers (volume, 0 = silent)": 0,
                     "tick: small markers (volume, 0 = silent) ": 0,
                     "lettered in the glass as it opens (| or / = new line)": "The clock knows/more than it shows.",
+                    "…and under it, how to go on (| or / = new line; empty = none)": "Click the hands/to know more.",
                     "…after (s)": 0.8,
                     "…this wide (× the glass)": 0.9,
                     "riddle 1 (written in the glass)": "Some houses travel. They only need a push.",

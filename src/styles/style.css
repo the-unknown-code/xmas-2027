@@ -76,21 +76,21 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* the pointer: hand-cut silhouettes (see ui/cursors.ts) — the arrow everywhere, and over the globe's canvas what the
    hand is doing; each falls back to the system's own */
-html, body, body * { cursor: url(/cursors/arrow.svg) 6 4, default !important; }
-body[data-cursor='grab'] #webgl { cursor: url(/cursors/grab.svg) 20 20, grab !important; }
-body[data-cursor='grabbing'] #webgl { cursor: url(/cursors/grabbing.svg) 20 20, grabbing !important; }
-body[data-cursor='shake'] #webgl { cursor: url(/cursors/shake.svg) 20 20, grabbing !important; }
-body[data-cursor='pull'] #webgl { cursor: url(/cursors/pull.svg) 20 20, grabbing !important; }
-body[data-cursor='moon'] #webgl { cursor: url(/cursors/moon.svg) 20 20, crosshair !important; }
-body[data-cursor='spin'] #webgl { cursor: url(/cursors/spin.svg) 20 20, ew-resize !important; } /* (over the base: it can be turned) */
-body[data-cursor='point'] #webgl { cursor: url(/cursors/point.svg) 17 4, pointer !important; }
+html, body, body * { cursor: url('../assets/cursors/arrow.svg') 6 4, default !important; }
+body[data-cursor='grab'] #webgl { cursor: url('../assets/cursors/grab.svg') 20 20, grab !important; }
+body[data-cursor='grabbing'] #webgl { cursor: url('../assets/cursors/grabbing.svg') 20 20, grabbing !important; }
+body[data-cursor='shake'] #webgl { cursor: url('../assets/cursors/shake.svg') 20 20, grabbing !important; }
+body[data-cursor='pull'] #webgl { cursor: url('../assets/cursors/pull.svg') 20 20, grabbing !important; }
+body[data-cursor='moon'] #webgl { cursor: url('../assets/cursors/moon.svg') 20 20, crosshair !important; }
+body[data-cursor='spin'] #webgl { cursor: url('../assets/cursors/spin.svg') 20 20, ew-resize !important; } /* (over the base: it can be turned) */
+body[data-cursor='point'] #webgl { cursor: url('../assets/cursors/point.svg') 17 4, pointer !important; }
 /* (busy: no cursor of its own — the turning ring follows the pointer in its place; see ui/cursors.ts) */
 body[data-cursor='wait'], body[data-cursor='wait'] * { cursor: none !important; }
 .wait-cursor svg { transform-origin: 50% 50%; }
-body[data-cursor='wait'] .lil-gui, body[data-cursor='wait'] .lil-gui * { cursor: url(/cursors/arrow.svg) 6 4, default !important; } /* (the debug panel stays usable) */
+body[data-cursor='wait'] .lil-gui, body[data-cursor='wait'] .lil-gui * { cursor: url('../assets/cursors/arrow.svg') 6 4, default !important; } /* (the debug panel stays usable) */
 /* (the menu up: anywhere a cross — a press puts it away; over a marker the pointing hand) */
-body[data-menu='close'][data-cursor] #webgl, body[data-menu='close'] { cursor: url(/cursors/close.svg) 20 20, pointer !important; }
-body[data-menu='point'][data-cursor] #webgl, body[data-menu='point'] { cursor: url(/cursors/point.svg) 17 4, pointer !important; }
+body[data-menu='close'][data-cursor] #webgl, body[data-menu='close'] { cursor: url('../assets/cursors/close.svg') 20 20, pointer !important; }
+body[data-menu='point'][data-cursor] #webgl, body[data-menu='point'] { cursor: url('../assets/cursors/point.svg') 17 4, pointer !important; }
 
 /* (the debug panel's "Hide UI around the globe") */
 body.hide-ui .ui, body.hide-ui .orn-debug, body.hide-ui .nes-hud { display: none !important; }
@@ -141,7 +141,7 @@ body.pre-open::after, body[data-lesson]::after { box-shadow: 0 0 0 48px #0a0a0a;
 .tu-text { position: relative; font-size: clamp(18px, 2vw, 24px); line-height: 1.25; margin: 0; text-shadow: 0 0 10px #000; text-wrap: balance; }
 .tu-skip { position: absolute; right: calc(var(--frame, 16px) + 26px); bottom: calc(var(--frame, 16px) + 20px); pointer-events: auto; background: none; border: 0; color: #e8e8e8; font: italic 22px Didot, 'Bodoni 72', 'Playfair Display', Georgia, serif; letter-spacing: .12em; }
 .tu-skip:hover { opacity: 1; }
-.tu-skip { opacity: 0 !important; pointer-events: none; transition: opacity .8s ease; } .tu-skip.is-on { opacity: .55 !important; pointer-events: auto; cursor: url(/cursors/point.svg) 17 4, pointer !important; } .tu-skip.is-on:hover { opacity: 1 !important; }
+.tu-skip { opacity: 0 !important; pointer-events: none; transition: opacity .8s ease; } .tu-skip.is-on { opacity: .55 !important; pointer-events: auto; cursor: url('../assets/cursors/point.svg') 17 4, pointer !important; } .tu-skip.is-on:hover { opacity: 1 !important; }
 .tu-shake { animation: tu-shake .8s ease-in-out infinite; transform-origin: 40px 64px; }
 @keyframes tu-shake { 0%,100% { transform: translateX(0) rotate(0) } 15% { transform: translateX(-5px) rotate(-7deg) } 35% { transform: translateX(5px) rotate(7deg) } 55% { transform: translateX(-4px) rotate(-4deg) } 75% { transform: translateX(2px) rotate(2deg) } }
 .tu-spin { animation: tu-spin 1.3s linear infinite; transform-origin: 40px 36px; }

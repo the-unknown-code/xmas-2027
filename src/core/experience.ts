@@ -11,6 +11,7 @@ import { RainRipples } from '../scenes/films/rain-ripples'
 import { SwirlIn } from '../render/swirl-in'
 import { TrainDust } from '../scenes/films/train-dust'
 import { TwistCam } from '../render/twist-cam'
+import { DEBUG } from './progress'
 import { FilmExitHint } from '../ui/film-exit-hint'
 import { FOUND_FILMS, filmPoints } from '../ui/found-counter'
 import type { MusicTrack } from '../audio/sound'
@@ -451,7 +452,7 @@ export class Experience {
     ]
     if (this.cfg.scene === 'nightmare') return [
       // the spider on its ornament, hanging from the top of the picture
-      { key: 'spider', egg: 'E24', get: () => { const s = this.hangSpider; return s.body.visible && !s.swarming ? { at: s.body.getWorldPosition(this.ribbonAt[0]), size: s.body.getWorldScale(this.ribbonAt[1]).x * 0.06 + 0.05 } : null } },
+      { key: 'spider', egg: 'E24', get: () => { const s = this.hangSpider; return s.body.visible && !s.swarming ? { at: this.ribbonBox.setFromObject(s.body).getCenter(this.ribbonAt[0]), size: s.body.getWorldScale(this.ribbonSize).x * 0.06 + 0.05 } : null } },
       // the web in the dead tree's fork
       { key: 'web', egg: 'E23', get: () => this.deadTree.webAt(this.ribbonAt[1]) },
       // the lamplighter's lantern, while he has stopped with it up
@@ -1495,6 +1496,7 @@ export class Experience {
    *  found before (on the ?debug page nothing of it is kept for the next visit) */
   get revealAll() { return !!this.revealWas }
   set revealAll(on: boolean) {
+    if (!DEBUG) return // (a test switch of the ?debug panel only: never applied, nor kept, on a real visit)
     if (on && !this.revealWas) {
       this.revealWas = { films: [...this.filmsFound], secrets: [...this.secretsFound], titles: [...this.filmTitle.found] }
       for (const f of Object.keys(FILM_TITLES)) { this.filmsFound.add(f); this.filmTitle.found.add(f) } // (no film's title comes again)

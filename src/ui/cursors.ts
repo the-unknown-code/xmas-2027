@@ -1,5 +1,6 @@
+import { cursorUrl } from './cursor-urls'
 /**
- * The pointer, Limbo-style: hand-cut black silhouettes with a pale rim (public/cursors/*.svg). The experience says what
+ * The pointer, Limbo-style: hand-cut black silhouettes with a pale rim (src/assets/cursors/*.svg). The experience says what
  * the hand is doing; the page's style sheet shows the matching cursor (see style.css, body[data-cursor]).
  *  arrow    — nothing under it
  *  grab     — over something that can be taken (the globe, an ornament, a ball on the floor)
@@ -25,7 +26,7 @@ export class Cursors {
     addEventListener('pointerup', () => { this.down = false }, { capture: true })
     addEventListener('pointercancel', () => { this.down = false }, { capture: true })
     // (the pictures are fetched now, so the first change of cursor never shows a blank)
-    for (const k of ['arrow', 'grab', 'grabbing', 'shake', 'pull', 'moon', 'close', 'point', 'spin']) new Image().src = `${import.meta.env.BASE_URL}cursors/${k}.svg`
+    for (const k of ['arrow', 'grab', 'grabbing', 'shake', 'pull', 'moon', 'close', 'point', 'spin']) new Image().src = cursorUrl(k)
     document.body.dataset.cursor = 'arrow'
   }
   set(s: CursorState) {

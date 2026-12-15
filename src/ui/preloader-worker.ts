@@ -8,6 +8,7 @@ let title: TitleCard | null = null
 let raf = 0
 let last = 0
 let titleOn = false
+let drawnSaid = false
 self.onmessage = (e: MessageEvent) => {
   const m = e.data
   if (m.canvas) {
@@ -18,6 +19,7 @@ self.onmessage = (e: MessageEvent) => {
       if (last && now - last > 40) self.postMessage({ gap: [Math.round(now), Math.round(now - last)] }) // TEMP-GAP
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now
       if (!titleOn) drawer!.frame(now) // (once the title is up, the globe is no longer drawn)
+      if (!drawnSaid) { drawnSaid = true; self.postMessage({ drawn: true }) } // (the globe is on screen: the lines under it may start)
       title?.frame(dt)
       raf = requestAnimationFrame(tick)
     }
