@@ -211,7 +211,7 @@ export class Experience {
     return this.phase === 'idle' && !this.changing && !this.titleMode && !this.logoMode && this.filmTitle.settled && !this.filmOwed // (`changing` covers every crossing between scenes — a scene's own life after it has come, its train going by, say, does not hold the menu back)
   }
   get menu() {
-    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.secrets = this.secretsFound; this._menu.onText = (text, kind, px) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.filmTitle.found.add(scene) /* (played from the clock: straight in, no title sequence) */; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onEgg = (id) => (id ? this.eggShot.show(id) : this.eggShot.hide()); this._menu.onClose = () => { this.eggShot.hide(); this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
+    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.secrets = this.secretsFound; this._menu.onText = (text, kind, px, gold) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px, gold ? HOUR_MENU.gold.value : null) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.filmTitle.found.add(scene) /* (played from the clock: straight in, no title sequence) */; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onEgg = (id) => (id ? this.eggShot.show(id) : this.eggShot.hide()); this._menu.onClose = () => { this.eggShot.hide(); this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
     return this._menu
   }
   get reel() {
@@ -311,6 +311,42 @@ export class Experience {
   private current: THREE.Group | null = null
   /** Safari: the standing lamp (see the constructor) */
   private lamp: THREE.PointLight | null = null
+  /** What the clock picks out in gold: what can still be found from the scene in the globe now — its own secrets, those of
+   *  the hanging ornaments (in every scene), and the films that can be come to from here — none already found. */
+  private menuGold() {
+    const s = this.cfg.scene
+    const own: Partial<Record<SceneId, string[]>> = {
+      polar: ['E15', 'E16', 'E17'], lighthouse: ['E08', 'E34'], rocket: ['E35'], musicbox: ['E10'], snowman: ['E12', 'E13'],
+      modelhouse: ['E32'], nightmare: ['E23', 'E24', 'E25', 'E26'], wonka: ['E19', 'E20'], neverending: ['E21', 'E22', 'E33', 'E07'],
+      emerald: ['E06', 'E31'], igloo: ['E14'], plasma: ['E30'], homealone: ['E18', 'E29'], clocktower: ['E11'],
+    }
+    // (the ornaments hang in every backdrop — when the window is wide enough to show them: shaking it lets the hidden ones
+    //  down (while some are still up there), the moon's cord, the secret bauble)
+    const orn = this.sky.aspect.value >= 1.24
+    const ornEggs = orn ? [...(this.sky.allRevealed ? [] : ['E02']), 'E03', 'E04'] : []
+    // (and those that wait on another: the baubles float only once they lie on the floor; the print is coloured only once
+    //  the rocket has struck the moon)
+    const waits: Record<string, boolean> = { E34: this.ballsFell, E35: this.meliesStruck }
+    const eggs = new Set([...(own[s] ?? []), ...ornEggs].filter((e) => !this.secretsFound.has(e) && (waits[e] ?? true)))
+    // (the films: the Polar Express knocked up from anywhere, Oz by the tornado, Wonka by the ornaments' tune, the NeverEnding
+    //  Story by falling asleep under the smoke in an ordinary scene; Home Alone only from the House, the Nightmare from the
+    //  crooked clock at midnight, Méliès' from the rocket)
+    // (what blocks one here: in the Model House knocks call Beetlejuice until he has come; in the music box, the town square's
+    //  clock and the crooked clock spinning the globe does their own thing, never the tornado; the tune needs every note
+    //  ornament hanging in sight — none still hidden up, none taken by the Nightmare's spider)
+    const spiderNote = s === 'nightmare' && this.sky.spiderOrn >= 0 && this.sky.chimeOf(this.sky.spiderOrn) >= 0
+    const can: Record<string, boolean> = {
+      polar: s !== 'polar' && (s !== 'modelhouse' || this.beetleDone),
+      emerald: s !== 'emerald' && s !== 'musicbox' && s !== 'clocktower' && s !== 'crooked',
+      wonka: s !== 'wonka' && orn && this.sky.allRevealed && !spiderNote,
+      neverending: !SECRET_SCENES.includes(s),
+      homealone: s === 'cabin', nightmare: s === 'crooked', rocket: s === 'rocket',
+    }
+    const films = new Set(Object.keys(can).filter((f) => can[f] && !this.filmsFound.has(f)))
+    return { eggs, films }
+  }
+  /** the clock's gold (this scene's secrets) kept through the grey grade: 0 … 1 */
+  private menuGoldK = 0
 
   private cfg: GlobeConfig
   private pending: GlobeConfig | null = null
@@ -3574,6 +3610,17 @@ export class Experience {
         }
       } else { this.post.keepTint.value.set(0.18, 0.82, 0.36); this.post.keepBox.value.set(0, 0, 1, 1); this.post.keepAnyHue.value = 0 }
     }
+    { // the clock open: its markers and icons for this scene's secrets kept gold through the grey grade (only round the dial,
+      // and only while no other colour is being kept — those come first)
+      const m = this._menu, want = m && m.isOpen && m.sceneEggs.size + m.sceneFilms.size > 0 ? 1 : 0
+      this.menuGoldK += (want - this.menuGoldK) * (1 - Math.exp(-dt * 6))
+      const c = this.globeCircle()
+      if (this.menuGoldK > 0.001 && c && this.post.keepColour.value < 0.001) {
+        const P = this.post, g = HOUR_MENU.gold.value, R = c.r * 2.3
+        P.keepColour.value = this.menuGoldK; P.keepTint.value.set(g.r, g.g, g.b); P.keepAnyHue.value = 0; P.keepChroma.value = 0.25
+        P.keepBox.value.set((c.x - R) / innerWidth, (c.y - R) / innerHeight, (c.x + R) / innerWidth, (c.y + R) / innerHeight)
+      }
+    }
     if (this.post.handColour.playing) { this.post.handColour.place(this.camera, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x); } // (inside the glass and its base only)
     this.sky.paletteOrn.value += ((this.meliesStruck ? 1 : 0) - this.sky.paletteOrn.value) * (1 - Math.exp(-dt * 3)) // (only once the rocket has struck the moon — Méliès' picture: the moon's ornament turns palette)
     // the NeverEnding Story's world come, however it came: Santa wonders if he is dreaming (hints/neverending), a moment in
@@ -3625,6 +3672,7 @@ export class Experience {
           this.holdAt = -1
           this.shake.release(); this.shake.frozen = true // (the globe let go of, and kept still while the menu is up)
           this.filmTitle.hide() // (the film's title, if it is still held, gives way to the menu)
+          { const g = this.menuGold(); this.menu.sceneEggs = g.eggs; this.menu.sceneFilms = g.films } // (what can still be found from here: gold in the clock)
           this.menu.open(this.filmsFound)
         }
         // (while it is held, before it opens, the dark gathers with the hold)

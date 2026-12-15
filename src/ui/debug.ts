@@ -1806,6 +1806,10 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(HOUR_MENU, 'dark', 0, 2, 0.01).name('room goes this dark (1 = as the about sign)')
     fm.add(HOUR_MENU, 'filmDark', 0, 2, 0.01).name('…and inside a film\'s scene, this dark')
     fm.addColor({ c: '#' + HOUR_MENU.eggColor.value.getHexString() }, 'c').name('secrets found: icon colour').onChange((v: string) => HOUR_MENU.eggColor.value.set(v))
+    fm.addColor({ c: '#' + HOUR_MENU.gold.value.getHexString() }, 'c').name("this scene's secrets: gold (marker, icon, riddle)").onChange((v: string) => HOUR_MENU.gold.value.set(v))
+    fm.add(HOUR_MENU.goldPale, 'value', 0, 1, 0.01).name("this scene's secrets: marker and icon paler (the grade deepens their gold)")
+    fm.add(HOUR_MENU, 'goldLong', 1, 2, 0.05).name("this scene's secrets: marker longer (×)")
+    fm.add(HOUR_MENU, 'goldBold', 1, 3, 0.05).name("this scene's secrets: marker bolder (×)")
     fm.add(HOUR_MENU, 'eggOpacity', 0, 1, 0.01).name('secrets found: icon opacity')
     fm.add(HOUR_MENU, 'smokeSeen', 0.1, 4, 0.05).name('smoke in the glass: how much it shows through the dark (×)')
     fm.add(xp.sound.mix, 'menuDuck', 0, 1, 0.01).name('music drops to (× while open)')
@@ -2106,7 +2110,7 @@ export function initDebug(xp: Experience, visible = true) {
   try {
     const saved = localStorage.getItem(SAVE_KEY)
     // (the about sign's words and the lesson's step words always come from the code: a copy saved in this browser must not keep old wording)
-    const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line') || k === 'Step words (| breaks the line)' || k === 'Santa, as he appears: text') delete o[k]; else keepWords(o[k]) } }
+    const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line') || k === 'Step words (| breaks the line)' || k === 'Santa, as he appears: text' || k === 'Polar: BELIEVE on the ticket, down from the middle (next visit)' || k === 'Polar: BELIEVE size (next visit)') delete o[k]; else keepWords(o[k]) } }
     // (once: a 'cinema' title style saved before the reveal existed gives way to the reveal)
     const toReveal = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k === 'Title style' && o[k] === 'cinema') delete o[k]; else toReveal(o[k]) } }
     // (once: the secrets' points and the films' saved before the scoring was set to reach 200 give way to the new ones)

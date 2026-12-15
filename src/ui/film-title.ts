@@ -65,6 +65,9 @@ export class FilmTitle {
   /** the frame's width now (page pixels) */
   private frame = uniform(FRAME.rest)
   private frameWas = -1
+  /** the lettering's colour: its warm white, or (a riddle of this scene's secrets, in the clock) the menu's gold */
+  readonly inkTint = uniform(new THREE.Color(1, 0.975, 0.93))
+  private nextGold: THREE.Color | null = null
   readonly bars = uniform(0) // (each cinema band, as a share of the screen height)
   /** style 'reveal': the black over everything (0 … 1), and how far the ink has eaten it away (0 … 1) */
   private black = uniform(0)
@@ -182,7 +185,7 @@ export class FilmTitle {
           const heat = smoothstep(0.22, 0.0, soak).mul(2.6).add(this.heatK.pow(3).mul(1.6))
           const uneven = texNoise(vec3(p.x.mul(40), p.y.mul(10), 9.0)).mul(0.18).add(0.86)
           const flick = hash(time.mul(16).floor().add(3.1)).sub(0.5).mul(0.08).add(1)
-          const col = vec3(1, 0.975, 0.93).mul(uneven.mul(heat.add(1))).mul(flick).min(vec3(3))
+          const col = (this.inkTint as any).mul(uneven.mul(heat.add(1))).mul(flick).min(vec3(3))
           out.assign(vec4(mix(out.rgb, col, shape.mul(shown).clamp(0, 1)), out.a))
           // the film icon: a shine sweeping across its lines, and a flare blooming on it — a long low streak, a short
           // upright one, and a soft core (in the block's own proportions, so the streaks keep their shape)
@@ -268,7 +271,7 @@ export class FilmTitle {
   private at: { x: number; y: number; w: number } | null = null
   /** `px`: its letters at this one size (in the lettering's picture), so every riddle reads the same size — not
    *  each fitted to its own length (a text too long for it still shrinks to fit) */
-  showHeld(text: string, at: { x: number; y: number; w: number }, px: number | null = null) { this.fixedPx = px; this.burn(text); this.fixedPx = null; this.framed = false; this.at = at }
+  showHeld(text: string, at: { x: number; y: number; w: number }, px: number | null = null, gold: THREE.Color | null = null) { this.fixedPx = px; this.nextGold = gold; this.burn(text); this.fixedPx = null; this.framed = false; this.at = at }
   private fixedPx: number | null = null
   /** move it with what it sits on */
   place(at: { x: number; y: number; w: number }) { if (this.at) this.at = at }
@@ -293,6 +296,8 @@ export class FilmTitle {
     if (ir) this.iconRect.value.copy(ir); else this.iconRect.value.z = 0
   }
   private burn(text: string) {
+    if (this.nextGold) this.inkTint.value.copy(this.nextGold); else this.inkTint.value.setRGB(1, 0.975, 0.93) // (gold only for the one riddle asked for)
+    this.nextGold = null
     this.framed = FILM_TITLE.style === 'cinema' && !!this.cinema
     // (painted ahead, while the browser was idle, if it could be: painting it here — every letter three times, soft
     // edged, on a big canvas — stopped the picture just as the film's scene came)

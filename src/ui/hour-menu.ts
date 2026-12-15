@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { EGG_ICONS } from './egg-icons'
-import { float, instancedBufferAttribute, mix, uniform } from 'three/tsl'
+import { float, instancedBufferAttribute, mix, uniform, vec3 } from 'three/tsl'
 import { ICONS, iconGeometry, REEL_FILMS } from './film-reel'
 import { FILM_TITLE, FILM_TITLES } from './film-title'
 
@@ -18,7 +18,7 @@ export const HOUR_MENU = {
   /** the secrets' icons at the small markers' tips: how tall on screen (px) */
   eggPx: 24,
   /** show each secret's own icon at its marker (off: the question mark, as before — until secrets can be found) */
-  eggIcons: false, intro: 'The clock knows/more than it shows.', introMore: 'Click the hands/to know more.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, smokeSeen: 1, eggOpacity: 1, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')), eggColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
+  eggIcons: false, intro: 'The clock knows/more than it shows.', introMore: 'Click the hands/to know more.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, smokeSeen: 1, eggOpacity: 1, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')), gold: uniform(new THREE.Color('#e3b04b')), goldPale: uniform(0.35), goldLong: 1.6, goldBold: 2.5, eggColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
 // (hold: seconds held for the dark to gather and the menu to open; thick: the markers' width in pixels; draw: seconds from
 //  stagger: seconds between one marker starting and the next (on average: the ring is eased, so closer in the middle); each: how long one takes to draw its line; slide: how long it takes to move in
 //  to its place; travel: how far out each starts, × its place)
@@ -109,6 +109,13 @@ export class HourMenu {
   /** each secret's own little icon, at the tip of its small marker (EGG_ICONS, drawn `eggPx` px tall on screen) */
   private eggs: THREE.Mesh[] = []
   private eggMat: THREE.Material | null = null
+  /** the secrets of the scene in the globe now (their ids): their markers, icons and riddles are drawn gold */
+  sceneEggs = new Set<string>()
+  /** the films that can be come to from this scene and are not found yet: their markers and riddles gold too */
+  sceneFilms = new Set<string>()
+  /** per marker: 1 = gold (one of this scene's secrets) */
+  private goldA = new THREE.InstancedBufferAttribute(new Float32Array(N), 1)
+  private eggGoldMat: THREE.MeshBasicNodeMaterial | null = null
   /** the secrets found (by id): their markers show their icons in place of the question mark */
   secrets: Set<string> = new Set()
   private zero = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -129,7 +136,7 @@ export class HourMenu {
   /** what a press on a marker writes in the glass (by its place round the dial, 0 = twelve o'clock, clockwise) */
   onPick: ((i: number, film: string | null, known: boolean) => void) | null = null
   /** the words to letter in the glass ('/' between lines) */
-  onText: ((text: string, kind: 'title' | 'main' | 'secret', px: number) => void) | null = null
+  onText: ((text: string, kind: 'title' | 'main' | 'secret', px: number, gold?: boolean) => void) | null = null
   /** a marker picked: the found secret's id (its picture behind the words), or null */
   onEgg: ((id: string | null) => void) | null = null
   /** the letter sizes the riddles are actually set at (worked out as the menu opens: see sizeForAll) */
@@ -152,7 +159,7 @@ export class HourMenu {
   constructor(private circle: () => { x: number; y: number; r: number } | null) {
     const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, depthTest: false })
     const isBig = new Float32Array(N); for (let i = 0; i < N; i++) isBig[i] = i % (BETWEEN + 1) === 0 ? 1 : 0
-    mat.colorNode = mix((HOUR_MENU.smallColor as any), (HOUR_MENU.bigColor as any), instancedBufferAttribute(new THREE.InstancedBufferAttribute(isBig, 1)) as any).mul(HOUR_MENU.tone).mul(this.boost)
+    mat.colorNode = mix(mix((HOUR_MENU.smallColor as any), (HOUR_MENU.bigColor as any), instancedBufferAttribute(new THREE.InstancedBufferAttribute(isBig, 1)) as any), mix(HOUR_MENU.gold as any, vec3(1), HOUR_MENU.goldPale) as any, instancedBufferAttribute(this.goldA) as any).mul(HOUR_MENU.tone).mul(this.boost)
     mat.opacityNode = float(1)
     mat.fog = false
     // one bar, standing on its foot, a unit long: each marker a copy of it, stretched and turned
@@ -182,13 +189,14 @@ export class HourMenu {
     }
     // (one copy of each mark per marker, scaled in as the marker settles: no material each)
     const mm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, depthTest: false, side: THREE.DoubleSide })
-    mm.colorNode = mix(HOUR_MENU.smallColor as any, HOUR_MENU.bigColor as any, instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(N).map((_, i) => (i % (BETWEEN + 1) === 0 ? 1 : 0)), 1)) as any).mul(HOUR_MENU.tone).mul(this.boost)
+    mm.colorNode = mix(mix(HOUR_MENU.smallColor as any, HOUR_MENU.bigColor as any, instancedBufferAttribute(new THREE.InstancedBufferAttribute(new Float32Array(N).map((_, i) => (i % (BETWEEN + 1) === 0 ? 1 : 0)), 1)) as any), mix(HOUR_MENU.gold as any, vec3(1), HOUR_MENU.goldPale) as any, instancedBufferAttribute(this.goldA) as any).mul(HOUR_MENU.tone) /* (a film to be found from here: its padlock gold) */.mul(this.boost)
     mm.fog = false
     const flat = (d: Parameters<typeof iconGeometry>[0]) => { const g = iconGeometry(d); g.scale(1, 1, 0.001); return g }
     this.locks = new THREE.InstancedMesh(flat(LOCK), mm, N)
     for (const im of [this.locks]) { im.frustumCulled = false; im.renderOrder = 21; this.dial.add(im) }
     { const em = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, depthTest: false, side: THREE.DoubleSide })
       em.colorNode = (HOUR_MENU.eggColor as any).mul(HOUR_MENU.tone).mul(this.boost); em.fog = false; this.eggMat = em
+      const eg = em.clone(); eg.colorNode = mix(HOUR_MENU.gold as any, vec3(1), HOUR_MENU.goldPale).mul(HOUR_MENU.tone).mul(this.boost); eg.fog = false; this.eggGoldMat = eg // (this scene's secrets: gold)
       for (const e of EGG_ICONS) { const m = new THREE.Mesh(flat(e), em); m.renderOrder = 21; m.frustumCulled = false; this.eggs.push(m); this.dial.add(m) } }
     this.dial.add(this.ticks)
     this.group.add(this.dial)
@@ -199,7 +207,14 @@ export class HourMenu {
   get isOpen() { return this.want > 0 }
   /** the films found so far: only theirs show their icon at the tip (a film not yet found is a bare marker) */
   private found = new Set<string>()
-  open(found?: Set<string>) { if (this.want) return; this.hintSize = sizeForAll([this.introText, ...EGG_ICONS.map((e) => e.hint)], HOUR_MENU.hintPx); this.filmSize = sizeForAll(HOUR_HINTS, HOUR_MENU.filmPx); this.found = new Set(found ?? []); lockedBy = this; document.body.dataset.menu = 'close'; this.marks.forEach((m) => (m.rang = false)); this.onOpen?.(); this.want = 1; this.t = 0; this.group.visible = true; this.writer.clear() }
+  /** this scene's secrets picked out in gold: their markers and their icons */
+  private markGold() {
+    const a = this.goldA.array as Float32Array
+    for (let i = 0; i < N; i++) { const mk = this.marks[i]; a[i] = (mk.big ? this.sceneFilms.has(REEL_FILMS[mk.film]?.scene ?? '') : mk.egg >= 0 && this.sceneEggs.has(EGG_ICONS[mk.egg]?.id)) ? 1 : 0 }
+    this.goldA.needsUpdate = true
+    this.eggs.forEach((m, k) => { m.material = this.sceneEggs.has(EGG_ICONS[k].id) && this.eggGoldMat ? this.eggGoldMat : this.eggMat! })
+  }
+  open(found?: Set<string>) { if (this.want) return; this.markGold(); this.hintSize = sizeForAll([this.introText, ...EGG_ICONS.map((e) => e.hint)], HOUR_MENU.hintPx); this.filmSize = sizeForAll(HOUR_HINTS, HOUR_MENU.filmPx); this.found = new Set(found ?? []); lockedBy = this; document.body.dataset.menu = 'close'; this.marks.forEach((m) => (m.rang = false)); this.onOpen?.(); this.want = 1; this.t = 0; this.group.visible = true; this.writer.clear() }
   /** while the globe is held, before it opens: the dark gathers with the hold (0 … 1) */
   charge(p: number) { if (p > 0 && !this.charged) this.onGather?.(); else if (p <= 0 && this.charged > 0 && !this.want) this.onLetGo?.(); this.charged = p }
   /** the hold let go before it opened */
@@ -239,7 +254,8 @@ export class HourMenu {
     // under a found film's title, the play mark
     const text = known ? FILM_TITLES[scene] ?? film ?? '' : mk.big ? HOUR_HINTS[mk.film] ?? '…' : EGG_ICONS[mk.egg]?.hint ?? '…' // (a small marker: its secret's riddle)
     const px = mk.big ? this.filmSize : this.hintSize
-    this.onText?.(known ? text : lines(text, px), known ? 'title' : mk.big ? 'main' : 'secret', px) // (a found film's title: fitted as ever; a film's riddle: the main size; a secret's: the other)
+    const gold = mk.big ? !known && this.sceneFilms.has(scene) : mk.egg >= 0 && this.sceneEggs.has(EGG_ICONS[mk.egg]?.id) // (to be found from here: its riddle in gold)
+    this.onText?.(known ? text : lines(text, px), known ? 'title' : mk.big ? 'main' : 'secret', px, gold) // (a found film's title: fitted as ever; a film's riddle: the main size; a secret's: the other)
     if (known) this.writer.write('', true, scene); else this.writer.clear()
   }
 
@@ -276,13 +292,15 @@ export class HourMenu {
       if (this.want && !mk.rang && this.t >= at) { mk.rang = true; this.onTick?.(mk.big, mk.big ? mk.film : i, Math.sin(mk.a) * 0.7) }
       mk.hover += ((this.hovered === i ? 1 : 0) - mk.hover) * (1 - Math.exp(-dt * 10))
       mk.press = Math.max(0, mk.press - dt * 1.5)
-      const len = (mk.big ? C.big : C.small) * R * g * (1 + mk.hover * 0.2 + mk.press * 0.2)
-      const th = C.thick * px * (mk.big ? 1.25 : 1) * (1 + mk.hover * 0.5)
+      // (one of this scene's secrets, found or not: its marker longer and bolder as well as gold, so its riddle is the one to read)
+      const gold = (this.goldA.array as Float32Array)[i] > 0 ? 1 : 0
+      const len = (mk.big ? C.big : C.small) * R * g * (1 + mk.hover * 0.2 + mk.press * 0.2) * (1 + gold * (C.goldLong - 1))
+      const th = C.thick * px * (mk.big ? 1.25 : 1) * (1 + mk.hover * 0.5) * (1 + gold * (C.goldBold - 1))
       const out = (C.from * (1 + C.travel * (1 - gp)) + mk.hover * 0.02) * R
       const sx = Math.sin(mk.a), sy = Math.cos(mk.a)
       this.q.setFromAxisAngle(this.v.set(0, 0, 1), -mk.a)
       // (drawn from its outer end in toward the glass: its foot runs in, its tip stays put)
-      const full = (mk.big ? C.big : C.small) * R * (1 + mk.hover * 0.2 + mk.press * 0.2)
+      const full = (mk.big ? C.big : C.small) * R * (1 + mk.hover * 0.2 + mk.press * 0.2) * (1 + gold * (C.goldLong - 1))
       const foot = out + full - len
       this.m.compose(this.v.set(sx * foot, sy * foot, 0), this.q, this.s.set(g > 0.001 ? th : 0, Math.max(1e-4, len), th))
       this.ticks.setMatrixAt(i, this.m)
@@ -316,6 +334,7 @@ export class HourMenu {
       }
     }
     if (this.eggMat) this.eggMat.opacity = HOUR_MENU.eggOpacity
+    if (this.eggGoldMat) this.eggGoldMat.opacity = HOUR_MENU.eggOpacity
     this.locks.instanceMatrix.needsUpdate = true
     this.ticks.instanceMatrix.needsUpdate = true
     this.writer.update()
