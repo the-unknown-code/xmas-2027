@@ -65,6 +65,8 @@ export class Walnuts {
 
   /** a walnut is in the mouth, ready */
   get ready() { return this.nut.visible }
+  /** how big the walnut is in the world (its radius), for the hint ribbon */
+  get worldRadius() { return 0.03 * this.nut.getWorldScale(new THREE.Vector3()).x }
 
   /** the jaw has come down on it: crunch, the shell bursts — and the third time, the bell */
   crack() {

@@ -240,6 +240,11 @@ export class WonkaSafe {
   }
 
   /** is the pointer over the dial (generously)? */
+  /** where its dial is and how big round (world), for the hint ribbon; null once it is open */
+  dialSpot(out: THREE.Vector3) {
+    if (!this.group.visible || !SAFE.on || this.openT >= 0) return null
+    return { at: this.dial.getWorldPosition(out), size: 0.06 * this.group.scale.x } // (the dial itself; its click is more forgiving)
+  }
   over(clientX: number, clientY: number, camera: THREE.Camera) {
     if (!this.group.visible || !SAFE.on || this.openT >= 0) return false
     this.dial.getWorldPosition(this.dialAt)

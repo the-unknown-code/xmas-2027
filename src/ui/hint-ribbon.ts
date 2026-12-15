@@ -1,0 +1,184 @@
+import * as THREE from 'three/webgpu'
+
+/** A ribbon of light that flies in to something that can be touched, now and then, so the eye finds it: it comes from
+ *  far off on one side, winds round the thing and leaves by the other side — faint and thin out there, bright and full
+ *  round the thing — over a soft glow. Any scene gives it its targets (a point in the world and how big round it is);
+ *  every `every`…`everyTo` s one of them, at random, gets the ribbon.
+ *  on · every / everyTo (s between) · first (s after a scene comes before the first) · size (× the target) · loops
+ *  (times round) · squash (how flat the curl, 1 = round) · strands · delay (s between strands) · duration (s each
+ *  runs) · length (of each strand lit at once) · thick (px, round the thing) · glow */
+export const HINT_RIBBON = { on: true, every: 3, everyTo: 5, first: 0.4, size: 1.6, loops: 1, squash: 0.62, strands: 2, delay: 0.12, duration: 2.8, length: 0.3, thick: 2, glow: 0.8, reach: 9, approach: 0.32, swoop: 0.6, fade: 0.9, taper: 0.15 }
+/** (its flight: it comes in from far off on one side (reach, × size), bowing (swoop), winds round the thing `loops`
+ *  times and leaves to the far side; approach — the share of each strand spent coming in, and the same going out;
+ *  fade — how much of the way in it fades in over (and of the way out, out over), 0 … 1; taper — how thin it is at its
+ *  far ends (× its thickness round the thing)) */
+
+/** something to ring: a name (once used — see used() — it is not rung again this visit to the scene), and where it is
+ *  (world) and how big round it is (world units); null while it can't be touched */
+export type RibbonTarget = { key: string; /** its secret: once found, it is never rung again */ egg?: string; /** 'up': it comes in from below and leaves upward (a cue to lift); 'lr': in from the left, out to the right; otherwise from one side to the other */ flow?: 'up' | 'lr'
+  /** where it is: in the world (at, size round in world units) — or, for what is drawn flat on the backdrop, on screen (px) */
+  get: () => ({ at: THREE.Vector3; size: number; screen?: undefined } | { screen: { x: number; y: number; r: number }; at?: undefined; size?: undefined }) | null }
+
+const CSS = `
+.hr-cv { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
+.hr-g { position: fixed; z-index: 59; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,calc(.2 * var(--g, 1))), transparent); animation: hr-g 1.8s ease-out forwards; }
+@keyframes hr-g { 0% { opacity: 0; transform: scale(.6) } 25% { opacity: 1 } 100% { opacity: 0; transform: scale(1.3) } }
+`
+/** a flight on its way: each strand's points (x, y) and where it starts (s, by the clock below) */
+type Flight = { cx: number; cy: number; follow: (() => { x: number; y: number } | null) | null; glowEl: HTMLDivElement; gw: number; gh: number; strands: Float32Array[]; t0: number; delays: number[]; dur: number; len: number; thick: number; A: number; fade: number; taper: number; glow: number }
+
+export class HintRibbon {
+  private wait = HINT_RIBBON.first
+  private scene = ''
+  private last = ''
+  private done = new Set<string>()
+  /** each ribbon as it starts: how long it runs (s) and where across the screen (−1 … 1), for its sound */
+  onRing: ((duration: number, pan: number) => void) | null = null
+  private v = new THREE.Vector3()
+  private side = new THREE.Vector3()
+  private cv: HTMLCanvasElement | null = null
+  private flights: Flight[] = []
+  private raf = 0
+
+  constructor() {
+    const s = document.createElement('style'); s.textContent = CSS; document.head.append(s)
+  }
+
+  /** each frame: `scene` (a new one starts the wait again), the targets it offers, and whether a hint may show now */
+  update(dt: number, scene: string, targets: RibbonTarget[], allowed: boolean, camera: THREE.Camera) {
+    if (scene !== this.scene) { this.scene = scene; this.wait = HINT_RIBBON.first; this.last = ''; this.done.clear() } // (a new visit: all of them again)
+    if (!HINT_RIBBON.on || !allowed || !targets.length) return
+    if ((this.wait -= dt) > 0) return
+    this.wait = HINT_RIBBON.every + Math.random() * Math.max(0, HINT_RIBBON.everyTo - HINT_RIBBON.every)
+    // one of them at random — not the same one twice running, when there is a choice
+    const live = targets.filter((t) => !this.done.has(t.key)).map((t) => ({ key: t.key, t: t.get() })).filter((o) => o.t)
+    if (!live.length) return
+    const pool = live.length > 1 ? live.filter((o) => o.key !== this.last) : live
+    const pick = pool[Math.floor(Math.random() * pool.length)]
+    this.last = pick.key
+    // (it follows the thing as it moves — the frog hops on while it is rung)
+    const target = targets.find((t) => t.key === pick.key)!, t = pick.t!
+    if (t.screen) { if (t.screen.x < 0 || t.screen.x > innerWidth || t.screen.y < 0 || t.screen.y > innerHeight) return; this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow); return }
+    this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
+  }
+
+  /** it has been used (clicked): no more ribbons round it until the scene is left and come back to */
+  used(key: string) { this.done.add(key) }
+
+  /** ring a point in the world, `size` world units round, as seen through `camera` */
+  ringWorld(at: THREE.Vector3, size: number, camera: THREE.Camera, track?: () => THREE.Vector3 | null, flow?: 'up' | 'lr') {
+    this.v.copy(at).project(camera)
+    if (this.v.z > 1 || Math.abs(this.v.x) > 0.97 || Math.abs(this.v.y) > 0.97) return // (only what is in the picture: the frog hops out of it at times)
+    const x = (this.v.x + 1) / 2 * innerWidth, y = (1 - this.v.y) / 2 * innerHeight
+    this.side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(size).add(at).project(camera)
+    const r = Math.max(14, Math.hypot((this.side.x - this.v.x) / 2 * innerWidth, (this.side.y - this.v.y) / 2 * innerHeight))
+    const follow = track ? () => { const p = track(); if (!p) return null; this.v.copy(p).project(camera); return { x: (this.v.x + 1) / 2 * innerWidth, y: (1 - this.v.y) / 2 * innerHeight } } : null
+    this.ring(x, y, r, follow, flow)
+  }
+
+  /** ring a point on screen (px), `r` px round */
+  ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr') {
+    const cx = 0, cy = 0 // (built round its middle; drawn where the thing is, each frame)
+    const R = HINT_RIBBON, rad = r * R.size
+    this.onRing?.(R.duration, (cx0 / innerWidth) * 2 - 1)
+    const from = Math.random() * Math.PI * 2, dir = Math.random() < 0.5 ? 1 : -1
+    const A = Math.min(0.45, Math.max(0.05, R.approach))
+    const far = rad * R.reach, side = Math.random() < 0.5 ? -1 : 1
+    // come in from one side (left or right of the screen, a little above or below), leave by the other
+    const inA = flow === 'up' ? Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? Math.PI + (Math.random() - 0.5) * 0.6 : (side < 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.9 // ('up': in from below…; 'lr': from the left…)
+    const outA = flow === 'up' ? -Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? (Math.random() - 0.5) * 0.6 : inA + Math.PI + (Math.random() - 0.5) * 0.7 // (…and away out of the top; …out to the right)
+    const strand = (k: number) => {
+      // in from far off, bowing, into the curl; round the thing `loops` times; out along the same flow to the far side
+      const N = 200 + Math.round(R.loops * 60), pts = new Float32Array((N + 1) * 2)
+      const a0 = from + dir * k * 0.45, turn = R.loops * Math.PI * 2, a1 = a0 + dir * turn
+      const ringAt = (a: number, tc: number) => { const rr = rad * (1 - 0.18 * tc) * (1 + k * 0.12), wob = Math.sin(tc * 9 + k) * 2.5 * R.size; return [cx + Math.cos(a) * (rr + wob), cy + Math.sin(a) * (rr * R.squash + wob)] }
+      const heading = (a: number) => [-Math.sin(a) * dir, Math.cos(a) * dir * R.squash] // (the curl's way at an angle)
+      const vy = flow === 'up' ? 1 : 0.6 // (rising: the full way down and up, not flattened)
+      const sx = cx + Math.cos(inA) * far, sy = cy + Math.sin(inA) * far * vy
+      const ox = cx + Math.cos(outA) * far, oy = cy + Math.sin(outA) * far * vy
+      const [ex, ey] = ringAt(a0, 0), [qx, qy] = ringAt(a1, 1), [hx, hy] = heading(a0), [gx, gy] = heading(a1)
+      const bow = (x0: number, y0: number, x1: number, y1: number) => { const nx = -(y1 - y0), ny = x1 - x0, l = Math.hypot(nx, ny) || 1; return [nx / l * R.swoop * far * 0.4 * dir, ny / l * R.swoop * far * 0.4 * dir] }
+      const [b1x, b1y] = bow(sx, sy, ex, ey), [b2x, b2y] = bow(qx, qy, ox, oy)
+      const bez = (u: number, p0: number, p1: number, p2: number, p3: number) => { const v = 1 - u; return v * v * v * p0 + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3 }
+      const lead = rad * 2.4
+      for (let i = 0; i <= N; i++) {
+        const t = i / N
+        let x: number, y: number
+        if (t < A) { // coming in, slowing as it nears
+          const u = 1 - (1 - t / A) ** 2
+          x = bez(u, sx, sx + (ex - sx) * 0.35 + b1x, ex - hx * lead, ex); y = bez(u, sy, sy + (ey - sy) * 0.35 + b1y, ey - hy * lead, ey)
+        } else if (t > 1 - A) { // going out, gathering speed
+          const u = ((t - (1 - A)) / A) ** 2
+          x = bez(u, qx, qx + gx * lead, qx + (ox - qx) * 0.65 + b2x, ox); y = bez(u, qy, qy + gy * lead, qy + (oy - qy) * 0.65 + b2y, oy)
+        } else { // round it
+          const tc = (t - A) / (1 - 2 * A);
+          [x, y] = ringAt(a0 + dir * tc * turn, tc)
+        }
+        pts[i * 2] = x; pts[i * 2 + 1] = y
+      }
+      return pts
+    }
+    this.flights.push({
+      cx: cx0, cy: cy0, follow, glowEl: null as unknown as HTMLDivElement, gw: 0, gh: 0,
+      strands: Array.from({ length: R.strands }, (_, k) => strand(k)), t0: performance.now() / 1000,
+      delays: Array.from({ length: R.strands }, (_, k) => k * R.delay), dur: R.duration, len: R.length, thick: R.thick, A, fade: R.fade, taper: R.taper, glow: R.glow,
+    })
+    // the soft glow round the thing, as the ribbon reaches it
+    const g = document.createElement('div'); g.className = 'hr-g'
+    const gw = rad * 2.6, gh = rad * 2.6 * R.squash
+    g.style.cssText = `left:${cx0 - gw / 2}px;top:${cy0 - gh / 2}px;width:${gw}px;height:${gh}px;--g:${R.glow};animation-duration:${R.duration * 0.6}s;animation-delay:${R.duration * A * 0.8}s;opacity:0`
+    document.body.append(g); setTimeout(() => g.remove(), (R.duration * (0.6 + A) + 0.5) * 1000)
+    this.flights[this.flights.length - 1].glowEl = g; this.flights[this.flights.length - 1].gw = gw; this.flights[this.flights.length - 1].gh = gh
+    if (!this.raf) this.raf = requestAnimationFrame(this.draw)
+  }
+
+  /** each frame while any flight is on its way: the lit stretch of each strand, drawn piece by piece — its brightness
+   *  fading toward its tail, and by where it is (faint far out, full round the thing), its width the same way */
+  private draw = () => {
+    const now = performance.now() / 1000
+    if (!this.cv) { this.cv = document.createElement('canvas'); this.cv.className = 'hr-cv'; document.body.append(this.cv) }
+    const cv = this.cv, W = innerWidth, H = innerHeight
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
+    const c = cv.getContext('2d')!
+    c.clearRect(0, 0, W, H)
+    c.lineCap = 'round'; c.strokeStyle = '#fff'
+    const sm = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
+    // (cheap: the pieces gathered into a few batches of like brightness and width, each stroked as one path — and the
+    // glow a wider, faint stroke of the same path under it, not a blur, which stopped the picture)
+    const batches = new Map<number, { a: number; w: number; p: Path2D }>()
+    this.flights = this.flights.filter((f) => {
+      let alive = false
+      if (f.follow) { const p = f.follow(); if (p) { f.cx = p.x; f.cy = p.y; if (f.glowEl) { f.glowEl.style.left = `${f.cx - f.gw / 2}px`; f.glowEl.style.top = `${f.cy - f.gh / 2}px` } } }
+      const ox = f.cx, oy = f.cy
+      f.strands.forEach((pts, k) => {
+        const p = (now - f.t0 - f.delays[k]) / f.dur
+        if (p < 0) { alive = true; return }
+        if (p > 1) return
+        alive = true
+        // the head runs from the start to past the end, so the tail leaves too; eased, slow at both ends
+        const e = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p), head = e * (1 + f.len), tail = head - f.len
+        const n = pts.length / 2 - 1, i0 = Math.max(0, Math.floor(tail * n)), i1 = Math.min(n, Math.ceil(head * n))
+        const fin = f.A * Math.max(0.05, f.fade) // (how far into the way in it has faded fully in)
+        for (let i = i0; i < i1; i++) {
+          const t = (i + 0.5) / n
+          const along = (t - tail) / f.len // (0 at the tail … 1 at the head)
+          const there = Math.min(sm(0, fin, t), sm(1, 1 - fin, t)) // (faint far out on either side, full round the thing)
+          const a = Math.pow(Math.max(0, along), 0.8) * there * (1 - k * 0.25)
+          if (a < 0.02) continue
+          const w = f.thick * (1 - k * 0.3) * (f.taper + (1 - f.taper) * there) * (0.55 + 0.45 * Math.min(1, along * 1.5))
+          const qa = Math.min(10, Math.round(a * 10)), qw = Math.round(w * 4), key = qa * 1000 + qw
+          let b = batches.get(key)
+          if (!b) { b = { a: qa / 10, w: qw / 4, p: new Path2D() }; batches.set(key, b) }
+          b.p.moveTo(pts[i * 2] + ox, pts[i * 2 + 1] + oy); b.p.lineTo(pts[i * 2 + 2] + ox, pts[i * 2 + 3] + oy)
+        }
+      })
+      return alive
+    })
+    const glow = HINT_RIBBON.glow
+    if (glow > 0) for (const b of batches.values()) { c.globalAlpha = Math.min(1, b.a * 0.14 * glow); c.lineWidth = b.w * 5; c.stroke(b.p) }
+    for (const b of batches.values()) { c.globalAlpha = b.a; c.lineWidth = Math.max(0.3, b.w); c.stroke(b.p) }
+    c.globalAlpha = 1
+    if (this.flights.length) this.raf = requestAnimationFrame(this.draw)
+    else { this.raf = 0; c.clearRect(0, 0, W, H) }
+  }
+}

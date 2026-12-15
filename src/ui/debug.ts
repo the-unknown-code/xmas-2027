@@ -1,3 +1,6 @@
+import { FLOAT } from '../physics/baubles'
+import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
+import { HINT_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
 import { HOUSE_JUMP, HOUSE_SCARE, MODEL_HOUSE } from '../scenes/model-house'
 import { SNAKE_HOLES, SNAKE_SHADOWS, STRIPE_SNAKES } from '../scenes/films/stripe-snakes'
@@ -425,8 +428,21 @@ export function initDebug(xp: Experience, visible = true) {
   fsq.add(xp.sky.landGlow, 'value', 0, 1.5, 0.01).name('sequoias: light in the mist behind them')
   fsq.add(xp.sky.landSize, 'value', 0.4, 1.8, 0.01).name('sequoias: thickness')
   const fmo = fwo.addFolder('Moon')
+  fmo.add(xp.sky.moonOrnLight, 'value', 0, 1, 0.01).name('its ornament (a little moon): paler by')
+  fmo.add(xp.sky.moonOrnCraters, 'value', 0, 5, 0.05).name('its ornament (a little moon): craters')
+  fmo.add(xp.sky, 'moonOrnSize', 0.5, 3, 0.05).name('its ornament (a little moon): size (× the others; on the next hanging)')
+  fmo.add(xp.sky.moonOrnBright, 'value', 0, 0.8, 0.01).name('its ornament: brighter while the moon is in it')
+  fmo.add(xp.sky.moonOrnHalo, 'value', 0, 1.5, 0.01).name('its ornament: moonlit halo while the moon is in it')
   fmo.add({ go: () => { xp.moonAlways = true } }, 'go').name('▶ drop the moon in now')
   fmo.add(xp.sky, 'moonFallTime', 0.2, 2, 0.05).name('moon drop: fall time (s)')
+  { const fup = fmo.addFolder('Moon pulled again: hauled back up'); fup.close()
+    fup.add(xp.sky.moonAntic, 'time', 0, 1, 0.01).name('1 anticipation: sinks for (s)')
+    fup.add(xp.sky.moonAntic, 'depth', 0, 0.3, 0.005).name('1 anticipation: how far down')
+    fup.add(xp.sky.moonAntic, 'squash', 0, 0.6, 0.01).name('1 anticipation: squashed wide')
+    fup.add(xp.sky.moonAntic, 'hold', 0, 0.5, 0.01).name('2 hold, trembling (s)')
+    fup.add(xp.sky.moonAntic, 'zip', 0.03, 0.8, 0.01).name('3 zip out: gone in (s)')
+    fup.add(xp.sky.moonAntic, 'stretch', 0, 3, 0.05).name('3 zip out: most stretch (by speed)')
+    fup.add({ go: () => { xp.sky.moonWanted = !xp.sky.moonWanted } }, 'go').name('▶ moon down / up') }
   fmo.add(xp.sky, 'moonStretch', 0, 0.8, 0.01).name('moon drop: squash and stretch')
   fmo.add(xp.sky, 'moonPull', 0.1, 0.5, 0.01).name('moon ornament: how far to pull (screen heights)')
   fmo.add(xp.sky.moonAt.value, 'x', -1.2, 1.2, 0.005).name('moon: left … right')
@@ -641,6 +657,8 @@ export function initDebug(xp: Experience, visible = true) {
       fs.add(STRIPE_SNAKES, 'count', 1, 6, 1).name('how many')
       fs.add(xp, 'snakeDark', 0, 1, 0.01).name('room: how dark while they are out')
       fs.add(xp, 'snakeFade', 0.05, 2, 0.05).name('room: darkening in and out (s)')
+      fs.add(xp, 'snakeShake', 0, 20, 0.1).name('picture: trembles while they are out (px)')
+      fs.add(xp, 'beetleHop', 0, 8, 0.1).name('balls on the floor: leap with fright (m/s)')
       fs.add(STRIPE_SNAKES, 'time', 1, 8, 0.1).name('each one\'s trip (s)')
       fs.add(STRIPE_SNAKES, 'stagger', 0, 1.5, 0.05).name('seconds between them')
       fs.add(STRIPE_SNAKES, 'orbit', 1.05, 2, 0.01).name('how far round the glass')
@@ -673,6 +691,8 @@ export function initDebug(xp: Experience, visible = true) {
     fw.add({ go: () => xp.sound.howl(2.4, 1) }, 'go').name('▶ howl') }
   { const fr = fev.addFolder('🎥 Rack focus (a film\'s scene comes in)'); fr.close()
     fr.add(RACK, 'on').name('on')
+    fr.add(xp, 'filmInZoom', 0, 0.6, 0.01).name('the picture starts this much closer')
+    fr.add(xp, 'filmInOver', 0.2, 6, 0.1).name('…and eases back over (s)')
     fr.add(RACK.size, 'value', 0, 2, 0.01).name('how soft, at most')
     fr.add(RACK.bg, 'value', 0, 1.5, 0.01).name('room: how soft once the focus is on the globe')
     fr.add(RACK, 'hold', 0, 2, 0.05).name('globe soft before the pull (s)')
@@ -680,6 +700,28 @@ export function initDebug(xp: Experience, visible = true) {
     fr.add(RACK, 'stay', 0, 5, 0.05).name('room stays soft (s)')
     fr.add(RACK, 'back', 0.2, 5, 0.05).name('room sharpens again (s)')
     fr.add({ go: () => (xp as any).rackT = 0 }, 'go').name('▶ pull focus now') }
+  { const fh = fev.addFolder('🎀 Hint ribbon (round what can be touched)'); fh.close()
+    fh.add(HINT_RIBBON, 'on').name('on')
+    fh.add(HINT_RIBBON, 'every', 0.5, 20, 0.1).name('every (s) — from')
+    fh.add(HINT_RIBBON, 'everyTo', 0.5, 30, 0.1).name('every (s) — to')
+    fh.add(HINT_RIBBON, 'first', 0, 15, 0.1).name('first one after the scene comes (s)')
+    fh.add(HINT_RIBBON, 'duration', 0.3, 5, 0.05).name('each runs for (s)')
+    fh.add(HINT_RIBBON, 'size', 0.3, 4, 0.05).name('size (× the thing)')
+    fh.add(HINT_RIBBON, 'loops', 0, 4, 0.05).name('times round')
+    fh.add(HINT_RIBBON, 'squash', 0.2, 1.2, 0.01).name('curl: flat … round')
+    fh.add(HINT_RIBBON, 'reach', 1, 20, 0.1).name('flight: comes from / goes to this far off (× size)')
+    fh.add(HINT_RIBBON, 'approach', 0.05, 0.85, 0.01).name('flight: share spent coming in (and going out)')
+    fh.add(HINT_RIBBON, 'swoop', 0, 2, 0.01).name('flight: how wide it bows')
+    fh.add(HINT_RIBBON, 'fade', 0.05, 1, 0.01).name('fades in along the way in, out along the way out (of the way)')
+    fh.add(HINT_RIBBON, 'taper', 0, 1, 0.01).name('thin at its far ends (× its thickness round the thing)')
+    fh.add(HINT_RIBBON, 'strands', 1, 4, 1).name('strands')
+    fh.add(HINT_RIBBON, 'delay', 0, 1, 0.01).name('delay between strands (s)')
+    fh.add(HINT_RIBBON, 'length', 0.05, 1, 0.01).name('lit at once (of each strand)')
+    fh.add(HINT_RIBBON, 'thick', 0.3, 6, 0.05).name('thickness round the thing (px)')
+    fh.add(HINT_RIBBON, 'glow', 0, 3, 0.05).name('glow behind')
+    fh.add(xp.sound.ribbonMix, 'level', 0, 1, 0.01).name('sound: how loud')
+    fh.add(xp.sound.ribbonMix, 'high', 0.4, 2, 0.01).name('sound: how high it glitters')
+    fh.add({ go: () => { HINT_RIBBON.on && (xp as any).hintRibbon && ((xp as any).hintRibbon.wait = 0) } }, 'go').name('▶ ring one now') }
   const fNes = fev.addFolder('📖 The NeverEnding Story')
   const fNesSign = fNes.addFolder('∞ sign on the glass')
   const fNesDetect = fNes.addFolder('∞ recognition')
@@ -731,6 +773,11 @@ export function initDebug(xp: Experience, visible = true) {
   fWonkaTw.add(OOMPA_TWIST, 'tumble', 0, 6, 0.05).name('Tumbling')
   fOz.add({ go: () => xp.ozNow() }, 'go').name('▶ Tin Man (Oz) now — no tornado')
   fMel.add({ go: () => xp.meliesNow() }, 'go').name('▶ Méliès (Rocket) now')
+  fMel.add({ go: () => { // the whole film at once: the rocket scene, the moon dropped in, the capsule fired at it
+    xp.meliesNow(); xp.sky.moonWanted = true
+    const fire = () => { if ((xp as any).cfg.scene === 'rocket' && xp.sky.moonOut.value >= 1 && (xp as any).phase === 'idle') xp.sky.shootMoon(); else setTimeout(fire, 200) }
+    setTimeout(fire, 1200)
+  } }, 'go').name('▶ Le Voyage dans la Lune (the film) now')
   fTitle.add({ go: () => xp.filmTitleNow() }, 'go').name('▶ film title of this scene: show')
   fTitle.add({ go: () => xp.filmTitle.forget() }, 'go').name('↺ film titles: forget which were found')
   fTitle.add(FILM_TITLE, 'style', { 'framed (black bars, silent beat)': 'cinema', 'title alone': 'burn' }).name('Title style')
@@ -786,6 +833,25 @@ export function initDebug(xp: Experience, visible = true) {
   fLight.add(xp, 'piratesSayAfter', 0, 6, 0.1).name('Pirates: Santa speaks after (s)')
   fLight.add(xp.pirateSway, 'rise', 0, 0.2, 0.005).name('Pirates: camera rises and falls')
   fLight.add(xp.pirateSway, 'roll', 0, 0.15, 0.002).name('Pirates: camera rolls (rad)')
+  fLight.add(xp, 'backdropSway', 0, 1.5, 0.01).name('Pirates: backdrop sways the other way (× the camera)')
+  fLight.add(xp, 'seasick', 0, 1.5, 0.01).name('Pirates: seasick — the picture drifts out of focus now and then')
+  { const fr = fLight.addFolder('Pirates: rain rippling on the table'); fr.close()
+    fr.add(RAIN_RIPPLES, 'on').name('on')
+    fr.add(RAIN_RIPPLES, 'rate', 0, 150, 1).name('drops a second (at full rain)')
+    fr.add(RAIN_RIPPLES, 'size', 0.02, 1, 0.01).name('how wide a ring spreads')
+    fr.add(RAIN_RIPPLES, 'life', 0.1, 3, 0.05).name('each lasts (s)')
+    fr.add(RAIN_RIPPLES.bright, 'value', 0, 2, 0.01).name('brightness')
+    fr.add(RAIN_RIPPLES, 'near', 0, 6, 0.05).name('land this close toward us')
+    fr.add(RAIN_RIPPLES, 'far', 0, 6, 0.05).name('…and this far behind the globe')
+    fr.add(RAIN_RIPPLES, 'wide', 0.5, 8, 0.05).name('…and this far to each side') }
+  { const ff = fLight.addFolder('Pirates: the balls on the floor float (E34)'); ff.close()
+    ff.add(FLOAT, 'depth', 0, 1.2, 0.01).name('how far they settle in (× their size)')
+    ff.add(FLOAT, 'bySize', 0, 3, 0.05).name('smaller ones deeper by')
+    ff.add(FLOAT, 'bob', 0, 0.5, 0.005).name('bobbing up and down (× their size)')
+    ff.add(FLOAT, 'bobSpeed', 0.2, 4, 0.05).name('bobbing: speed (slow swell)')
+    ff.add(FLOAT, 'rock', 0, 0.8, 0.01).name('rocking on the swell (radians)')
+    ff.add(FLOAT, 'sway', 0, 1, 0.01).name('drifting to and fro (× their size)')
+    ff.add(FLOAT, 'every', 0.3, 6, 0.05).name('a ring spreads from each every (s)') }
   fLight.add(xp.pirateSway, 'speed', 0.2, 3, 0.05).name('Pirates: swell speed')
   const fClock = gui.addFolder('🕰 Clock tower')
   fClock.addColor({ c: '#' + HALL_LOOK.stone.value.getHexString() }, 'c').name('Colour: stone').onChange((v: string) => HALL_LOOK.stone.value.set(v))
@@ -1022,6 +1088,7 @@ export function initDebug(xp: Experience, visible = true) {
     fLib.add(LIBRARY, 'candle', 0.5, 5, 0.05).name('candle: size').onChange(() => xp.library.reset())
     fLib.add(LIBRARY, 'props', 0, 2, 0.01).name('book stacks, ladder, stool, pages: size (0 = none)').onChange(() => xp.library.reset())
     fLib.add(LIBRARY.flame, 'value', 0, 3, 0.01).name('candle: flame brightness')
+    fLib.add(LIBRARY, 'dark', 0, 1, 0.01).name('candles out (the drop): the room goes darker by')
     CASES.forEach((c, i) => {
       const f = fLib.addFolder(['Bookcase 1 (tall, left)', 'Bookcase 2 (low, behind right)'][i] ?? `Bookcase ${i + 1}`)
       const re = () => xp.library.reset()
@@ -1517,8 +1584,6 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL, 'on').name('on (after the preloader)').onChange((v: boolean) => { if (!v) xp.tutorial.stop() })
     ft.add(TUTORIAL, 'once').name('lesson only the first visit')
     ft.add(TUTORIAL, 'dark', 0, 1, 0.01).name('room dark behind the lesson')
-    ft.add(TUTORIAL, 'free').name('step IV: the send-off (no task) — off removes it')
-    ft.add(TUTORIAL, 'freeHold', 1, 12, 0.5).name('step IV: stays for (s)')
     ft.add(TUTORIAL, 'lightsUp', 0.3, 8, 0.1).name('after: the room\'s light comes back over (s)')
     ft.add(xp, 'baseSpin', 0.2, 5, 0.05).name('base dragged sideways: how far it turns (× scroll)')
     ft.add(xp, 'invertWheel').name('wheel / sideways scroll: turns the other way')
@@ -1538,7 +1603,7 @@ export function initDebug(xp: Experience, visible = true) {
       fi.add(INK_TITLE, 'size', 0.05, 0.8, 0.01).name('height (× screen)')
       fi.add(INK_TITLE, 'drift', 0, 0.1, 0.001).name('creeps toward us (a second)')
       fi.add(INK_TITLE, 'bright', 0, 1.5, 0.01).name('brightness') }
-    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III', 'IV'][i] ?? i + 1}`)) }
+    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III', 'IV: drop it three times'][i] ?? i + 1}`)) } // (IV renamed with its new task, so an old saved send-off line no longer applies)
     ft.add({ go: () => xp.tutorial.play(true) }, 'go').name('▶ play it now')
     ft.add({ go: () => xp.tutorial.stop() }, 'go').name('■ stop it now')
     ft.add({ go: () => xp.tutorial.reset() }, 'go').name('forget it was seen') }
@@ -1675,6 +1740,11 @@ export function initDebug(xp: Experience, visible = true) {
   fOther.add(xp, 'scroogeVisits', 1, 6, 1).name('Scrooge: idle smoke visit no.')
   const ftw = fOz.addFolder('Tornado → Oz (scroll sideways)')
   ftw.add({ go: () => xp.tornadoNow() }, 'go').name('▶ snow tornado → Oz')
+  ftw.add(xp, 'landShake', 0, 30, 0.5).name('set down after the tornado: the picture shakes (px)')
+  ftw.add(xp, 'faceFrontBelow', 0, 3, 0.05).name('set down: turns on to face us once the spin drops below (rad/s)')
+  ftw.add(xp, 'landShakeFor', 0.1, 3, 0.05).name('set down: shake lasts (s)')
+  ftw.add(xp, 'spinLift', 0, 0.6, 0.01).name('spinning toward it: the globe rises off the floor (how high)')
+  ftw.add(xp, 'spinTremble', 0, 0.05, 0.001).name('spinning toward it: the globe trembles')
   ftw.add(xp, 'twistRise', 0, 3, 0.05).name('tornado: the globe carried up before the change (how high)')
   ftw.add(xp, 'twistRiseFrom', 0.5, 4, 0.05).name('tornado: carried up from (s)')
   { const fg = ftw.addFolder('Tornado: the broken glass on the floor'); fg.close()
@@ -1714,6 +1784,11 @@ export function initDebug(xp: Experience, visible = true) {
 
   const fro = fMel.addFolder('Moon rocket (hold the moon)')
   fro.add({ go: () => { xp.moonAlways = true; xp.sky.shootMoon() } }, 'go').name('▶ fire the capsule at the moon now')
+  { const fsn = fro.addFolder('Sounds'); fsn.close()
+    fsn.add(xp.sound.rocketMix, 'launch', 0, 2, 0.01).name('launch: how loud')
+    fsn.add(xp.sound.rocketMix, 'hit', 0, 2, 0.01).name('hits the moon: how loud')
+    fsn.add({ a: () => xp.sound.rocketLaunch() }, 'a').name('▶ hear the launch')
+    fsn.add({ b: () => xp.sound.rocketHit() }, 'b').name('▶ hear the hit') }
   const frk = fro.addFolder('Rocket and launch')
   frk.add(ROCKET, 'slide', -0.05, 0.45, 0.005).name('rocket: position along its ramp').onChange(() => placeRocket(xp.globe.contents))
   frk.add(xp, 'aimTime', 0.5, 8, 0.05).name('launch: seconds to hold on the moon')
@@ -1864,8 +1939,8 @@ export function initDebug(xp: Experience, visible = true) {
   // apply what was saved last time
   try {
     const saved = localStorage.getItem(SAVE_KEY)
-    // (the about sign's words always come from the code: a copy saved in this browser must not keep old wording)
-    const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line')) delete o[k]; else keepWords(o[k]) } }
+    // (the about sign's words and the lesson's step words always come from the code: a copy saved in this browser must not keep old wording)
+    const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line') || k === 'Step words (| breaks the line)') delete o[k]; else keepWords(o[k]) } }
     if (saved) { const s = JSON.parse(saved); keepWords(s); restore(gui, s) }
   } catch {
     /* unreadable or blocked: keep the built-in defaults */

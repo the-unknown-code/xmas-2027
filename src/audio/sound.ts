@@ -1638,9 +1638,67 @@ export class Sound {
     const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = 1.6
     const ng = ctx.createGain(); ng.gain.value = 0.05; n.connect(bp).connect(ng).connect(out); this.release(n, end + 0.05, now)
   }
+  /** the hint ribbon's sound: a faint glittering sweep, a line of sparks drawn through the air — level · how high its sparkle sits */
+  readonly ribbonMix = { level: 0.18, high: 1 }
+  ribbonSweep(duration = 1.7, pan = 0) {
+    if (!this.ctx || !this.spaced('ribbon', 0.5)) return
+    const ctx = this.ctx, now = ctx.currentTime, M = this.ribbonMix, end = now + duration
+    const out = ctx.createGain(), p = ctx.createStereoPanner(); p.pan.setValueAtTime(clamp(pan * 0.7 - 0.2, -1, 1), now); p.pan.linearRampToValueAtTime(clamp(pan * 0.7 + 0.2, -1, 1), end)
+    out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(M.level, now + duration * 0.25); out.gain.exponentialRampToValueAtTime(0.0001, end)
+    out.connect(p).connect(this.bus.objects)
+    // the air it draws through: a breath of hiss, high and thin, its brightness swept up and back down
+    const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3
+    bp.frequency.setValueAtTime(3200 * M.high, now); bp.frequency.exponentialRampToValueAtTime(7800 * M.high, now + duration * 0.55); bp.frequency.exponentialRampToValueAtTime(4200 * M.high, end)
+    const ng = ctx.createGain(); ng.gain.value = 0.35; n.connect(bp).connect(ng).connect(out); this.release(n, end + 0.05, now)
+    // the sparks along it: tiny bell pings, each its own high note, scattered down the line
+    const count = Math.round(7 + duration * 4)
+    for (let i = 0; i < count; i++) {
+      const at = now + (i / count) * duration * 0.85 + Math.random() * 0.05, f = (2400 + Math.random() * 3200) * M.high
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.12 + Math.random() * 0.1, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09 + Math.random() * 0.12)
+      o.connect(g).connect(out); this.release(o, at + 0.25, at)
+    }
+  }
   // ── the Model House's snakes: a dry rattle and a low drone while they are out, a scrape as each breaks the table,
   //    and a hard silence as the last goes ──
   /** rattle · drone · scrape (levels) · hush (s the room stays silent after) */
+  /** the moon rocket: the launch (a roar that tears away upward) and the hit (a thump, a crunch of plaster, dust trickling) */
+  readonly rocketMix = { launch: 0.8, hit: 0.9 }
+  rocketLaunch() {
+    if (!this.ctx) return
+    const ctx = this.ctx, now = ctx.currentTime, k = this.rocketMix.launch
+    const out = ctx.createGain(); out.gain.value = k; out.connect(this.bus.events)
+    // the roar: noise through a band that tears upward as it leaves, swelling then thinning away
+    const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9
+    bp.frequency.setValueAtTime(260, now); bp.frequency.exponentialRampToValueAtTime(3400, now + 1.6)
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.9, now + 0.06); g.gain.setValueAtTime(0.9, now + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.1)
+    n.connect(bp).connect(g).connect(out); this.release(n, now + 2.2, now)
+    // the kick of ignition: a deep thud under it
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.setValueAtTime(72, now); o.frequency.exponentialRampToValueAtTime(30, now + 0.6)
+    og.gain.setValueAtTime(0.0001, now); og.gain.exponentialRampToValueAtTime(0.8, now + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.7); o.connect(og).connect(out); this.release(o, now + 0.75, now)
+    // a thin whistle climbing away with it
+    const w = ctx.createOscillator(), wg = ctx.createGain(); w.type = 'triangle'; w.frequency.setValueAtTime(380, now + 0.15); w.frequency.exponentialRampToValueAtTime(1900, now + 1.9)
+    wg.gain.setValueAtTime(0.0001, now); wg.gain.exponentialRampToValueAtTime(0.07, now + 0.5); wg.gain.exponentialRampToValueAtTime(0.0001, now + 2); w.connect(wg).connect(out); this.release(w, now + 2.05, now)
+  }
+  rocketHit() {
+    if (!this.ctx) return
+    const ctx = this.ctx, now = ctx.currentTime, k = this.rocketMix.hit
+    const out = ctx.createGain(), p = ctx.createStereoPanner(); out.gain.value = k; p.pan.value = 0.35; out.connect(p).connect(this.bus.events)
+    // the thump: a heavy body sinking a fall in pitch
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.setValueAtTime(110, now); o.frequency.exponentialRampToValueAtTime(34, now + 0.45)
+    og.gain.setValueAtTime(0.0001, now); og.gain.exponentialRampToValueAtTime(1, now + 0.008); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.6); o.connect(og).connect(out); this.release(o, now + 0.65, now)
+    // the crunch: a short dull burst, plaster giving way
+    const n = this.noise(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(2400, now); lp.frequency.exponentialRampToValueAtTime(300, now + 0.3)
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, now); ng.gain.exponentialRampToValueAtTime(0.8, now + 0.005); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.35)
+    n.connect(lp).connect(ng).connect(out); this.release(n, now + 0.4, now)
+    // then dust trickling off: little dry ticks, thinning out
+    for (let i = 0; i < 14; i++) {
+      const t = now + 0.12 + Math.pow(Math.random(), 1.6) * 1.4, d = this.noise(), b = ctx.createBiquadFilter(), dg = ctx.createGain()
+      b.type = 'bandpass'; b.frequency.value = 1800 + Math.random() * 3500; b.Q.value = 3
+      dg.gain.setValueAtTime(0.0001, t); dg.gain.exponentialRampToValueAtTime(0.12 * (1 - (t - now) / 1.8), t + 0.004); dg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05)
+      d.connect(b).connect(dg).connect(out); this.release(d, t + 0.06, now)
+    }
+  }
   readonly snakeMix = { rattle: 0.35, drone: 0.5, scrape: 0.7, hush: 1.4 }
   private snakeOut: GainNode | null = null
   /** out with no room echo on it (past the muffle and the room) */

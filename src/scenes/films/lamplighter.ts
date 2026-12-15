@@ -211,6 +211,8 @@ export class Lamplighter {
   /** each frame while the scene is up: `on` false hides him (another scene), `globe` its middle, `radius` its size */
   /** `tw`: the tornado's strength now (0 … 1), `twistDir` the way it turns */
   /** stopped, the lantern up: can it be put out? */
+  /** where his lantern is (world) while it can be put out, for the hint ribbon */
+  lanternAt(out: THREE.Vector3) { return this.canBlow && this.group.visible ? this.lantern.getWorldPosition(out) : null }
   get canBlow() { return !this.wary && this.win.visible && (this.state === 'slow' || this.state === 'dip' || this.state === 'raise' || this.state === 'hold' || this.state === 'lower') }
   /** a click: if the ray passes by the lantern, it goes out, he jumps — and runs off, fast */
   /** is the ray on the lantern, and can it be put out now? */

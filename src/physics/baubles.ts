@@ -8,6 +8,10 @@ import { drawnReflection } from '../render/globe'
 
 /** the floor the globe stands on, and how wide the foot of its base is */
 export const FLOOR = -1.126
+/** balls afloat (the floor turned to sea): depth (how far they settle, × their radius) · bySize (smaller ones deeper) ·
+ *  bob (× radius) · bobSpeed (rad/s: slow swell) · rock (radians each way it rolls on the swell) · sway (× radius, drifting to and fro) ·
+ *  every (s between the rings that spread from each) */
+export const FLOAT = { depth: 0.45, bySize: 0.8, bob: 0.16, bobSpeed: 1.1, rock: 0.22, sway: 0.25, every: 1.6 }
 const BASE_R = 0.93
 const MAX = 26
 const MIN = 16
@@ -56,6 +60,12 @@ type Ball = {
   x: number; y: number; z: number; vx: number; vy: number; vz: number
   /** a gobstopper (no cap: it lies on its knobs) rather than a Christmas ball */
   gob?: boolean
+  /** carried off by the tornado: how long it has been going (s); −1 = not */
+  away: number
+  /** afloat (the floor turned to sea): how long since (s, < 0: waiting its turn); undefined = not */
+  float?: number
+  /** (afloat: time to its next ripple, in shares of FLOAT.every) */
+  rip?: number
 }
 
 /** a ball on the floor, as other things on the floor see it (to knock into it, and shove it) */
@@ -106,6 +116,26 @@ export class Baubles {
   private balls: Ball[] = []
   /** have they been let loose yet? */
   dropped = false
+  /** the floor is sea (the pirates are here): a ball coming down lands in the water and floats, no bounce */
+  sea = false
+  /** a ball fell into the sea */
+  onSea: (() => void) | null = null
+  /** a ring spreads from a floating ball (where, how big) */
+  onRipple: ((x: number, z: number, r: number) => void) | null = null
+  /** the floor has turned to water: every ball lying on it settles into it and floats, one after another; says how many */
+  floatAll() {
+    let n = 0
+    for (const b of this.balls) if (b.on && !b.gob && b.float === undefined && b.away < 0 && b !== this.held) { b.float = -Math.random() * 1.2; n++ }
+    return n
+  }
+  /** the water lines: where each floating ball meets the water, and how wide that circle is (world) */
+  waterlines(out: { x: number; z: number; r: number }[]) {
+    out.length = 0
+    for (const b of this.balls) if (b.on && b.float !== undefined && b.float > 0) { const h = b.y; if (Math.abs(h) < b.r) out.push({ x: b.x, z: b.z, r: Math.sqrt(b.r * b.r - h * h) }) }
+    return out
+  }
+  /** back on dry land (another scene): every ball afloat lies on the floor again */
+  unfloat() { for (const b of this.balls) if (b.float !== undefined) { b.float = undefined; b.vy = 0 } }
   private warm = 30 // first frames: everything is drawn once, out of sight, so nothing has to be built later
   private ray = new THREE.Raycaster()
   private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(FLOOR + 0.25))
@@ -177,7 +207,7 @@ export class Baubles {
       shadow.position.set(0, 60, 0)
       body.scale.setScalar(0.2)
       this.group.add(body, shadow)
-      this.balls.push({ body, shadow, r: 0.2, rest: 0.2, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: new THREE.Vector3(), on: false })
+      this.balls.push({ body, shadow, r: 0.2, rest: 0.2, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: new THREE.Vector3(), on: false, away: -1 })
     }
     // the gobstoppers: the same kind of thing on the floor — they fall, bounce, roll, are pushed and
     // blown and shaken the same — only another shape
@@ -202,7 +232,7 @@ export class Baubles {
       shadow.position.set(0, 60, 0)
       body.scale.setScalar(0.15)
       this.group.add(body, shadow)
-      this.balls.push({ body, shadow, r: 0.15, rest: 0.12, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: new THREE.Vector3(), on: false, gob: true })
+      this.balls.push({ body, shadow, r: 0.15, rest: 0.12, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: new THREE.Vector3(), on: false, gob: true, away: -1 })
     }
     // (draw calls: every shadow is one instance of a single mesh, and so is every gobstopper — the bodies and shadows
     // above stay as the objects the physics moves, but are not drawn themselves)
@@ -271,7 +301,7 @@ export class Baubles {
         b.vz = (Math.random() - 0.5) * 0.5
         b.vy = -Math.random() * 2
         b.spin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(2 + Math.random() * 5)
-        b.on = true
+        b.on = true; b.away = -1
         b.body.quaternion.setFromEuler(new THREE.Euler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28))
         placed.push(b)
         break
@@ -367,6 +397,20 @@ export class Baubles {
    * The ground trembling (0…1, as the train goes by): the balls resting on the floor are bounced up
    * off it, now one, now another, and set down a little aside.
    */
+  /** one fright: every ball on the floor leaps at once, each a little differently (heavier ones less), turning as it goes */
+  hop(v: number) {
+    if (v <= 0) return 0
+    let n = 0
+    for (const b of this.balls) {
+      if (!b.on || b === this.held || b.away >= 0 || b.y > b.rest + 0.05) continue
+      b.float = undefined
+      b.vy += v * (0.75 + Math.random() * 0.5) * (0.2 / Math.max(0.12, b.r)) ** 0.5
+      b.vx += (Math.random() - 0.5) * 0.6; b.vz += (Math.random() - 0.5) * 0.4
+      b.spin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(8)
+      n++
+    }
+    return n
+  }
   rumble(k: number, dt: number) {
     if (!this.dropped || k <= 0.02) return
     const h = Math.min(dt, 1 / 30)
@@ -456,6 +500,39 @@ export class Baubles {
         b.vz *= slow
         if (Math.hypot(b.vx, b.vz) < 0.004) b.vx = b.vz = 0
       }
+      // carried off: once the tornado has them at its height, it takes them away — up and out, spiralling, faster and
+      // faster, out of the picture, and gone (a trick of its own: the balls are not seen again)
+      // the floor turned to water: each ball settles into it, partway — the smaller ones a little deeper — and floats
+      // there, bobbing; now and then a ring spreads from it (see onRipple)
+      if (b.float !== undefined && b !== this.held) {
+        b.float += dt
+        if (b.float < 0) continue
+        const k = Math.min(1, b.float / 1.4), e = 1 - (1 - k) ** 3
+        const deep = b.r * (FLOAT.depth + (0.25 - b.r) * FLOAT.bySize) // (how far its middle sits below where it lay: by its size)
+        const ph = b.r * 40, w = FLOAT.bobSpeed, t = b.float
+        b.y = b.rest - e * deep + Math.sin(t * w + ph) * FLOAT.bob * b.r * e // (riding the slow swell up and down)
+        b.vx *= Math.exp(-dt * 2); b.vz *= Math.exp(-dt * 2); b.x += b.vx * dt; b.z += b.vz * dt
+        // …rolling on it, a little behind the rise and fall (a quarter turn late), and drifting to and fro with it
+        const rw = w * 0.8, roll = Math.cos(t * rw + ph + 1.6) * FLOAT.rock * rw * e * dt
+        b.body.quaternion.premultiply(this.turn.setFromAxisAngle(this.axis.set(Math.cos(ph), 0, Math.sin(ph)), roll))
+        b.x += Math.cos(t * w * 0.5 + ph) * w * 0.5 * FLOAT.sway * b.r * e * dt
+        b.vy = 0
+        if ((b.rip = (b.rip ?? Math.random()) - dt / FLOAT.every) <= 0) { b.rip = 0.7 + Math.random() * 0.6; this.onRipple?.(b.x, b.z, b.r) }
+        continue
+      }
+      if (b.float !== undefined && b === this.held) b.float = undefined // (lifted out of the water)
+      if (b.away >= 0) {
+        b.away += dt
+        const dx = b.x - globe.x, dz = b.z - globe.z, r = Math.hypot(dx, dz) || 0.001, k = Math.min(1, b.away / 1.2)
+        b.vx += ((dz / r) * this.twistDir * 4 + (dx / r) * 2.5 * k) * dt * 3
+        b.vz += ((-dx / r) * this.twistDir * 4 + (dz / r) * 1.2 * k) * dt * 3
+        b.vy += (3 + 9 * k) * dt
+        b.spin.set((Math.random() - 0.5) * 0.6, this.twistDir, (Math.random() - 0.5) * 0.6).normalize().multiplyScalar(9)
+        b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt
+        if (b.y > 7 || b.away > 4) { b.on = false; b.away = -1 }
+        continue
+      }
+      if (this.twister > 0.85 && b !== this.held && !b.gob && b.y > b.rest + 0.3 && Math.random() < dt * 1.5) b.away = 0 // (one here, one there, once it has them up)
       if (this.twister > 0.01 && b !== this.held) {
         // the tornado: taken up off the floor and swept round the globe, higher the stronger it
         // blows, tumbling as they go; when it drops, they fall back and bounce
@@ -480,7 +557,12 @@ export class Baubles {
       b.x += b.vx * dt
       b.y += b.vy * dt
       b.z += b.vz * dt
-      if (b.y < b.rest) {
+      if (b.y < b.rest && this.sea && !b.gob && b.float === undefined) {
+        // the sea: in with a splash, it dips and bobs up to float where it fell
+        b.y = b.rest; b.float = 0.45; b.vx = b.vy = b.vz = 0; b.spin.multiplyScalar(0)
+        this.onRipple?.(b.x, b.z, b.r * 1.6); this.onRipple?.(b.x, b.z, b.r * 0.9)
+        this.onSea?.()
+      } else if (b.y < b.rest) {
         // the floor: a couple of bounces, each much lower than the last
         b.y = b.rest
         if (b.vy < -0.9) this.onClink?.(-b.vy / 6, b.r / 0.25, b.x / 3, 'floor', String(this.balls.indexOf(b)))
@@ -590,7 +672,7 @@ export class Baubles {
             }
           }
         }
-        if (b.y < b.rest) b.y = b.rest
+        if (b.y < b.rest && b.float === undefined) b.y = b.rest // (not one afloat: it sits low in the water)
         // free to roll away off either side of the picture; only kept from coming under the camera or going too far back
         const near = Math.min(2.5, camera.position.z - 4.2)
         if (b.z > near) { b.z = near; b.vz *= -0.4 }

@@ -1,8 +1,10 @@
+import { HintRibbon, type RibbonTarget } from '../ui/hint-ribbon'
 import { SavedSet, savedFlag } from './progress'
 import { EGG_ICONS } from '../ui/egg-icons'
 import { EggShot } from '../ui/egg-shot'
 import { MidnightBats } from '../scenes/films/midnight-bats'
 import { StripeSnakes } from '../scenes/films/stripe-snakes'
+import { RainRipples } from '../scenes/films/rain-ripples'
 import { SwirlIn } from '../render/swirl-in'
 import { TrainDust } from '../scenes/films/train-dust'
 import { TwistCam } from '../render/twist-cam'
@@ -136,6 +138,8 @@ export class Experience {
   /** the opening title card and the lesson (after the preloader) */
   readonly tutorial = new Tutorial({
     // a real shake (swung back and forth — as the scene change counts it), not the snow stirred by turning the globe
+    knocks: () => this.polarTimes.length,
+    train: () => this.polarT >= 0,
     shook: () => performance.now() / 1000 - this.shake.shookAt < 0.3 || (this.shake.motionEnabled && TOUCH && this.physics.turbulence > this.swapThreshold),
     spinRate: () => this.physics.spinRate,
     menuOpen: () => !!this._menu?.isOpen,
@@ -349,6 +353,25 @@ export class Experience {
   get spinFastSecs() { return this.spinFastFor }
   /** the globe carried up before the scene changes: how high (on top of its lift), and from when (s into the tornado) */
   twistRise = 0.8
+  /** spinning fast toward the tornado: the globe rises off the floor as the wind gathers, trembling (anticipation):
+   *  how high at the tornado's edge (globe units), and how much it trembles */
+  spinLift = 0.18
+  /** a film's scene comes in: how much closer the picture starts (0.15 = 15%) and over how long it eases back (s) */
+  filmInZoom = 0.15
+  filmInOver = 2.5
+  private filmInT = -1
+  /** the tornado sets the globe down: how hard the picture shakes (px), and for how long (s) */
+  landShake = 9
+  beetleHop = 3.2 // (m/s: how hard the balls on the floor leap when the third knock is answered)
+  faceFrontBelow = 1.2 // (rad/s: the tornado's spin below which the globe turns on round to face the front)
+  landShakeFor = 0.9
+  private landShakeT = -1
+  private landShakeK = 0
+  spinTremble = 0.012
+  private gather = 0
+  private preLift = 0
+  private liftV = 0
+  private liftCarry = 0
   twistRiseFrom = 2.4
   twistSettle = 2.6 // (s the tornado takes to die down after the scene change)
   private scrollHand = 0
@@ -359,6 +382,85 @@ export class Experience {
   private twistT = -1
   /** the tornado's camera: push in, shake, motion blur */
   readonly twistCam = new TwistCam()
+  /** a ribbon of light round what can be touched in a scene, now and then (ui/hint-ribbon.ts) */
+  readonly hintRibbon = new HintRibbon()
+  private ribbonAt = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  private ribbonSize = new THREE.Vector3()
+  private ribbonBox = new THREE.Box3()
+  /** each scene's things to touch, for the hint ribbon */
+  private ribbonTargets(): RibbonTarget[] { return this.sceneTargets().filter((t) => !t.egg || !this.secretsFound.has(t.egg)) } // (a secret found: its thing is never rung again)
+  private sceneTargets(): RibbonTarget[] {
+    if (this.cfg.scene === 'polar') return [
+      // the walnut, in the nutcracker's mouth
+      { key: 'walnut', egg: 'E16', get: () => { const p = this.nutcracker.mouthAt(this.ribbonAt[0]); return p ? { at: p, size: this.nutcracker.walnuts.worldRadius * 1.25 } : null } }, // (sized by the walnut itself)
+      // the conductor's cap on the glass
+      { key: 'cap', egg: 'E17', get: () => {
+        const h = this.capHat
+        if (!h || !h.visible || this.capK < 1 || this.capJumpT >= 0) return null
+        return { at: h.getWorldPosition(this.ribbonAt[1]), size: 0.16 * h.scale.x } // (its size by its own scale: its bounds take in more than the cap)
+      } },
+    ]
+    if (this.cfg.scene === 'lighthouse') {
+      const moonPulled = this.sky.moonOut.value > 0.5 || this.sky.moonWanted
+      return [
+        // the moon's cord: its thread while the ball has not come down into sight; the ball once it has
+        { key: 'moon', egg: 'E03', get: () => { if (moonPulled) return null; const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } },
+        // the moon is up: the globe, left to right (shaken, the lamp lights; moon and lamp together bring the pirates)
+        { key: 'globe', egg: 'E08', flow: 'lr', get: () => moonPulled && !this.piratesHere ? { at: this.ribbonAt[1].copy(this.globe.group.position), size: GLOBE.radius * this.globe.group.scale.x * 0.75 } : null },
+      ]
+    }
+    if (this.cfg.scene === 'rocket') {
+      const moonOut = this.sky.moonOut.value > 0.5 || this.sky.moonWanted
+      return [
+        // the moon's cord, while the moon is not down yet (as in the lighthouse)
+        { key: 'cord', egg: 'E03', get: () => { if (moonOut) return null; const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } },
+        // the moon, once out: hold it to launch (gone for good once the film is found)
+        { key: 'moon', get: () => {
+          if (!moonOut || this.filmsFound.has('rocket') || this.launchT >= 0 || this.aiming || this.sky.moonOut.value < 0.7) return null
+          const m = this.sky.moonAt.value
+          return { screen: { x: (0.5 + m.x / (innerWidth / innerHeight)) * innerWidth, y: (1 - m.y) * innerHeight, r: m.z * innerHeight * 1.15 } }
+        } },
+      ]
+    }
+    if (this.cfg.scene === 'musicbox') return [
+      // the globe's base (turned steadily, the tune plays and she dances)
+      { key: 'base', egg: 'E10', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } },
+    ]
+    if (this.cfg.scene === 'snowman') return [
+      // his hat (shaken off hard enough, there is a rabbit under it)
+      { key: 'hat', egg: 'E12', get: () => { const h = this.current?.userData.hat as THREE.Object3D | undefined; if (!h || !h.visible) return null; this.ribbonBox.setFromObject(h); return { at: this.ribbonBox.getCenter(this.ribbonAt[0]), size: this.ribbonBox.getSize(this.ribbonSize).length() * 0.28 } } },
+    ]
+    if (this.cfg.scene === 'modelhouse') return [
+      // the globe (lifted and knocked down three times, something answers): in from below, round it, away up
+      { key: 'globe', egg: 'E32', flow: 'up', get: () => { const g = this.globe.group, s = g.scale.x; return this.beetleDone ? null : { at: this.ribbonAt[0].copy(g.position), size: GLOBE.radius * s * 0.75 } } },
+    ]
+    if (this.cfg.scene === 'nightmare') return [
+      // the spider on its ornament, hanging from the top of the picture
+      { key: 'spider', egg: 'E24', get: () => { const s = this.hangSpider; return s.body.visible && !s.swarming ? { at: s.body.getWorldPosition(this.ribbonAt[0]), size: s.body.getWorldScale(this.ribbonAt[1]).x * 0.06 + 0.05 } : null } },
+      // the web in the dead tree's fork
+      { key: 'web', egg: 'E23', get: () => this.deadTree.webAt(this.ribbonAt[1]) },
+      // the lamplighter's lantern, while he has stopped with it up
+      { key: 'lantern', egg: 'E26', get: () => { const p = this.lamplighter.lanternAt(this.ribbonAt[2]); return p ? { at: p, size: 0.12 * GLOBE.radius * this.globe.group.scale.x } : null } },
+    ]
+    if (this.cfg.scene === 'wonka') return [
+      // the safe-door's dial
+      { key: 'safe', egg: 'E20', get: () => this.safe.dialSpot(this.ribbonAt[0]) },
+      // the globe's base (turned fast, it brings the Oompa tornado)
+      { key: 'base', egg: 'E19', get: () => { const g = this.globe.group, s = g.scale.x; return this.twistT < 0 ? { at: this.ribbonAt[1].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } : null } },
+    ]
+    if (this.cfg.scene === 'neverending' && this.library) {
+      const HG_MID = 0.5, HG_SIZE = 0.3 // (the hourglass: its middle, up from its foot, and how big round — × its size)
+      return [
+        // the paper frog, hopping in front (clicked, it croaks)
+        { key: 'frog', egg: 'E33', get: () => { const fr = this.library!.frog; if (!fr.group.visible) return null; this.ribbonBox.setFromObject(fr.frog); return { at: this.ribbonBox.getCenter(this.ribbonAt[0]), size: this.ribbonBox.getSize(this.ribbonSize).length() * 0.42 } } }, // (its folded paper's own bounds: centred on it as it hops)
+        // the globe's base (lifted high and brought down hard, the books fall)
+        { key: 'globe', egg: 'E21', flow: 'up', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[1].copy(g.position), size: GLOBE.radius * s * 0.75 } } }, // (in from below, round the globe, away up: lift it)
+        // the hourglass on the floor (its sand run to the last grain)
+        { key: 'hourglass', egg: 'E22', get: () => { const h = this.library!.hourglass.group; if (!h.visible) return null; const s = h.getWorldScale(this.ribbonSize).x; return { at: h.getWorldPosition(this.ribbonAt[2]).add(this.ribbonSize.set(0, s * HG_MID, 0)), size: s * HG_SIZE } } },
+      ]
+    }
+    return []
+  }
   private twistSwapped = false
   private twistDir = 1
   private twistNow = 0
@@ -588,9 +690,11 @@ export class Experience {
       const bySpeed = Math.min(1, Math.abs(rate) / Math.max(0.05, this.twistSpeed * 1.6))
       const gathering = this.cfg.scene !== 'emerald' ? Math.max(0, (this.spinFastFor - this.whirlFrom) / Math.max(0.1, this.twistAfter - this.whirlFrom)) : 0
       this.whirlK += (Math.max(bySpeed * this.whirlBySpeed, gathering) - this.whirlK) * (1 - Math.exp(-dt * 6))
+      this.gather = this.tutorial.active ? 0 : Math.min(1, gathering) // (the globe starts to rise with it: see the anticipation below)
       this.sound.whirl(this.whirlK)
       if (this.spinFastFor >= this.twistAfter && !this.tutorial.active && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
         this.ozFound = true
+        this.liftCarry = this.preLift; this.preLift = 0; this.liftV = 0 // (the tornado takes the globe up from where the spin had raised it)
         this.startTwist(-this.spinDir || 1)
         this.spinFastFor = 0
       }
@@ -629,7 +733,7 @@ export class Experience {
         const hang = falling ? ease((t - END) / 0.6) : 0
         // (and before the scene changes it is carried up — faster and faster, into the white; reset under it: the new scene lands as ever)
         const up = t < 4.25 ? Math.pow(ease((t - this.twistRiseFrom) / Math.max(0.1, 4.25 - this.twistRiseFrom)), 2) * this.twistRise : 0
-        gf.on = true; gf.h = 0.35 * k + 0.06 * hang + up; gf.v = 0; gf.tilt = 0.22 * k; gf.tv = 0; gf.spin = 2.5 * k * (1 - 0.4 * hang)
+        gf.on = true; gf.h = 0.35 * k + 0.06 * hang + up + this.liftCarry * (1 - k); gf.v = 0; gf.tilt = 0.22 * k; gf.tv = 0; gf.spin = 2.5 * k * (1 - 0.4 * hang)
       } else {
         gf.v -= this.twistGravity * dt
         gf.h += gf.v * dt
@@ -639,6 +743,7 @@ export class Experience {
           gf.v = hit > 0.35 ? hit * this.twistBounce : 0
           if (hit > 0.35) {
             this.thud = Math.max(this.thud, Math.min(1, hit * 0.45))
+            if (this.landShakeT < 0 || this.landShakeK < hit) { this.landShakeT = 0; this.landShakeK = Math.min(1.5, hit / 2.5) } // (the tornado set it down: the picture shakes)
             this.sound.knock(Math.min(1, hit * 0.4))
             gf.tv += hit * 0.9 // (the knock sets it rocking)
           }
@@ -924,6 +1029,11 @@ export class Experience {
   private pirateK = 0
   /** with the pirates about, the camera on the swell: how far it rises and falls (units), how far it rolls (rad), how fast */
   readonly pirateSway = { rise: 0.05, roll: 0.035, speed: 1 }
+  /** with the pirates about, seasick: how far the picture drifts out of focus, now and then (0 … 1) */
+  seasick = 0.45
+  /** …and the backdrop sways the other way to the camera, this much of it */
+  backdropSway = 0.35
+  private seasickOn = false
   private piratesHere = false
   /** Santa's line as the pirate ship comes into sight: this long after it starts in (s) */
   piratesSayAfter = 1.5
@@ -1131,6 +1241,7 @@ export class Experience {
     if (this.tutorial.active) return // (the lesson: nothing else meanwhile)
     if (!this.rocketReady || this.launchT >= 0) return
     if (!this.onMoon(ev.clientX, ev.clientY, ev.pointerType === 'mouse')) return
+    if (this.sky.isMoonCord(this.sky.ballAt(ev.clientX, ev.clientY, 0.02))) return // (its cord's ornament, hanging over it: that is a pull, not the launch)
     this.aiming = true
   }
   /** the rocket itself stands in the globe (not the title card, not the studio's mark, not mid-change) and the moon is out: only then can aim be taken */
@@ -1455,7 +1566,7 @@ export class Experience {
   }
   private polarHit(hit: number): boolean {
     const ph = this.physics, now = this.elapsed
-    if (this.tutorial.active) { this.polarTimes = []; ph.peakSinceLand = 0; return false } // (the lesson: no knocks count)
+    if (this.tutorial.active && !this.tutorial.knockOk) { this.polarTimes = []; ph.peakSinceLand = 0; return false } // (the lesson: no knocks count — but for its step IV, which teaches them)
     // (a knock that comes of the browser window being shaken about is not a ring of the bell: no hint, no count)
     const t = performance.now() / 1000
     if (t - this.shake.windowMovedAt < 1.5 || t - this.windowShookAt < 1.5) { this.polarTimes = []; ph.peakSinceLand = 0; return false }
@@ -1495,6 +1606,9 @@ export class Experience {
   beetleWindow = 3
   /** how dark the room goes while the snakes are out (0 → 1), and how long it takes to fall and rise (s) */
   snakeDark = 0.8
+  /** …and how hard the picture trembles while they are (px) */
+  snakeShake = 4
+  private screenShook = false
   snakeFade = 0.5
   private snakeK = 0
   private beetleTimes: number[] = []
@@ -1508,6 +1622,7 @@ export class Experience {
     this.beetleTimes.push(now)
     const n = this.beetleTimes.length, url = (HINT_VOICES as Record<string, string | undefined>)['beetle' + n]
     if (url) { this.hint.hide(); void this.sound.hintSay(url) }
+    this.hintRibbon.used('globe') // (begun: no more cue this visit)
     if (n === 2) (this.current?.userData.jump as (() => void) | undefined)?.() // (the house jumps)
     if (n >= 3) { this.beetleTimes = []; this.beetleSummon() }
     return true
@@ -1516,6 +1631,7 @@ export class Experience {
   beetleSummon() {
     this.beetleDone = true
     this.foundSecret('E32') // (a secret: the three knocks answered)
+    this.baubles.hop(this.beetleHop) // (and the balls on the floor jump with fright)
     ;(this.current?.userData.scare as (() => void) | undefined)?.() // (the house cowers: lights out, door open, band creeping)
     this.sound.snakeStart()
     this.stripeSnakes.onBreak = (_up, at) => this.sound.snakeBreak(_up, Math.max(-1, Math.min(1, (at.x - this.globe.group.position.x) * 1.2)))
@@ -1877,6 +1993,11 @@ export class Experience {
   readonly midnightBats = new MidnightBats()
   /** the Model House's third knock: striped snakes round the globe */
   readonly stripeSnakes = new StripeSnakes()
+  /** the pirates' rain: rings opening on the wet table */
+  readonly rainRipples = new RainRipples()
+  private waterlineList: { x: number; z: number; r: number }[] = []
+  private piratesWere = false
+  private rocketHitWas = false
   /** the clock menu: a found secret's picture filling the glass behind its words */
   readonly eggShot = new EggShot()
   private crookedClock(dt: number) {
@@ -1971,7 +2092,7 @@ export class Experience {
       if (say) setTimeout(() => { this.hint.hide(); void this.sound.hintSay(say) }, this.glassSayAfter * 1000)
     }
     this.scene.add(this.witchMelt.group)
-    this.scene.add(this.midnightBats.group, this.eggShot.mesh, this.stripeSnakes.group)
+    this.scene.add(this.midnightBats.group, this.eggShot.mesh, this.stripeSnakes.group, this.rainRipples.mesh, this.rainRipples.lines)
     this.scene.add(this.trainDust.group)
     this.witchMelt.onHiss = (s) => this.sound.meltHiss(s)
     // the mouse passing over the glass (no button held) leaves fine scratches on it
@@ -1989,7 +2110,7 @@ export class Experience {
       if (e.key.toLowerCase() !== 's') { e.stopImmediatePropagation(); e.preventDefault() }
     }, { capture: true })
     Hint.blocked = () => this.tutorial.active
-    this.sound.voiceBlocked = () => this.tutorial.active
+    this.sound.voiceBlocked = () => this.tutorial.active && !this.tutorial.knockOk // (the lesson's step IV lets Santa call the train it brings)
     // the base, dragged sideways, turns the globe (for those without a sideways scroll): it does not take hold of the globe
     {
       let lastX = -1, id = -1
@@ -2342,8 +2463,8 @@ export class Experience {
         // a paper frog (the NeverEnding Story's, or the one that came along to Oz): it croaks and leaps, startled
         for (const fr of [this.library?.frog, this.ozFrogOn ? this.ozFrog : null]) if (fr && fr.over(ev.clientX, ev.clientY, this.camera)) { fr.startle(); this.sound.croak((ev.clientX / innerWidth) * 2 - 1); this.foundSecret('E33'); return true } // (a secret: the paper frog made to croak)
         if (this.feathers.tap(ev.clientX, ev.clientY, this.camera)) { this.fanSneeze(); return true } // (the Home Alone fan: on, or off)
-        if (this.nutcracker.overMouth(ev.clientX, ev.clientY, this.camera)) { this.nutcracker.bite(); return true } // (the nutcracker's mouth: it cracks its walnut)
-        if (this.onCap(ev.clientX, ev.clientY)) { this.capJumpT = 0; this.capWhistled = false; this.capSpin = this.pickCapSpin(); return true } // (the conductor's cap: a jump, a somersault, the whistle)
+        if (this.nutcracker.overMouth(ev.clientX, ev.clientY, this.camera)) { this.nutcracker.bite(); this.hintRibbon.used('walnut'); return true } // (the nutcracker's mouth: it cracks its walnut)
+        if (this.onCap(ev.clientX, ev.clientY)) { this.hintRibbon.used('cap'); this.capJumpT = 0; this.capWhistled = false; this.capSpin = this.pickCapSpin(); return true } // (the conductor's cap: a jump, a somersault, the whistle)
         if (this.baubles.grab(ev.clientX, ev.clientY, this.camera) || this.gifts.grab(ev.clientX, ev.clientY, this.camera) || this.emeralds.grab(ev.clientX, ev.clientY, this.camera)) {
           this.cursors.set('grabbing')
           return true
@@ -2399,6 +2520,9 @@ export class Experience {
           fired = true
           // the secret is found: Christmas balls rain down onto the floor, and stay
           if (this.sky.isSecret(ball)) { if (!this.ballsFell) { this.ballsFell = true; this.foundSecret('E04'); this.baubles.scatter(this.camera, this.globe.group.position); this.sky.retire(ball); this.ballsVoiceDue = true } } // (once only: after the shower, that ornament does nothing more)
+          else if (this.sky.isMoonCord(ball) && this.sky.moonWanted) { // (pulled again: the moon goes back up — except in Méliès' scene)
+            if (this.cfg.scene !== 'rocket' && !this.moonAlways) this.sky.moonWanted = false // (not in Méliès' scene: there the moon stays)
+          }
           else if (this.sky.isMoonCord(ball)) { // (the moon drops into the sky, and stays)
             if (!this.sky.moonWanted && this.cfg.scene !== 'lighthouse') { this.hint.hide(); const url = HINT_VOICES.moon; if (url) setTimeout(() => void this.sound.hintSay(url), this.moonSayAfter * 1000) } // (Santa, in wonder)
             this.sky.moonWanted = true
@@ -2627,6 +2751,7 @@ export class Experience {
       this.beetleDone = false; this.beetleTimes = [] // (a scene come in afresh: he may be called again)
       if (this.stripeSnakes.active) this.sound.snakeEnd()
       if (RACK.on && FOUND_FILMS.includes(c.scene) && !this.titleMode && !this.logoMode) this.rackT = 0 // (a film's scene: the focus pulls in to it)
+      if (FOUND_FILMS.includes(c.scene) && !this.titleMode && !this.logoMode) this.filmInT = 0 // (…and starts close in, drawing back)
       this.stripeSnakes.clear() // (and the holes in the table are gone)
       this.globe.contents.add(this.current)
     }
@@ -2679,7 +2804,7 @@ export class Experience {
       const flying = this.launchT >= 0
       if (!flying) {
         this.aim = THREE.MathUtils.clamp(this.aim + (this.aiming ? dt / Math.max(0.2, this.aimTime) : -dt * 1.4), 0, 1)
-        if (this.aim >= 1) this.launchT = 0
+        if (this.aim >= 1) { this.launchT = 0; this.sound.rocketLaunch() }
       } else this.launchT += dt
       const a = this.aim
       const tf = Math.max(0, this.launchT)
@@ -2968,6 +3093,35 @@ export class Experience {
       this.twistTilt.setFromAxisAngle(this.twistAxis.set(Math.cos(this.twistWheel), 0, Math.sin(this.twistWheel)), gf.tilt)
       g.quaternion.premultiply(this.twistTilt)
       this.spinTo += this.twistDir * gf.spin * dt
+      // set down in the new film: once the spin is nearly spent, it carries on round to the nearest front,
+      // so whoever lives in the globe ends up facing us (not left with their back turned)
+      if (this.twistSwapped && gf.spin > 0 && gf.spin < this.faceFrontBelow) {
+        const T = Math.PI * 2
+        this.spinTo = (this.twistDir > 0 ? Math.ceil(this.spinTo / T) : Math.floor(this.spinTo / T)) * T
+        gf.spin = 0
+      }
+    }
+    // spun toward the tornado: before it breaks, the globe lifts off the floor, higher as the wind gathers, trembling
+    // more — and settles back if the spinning stops short
+    {
+      const want = this.twistT < 0 && !this.physics.holding ? Math.pow(this.gather, 1.6) * this.spinLift : 0
+      if (want >= this.preLift - 1e-4 && this.liftV >= 0) { this.preLift += (want - this.preLift) * (1 - Math.exp(-dt * 3)); this.liftV = 0 } // (rising with the wind)
+      else {
+        // let go of by the wind: it falls, under gravity, and lands on its base with a thud and a little bounce
+        this.liftV -= this.twistGravity * dt
+        this.preLift += this.liftV * dt
+        if (this.preLift <= want) {
+          const hit = -this.liftV
+          this.preLift = want
+          this.liftV = hit > 0.25 ? hit * this.twistBounce : 0
+          if (hit > 0.25) { this.thud = Math.max(this.thud, Math.min(1, hit * 0.45)); this.sound.knock(Math.min(1, hit * 0.45), false) }
+        }
+      }
+      if (this.twistT < 0) this.liftCarry = 0
+      if (this.preLift > 1e-4) {
+        const k = this.preLift / Math.max(1e-3, this.spinLift)
+        g.position.y += this.preLift + (Math.sin(this.elapsed * 31) + Math.sin(this.elapsed * 47 + 1) * 0.6) * this.spinTremble * k * k
+      }
     }
 
     // The landing: the globe squashes on its base for a few frames and springs back with a little stretch, the base
@@ -3043,6 +3197,7 @@ export class Experience {
       if (!beam) { this.piratesHere = false; this.pirateK = 0; this.world.rain.value = 0; this.lensFill = 0 } // (another scene: all back to normal at once — snow, not rain; no drops on the lens)
       else if (!this.piratesHere && beam.on > 0.5 && this.sky.moonOut.value > 0.5 && this.phase === 'idle' && !this.changing) {
         this.piratesHere = true; this.foundSecret('E08')
+        if (this.baubles.floatAll() > 0) this.foundSecret('E34') // (the balls on the floor: the floor is sea now, and they float in it — a secret)
         // Santa, frightened, as the ship comes into sight
         if (HINT_VOICES.pirates) setTimeout(() => { if (this.piratesHere) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.pirates) } }, this.piratesSayAfter * 1000)
       }
@@ -3185,10 +3340,19 @@ export class Experience {
     if (this.cfg.scene !== 'crooked' && this.flashToT < 0) this.midnightBats.stop(); this.midnightBats.update(dt, this.camera)
     const wasOut = this.stripeSnakes.active
     this.stripeSnakes.update(dt)
+    this.baubles.onRipple ??= (x, z, r) => this.rainRipples.splash(x, z, r)
+    this.baubles.sea = this.cfg.scene === 'lighthouse' && this.piratesHere // (a ball dropped now lands in the sea)
+    this.baubles.onSea ??= () => this.foundSecret('E34')
+    if (this.cfg.scene !== 'lighthouse' && this.piratesWere) { this.baubles.unfloat(); this.piratesWere = false } else if (this.piratesHere) this.piratesWere = true // (dry land again in another scene)
+    this.rainRipples.setLines(this.baubles.waterlines(this.waterlineList))
+    { const g = this.globe.group; this.rainRipples.update(dt, this.world.rain.value, g.position, GLOBE.radius * g.scale.x) } // (rain on the table)
+    this.hintRibbon.onRing ??= (d, pan) => this.sound.ribbonSweep(d, pan) // (its glittering sweep)
+    // the hint ribbon: only while nothing else is going on (not in the lesson, a menu, a change of scene)
+    this.hintRibbon.update(dt, this.cfg.scene, this.ribbonTargets(), !this.tutorial.active && this.phase === 'idle' && !this._menu?.isOpen && !this.logoMode && !this.titleMode && !this.polarBusy && this.flashToT < 0, this.camera) // (as soon as the train's arrival is over: not its long fade after)
     if (wasOut && !this.stripeSnakes.active) this.sound.snakeEnd() // (the last tail gone: silence)
     // the room goes dark while the snakes are out, and comes back as the last goes (the train's own darkening wins while it runs)
     this.snakeK = Math.min(1, Math.max(0, this.snakeK + (this.stripeSnakes.active ? 1 : -1) * dt / Math.max(0.05, this.snakeFade)))
-    if (this.polarT < 0) this.post.trainDim.value = this.snakeDark * this.snakeK * this.snakeK * (3 - 2 * this.snakeK)
+    if (this.polarT < 0) this.post.trainDim.value = Math.max(this.snakeDark * this.snakeK * this.snakeK * (3 - 2 * this.snakeK), this.cfg.scene === 'neverending' && this.library ? LIBRARY.dark * (1 - this.library.litLevel) : 0) // (and the library, its candles out: darker)
     // the NeverEnding Story's world come, however it came: Santa wonders if he is dreaming (hints/neverending), a moment in
     if (this.cfg.scene !== this.saySceneWas) {
       if (this.cfg.scene === 'neverending' && !this.rehearsing && !this.preloading && !this.tutorial.active && HINT_VOICES.neverending)
@@ -3295,6 +3459,9 @@ export class Experience {
         this.filmSceneWas = s; this.filmOwed = s === 'rocket' ? null : s
         if (FILM_TITLES[s]) this.snow.scatter() // (a film found: the globe's snow fills it, as after a shake, however it came)
       }
+      const hitNow = s === 'rocket' && this.sky.struckFor >= 0
+      if (hitNow && !this.rocketHitWas) this.sound.rocketHit() // (the capsule buries its nose in the moon)
+      this.rocketHitWas = hitNow
       const struck = s === 'rocket' && this.sky.struckFor >= 0.3
       if (struck && !this.rocketStruckWas) { this.snow.scatter(); this.filmOwed = 'rocket'; this.cueKind = 'melies'; this.cueT = 0 }
       this.rocketStruckWas = struck
@@ -3557,8 +3724,43 @@ export class Experience {
     }
     this.camera.lookAt(this.camLook)
     if (k > 0.001) this.camera.rotateZ(Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * k)
+    // (the backdrop is drawn to the screen: it does not ride with the camera — it sways on its own, the other way
+    // and less, so the far sea and sky lag against the deck)
+    if (this.sky) {
+      if (k > 0.001) { const t = this.elapsed * W.speed, b = this.backdropSway * k; this.sky.sway.value.set(-Math.sin(t * 0.55 + 1.1) * W.rise * 0.6 * 0.4 * b, -Math.sin(t * 0.9) * W.rise * 0.4 * b, -Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * b) }
+      else if (this.sky.sway.value.lengthSq() > 0) this.sky.sway.value.set(0, 0, 0)
+    }
     // the tornado: the camera pushes in on the globe and shakes, the picture smearing with it (render/twist-cam.ts)
     { const c = this.twistT >= 0 ? this.globeCircle() : null; this.twistCam.apply(this.camera, this.twistT, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
+    // a film's scene comes in: the picture starts a little close and eases back; and set down by the tornado, it shakes
+    {
+      let z = 1
+      if (this.filmInT >= 0) {
+        const t = (this.filmInT += dt), k = Math.min(1, t / Math.max(0.1, this.filmInOver)), e = 1 - (1 - k) ** 3
+        z = 1 + this.filmInZoom * (1 - e)
+        if (k >= 1) this.filmInT = -1
+      }
+      if (z !== 1) { this.camera.zoom *= z; this.camera.updateProjectionMatrix() }
+      // the picture shaken on screen — globe, room and backdrop together (the backdrop is drawn to the screen, so a turn
+      // of the camera never moved it): while the snakes are out it trembles; set down by the tornado, it jolts
+      let px = 0, py = 0
+      if (this.snakeK > 0.001 && this.snakeShake > 0) {
+        const T = this.elapsed * 23, d = this.snakeShake * this.snakeK * (0.7 + 0.3 * Math.sin(this.elapsed * 3.1))
+        px += (Math.sin(T) + Math.sin(T * 1.9 + 1) * 0.6) * d; py += (Math.sin(T * 1.4 + 2) + Math.sin(T * 2.6) * 0.5) * d
+      }
+      if (this.landShakeT >= 0) {
+        const t = (this.landShakeT += dt), d = Math.exp(-t * 5.5) * this.landShake * this.landShakeK, T = t * 38
+        px += (Math.sin(T) + Math.sin(T * 1.7 + 1) * 0.5) * d; py += (Math.sin(T * 1.3 + 2) + Math.sin(T * 2.3) * 0.5) * d
+        if (t > this.landShakeFor) this.landShakeT = -1
+      }
+      if (this.seasickOn && this.pirateK <= 0.001) { this.seasickOn = false; if (this.openT < 0) this.post.soft.value = 0 }
+      // the pirates about: seasick — now and then the whole picture drifts out of focus, a few seconds, and back (two
+      // slow waves, out of step)
+      const roll = 0, grow = (Math.abs(px) + Math.abs(py)) * 2.2 / Math.min(innerWidth, innerHeight) // (the shakes: just enough that no edge shows)
+      if (this.pirateK > 0.001 && this.openT < 0) { const a = Math.sin(this.elapsed * 0.83 + 0.5), b = Math.sin(this.elapsed * 0.37 + 2.1); this.post.soft.value = this.seasick * this.pirateK * Math.max(0, a * b) ** 2; this.seasickOn = true }
+      if (Math.abs(px) + Math.abs(py) + Math.abs(roll) * 100 > 0.05) { this.canvas.style.transform = `translate(${px.toFixed(2)}px, ${py.toFixed(2)}px) rotate(${roll.toFixed(4)}rad) scale(${(1 + grow).toFixed(4)})`; this.screenShook = true }
+      else if (this.screenShook) { this.screenShook = false; if (this.twistT < 0 && this.glassBreak.jolt <= 0.05) this.canvas.style.transform = '' }
+    }
   }
 
   /** is this point of the window (in pixels) on the globe — its glass or its base? */

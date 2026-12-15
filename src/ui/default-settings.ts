@@ -1928,7 +1928,8 @@ export const DEFAULT_SETTINGS: any = {
                         "E30 · Electrical blackout: points": 4,
                         "E31 · I wanna be rich: points": 3,
                         "E32 · Beetlejuice: three knocks: points": 4,
-                        "E33 · The paper frog croaks: points": 2
+                        "E33 · The paper frog croaks: points": 2,
+                    "E34 · Lighthouse: the baubles float: points": 5
                     },
                     "folders": {}
                 },
@@ -1952,8 +1953,6 @@ export const DEFAULT_SETTINGS: any = {
                 "on (after the preloader)": true,
                 "lesson only the first visit": false,
                 "room dark behind the lesson": 0.89,
-                "step IV: the send-off (no task) — off removes it": true,
-                "step IV: stays for (s)": 4.5,
                 "after: the room's light comes back over (s)": 3,
                 "base dragged sideways: how far it turns (× scroll)": 3.4,
                 "wheel / sideways scroll: turns the other way": true,
@@ -1981,10 +1980,10 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "Step words (| breaks the line)": {
                     "controllers": {
-                        "step I": "Take hold of the globe, and shake it",
-                        "step II": "Drag or Scroll sideways to turn it round",
-                        "step III": "Hold it still, and the clock tells its secrets",
-                        "step IV": "Now it's yours. Pull, knock, spin, listen…"
+                        "step I": "Take hold of the globe,|and shake it",
+                        "step II": "Drag or scroll sideways|to turn it round",
+                        "step III": "Hold it still, and the clock|tells its secrets",
+                        "step IV: drop it three times": "Lift the globe, and drop it|three times in a row"
                     },
                     "folders": {}
                 }
@@ -2084,7 +2083,8 @@ export const DEFAULT_SETTINGS: any = {
                         "E30 · Electrical blackout (| = new line)": "Lightning in a jar is only polite while the jar is whole.",
                         "E31 · I wanna be rich (| = new line)": "Greed is just counting to ten in green.",
                         "E32 · Beetlejuice: three knocks (| = new line)": "Some names are better left unsaid. The crooked house only needs to hear it knocked.",
-                        "E33 · The paper frog croaks (| = new line)": "Folded paper has a voice too, if you ask it the right way."
+                        "E33 · The paper frog croaks (| = new line)": "Folded paper has a voice too, if you ask it the right way.",
+                        "E34 · Lighthouse: the baubles float (| = new line)": "When the sea comes ashore, what lies on the floor has nowhere left to stand."
                     },
                     "folders": {}
                 }

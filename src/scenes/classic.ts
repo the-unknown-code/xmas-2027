@@ -470,6 +470,7 @@ export function snowman(r: Rand) {
   sleep.eyeGlow.value = 1
   g.userData.update = (dt: number, f: SceneFrame) => { look(dt, f); react(dt, f); sleep.update(dt, f); eyeGlow.value = sleep.eyeGlow.value }
   g.userData.backdropDark = () => sleep.dim()
+  g.userData.hat = hat // (for the hint ribbon)
   ring(g, r, 7, 0.62, [0.12, 0.2])
   return g
 }

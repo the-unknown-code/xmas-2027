@@ -10,7 +10,7 @@ import { OrigamiFrog, FROG } from './origami-frog'
  *  (× the globe's radius; each case its own share of that); where the reading candle stands (x, z × the radius) and how bright its flame is; how high
  *  the globe must be lifted before it is dropped for the books to fall off the shelves (units), and how many of the
  *  loose books fall at the hardest drop (a share) */
-export const LIBRARY = { back: 1.6, height: 2.6, candleX: -1.3, candleZ: 0.6, candle: 1.6, props: 1, flame: uniform(1), dropLift: 0.35, fall: 0.55, whirl: 18 }
+export const LIBRARY = { dark: 0.5, back: 1.6, height: 2.6, candleX: -1.3, candleZ: 0.6, candle: 1.6, props: 1, flame: uniform(1), dropLift: 0.35, fall: 0.55, whirl: 18 }
 
 /** the two bookcases (× the globe's radius): where each stands, how it is turned, how tall and how wide it is */
 export const CASES: { x: number; z: number; turn: number; h: number; w: number }[] = [
@@ -35,6 +35,12 @@ interface Loose { flying?: boolean; fa?: number; fr?: number; fh?: number; w: nu
 export class Library {
   readonly group = new THREE.Group()
   private candle = new THREE.Group()
+  /** the other candles: one on each of the other stacks of books (in the props' space), one on the hourglass */
+  private stackCandles: THREE.Group[] = []
+  private glassCandle = new THREE.Group()
+  private makeCandle!: (into: THREE.Group, h: number) => THREE.Group
+  /** how lit the candles are now (1 … 0): the room darkens as they go out */
+  get litLevel() { return this.lit.value }
   /** the flame: 1 burning … 0 out (a shake of the room or the wind puts it out; it is lit again next time) */
   private lit = uniform(1)
   private litTo = 1
@@ -72,26 +78,36 @@ export class Library {
     this.looseMesh.frustumCulled = false
     this.group.add(this.looseMesh)
     this.loose = looseSpec.map((l) => ({ w: l.w, h: l.h, d: l.d, s: new THREE.Vector3(1, 1, 1), local: l.local, at: l.cs, falling: false, down: false, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), spin: new THREE.Vector3(), wait: 0, lie: null }))
-    // the candle: a stub of wax on a dish, a drip down its side, a flame that breathes
+    // the candle: a stub of wax on a dish, a drip down its side, a flame that breathes — and more of them, each its own
+    // height, on the other stacks of books and on top of the hourglass (all lit and put out together)
     const wax = NeverBook.look(0.2, 0.25, 0.01, 0.78), dish = NeverBook.look(0.5, 0.5, 0, 0.08)
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.012, 24), dish); d.position.y = 0.006
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.12, 18), wax); c.position.y = 0.072
-    const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.04, 4, 8), wax); drip.position.set(0.03, 0.09, 0.005)
-    const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.014, 6), dish); wick.position.y = 0.139
     const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
     const q = uv().sub(0.5), fl = sin(time.mul(11)).mul(0.04).add(sin(time.mul(17.3)).mul(0.03)).add(1)
     const body = smoothstep(0.5, 0.0, q.x.mul(2.2).length().add(q.y.add(0.15).max(0).mul(1.1)).add(q.y.sub(0.1).min(0).abs().mul(0.6)))
     fm.colorNode = vec3(1, 0.93, 0.8).mul(body).mul(LIBRARY.flame).mul(fl).mul(this.lit)
     fm.opacityNode = float(1)
-    const flame = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.09), fm); flame.position.y = 0.18
-    flame.onBeforeRender = (_r, _s, cam) => flame.quaternion.copy(cam.quaternion)
     const halo = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
     halo.colorNode = vec3(1, 0.9, 0.75).mul(smoothstep(0.5, 0, uv().sub(0.5).length()).pow(2.5)).mul(0.35).mul(LIBRARY.flame).mul(fl).mul(this.lit)
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), halo); glow.position.y = 0.17
-    glow.onBeforeRender = (_r, _s, cam) => glow.quaternion.copy(cam.quaternion)
-    this.candle.add(d, c, drip, wick, glow, flame)
+    const candle = (into: THREE.Group, h: number) => {
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.012, 24), dish); d.position.y = 0.006
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, h, 18), wax); c.position.y = 0.012 + h / 2
+      const drip = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.04, 4, 8), wax); drip.position.set(0.03, 0.012 + h * 0.65, 0.005)
+      const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.014, 6), dish); wick.position.y = 0.019 + h
+      const flame = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.09), fm); flame.position.y = 0.06 + h
+      flame.onBeforeRender = (_r, _s, cam) => flame.quaternion.copy(cam.quaternion)
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), halo); glow.position.y = 0.05 + h
+      glow.onBeforeRender = (_r, _s, cam) => glow.quaternion.copy(cam.quaternion)
+      into.add(d, c, drip, wick, glow, flame)
+      return into
+    }
+    candle(this.candle, 0.12)
+    this.makeCandle = candle
     this.group.add(this.candle)
     this.buildProps()
+    // (each a different height: some burnt down, some fresh)
+    const heights = [0.07, 0.17, 0.1, 0.14]
+    this.stacks.forEach((st, i) => { const g = this.makeCandle(new THREE.Group(), heights[i % heights.length]); g.position.set(st.x, st.h, st.z); g.rotation.y = i * 1.7; this.stackCandles.push(g); this.props.add(g) })
+    this.makeCandle(this.glassCandle, 0.09); this.glassCandle.position.y = 1.02; this.hourglass.group.add(this.glassCandle)
     // the ladder: a unit tall, its feet at the origin, rails and rungs
     { const wood = NeverBook.look(0.5, 0.5, 0.05, 0.07), parts: THREE.BufferGeometry[] = []
       for (const sx of [-1, 1]) { const g = new THREE.BoxGeometry(0.018, 1, 0.013); g.translate(sx * 0.075, 0.5, 0); parts.push(g) }
@@ -244,6 +260,7 @@ export class Library {
     this.props.scale.setScalar(radius * LIBRARY.props)
     this.props.visible = LIBRARY.props > 0.01
     this.candle.scale.setScalar(radius * C.candle)
+    for (const g of this.stackCandles) g.scale.setScalar(C.candle / Math.max(0.01, LIBRARY.props)) // (in the props' space: the same size as the reading candle)
     // every loose book back on its shelf
     const m = new THREE.Matrix4(), sc = new THREE.Vector3()
     this.loose.forEach((l, i) => {
@@ -347,6 +364,7 @@ export class Library {
     this.hourglass.update(Math.min(dt, 1 / 20))
     if (!this.frogFlying) this.frog.update(Math.min(dt, 1 / 20))
     this.lit.value += (this.litTo - this.lit.value) * (1 - Math.exp(-dt * (this.litTo ? 2 : 9)))
+    { const hs = this.hourglass.group.scale.x; if (hs > 0) this.glassCandle.scale.setScalar(this.candle.scale.x / hs) } // (the hourglass's own: the same size as the others)
     this.tornado(Math.min(dt, 1 / 20), globe, tw, twistDir)
     if (!this.moving) return
     dt = Math.min(dt, 1 / 30)

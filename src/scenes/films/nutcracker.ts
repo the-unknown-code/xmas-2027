@@ -146,6 +146,11 @@ export class Nutcracker {
   }
 
   /** placed beside where the globe stood when the scene came (it does not follow the globe when dragged); the jaw snaps now and then */
+  /** where its mouth (and the walnut in it) is, for the hint ribbon; null when it can't be bitten */
+  mouthAt(out: THREE.Vector3) {
+    if (!this.group.visible || this.broken || !this.walnuts.ready) return null
+    return this.mouth.getWorldPosition(out)
+  }
   /** the pointer on its mouth? */
   overMouth(x: number, y: number, camera: THREE.Camera) {
     if (!this.group.visible || this.broken) return false

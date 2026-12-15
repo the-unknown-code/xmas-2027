@@ -143,6 +143,8 @@ export class MoodController {
   readonly eyeMid = uniform(new THREE.Vector3())
   readonly eyeRight = uniform(new THREE.Vector3(1, 0, 0))
   readonly eyeShift = uniform(0)
+  /** the backdrop swayed on its own (the pirates' swell): x, y shift (of the picture) and roll (radians) about its middle */
+  readonly sway = uniform(new THREE.Vector3())
   /** the hanging ornaments: x of the hanging point (in screen heights from the middle), height (0 bottom … 1 top), radius, how far away (0 close … 1 far) */
   private ballsAt = Array.from({ length: BALLS }, () => new THREE.Vector4())
   private balls = uniformArray(this.ballsAt, 'vec4')
@@ -153,6 +155,16 @@ export class MoodController {
    *  different. (Sent to the shader packed into the shape's array, kind + 10 × surface: one more array would pass the GPU's
    *  limit of uniform buffers for the backdrop.) */
   private ballPatternAt = new Array<number>(BALLS).fill(0)
+  /** the moon's ornament, made a little moon: how much paler than the others, how deep its craters */
+  readonly moonOrnLight = uniform(0.6)
+  readonly moonOrnCraters = uniform(2.6)
+  /** …how much bigger than the others (on the next hanging), and its moonlight while the moon is still up in it: how much brighter, how wide its halo */
+  moonOrnSize = 1.45
+  readonly moonOrnGlow = uniform(0)
+  readonly moonOrnBright = uniform(0.5)
+  readonly moonOrnHalo = uniform(1)
+  /** (eased toward 1 while the moon is not out, 0 once it is: the light has gone into the sky) */
+  private moonOrnLit = 1
   /** how many of the ornaments are something other than a plain ball: 0 none … 1 all */
   ballVariety = 0.75
   private ballsKey = ''
@@ -335,6 +347,7 @@ export class MoodController {
         // (its own dice, so the hanging places stay as they were)
         const h = (m: number) => { const x = Math.sin(this.seed.value * 91.7 + i * 12.9898 + m) * 43758.5453; return x - Math.floor(x) }
         this.ballKindAt[i] = (h(1) < this.ballVariety ? 1 + Math.floor(h(2) * 4) : 0) + 10 * this.ballPatternAt[i]
+        if (i === this.moonCord) this.ballKindAt[i] = 60 // (the moon's: a plain ball, made a little moon — pale, cratered)
       }
       this.ballDrop[i] = this.ballVel[i] = 0
       if (i >= n) {
@@ -361,7 +374,7 @@ export class MoodController {
         x = (-half + 0.08) + ((i + 0.25 + r() * 0.5) / n) * (2 * half - 0.16)
         y = 0.83 + r() * 0.09 // short ropes, clear of the globe below
       }
-      b.set(x, y, wide ? size : size * 0.7, far)
+      b.set(x, y, (wide ? size : size * 0.7) * (i === this.moonCord ? this.moonOrnSize : 1), far)
       this.ballRest[i] = b.y
       // (the balls' ornament, once it has done its work, is gone for good — wherever the ornaments are hung again)
       if (i === this.secret && this.secretGone) { b.set(99, 0.9, 0.01, 0); this.ballRest[i] = b.y }
@@ -412,6 +425,14 @@ export class MoodController {
     return this.ballsAt[i].x / Math.max(0.5, this.aspect.value / 2)
   }
 
+  /** the moon's cord ornament on screen (px): where its thread ties to the ball, the ball's middle and size, and whether
+   *  the ball hangs in sight yet — for the hint ribbon; null if there is none */
+  moonCordOnScreen() {
+    const i = this.moonCord
+    if (i < 0 || !this.ballsAt[i]) return null
+    const o = this.ornamentOnScreen(i)
+    return { tieX: o.x, tieY: o.y, ballX: o.x, ballY: o.y + o.r, r: o.r, down: o.y + o.r * 2 > 0 && o.y < innerHeight }
+  }
   /** is ornament i the one that brings the moon down? */
   isMoonCord(i: number) {
     return i === this.moonCord
@@ -1464,6 +1485,11 @@ export class MoodController {
         // a faint breath of light behind each one, so it still reads where the backdrop is dark
         const shown = smoothstep(this.ballFade.x, this.ballFade.y, p.x.abs())
         paint(smoothstep(rr.mul(3.0), rr.mul(0.8), here.sub(centre).length()).mul(shown).mul(kept), 1.0, 0.2)
+        // the moon's ornament, while the moon is still in it: a soft moonlit halo round it
+        {
+          const isMoon = step(packed.div(10).floor().sub(6).abs(), 0.5)
+          paint(smoothstep(rr.mul(3.2), rr.mul(0.9), here.sub(centre).length()).pow(1.6).mul(shown).mul(kept).mul(isMoon).mul(this.moonOrnGlow).mul(this.moonOrnHalo), 1.0, 0.6)
+        }
         // Its surface, in tones of its own grey: worked out on the ball as if round (u across it, −1 … 1, wrapping round
         // its curve; v down it), each ornament its own kind — stripes, a band of tiny dots, frosted below, mirror-bright
         // (a sharp light and the backdrop's horizon caught in it), or glitter that sparkles as it turns.
@@ -1483,7 +1509,16 @@ export class MoodController {
         const g = hash(floor(sxq.mul(26)).add(floor(v.mul(26)).mul(57.1)).add(floor(time.mul(7)).mul(13.7)).add(i * 3.1))
         const glitter = step(0.93, g).mul(0.5).add(0.02)
         const sheen = smoothstep(1.0, 0.0, vec2(sxq.add(0.4), v.add(0.4)).length()).mul(0.05) // (every one a little round)
-        const surface = stripes.mul(is(1)).add(dots.mul(is(2))).add(frost.mul(is(3))).add(mirror.mul(is(4))).add(glitter.mul(is(5))).add(sheen)
+        // the moon's ornament: a little moon — pale, brighter toward its middle, pocked with craters (each a darker floor, its lit rim below-right)
+        const mq = vec2(sxq, v)
+        let craters: any = float(0)
+        for (const [cx, cy, cr] of [[-0.34, -0.32, 0.24], [0.3, 0.08, 0.3], [-0.12, 0.46, 0.18], [0.46, -0.42, 0.15], [-0.52, 0.2, 0.13], [0.08, -0.62, 0.1]]) {
+          const off = mq.sub(vec2(cx, cy)), d = off.length().div(cr)
+          const lit = off.normalize().dot(vec2(0.6, 0.8)) // (below-right of its middle: the rim the light catches)
+          craters = craters.add(smoothstep(1, 0.78, d).mul(-0.1)).add(smoothstep(0.7, 0.95, d).mul(smoothstep(1.2, 0.98, d)).mul(lit.max(0)).mul(0.09))
+        }
+        const moonFace = this.moonOrnLight.add(this.moonOrnGlow.mul(this.moonOrnBright)).add(mq.length().mul(mq.length()).oneMinus().max(0).mul(0.1)).add(craters.mul(this.moonOrnCraters))
+        const surface = moonFace.mul(is(6)).add(stripes.mul(is(1)).add(dots.mul(is(2))).add(frost.mul(is(3))).add(mirror.mul(is(4))).add(glitter.mul(is(5))).add(sheen))
         const ornTone = mix(float(0.12), float(0.36), far).add(surface.mul(disc).mul(far.mul(-0.4).add(1)))
         paint(max(disc, max(cap, thread)).mul(smoothstep(this.ballFade.x, this.ballFade.y, p.x.abs())), ornTone as any, 1) // (solid: nothing shows through an ornament)
       }
@@ -1557,7 +1592,10 @@ export class MoodController {
     // screen in front of the globe instead of far behind it. The shift follows how far the eye that
     // is drawing stands from the middle (zero in the normal picture).
     const eye = cameraPosition.sub(this.eyeMid).dot(this.eyeRight)
-    scene.backgroundNode = this.backdropAt(vec2(screenUV.x.sub(eye.mul(this.eyeShift)), screenUV.y))
+    // (and swayed, when the picture rides a swell: turned about the middle, the turn kept round on a wide screen)
+    const sp = screenUV.sub(0.5).mul(vec2(this.aspect, 1)), sc = this.sway.z.cos(), sn = this.sway.z.sin()
+    const swayed = vec2(sp.x.mul(sc).sub(sp.y.mul(sn)), sp.x.mul(sn).add(sp.y.mul(sc))).div(vec2(this.aspect, 1)).add(0.5).sub(this.sway.xy)
+    scene.backgroundNode = this.backdropAt(vec2(swayed.x.sub(eye.mul(this.eyeShift)), swayed.y))
 
     this.key.position.set(-3, 5, 4)
     scene.add(this.key, this.hemi)
@@ -1689,8 +1727,48 @@ export class MoodController {
    * long by its speed, overshoots its place, squashes flat and springs back — a couple of times, less
    * each — and hangs there. Then it stays.
    */
+  /**
+   * The moon hauled back up, timed as a cartoon zip-out (anticipation → action, the action much the
+   * shortest): it sinks against the pull, slowing into a squashed low pose (slow in); holds there a few
+   * frames, trembling with the strain (a moving hold); then is gone — at full speed from the first frame,
+   * out of the picture in a handful of frames, its stretch set by its speed (volume kept: tall is thin).
+   * moonUpT: seconds since, or −1.
+   */
+  private moonUpT = -1
+  moonAntic = { time: 0.42, depth: 0.07, squash: 0.25, hold: 0.12, zip: 0.18, stretch: 1.1 }
+  private moonUpWas = 0
+  private hoistMoon(dt: number) {
+    const t = (this.moonUpT += dt), A = this.moonAntic
+    const top = 1.25 - this.moonAt.value.y + this.moonAt.value.z
+    const squash = (sy: number) => this.moonSquash.value.set(1 / Math.sqrt(Math.max(0.25, sy)), Math.max(0.25, sy))
+    if (t < A.time) { // anticipation: down against the pull, wide, easing into the low pose
+      const e = 1 - (1 - t / Math.max(0.01, A.time)) ** 3
+      this.moonFall.value = -A.depth * e
+      squash(1 - A.squash * e)
+      this.moonUpWas = this.moonFall.value
+      return
+    }
+    const u = t - A.time
+    if (u < A.hold) { // the moving hold: the strain, a fine tremble, sinking a hair more
+      const k = u / Math.max(0.01, A.hold)
+      this.moonFall.value = -A.depth * (1 + 0.08 * k) + Math.sin(u * 95) * 0.004 * k
+      squash(1 - A.squash * (1 + 0.1 * k))
+      this.moonUpWas = this.moonFall.value
+      return
+    }
+    // the zip: already fast on its first frame, faster still, stretched by its own speed
+    const k = Math.min(1, (u - A.hold) / Math.max(0.03, A.zip)), from = -A.depth * 1.08
+    this.moonFall.value = from + (top - from) * (0.3 * k + 0.7 * k * k)
+    const speed = (this.moonFall.value - this.moonUpWas) / Math.max(1e-3, dt) // (picture heights a second)
+    this.moonUpWas = this.moonFall.value
+    squash(1 + Math.min(A.stretch, speed * 0.12 * A.stretch))
+    if (k >= 1) { this.moonUpT = -1; this.moonDropT = -1; this.moonOut.value = 0; this.moonFall.value = 0; this.moonSquash.value.set(1, 1) }
+  }
   private dropMoon(dt: number) {
+    if (this.moonWanted && this.moonUpT >= 0) { this.moonUpT = -1; this.moonDropT = 0; this.moonOut.value = 1 } // (pulled again on its way up: it drops back)
     if (this.moonWanted && this.moonDropT < 0 && this.moonOut.value < 1) { this.moonDropT = 0; this.moonOut.value = 1 }
+    if (!this.moonWanted && this.moonOut.value > 0 && this.moonUpT < 0) { this.moonUpT = 0; this.moonDropT = -1 } // (pulled again: it is hauled back up)
+    if (this.moonUpT >= 0) { this.hoistMoon(dt); return }
     if (this.moonDropT < 0) return
     const t = (this.moonDropT += dt), T = Math.max(0.1, this.moonFallTime), S = this.moonStretch
     const start = 1.25 - this.moonAt.value.y + this.moonAt.value.z // (from just above the top of the picture)
@@ -1873,6 +1951,8 @@ export class MoodController {
     this.swingBalls(dt)
     this.beasts.update(dt, this.aspect.value)
     this.dropMoon(dt)
+    this.moonOrnLit += ((this.moonOut.value > 0.5 ? 0 : 1) - this.moonOrnLit) * (1 - Math.exp(-dt * 3))
+    this.moonOrnGlow.value = this.moonOrnLit
     this.apply(1 - Math.exp(-dt * 3))
     // the backdrop barely moves: on slower devices it is repainted every few frames only
     // (and on every frame while the sleigh is crossing, so it does not stutter)
