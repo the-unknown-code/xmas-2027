@@ -61,7 +61,7 @@ import { PLASMA } from '../scenes/plasma'
 import { EGG_ICONS } from './egg-icons'
 import { WONKA_CUE } from './wonka-cue'
 import { WINDOW_SHAKE } from './window-shake'
-import { FILM_TITLE, REVEAL } from './film-title'
+import { FILM_TITLE, HELD_TEXT, REVEAL, TEXT_THIN } from './film-title'
 import { GHOST_TITLE } from './ghost-title'
 import { HAND_COLOUR } from '../render/hand-colour'
 import { CINEMA_TITLE } from './cinema-title'
@@ -1810,6 +1810,11 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(HOUR_MENU.goldPale, 'value', 0, 1, 0.01).name("this scene's secrets: marker and icon paler (the grade deepens their gold)")
     fm.add(HOUR_MENU, 'goldLong', 1, 2, 0.05).name("this scene's secrets: marker longer (×)")
     fm.add(HOUR_MENU, 'goldBold', 1, 3, 0.05).name("this scene's secrets: marker bolder (×)")
+    fm.add(HELD_TEXT, 'clean', 0, 1, 0.05).name("clock's words: clean letters (0 rusty edge … 1 clean)")
+    fm.add(HELD_TEXT, 'bright', 0.5, 3, 0.05).name("clock's words: brightness (×)")
+    fm.add(HELD_TEXT, 'soft', 0.02, 0.4, 0.01).name("clock's words: edge softness (smooth, not stepped)")
+    fm.add(HELD_TEXT, 'still').name("clock's words: keep their size (no slow shrink)")
+    fm.add(TEXT_THIN, 'keep', 0, 0.2, 0.005).name("words drawn small (low resolution): keep thin strokes")
     fm.add(HOUR_MENU, 'eggOpacity', 0, 1, 0.01).name('secrets found: icon opacity')
     fm.add(HOUR_MENU, 'smokeSeen', 0.1, 4, 0.05).name('smoke in the glass: how much it shows through the dark (×)')
     fm.add(xp.sound.mix, 'menuDuck', 0, 1, 0.01).name('music drops to (× while open)')

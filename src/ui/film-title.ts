@@ -10,6 +10,13 @@ import { GhostTitle } from './ghost-title'
  *  once lit (s), how long it takes to go (s), its size (of the screen's height), how high off the bottom it sits
  *  (of the screen's height), and how many sparks fly off its burning edge a second.
  *  style: 'cinema' (the title framed: black bars, a dimmed picture, a silent beat) or 'burn' (the title alone, as it was) */
+/** the clock's own words (its key, its riddles): clean: how much of the rough, rusty edge and the uneven ink is taken off
+ *  (1 = clean letters) · bright: how much brighter than a film title's (×) · soft: how soft the letters' edges are, so they
+ *  draw smooth, not stepped (a film title's: 0.08) · still: 1 = they keep their size (no slow drawing back) */
+export const HELD_TEXT = { clean: 1, bright: 1.6, soft: 0.16, still: true }
+/** when the letters are drawn small (a low resolution, a small screen), their thin strokes fade below the cut and break
+ *  up: the cut is lowered by this much for each halving of size, so the thin parts stay (0 = off) */
+export const TEXT_THIN = { keep: 0.09 }
 export const FILM_TITLE = { style: 'reveal', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 0.95, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
 
 /** style 'reveal' — the first time a film is found: all goes black; its title comes up big in the middle (the film
@@ -90,6 +97,11 @@ export class FilmTitle {
   private inked = false
   private revealing = false
   private rough = uniform(FILM_TITLE.rough)
+  private even = uniform(0) // (1: the ink even, no blotches — the clock's words)
+  private inkBright = uniform(1)
+  private edgeSoft = uniform(0.08)
+  private keepThin = uniform(TEXT_THIN.keep)
+  private clockWords = false
   private canvas = document.createElement('canvas')
   private tex: THREE.CanvasTexture
   /** the shader's read of the lettering (its picture can be swapped for one uploaded ahead) */
@@ -174,7 +186,8 @@ export class FilmTitle {
           const wob = vec2(texNoise(vec3(p.x.mul(90), p.y.mul(24), 1.0)), texNoise(vec3(p.x.mul(90), p.y.mul(24), 7.0))).sub(0.5).mul(this.rough.mul(0.0022).mul(fine))
           const ink = (this.inkNode = texture(this.tex, p.add(wob)).level(lod)) // (the canvas picture's rows run top down, as p does once flipped)
           const edgeNoise = texNoise(vec3(p.x.mul(260), p.y.mul(66), 3.0)).sub(0.5).mul(this.rough.mul(0.22).mul(fine))
-          const shape = smoothstep(0.42, 0.58, ink.r.add(edgeNoise))
+          const cut = float(0.5).sub(lod.mul(this.keepThin)).max(0.2) // (small on screen: a lower cut, so thin strokes stay)
+          const shape = smoothstep(cut.sub(this.edgeSoft), cut.add(this.edgeSoft), ink.r.add(edgeNoise))
           // each letter soaks in from its own middle, raggedly, in its turn; the whole takes `reveal` 0 → 1
           const SPREAD = 1.6
           const local = this.reveal.mul(SPREAD + 1).sub(ink.g.mul(SPREAD))
@@ -183,9 +196,9 @@ export class FilmTitle {
           const shown = smoothstep(0, 0.06, soak)
           // the wet front bright, all of it hot at first and cooling; the ink a little uneven; the print's flicker
           const heat = smoothstep(0.22, 0.0, soak).mul(2.6).add(this.heatK.pow(3).mul(1.6))
-          const uneven = texNoise(vec3(p.x.mul(40), p.y.mul(10), 9.0)).mul(0.18).add(0.86)
+          const uneven = mix(texNoise(vec3(p.x.mul(40), p.y.mul(10), 9.0)).mul(0.18).add(0.86), float(1), this.even)
           const flick = hash(time.mul(16).floor().add(3.1)).sub(0.5).mul(0.08).add(1)
-          const col = (this.inkTint as any).mul(uneven.mul(heat.add(1))).mul(flick).min(vec3(3))
+          const col = (this.inkTint as any).mul(uneven.mul(heat.add(1))).mul(flick).mul(this.inkBright).min(vec3(3))
           out.assign(vec4(mix(out.rgb, col, shape.mul(shown).clamp(0, 1)), out.a))
           // the film icon: a shine sweeping across its lines, and a flare blooming on it — a long low streak, a short
           // upright one, and a soft core (in the block's own proportions, so the streaks keep their shape)
@@ -271,7 +284,7 @@ export class FilmTitle {
   private at: { x: number; y: number; w: number } | null = null
   /** `px`: its letters at this one size (in the lettering's picture), so every riddle reads the same size — not
    *  each fitted to its own length (a text too long for it still shrinks to fit) */
-  showHeld(text: string, at: { x: number; y: number; w: number }, px: number | null = null, gold: THREE.Color | null = null) { this.fixedPx = px; this.nextGold = gold; this.burn(text); this.fixedPx = null; this.framed = false; this.at = at }
+  showHeld(text: string, at: { x: number; y: number; w: number }, px: number | null = null, gold: THREE.Color | null = null) { this.fixedPx = px; this.nextGold = gold; this.clockWords = true; this.burn(text); this.fixedPx = null; this.framed = false; this.at = at }
   private fixedPx: number | null = null
   /** move it with what it sits on */
   place(at: { x: number; y: number; w: number }) { if (this.at) this.at = at }
@@ -298,12 +311,14 @@ export class FilmTitle {
   private burn(text: string) {
     if (this.nextGold) this.inkTint.value.copy(this.nextGold); else this.inkTint.value.setRGB(1, 0.975, 0.93) // (gold only for the one riddle asked for)
     this.nextGold = null
+    const held = this.clockWords; this.clockWords = false
+    this.even.value = held ? HELD_TEXT.clean : 0; this.inkBright.value = held ? HELD_TEXT.bright : 1; this.edgeSoft.value = held ? HELD_TEXT.soft : 0.08; this.keepThin.value = TEXT_THIN.keep
+    const rough = FILM_TITLE.rough * (held ? 1 - HELD_TEXT.clean : 1)
     this.framed = FILM_TITLE.style === 'cinema' && !!this.cinema
     // (painted ahead, while the browser was idle, if it could be: painting it here — every letter three times, soft
     // edged, on a big canvas — stopped the picture just as the film's scene came)
-    const C = FILM_TITLE
     const pre = this.ready.get(this.key(text))
-    if (pre && this.inkNode) { this.placeIcon(text); this.inkNode.value = pre; this.t = 0; this.on.value = 1; this.rough.value = C.rough; return } // (Safari: already on the card)
+    if (pre && this.inkNode) { this.placeIcon(text); this.inkNode.value = pre; this.t = 0; this.on.value = 1; this.rough.value = rough; return } // (Safari: already on the card)
     if (this.inkNode) this.inkNode.value = this.tex
     const ready = this.painted.get(this.key(text)) ?? this.paint(text)
     this.placeIcon(text)
@@ -315,7 +330,7 @@ export class FilmTitle {
     this.tex.needsUpdate = true
     this.t = 0
     this.on.value = 1
-    this.rough.value = C.rough
+    this.rough.value = rough
   }
 
   /** titles painted ahead, by their text and the look they were painted with */
@@ -456,7 +471,7 @@ export class FilmTitle {
       const r0 = ease(t / S)
       this.reveal.value = r0
       this.heatK.value = 1 - ease(t / (S * 1.3))
-      const shrink = 1 + C.drift / 2 - C.drift * (1 - Math.exp(-t / (S + C.hold + C.out)))
+      const shrink = HELD_TEXT.still ? 1 : 1 + C.drift / 2 - C.drift * (1 - Math.exp(-t / (S + C.hold + C.out)))
       const w = (this.at.w * shrink) / innerWidth, hh = (w * innerWidth) / (this.aspect * innerHeight)
       this.rect.value.set(this.at.x / innerWidth, 1 - this.at.y / innerHeight, w, hh)
       const pxH = innerHeight * hh
