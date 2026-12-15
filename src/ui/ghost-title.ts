@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu'
 import { If, float, screenUV, texture, uniform, vec2 } from 'three/tsl'
 
-/** the film's title again, behind the title sequence: huge, faint, on the black, drifting slowly left.
- *  size: its letters' height (of the screen's: 1 = top to bottom) · blur: how soft (of the screen's height) · alpha: how much it shows · drift: how far it moves left a second (of the screen's
- *  width) · fadeIn: how long it takes to come up (s) · start: where it starts (0 = centred, + = to the right) */
-export const GHOST_TITLE = { on: true, size: 1, blur: 0.009, alpha: 0.04, drift: 0.05, fadeIn: 1.2, start: 0.05 }
+/** the film's title again, behind the title sequence: huge, faint, on the black, centred, slowly growing — and fading
+ *  as it grows. size: its letters' height at first (of the screen's: 1 = top to bottom) · blur: how soft (of the screen's
+ *  height) · alpha: how much it shows · grow: how much bigger it gets a second (0.06 = 6%) · fade: how much of it is gone
+ *  by the time it is twice its size (1 = all) · fadeIn: how long it takes to come up (s) */
+export const GHOST_TITLE = { on: true, size: 1, blur: 0.009, alpha: 0.04, grow: 0.06, fade: 1.6, fadeIn: 1.2 }
 
 const PX = 320
 
@@ -52,9 +53,11 @@ export class GhostTitle {
     if (this.t < 0) { this.k.value = 0; return }
     const G = GHOST_TITLE, t = (this.t += dt)
     const a = Math.min(1, t / Math.max(0.05, G.fadeIn))
-    this.k.value = G.on ? G.alpha * a * a * (3 - 2 * a) : 0
-    const hh = G.size * this.fill, w = (hh * this.aspect * innerHeight) / innerWidth
-    this.rect.value.set(0.5 + G.start - G.drift * t, 0.5, w, hh)
+    const s = 1 + G.grow * t // (slowly growing…)
+    const gone = Math.min(1, (s - 1) * G.fade) // (…and fading as it grows)
+    this.k.value = G.on ? G.alpha * a * a * (3 - 2 * a) * (1 - gone) : 0
+    const hh = G.size * this.fill * s, w = (hh * this.aspect * innerHeight) / innerWidth
+    this.rect.value.set(0.5, 0.5, w, hh)
     this.aspectU.value = this.aspect
     this.blur.value = G.blur / hh // (in the picture's own height)
   }

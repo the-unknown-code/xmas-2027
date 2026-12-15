@@ -865,8 +865,8 @@ export function initDebug(xp: Experience, visible = true) {
       fg.add(GHOST_TITLE, 'size', 0.2, 1.5, 0.01).name("letters' height (of the screen: 1 = top to bottom)")
       fg.add(GHOST_TITLE, 'blur', 0, 0.04, 0.001).name('blur (of the screen height)')
       fg.add(GHOST_TITLE, 'alpha', 0, 0.4, 0.005).name('how visible')
-      fg.add(GHOST_TITLE, 'drift', 0, 0.2, 0.001).name('drifts left (screen widths a second)')
-      fg.add(GHOST_TITLE, 'start', -0.5, 0.5, 0.01).name('starts at (0 = centre, + right)')
+      fg.add(GHOST_TITLE, 'grow', 0, 0.3, 0.005).name('grows (bigger by this much a second: 0.06 = 6%)')
+      fg.add(GHOST_TITLE, 'fade', 0, 5, 0.05).name('fades as it grows (1 = gone once twice its size)')
       fg.add(GHOST_TITLE, 'fadeIn', 0.05, 4, 0.05).name('fades in over (s)') }
     fr.add(REVEAL, 'icon', 0, 0.35, 0.01).name('film icon: height (of the block)')
     fr.add(REVEAL, 'year', 0, 0.25, 0.005).name('year: height (of the block)')

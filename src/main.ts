@@ -83,6 +83,7 @@ import { UI } from './ui/ui'
 import { Preloader } from './ui/preloader'
 import { MouseTrail } from './ui/mouse-trail'
 import { LivingFavicon } from './ui/living-favicon'
+import { consoleLogo } from './ui/console-logo'
 
 prefetchTextures() // (the pictures start downloading now, while the graphics engine starts)
 
@@ -95,6 +96,7 @@ const cfg = isGift ? fromUrl! : defaultConfig()
 if (location.hash) history.replaceState(null, '', location.pathname + location.search) // (no id left in the address)
 
 const preloader = new Preloader()
+consoleLogo() // (Santa's face in the console, for whoever looks there)
 const trail = new MouseTrail()
 const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (the tuning panel shown: never in production)
 const xp = new Experience(canvas, cfg)
