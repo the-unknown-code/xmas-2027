@@ -12,6 +12,7 @@ import { SwirlIn } from '../render/swirl-in'
 import { TrainDust } from '../scenes/films/train-dust'
 import { TwistCam } from '../render/twist-cam'
 import { DEBUG } from './progress'
+import { SPRITE_SETS, type SpriteSetName } from '../backdrop/sprites'
 import { FilmExitHint } from '../ui/film-exit-hint'
 import { FOUND_FILMS, filmPoints } from '../ui/found-counter'
 import type { MusicTrack } from '../audio/sound'
@@ -262,7 +263,13 @@ export class Experience {
     const frames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) })
     const post = this.post as unknown as { inkOn: boolean }, inkWas = post.inkOn
     this.post.setInk(true); this.post.redrawTitle(); await frames(3)
+    this.post.setInk(false); await frames(2) // (both pictures, with the ink and without, built now: a film's title switches between them)
     this.post.setInk(inkWas); await frames(2)
+    // the background drawn once with each film's backdrop set: its shader is keyed by the set's texture, and building
+    // it the first time a film's scene comes costs a visible hitch on slower machines
+    const setWas = this.sky.spriteSet
+    for (const name of Object.keys(SPRITE_SETS) as SpriteSetName[]) { this.sky.spriteShuffle(name); await frames(2) }
+    this.sky.spriteShuffle(setWas); await frames(1)
     if (!HOUR_MENU.enabled) return
     const m = this.menu, onOpen = m.onOpen, onClose = m.onClose
     m.onOpen = m.onClose = undefined as never // (no sound, no hints)

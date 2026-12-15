@@ -46,7 +46,12 @@ export interface PostOptions {
 export const DREAM_EDGE = { amount: 1, from: uniform(0.38), waves: 22, speed: 1.2, size: uniform(0.012), haze: uniform(0.16) }
 
 export class Post {
-  readonly pipeline: THREE.RenderPipeline
+  /** the pipeline drawing now. Each output the picture can have (plain or inked, flat or 3-D, with the titles laid
+   *  over) keeps a pipeline of its own, built once: switching between them (the ink comes on as a film's title starts,
+   *  and goes once the scene has cleared) only picks another — no node graph is rebuilt, so there is no hitch */
+  private active!: THREE.RenderPipeline
+  get pipeline() { return this.active }
+  private pipes = new Map<any, THREE.RenderPipeline>()
   readonly blur = uniform(1.6) // background bokeh size
   readonly focus = uniform(6.4) // focus distance (camera → globe)
   readonly saturation = uniform(1.15)
@@ -644,7 +649,6 @@ export class Post {
       return { plain, inked }
     }
 
-    this.pipeline = new THREE.RenderPipeline(renderer)
     this.flat = build((at) => color.sample(at).rgb, true, scenePass.getViewZNode())
     // Red/cyan 3-D: the scene is drawn twice, from two eyes a little apart, so every piece of snow,
     // every trunk inside the glass and the ground all get their own true depth. The left eye's
@@ -660,7 +664,7 @@ export class Post {
       const r = mix(r0, l0, this.swapEyes)
       return vec3(l, r, r)
     }, false, leftPass.getViewZNode())
-    this.pipeline.outputNode = this.flat.inked
+    this.show()
   }
 
   private flat!: { plain: any; inked: any }
@@ -698,6 +702,8 @@ export class Post {
   setOverlay(fn: (n: any) => any) {
     this.overlay = fn
     this.wrapped.clear()
+    for (const p of this.pipes.values()) p.dispose()
+    this.pipes.clear()
     this.show()
   }
 
@@ -709,9 +715,9 @@ export class Post {
       node = this.wrapped.get(base) ?? this.overlay(base)
       this.wrapped.set(base, node)
     }
-    if (this.pipeline.outputNode === node) return
-    this.pipeline.outputNode = node
-    this.pipeline.needsUpdate = true
+    let p = this.pipes.get(node)
+    if (!p) { p = new THREE.RenderPipeline(this.renderer); p.outputNode = node; this.pipes.set(node, p) }
+    this.active = p
   }
 
   /** red/cyan 3-D on or off */
@@ -743,7 +749,7 @@ export class Post {
     // (a scene pass interrupted by an async compile can leave its target bound: the picture would
     // then go off-screen and the canvas freeze on its last frame)
     this.renderer.setRenderTarget(null)
-    this.pipeline.render()
+    this.active.render()
   }
 }
 
