@@ -10,7 +10,6 @@ import { barbedTrunkGeometry, raggedPineGeometry, starMesh } from './props'
 import { BattleMap } from './films/battle-map'
 import { SnowmanSleep } from './snowman-sleep'
 import { type Rand, MAT, GEO, mesh, spot, ring, behindMiddle, fogSheet } from './shared'
-import { IS_SAFARI } from '../core/util'
 
 /** Gable house with snow-covered roof and glowing windows. */
 /** the house scene: how big the house is in the globe, how far back it stands, and how many lights it wears */
@@ -365,8 +364,7 @@ function houseScene(r: Rand, glass?: THREE.Material) {
   light.position.set(0, groundHeight(0, 0) + 0.2, 0.4)
   // (Safari: not added — a light coming and going makes every lit material's shader be rebuilt, and Safari does it
   // inside the frame, ~110 ms each time the House comes; the experience's one standing lamp plays this one instead)
-  if (IS_SAFARI) g.userData.lamp = light
-  else g.add(light)
+  g.userData.lamp = light // (every browser now: the experience's one standing lamp plays it — see experience.ts)
   return g
 }
 

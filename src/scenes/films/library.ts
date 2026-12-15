@@ -137,7 +137,7 @@ export class Library {
     // (each a different height: some burnt down, some fresh)
     const heights = [0.07, 0.17, 0.1, 0.14]
     this.stacks.forEach((st, i) => { const g = this.makeCandle(new THREE.Group(), heights[i % heights.length]); g.position.set(st.x, st.h, st.z); g.rotation.y = i * 1.7; this.stackCandles.push(g); this.props.add(g) })
-    this.makeCandle(this.glassCandle, 0.09); this.glassCandle.position.y = 1; // (its dish flat on the top end: that end's face is at 1) this.hourglass.group.add(this.glassCandle)
+    this.makeCandle(this.glassCandle, 0.09); this.glassCandle.position.y = 1; this.hourglass.group.add(this.glassCandle) // (its dish flat on the top end: that end's face is at 1)
     // the ladder: a unit tall, its feet at the origin, rails and rungs
     { const wood = NeverBook.look(0.5, 0.5, 0.05, 0.07), parts: THREE.BufferGeometry[] = []
       for (const sx of [-1, 1]) { const g = new THREE.BoxGeometry(0.018, 1, 0.013); g.translate(sx * 0.075, 0.5, 0); parts.push(g) }

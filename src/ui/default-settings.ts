@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: any = {
                     "frames per second": 107,
                     "resolution scale": "100% · pixel ratio 1.00",
                     "quality tier": "WebGPU · 90k snow",
-                    "adaptive resolution": false,
+                    "adaptive resolution": true,
                     "adaptive: raised again no sooner than (s after lowering)": 30,
                     "pixel budget (megapixels; bigger windows drawn smaller)": 4,
                     "stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)": 0
