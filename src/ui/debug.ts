@@ -1,4 +1,5 @@
 import { FLOAT } from '../physics/baubles'
+import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
@@ -146,6 +147,7 @@ function restore(gui: GUI, saved: any) {
     const name = panelKey((c as any)._name as string)
     if (typeof c.getValue() === 'function') continue
     if (name === panelKey('backdrop seed')) continue // (the backdrop is new on every visit)
+    if (name === panelKey('test: act as a slow machine (ms of extra work a frame; ?slow=N)')) continue // (a test: only from the address or the slider, never from saved settings)
     const at = pathOf(c)
     let v: unknown, has = false
     if (byPath.has(at)) { v = byPath.get(at); has = true } else if (savedCount.get(name) === 1 && liveCount.get(name) === 1) { v = byName.get(name); has = true }
@@ -223,6 +225,12 @@ export function initDebug(xp: Experience, visible = true) {
   fp.add(perf, 'resolution').name('resolution scale').listen().disable()
   fp.add(perf, 'tier').name('quality tier').listen().disable()
   fp.add(xp, 'adaptive').name('adaptive resolution')
+  fp.add(QUALITY, 'backdropEvery', 1, 6, 1).name('backdrop: repainted every Nth frame').onChange((v: number) => (xp.sky.backdropEvery = v))
+  fp.add(xp, 'slowMs', 0, 80, 1).name('test: act as a slow machine (ms of extra work a frame; ?slow=N)')
+  fp.add(PERF_PROBE, 'on').name('slow machine check in the preloader (on next load)')
+  fp.add(PERF_PROBE, 'minFps', 15, 60, 1).name('slow machine check: below this frame rate → low setting')
+  fp.add(PERF_PROBE, 'frames', 30, 240, 10).name('slow machine check: frames it times')
+  fp.add(PERF_PROBE, 'skip', 0, 5, 0.1).name('slow machine check: first seconds not counted')
   fp.add(xp, 'adaptUpAfter', 0, 120, 1).name('adaptive: raised again no sooner than (s after lowering)')
   fp.add(QUALITY, 'maxMegapixels', 1, 10, 0.1).name('pixel budget (megapixels; bigger windows drawn smaller)').onChange(() => dispatchEvent(new Event('resize')))
   fp.add(xp, 'degrade').name('stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)').listen().disable()
@@ -2027,7 +2035,7 @@ export function initDebug(xp: Experience, visible = true) {
   const f4t = f4.addFolder('Tone')
   // mood values: the sliders edit the active mood preset, which the renderer eases toward
   const moodKeys = [['contrast', 0, 1.5, 0], ['grain', 0, 0.6, 0.015], ['vig', 0, 1, 0.4],
-    ['haze', 0, 2, 0.32], ['shafts', 0, 1, 0], ['fog', 0, 1.5, 0], ['bank', 0, 1.5, 0], ['spot', 0, 3, 0], ['glowI', 0, 2, 0.5], ['bloom', 0, 1.5, 0.4]] as const
+    ['haze', 0, 2, 0.32], ['shafts', 0, 1, 0], ['fog', 0, 1.5, 0], ['bank', 0, 1.5, 0], ['spot', 0, 3, 0], ['glowI', 0, 2, 0.5]] as const
   const mood: Record<string, number> = {}
   const f4l = f4.addFolder('Light and fog')
   for (const [k, lo, hi, def] of moodKeys) {
@@ -2036,7 +2044,7 @@ export function initDebug(xp: Experience, visible = true) {
       set: (v: number) => ((xp.sky.target as unknown as Record<string, number>)[k] = v),
       enumerable: true,
     })
-    const into = ['contrast', 'grain', 'vig', 'bloom'].includes(k) ? f4t : f4l
+    const into = ['contrast', 'grain', 'vig'].includes(k) ? f4t : f4l
     into.add(mood, k, lo, hi, 0.005).name({ sat: 'saturation', vig: 'vignette', haze: 'backlight in globe', shafts: 'light rays', fog: 'backdrop fog', bank: 'lit snow banks', spot: 'light pool behind globe', glowI: 'backlight behind globe' }[k as string] ?? k).listen()
   }
   f4t.add(xp.post.grainFps, 'value', 0, 30, 1).name('grain animation (changes per second)')

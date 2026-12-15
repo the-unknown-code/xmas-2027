@@ -103,11 +103,6 @@ const WORLD_KEYS: (keyof GlobeConfig)[] = ['scene', 'seed']
 
 const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
 
-/** numeric test switch from the address, e.g. ?radius=2&dof=0 (undefined when absent) */
-const flag = (name: string) => {
-  const v = new URLSearchParams(location.search).get(name)
-  return v === null ? undefined : Number(v)
-}
 
 // iPhones and iPads use WebGL2: that path is known to work there, while Safari's WebGPU (which the
 // page only gets over HTTPS) showed a black screen. ?webgpu forces WebGPU to test it, ?webgl forces
@@ -2716,11 +2711,8 @@ export class Experience {
     }
 
     this.post = new Post(this.renderer, this.scene, this.camera, {
-      extras: QUALITY.extras,
       treeAt: (uv) => this.sky.treeAt(uv),
       moonSeenAt: (uv) => this.sky.moonSeenAt(uv),
-      dof: flag('dof') === 1,
-      bloom: flag('bloom') === 1,
     })
     // the film titles are laid over the finished picture by the post (its last step)
     this.post.setOverlay((n) => this.filmTitle.composite(n))
@@ -2912,7 +2904,10 @@ export class Experience {
     this.globe.setEngraving(c.engraving)
   }
 
+  /** testing a slow machine: this many ms of busy work each frame (?slow=N; 0 = off) */
+  slowMs = Math.max(0, Number(QUERY.get('slow')) || 0)
   private tick = () => {
+    if (this.slowMs > 0) { const end = performance.now() + this.slowMs; while (performance.now() < end) { /* (busy: a slow machine) */ } }
     this.clock.update()
     const raw = this.clock.getDelta()
     const dt = Math.min(raw, 1 / 30)
@@ -3791,7 +3786,6 @@ export class Experience {
     }
     this.sky.update(dt)
     this.sky.auroraStep(dt, this.cfg.scene === 'polar' && !this.logoMode)
-    this.post.setBloom(this.sky.bloom.value)
     const fx = this.sky.fx
     this.post.saturation.value = fx.sat
     this.post.grain.value = fx.grain
@@ -3807,7 +3801,6 @@ export class Experience {
     this.globe.setMatte(fx.ink < 0.5)
     this.globe.drawn.value = 1 - fx.ink > 0.5 ? 1 : 0
     this.post.contrast.value = fx.contrast
-    this.post.blur.value = fx.blur
     this.window(dt)
     if (this.anaglyph) {
       // two eyes either side of the main camera, meeting at the globe: its front half comes out of
@@ -4106,7 +4099,6 @@ export class Experience {
     this.camera.position.copy(this.camHome)
     this.camera.lookAt(this.camLook)
     this.camera.updateProjectionMatrix()
-    if (this.post) this.post.focus.value = dist
     if (this.sky) this.sky.aspect.value = aspect
   }
 }

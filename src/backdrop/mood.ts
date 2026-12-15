@@ -56,9 +56,8 @@ export const BACKDROP_SOFT = { amount: uniform(2) }
 export interface Mood {
   top: string; horizon: string; glow: string; glowI: number; bokeh: string; bokehI: number; aurora: number
   key: string; shadow: string; ambTop: string; ambBottom: string; rim: string; snow: string; interior: string
-  bloom: number
   /** look: saturation, film grain, vignette, HDRI strength, interior backlight, flake colour */
-  shafts?: number; contrast?: number; fog?: number; bank?: number; spot?: number; blur?: number; sat?: number; grain?: number; vig?: number; env?: number; haze?: number; flake?: string
+  shafts?: number; contrast?: number; fog?: number; bank?: number; spot?: number; sat?: number; grain?: number; vig?: number; env?: number; haze?: number; flake?: string
 }
 
 
@@ -67,27 +66,27 @@ const MOODS: Record<SkyId, Mood> = {
   limbo: {
     top: '#030303', horizon: '#1a1a1a', glow: '#ffffff', glowI: 0.115, bokeh: '#ffffff', bokehI: 0, aurora: 0,
     key: '#000000', shadow: '#000000', ambTop: '#000000', ambBottom: '#000000', rim: '#000000', snow: '#000000',
-    interior: '#ffffff', bloom: 0, sat: 0, grain: 0.06, vig: 1, env: 0, haze: 0.1, shafts: 0.06, contrast: 1.23, fog: 0.3, bank: 0.5, spot: 0.25, blur: 0, flake: '#e9e9e9',
+    interior: '#ffffff', sat: 0, grain: 0.06, vig: 1, env: 0, haze: 0.1, shafts: 0.06, contrast: 1.23, fog: 0.3, bank: 0.5, spot: 0.25, flake: '#e9e9e9',
   },
   crimson: {
     top: '#4a070c', horizon: '#b0242a', glow: '#ff6b4f', glowI: 0.95, bokeh: '#ffb36b', bokehI: 0, aurora: 0,
     key: '#fff3e6', shadow: '#8c5876', ambTop: '#ffe9e4', ambBottom: '#b8434a', rim: '#ff8a6a', snow: '#fff8f6',
-    interior: '#ff4a3c', bloom: 0.32,
+    interior: '#ff4a3c',
   },
   midnight: {
     top: '#02050f', horizon: '#182a52', glow: '#5578c4', glowI: 0.55, bokeh: '#ffbf66', bokehI: 1, aurora: 0,
     key: '#e2eaff', shadow: '#2c3a70', ambTop: '#a4b6ff', ambBottom: '#1b2242', rim: '#ffc27a', snow: '#eef3ff',
-    interior: '#ffc27a', bloom: 0.42,
+    interior: '#ffc27a',
   },
   gilded: {
     top: '#030302', horizon: '#1b130d', glow: '#c98f3a', glowI: 0.65, bokeh: '#ffcf7a', bokehI: 0.7, aurora: 0,
     key: '#ffe4b8', shadow: '#3c2b1f', ambTop: '#ffdba6', ambBottom: '#2a1a10', rim: '#ffc46a', snow: '#fff3df',
-    interior: '#ffae45', bloom: 0.5,
+    interior: '#ffae45',
   },
   aurora: {
     top: '#01070c', horizon: '#0a2731', glow: '#2fe0a8', glowI: 0.45, bokeh: '#ffffff', bokehI: 0, aurora: 1,
     key: '#dcfff4', shadow: '#1f3b4e', ambTop: '#cdebf0', ambBottom: '#0a2129', rim: '#7affd2', snow: '#f0fffb',
-    interior: '#7dffd6', bloom: 0.5,
+    interior: '#7dffd6',
   },
 }
 
@@ -124,7 +123,6 @@ const polarTrain = () => ktx('polar-train')
 export class MoodController {
   readonly key = new THREE.DirectionalLight('#ffffff', 2)
   readonly hemi = new THREE.HemisphereLight('#ffffff', '#ffffff', 0.6)
-  readonly bloom = { value: 0.35 }
   /** interior haze tint, used by the globe */
   readonly interior = uniform(new THREE.Color())
 
@@ -801,7 +799,7 @@ export class MoodController {
     this.auroraBoost.value += (base + this.auroraKick * POLAR_AURORA.flare - this.auroraBoost.value) * Math.min(1, dt * 6)
   }
   /** look values the renderer reads every frame */
-  readonly fx = { sat: 1.15, grain: 0.015, vig: 0.4, env: 1, haze: 0.32, ink: 1, contrast: 0, blur: 1.6 }
+  readonly fx = { sat: 1.15, grain: 0.015, vig: 0.4, env: 1, haze: 0.32, ink: 1, contrast: 0 }
   /** the active mood preset (the ?debug panel edits it live) */
   target: Mood = MOODS.limbo
   private c = new THREE.Color()
@@ -2038,9 +2036,9 @@ export class MoodController {
     this.moonOrnLit += ((this.moonOut.value > 0.5 ? 0 : 1) - this.moonOrnLit) * (1 - Math.exp(-dt * 3))
     this.moonOrnGlow.value = this.moonOrnLit
     this.apply(1 - Math.exp(-dt * 3))
-    // the backdrop barely moves: on slower devices it is repainted every few frames only
-    // (and on every frame while the sleigh is crossing, so it does not stutter)
-    if (this.baked && (this.backdropEvery <= 1 || this.frame++ % this.backdropEvery === 0 || this.sleighT >= 0 || this.swap.value < 1)) this.baked.textureNeedsUpdate = true
+    // the backdrop barely moves (its drift takes seconds): it is repainted every few frames only, whatever is in it —
+    // the costliest thing drawn
+    if (this.baked && (this.backdropEvery <= 1 || this.frame++ % this.backdropEvery === 0)) this.baked.textureNeedsUpdate = true
   }
 
   private lerpC(u: { value: THREE.Color }, hex: string, k: number) {
@@ -2062,10 +2060,8 @@ export class MoodController {
     this.bank.value += ((t.bank ?? 0) - this.bank.value) * k
     this.fog.value += ((t.fog ?? 0) - this.fog.value) * k
     this.spot.value += ((t.spot ?? 0) - this.spot.value) * k
-    fx.blur += ((t.blur ?? 1.6) - fx.blur) * k
     this.bokehI.value += (t.bokehI - this.bokehI.value) * k
     this.aurora.value += (t.aurora - this.aurora.value) * k
-    this.bloom.value += (t.bloom - this.bloom.value) * k
 
     this.lerpC(LIGHT.key, t.key, k)
     this.lerpC(LIGHT.shadow, t.shadow, k)

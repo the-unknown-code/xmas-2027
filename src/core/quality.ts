@@ -16,8 +16,6 @@ export interface Quality {
   outsideCount: number
   /** fog veil in front of the globe */
   frontVeil: boolean
-  /** paint relief, depth of field, star glints, bloom */
-  extras: boolean
   /** the backdrop is drawn once into a texture of this size and reused */
   backdropSize: [w: number, h: number]
   /** repaint the backdrop every Nth frame (it barely moves) */
@@ -37,17 +35,21 @@ export interface Quality {
 
 const LOW: Quality = {
   tier: 'low', maxPixelRatio: 1, maxMegapixels: 4, adaptive: true, snowCount: [24_000, 14_000], snowSubsteps: 1, outsideCount: 700,
-  frontVeil: false, extras: false, backdropSize: [640, 640], backdropEvery: 3, antialias: false, fxaa: false, minScale: 0.6,
+  frontVeil: false, backdropSize: [640, 640], backdropEvery: 3, antialias: false, fxaa: false, minScale: 0.6,
 }
 const HIGH: Quality = {
   tier: 'high', maxPixelRatio: 1, maxMegapixels: 4, adaptive: true, snowCount: [90_000, 36_000], snowSubsteps: 2, outsideCount: 2400,
-  frontVeil: true, extras: true, backdropSize: [960, 600], backdropEvery: 1, antialias: true, fxaa: false, minScale: 0.7,
+  frontVeil: true, backdropSize: [960, 600], backdropEvery: 3, antialias: true, fxaa: false, minScale: 0.7,
 }
 
 function detect(): Quality {
   const forced = new URLSearchParams(location.search).get('quality')
   if (forced === 'low') return LOW
   if (forced === 'high') return HIGH
+  try { localStorage.removeItem('snowreel-quality') } catch { /* */ } // (a choice remembered by an earlier version: no longer kept)
+  // (this very load comes from the slow-machine check — core/perf-probe.ts — finding the last one too slow: low, this
+  // once; the mark is used up, so the next load is timed again)
+  try { if (sessionStorage.getItem('snowreel-quality-once') === 'low') { sessionStorage.removeItem('snowreel-quality-once'); return LOW } } catch { /* */ }
   const coarse = matchMedia('(pointer: coarse)').matches
   const memory = (navigator as { deviceMemory?: number }).deviceMemory
   return coarse || (memory !== undefined && memory <= 4) ? LOW : HIGH

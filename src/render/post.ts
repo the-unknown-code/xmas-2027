@@ -2,11 +2,9 @@
 import * as THREE from 'three/webgpu'
 import { ktx } from '../assets/ktx'
 import {
-  convertToTexture, dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
+  dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
   min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, rtt,
 } from 'three/tsl'
-import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
 import { texNoise, texNoiseXYZ } from './noise'
@@ -23,22 +21,14 @@ export const WAVE_SKY = 7
 const lum = (c: any) => dot(c, LUMA)
 
 export interface PostOptions {
-  /** depth of field and bloom are allowed at all (off on phones) */
-  extras: boolean
   /** how near a tree of the backdrop is at a screen position (0 = none) — the eyes in the fog live in the trees */
   treeAt: (uv: any) => any
   /** how much of the backdrop's moon is seen at a screen position (0 … 1) */
   moonSeenAt: (uv: any) => any
-  /**
-   * Both are off unless asked for (?dof=1&bloom=1): the Limbo look sets them to zero, yet each
-   * would still cost full-screen passes.
-   */
-  dof?: boolean
-  bloom?: boolean
 }
 
 /**
- * scene → [depth of field] → [bloom] → grade → vignette → grain → ink reveal
+ * scene → grade → vignette → grain → ink reveal (no bloom, no depth of field: both were off and only cost code)
  * The picture is shown as rendered: no paint filter.
  */
 /** the NeverEnding Story's dream edge: how strong (0 … 1), where the rippling starts toward the frame (0 the middle … 1
@@ -52,8 +42,6 @@ export class Post {
   private active!: THREE.RenderPipeline
   get pipeline() { return this.active }
   private pipes = new Map<any, THREE.RenderPipeline>()
-  readonly blur = uniform(1.6) // background bokeh size
-  readonly focus = uniform(6.4) // focus distance (camera → globe)
   readonly saturation = uniform(1.15)
   readonly grain = uniform(0.015)
   /** how often the grain pattern changes per second; 0 = still */
@@ -202,7 +190,6 @@ export class Post {
   readonly inkAt2 = uniform(new THREE.Vector2(0.5, 0.5))
   readonly inkAt3 = uniform(new THREE.Vector2(0.5, 0.5))
   readonly inkFar = uniform(1.02)
-  private glow: ReturnType<typeof bloom> | null = null
   private renderer: THREE.WebGPURenderer
   private brushA: any
   private brushB: any
@@ -494,14 +481,6 @@ export class Post {
         return o
       })()
 
-      // lens: the globe stays sharp, whatever is far behind or in front melts into bokeh
-      if (lens && opts.extras && opts.dof) {
-        lit = convertToTexture(dof(color, scenePass.getViewZNode(), this.focus, float(4), this.blur)).rgb
-      }
-      if (lens && opts.extras && opts.bloom) {
-        this.glow = bloom(scenePass, 0.35, 0.5, 0.85)
-        lit = lit.add(this.glow.rgb)
-      }
       // (the two eyes arrive already grey, one per colour channel: mixing the channels would undo the 3-D)
       // (things painted strongly in the colour asked for keep it while `keepColour` is up — the emeralds washed green — though
       // the picture is graded grey: only colour well clear of the lights' faint tints)
@@ -735,9 +714,6 @@ export class Post {
     this.show()
   }
 
-  setBloom(v: number) {
-    if (this.glow) this.glow.strength.value = v
-  }
 
   render() {
     // (the brush's field is redrawn only when the picture changes size)

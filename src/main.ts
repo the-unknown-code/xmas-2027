@@ -78,6 +78,8 @@ import { prefetchTextures } from './assets/ktx'
 import { IS_SAFARI } from './core/util'
 import { defaultConfig, readFromUrl } from './core/config'
 import { Experience } from './core/experience'
+import { PerfProbe, QUALITY_KEY } from './core/perf-probe'
+import { QUALITY } from './core/quality'
 import { UI } from './ui/ui'
 import { Preloader } from './ui/preloader'
 import { MouseTrail } from './ui/mouse-trail'
@@ -114,12 +116,20 @@ try {
   // exported ones too, on every visit, with or without ?debug (the panel is built hidden without it)
   await import('./ui/debug').then((m) => m.initDebug(xp, wantPanel))
   preloader.set(0.6, 'Scenes')
+  // (too slow a machine for the full picture: found out now, behind the preloader — it is put on the low setting and
+  // the page loads again at once, before anything is seen; not remembered: every load is timed again)
+  const probe = new PerfProbe()
+  if (QUALITY.tier === 'high' && !new URLSearchParams(location.search).has('quality')) probe.run(() => {
+    try { sessionStorage.setItem(QUALITY_KEY, 'low') } catch { return } // (nowhere to mark it: no reload, or it would loop)
+    location.reload()
+  })
   // (every scene built and compiled while the preloader holds the screen, and Santa's lines fetched — in production the
   // loader waits for all of it, so nothing compiles or loads mid-play; in dev it gives up after 5 s)
   await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), audioReady])
   if (IS_SAFARI) xp.filmTitle.preload(xp.renderer) // (Safari only: every film's title uploaded now, not when it comes)
   if (IS_SAFARI) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
   await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
+  probe.stop() // (not finished by now — the tab hidden while it loaded, say: no reload once the experience is on screen)
   await preloader.done()
   if (preloader.stirred) xp.secretsFound.add('E01') // (a secret: the loading globe stirred before the world was built)
   xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
