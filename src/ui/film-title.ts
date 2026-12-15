@@ -430,7 +430,7 @@ export class FilmTitle {
     const k = CINEMA_TITLE.bars > 0 ? Math.min(1, (this.cinema?.barsNow ?? 0) / CINEMA_TITLE.bars) : 0
     const fr = Math.round((FRAME.rest + (FRAME.wide - FRAME.rest) * k) * 4) / 4
     this.frame.value = fr
-    if (fr !== this.frameWas) { this.frameWas = fr; document.documentElement.style.setProperty('--frame', `${fr}px`); document.documentElement.style.setProperty('--frame-round', `${FRAME.round}px`) }
+    if (fr !== this.frameWas) { this.frameWas = fr; document.documentElement.style.setProperty('--frame', `${fr}px`); document.documentElement.style.setProperty('--frame-round', `${FRAME.round}px`); document.documentElement.style.setProperty('--frame-rest', `${FRAME.rest}px`) }
     if (this.whiteT >= 0) { // (the flash's white, eased down to black)
       const k = Math.min(1, (this.whiteT += dt) / Math.max(0.01, REVEAL.flashOut))
       this.whiteK.value = this.whiteFrom * (1 - k * k * (3 - 2 * k))
