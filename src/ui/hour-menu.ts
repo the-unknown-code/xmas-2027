@@ -123,6 +123,9 @@ export class HourMenu {
   private marks: Mark[] = []
   private t = 0 // seconds since it was opened (or, closing, how far back it has run)
   private want = 0
+  /** going away: where the clock's timer stood when it was closed, and how much of the icons is left (1 … 0) */
+  private closeFrom = 1
+  private iconsOut = 1
   /** 0 … 1: how far open (the glass darkens with it) */
   k = 0
   private hovered = -1
@@ -143,7 +146,10 @@ export class HourMenu {
   private hintSize = 80
   /** the opening line, broken and sized as the secrets' riddles are */
   /** the opening line, and under it how to go on (its own setting, so an older saved opening line cannot lose it) */
-  get introText() { const a = HOUR_MENU.intro, b = HOUR_MENU.introMore.trim(); return !b || a.includes(b) ? a : `${a}/${b}` }
+  get introText() {
+    const a = HOUR_MENU.intro, b = HOUR_MENU.introMore.trim()
+    return !b || a.includes(b) ? a : `${a}/${b}`
+  }
   introLines() { return lines(this.introText, this.hintSize) }
   get introPx() { return this.hintSize }
   private filmSize = 88
@@ -221,7 +227,7 @@ export class HourMenu {
   onLetGo: (() => void) | null = null
   /** the hold has begun (the sounds are fetched now, ready for the first tick) */
   onGather: (() => void) | null = null
-  close() { if (!this.want) return; lockedBy = null; delete document.body.dataset.menu; this.onClose?.(); this.want = 0; this.t = Math.min(this.t, HOUR_MENU.stagger * N + Math.max(HOUR_MENU.each, HOUR_MENU.slide)); this.hovered = -1; this.writer.clear() }
+  close() { if (!this.want) return; lockedBy = null; delete document.body.dataset.menu; this.onClose?.(); this.want = 0; this.t = Math.min(this.t, HOUR_MENU.stagger * N + Math.max(HOUR_MENU.each, HOUR_MENU.slide)); this.closeFrom = this.t; this.hovered = -1; this.writer.clear() }
 
   /** which marker is under the pointer (−1: none) — by its angle round the globe's middle, within the ring */
   private markAt(x: number, y: number, c: { x: number; y: number; r: number } | null) {
@@ -265,6 +271,9 @@ export class HourMenu {
     const dark = this.want ? 1 : this.t > 0 ? Math.min(1, this.t / (C.each * 0.8)) : smooth(this.charged)
     this.k += (dark - this.k) * (1 - Math.exp(-dt * (this.want || this.charged > 0 ? 4 : 2.5)))
     this.t += this.want ? dt : -dt * 1.4 // (it goes away a little quicker than it came)
+    // (going away, every icon fades and shrinks together over the first half of it — not the first ones held to the last and
+    //  then gone at once while the markers draw back; coming in, each comes with its own marker)
+    this.iconsOut = this.want ? 1 : Math.max(0, Math.min(1, (this.t / Math.max(1e-3, this.closeFrom) - 0.5) * 2))
     if (!this.want && this.t <= 0) { this.t = 0; this.group.visible = false; this.writer.update(); return }
     this.group.visible = true
     // the dial faces us, wherever the camera is: it stands on the globe's middle
@@ -307,7 +316,7 @@ export class HourMenu {
       if (mk.big) {
         // its clue fades in at the tip as the marker settles, upright and flat; a little larger under the pointer
         const ic = this.icons[mk.film]
-        const p = inOut((this.t - at - C.each * 0.5) / C.each)
+        const p = Math.min(inOut((this.t - at - C.each * 0.5) / C.each), this.iconsOut)
         const tip = out + (C.big * R) * (1 + mk.hover * 0.2) + C.icon * 0.1 * R
         ic.position.set(sx * tip, sy * tip, 0)
         ic.scale.setScalar(C.icon * 0.11 * R * (0.85 + 0.15 * p) * (1 + mk.hover * 0.25 + mk.press * 0.2))
@@ -320,7 +329,7 @@ export class HourMenu {
         this.locks.setMatrixAt(i, known ? this.zero : this.m)
       } else {
         // an easter egg: its icon at the tip once found (nothing there until then)
-        const p = inOut((this.t - at - C.each * 0.5) / C.each)
+        const p = Math.min(inOut((this.t - at - C.each * 0.5) / C.each), this.iconsOut)
         const tip = out + C.small * R * (1 + mk.hover * 0.2) + C.icon * 0.07 * R
         this.locks.setMatrixAt(i, this.zero)
         const eg = HOUR_MENU.eggIcons || (mk.egg >= 0 && this.secrets.has(EGG_ICONS[mk.egg].id)) ? this.eggs[mk.egg] : undefined

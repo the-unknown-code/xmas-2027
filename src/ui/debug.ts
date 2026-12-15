@@ -1,4 +1,5 @@
 import { FLOAT } from '../physics/baubles'
+import { CLOCK_LEGEND } from './clock-legend'
 import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
@@ -1818,6 +1819,12 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(xp.sound.mix, 'tickSmall', 0, 3, 0.01).name('tick: small markers (volume, 0 = silent) ')
     fm.add(HOUR_MENU, 'intro').name('lettered in the glass as it opens (| or / = new line)')
     fm.add(HOUR_MENU, 'introMore').name('…and under it, how to go on (| or / = new line; empty = none)')
+    { const fl = fm.addFolder('Legend at the foot (what gold means)')
+      fl.add(CLOCK_LEGEND, 'on').name('show it')
+      fl.add(CLOCK_LEGEND, 'text').name('words')
+      fl.add(CLOCK_LEGEND, 'after', 0, 3, 0.05).name('comes in after the clock opens (s)')
+      fl.add(CLOCK_LEGEND, 'fade', 0.1, 2, 0.05).name('fade (s)')
+      fl.add(CLOCK_LEGEND, 'opacity', 0.1, 1, 0.01).name('opacity') }
     fm.add(HOUR_MENU, 'introAfter', 0, 5, 0.1).name('…after (s)')
     fm.add(HOUR_MENU, 'introWide', 0.2, 1.4, 0.01).name('…this wide (× the glass)')
     HOUR_HINTS.forEach((_, i) => fm.add(HOUR_HINTS as unknown as Record<string, string>, String(i)).name(`riddle ${i + 1} (written in the glass)`))

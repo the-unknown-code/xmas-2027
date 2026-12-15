@@ -1,4 +1,5 @@
 import { NEVER_COLOUR } from '../scenes/films/hourglass'
+import { ClockLegend } from '../ui/clock-legend'
 import { WONKA_COLOUR } from '../scenes/films/wonka'
 import { NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { HintRibbon, type RibbonTarget } from '../ui/hint-ribbon'
@@ -347,6 +348,7 @@ export class Experience {
   }
   /** the clock's gold (this scene's secrets) kept through the grey grade: 0 … 1 */
   private menuGoldK = 0
+  private clockLegend = new ClockLegend()
 
   private cfg: GlobeConfig
   private pending: GlobeConfig | null = null
@@ -3680,6 +3682,7 @@ export class Experience {
         if (HOUR_MENU.enabled) this.menu.charge(this.holdAt >= 0 && !this._menu?.isOpen ? Math.min(1, (performance.now() - this.holdAt) / (HOUR_MENU.hold * 1000)) : 0)
         if (this._menu) this._menu.boost.value = 1 / Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))) // (as the post dims the picture — never below its floor — so the markers stay as bright however dark the room)
         if (this._menu) this._menu.update(dt, g.position, GLOBE.radius * g.scale.x, this.camera)
+        this.clockLegend.update(dt, !!this._menu && this._menu.isOpen && this._menu.sceneEggs.size + this._menu.sceneFilms.size > 0) // (what the gold means, at the foot)
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()
           const at = c ? { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide } : null
