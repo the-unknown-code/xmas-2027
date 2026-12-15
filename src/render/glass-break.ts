@@ -20,6 +20,8 @@ type Drop = { p: THREE.Vector3; v: THREE.Vector3; free: boolean; life: number }
 /** the tornado and the broken glass on the floor: the shards peel up off the floor, whirl round the globe rising, and
  *  fall back as it dies. swirl (round) · lift (up) · pull (in toward it) · drag (the air holding them back) · peel
  *  (how fast they leave the floor) · top (the highest they go, above the globe's centre, × its radius) */
+/** broken glass on the floor, when the ground shakes (the train): whether it hops, how high (× as the baubles), how often (×) */
+export const SHARD_HOP = { on: true, high: 0.8, often: 1 }
 export const SHARD_WIND = { on: true, swirl: 4, lift: 7, pull: 2.2, drag: 1.4, peel: 2.5, top: 1.3 }
 export const BREAK = { on: true, leak: 0.15, drips: 1.6, dripSize: 0.05, after: 160, crack: 1.8, hold: 0.35, cut: 0.12, jag: 0.22, thick: 0.035, shards: 70, force: 1.6, spin: 9, slow: 0.25, slowFor: 0.8, gravity: 5, bounce: 0.3, shine: uniform(0.9), shake: 9 }
 
@@ -106,6 +108,17 @@ export class GlassBreak {
   get broken() { return this.state !== 'whole' }
 
   /** each frame: watch the scratches; run the cracks, the burst, the shards */
+  /** the ground shaking (the train going by): broken glass lying on the floor hops, now one piece, now another, as the baubles do */
+  rumble(k: number, dt: number) {
+    if (this.state === 'whole' || this.state === 'cracking' || k <= 0.02 || SHARD_HOP.on === false) return
+    const h = Math.min(dt, 1 / 30)
+    for (const p of this.pieces) {
+      if (!p.rest || Math.random() > h * 9 * k * SHARD_HOP.often) continue
+      p.rest = false
+      p.v.set((Math.random() - 0.5) * 0.4 * k, (0.8 + Math.random() * 1.4) * k * SHARD_HOP.high, (Math.random() - 0.5) * 0.3 * k)
+      p.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(10 * k)
+    }
+  }
   update(dt: number) {
     const S = this.globe.scratches
     if (this.state === 'whole') {

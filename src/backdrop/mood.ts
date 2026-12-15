@@ -157,6 +157,13 @@ export class MoodController {
   private ballPatternAt = new Array<number>(BALLS).fill(0)
   /** the moon's ornament, made a little moon: how much paler than the others, how deep its craters */
   readonly moonOrnLight = uniform(0.6)
+  /** the notes drawn on the three note ornaments (a clue to their order): how bright, how big (of the ball) */
+  readonly noteInk = uniform(1.6)
+  readonly noteSize = uniform(1)
+  /** …the note ornaments' size (× the others; on the next hanging), the glow in the notes' lines, and a halo round the ball */
+  noteOrnSize = 1.4
+  readonly noteGlow = uniform(0.5)
+  readonly noteHalo = uniform(0.9)
   readonly moonOrnCraters = uniform(2.6)
   /** …how much bigger than the others (on the next hanging), and its moonlight while the moon is still up in it: how much brighter, how wide its halo */
   moonOrnSize = 1.45
@@ -339,6 +346,9 @@ export class MoodController {
       const pr = () => ((ps = (ps * 16807) % 2147483647) / 2147483647)
       for (let k = pats.length - 1; k > 0; k--) { const j = Math.floor(pr() * (k + 1)); [pats[k], pats[j]] = [pats[j], pats[k]] }
       for (let k = 0; k < BALLS; k++) this.ballPatternAt[k] = pats[k % pats.length]
+      // the three notes carry a note drawn on them, as a clue to the order they are played in: the first one note
+      // (one stem), the second two beamed together, the third three (patterns 7, 8, 9)
+      for (let k = 0; k < BALLS; k++) if (this.chimes[k] >= 0) this.ballPatternAt[k] = 7 + this.chimes[k]
     }
     const left = wide ? Math.max(1, Math.min(n - 1, Math.round(n / 2 + (r() - 0.5)))) : 0
     this.ballsAt.forEach((b, i) => {
@@ -348,6 +358,7 @@ export class MoodController {
         const h = (m: number) => { const x = Math.sin(this.seed.value * 91.7 + i * 12.9898 + m) * 43758.5453; return x - Math.floor(x) }
         this.ballKindAt[i] = (h(1) < this.ballVariety ? 1 + Math.floor(h(2) * 4) : 0) + 10 * this.ballPatternAt[i]
         if (i === this.moonCord) this.ballKindAt[i] = 60 // (the moon's: a plain ball, made a little moon — pale, cratered)
+        if (this.chimes[i] >= 0) this.ballKindAt[i] = 10 * this.ballPatternAt[i] // (a note's: a plain round ball, so its notes have room)
       }
       this.ballDrop[i] = this.ballVel[i] = 0
       if (i >= n) {
@@ -374,7 +385,7 @@ export class MoodController {
         x = (-half + 0.08) + ((i + 0.25 + r() * 0.5) / n) * (2 * half - 0.16)
         y = 0.83 + r() * 0.09 // short ropes, clear of the globe below
       }
-      b.set(x, y, (wide ? size : size * 0.7) * (i === this.moonCord ? this.moonOrnSize : 1), far)
+      b.set(x, y, (wide ? size : size * 0.7) * (i === this.moonCord ? this.moonOrnSize : this.chimes[i] >= 0 ? this.noteOrnSize : 1), far)
       this.ballRest[i] = b.y
       // (the balls' ornament, once it has done its work, is gone for good — wherever the ornaments are hung again)
       if (i === this.secret && this.secretGone) { b.set(99, 0.9, 0.01, 0); this.ballRest[i] = b.y }
@@ -806,6 +817,8 @@ export class MoodController {
 
   private owlKey = ''
   private owlHere = false
+  /** where the owl sits on screen (px): its middle (both readings of the row order) and about how big */
+  owlSpot: { x: number; y: number; r: number; yFlip: number } | null = null
   /** is the owl in the picture (on a limb of a near trunk)? Read back from the painted picture once a backdrop (its
    *  seed and shape), then remembered: `key` names the backdrop it is about */
   async owlShown(renderer: THREE.WebGPURenderer) {
@@ -814,12 +827,18 @@ export class MoodController {
     const rt = this.baked?.renderTarget as THREE.RenderTarget | undefined
     if (!rt) return { key: '', shown: false }
     const px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, rt.width, rt.height)) as unknown as ArrayLike<number>
-    let shown = false
-    for (let i = 3; i < px.length && !shown; i += 8) {
+    let shown = false, sx = 0, sy = 0, n = 0, x0 = 1e9, x1 = -1e9
+    for (let i = 3; i < px.length; i += 8) {
       const v = px[i]
       const a = px instanceof Uint16Array ? THREE.DataUtils.fromHalfFloat(v) : px instanceof Uint8Array ? v / 255 : v
-      if (a >= 3.5) shown = true
+      if (a >= 3.5) { shown = true; const p = (i - 3) / 4, c = p % rt.width, r = Math.floor(p / rt.width); sx += c; sy += r; n++; x0 = Math.min(x0, c); x1 = Math.max(x1, c) }
     }
+    // where it sits (screen px; the readback row order told apart by the click test's own way: the right one is where owlAt finds it)
+    if (n) {
+      const x = (sx / n / rt.width) * innerWidth, yA = (sy / n / rt.height) * innerHeight, rr = Math.max(14, ((x1 - x0) / rt.width) * innerWidth * 0.7)
+      const topDown = (renderer as any).backend?.isWebGPUBackend !== false // (WebGPU reads rows from the top; WebGL from the bottom)
+      this.owlSpot = { x, y: topDown ? yA : innerHeight - yA, r: rr, yFlip: topDown ? innerHeight - yA : yA }
+    } else this.owlSpot = null
     this.owlKey = key; this.owlHere = shown
     return { key, shown }
   }
@@ -1489,6 +1508,8 @@ export class MoodController {
         {
           const isMoon = step(packed.div(10).floor().sub(6).abs(), 0.5)
           paint(smoothstep(rr.mul(3.2), rr.mul(0.9), here.sub(centre).length()).pow(1.6).mul(shown).mul(kept).mul(isMoon).mul(this.moonOrnGlow).mul(this.moonOrnHalo), 1.0, 0.6)
+          const isNoteOrn = step(6.5, packed.div(10).floor()) // (a note ornament: a soft halo round it too, so it reads)
+          paint(smoothstep(rr.mul(2.8), rr.mul(0.9), here.sub(centre).length()).pow(1.6).mul(shown).mul(kept).mul(isNoteOrn).mul(this.noteHalo), 1.0, 0.6)
         }
         // Its surface, in tones of its own grey: worked out on the ball as if round (u across it, −1 … 1, wrapping round
         // its curve; v down it), each ornament its own kind — stripes, a band of tiny dots, frosted below, mirror-bright
@@ -1518,7 +1539,24 @@ export class MoodController {
           craters = craters.add(smoothstep(1, 0.78, d).mul(-0.1)).add(smoothstep(0.7, 0.95, d).mul(smoothstep(1.2, 0.98, d)).mul(lit.max(0)).mul(0.09))
         }
         const moonFace = this.moonOrnLight.add(this.moonOrnGlow.mul(this.moonOrnBright)).add(mq.length().mul(mq.length()).oneMinus().max(0).mul(0.1)).add(craters.mul(this.moonOrnCraters))
-        const surface = moonFace.mul(is(6)).add(stripes.mul(is(1)).add(dots.mul(is(2))).add(frost.mul(is(3))).add(mirror.mul(is(4))).add(glitter.mul(is(5))).add(sheen))
+        // a note ornament: notes drawn on it — one, two beamed or three beamed — by its place in the tune
+        const noteN = pat.sub(6), isNote = step(6.5, pat), nq = vec2(sxq, v).mul(this.noteSize.reciprocal())
+        let notes: any = float(0), noteSoft: any = float(0)
+        for (let k = 0; k < 3; k++) {
+          const on = step(k + 0.5, noteN), xi = noteN.sub(1).mul(-0.5).add(k).mul(0.34)
+          const hq = nq.sub(vec2(xi, 0.3)), c = 0.94, sn = -0.34
+          const hd = vec2(hq.x.mul(c).sub(hq.y.mul(sn)), hq.x.mul(sn).add(hq.y.mul(c))).div(vec2(0.125, 0.088)).length()
+          const head = smoothstep(1.08, 0.86, hd)
+          const stem = smoothstep(0.03, 0.015, nq.x.sub(xi.add(0.11)).abs()).mul(step(-0.38, nq.y)).mul(step(nq.y, 0.3))
+          notes = max(notes, max(head, stem).mul(on))
+          const soft = max(smoothstep(2.2, 0.5, hd), smoothstep(0.16, 0.0, nq.x.sub(xi.add(0.11)).abs()).mul(smoothstep(-0.55, -0.3, nq.y)).mul(smoothstep(0.5, 0.3, nq.y)))
+          noteSoft = max(noteSoft, soft.mul(on))
+        }
+        const firstX = noteN.sub(1).mul(-0.5).mul(0.34).add(0.095), lastX = noteN.sub(1).mul(0.5).mul(0.34).add(0.125)
+        const beam = smoothstep(0.055, 0.035, nq.y.add(0.36).add(nq.x.mul(0.12)).abs()).mul(step(firstX, nq.x)).mul(step(nq.x, lastX)).mul(step(1.5, noteN))
+        const flag = smoothstep(0.035, 0.018, nq.y.add(0.36).sub(nq.x.sub(firstX).mul(1.4)).abs()).mul(step(firstX, nq.x)).mul(step(nq.x, firstX.add(0.14))).mul(step(noteN, 1.5)) // (a lone note: its little flag)
+        const noteMark = max(notes, max(beam, flag)).mul(this.noteInk).add(noteSoft.mul(this.noteGlow).mul(0.5)).mul(isNote) // (the notes lit, glowing softly round their lines)
+        const surface = noteMark.add(moonFace.mul(is(6)).add(stripes.mul(is(1)).add(dots.mul(is(2))).add(frost.mul(is(3))).add(mirror.mul(is(4))).add(glitter.mul(is(5))).add(sheen)))
         const ornTone = mix(float(0.12), float(0.36), far).add(surface.mul(disc).mul(far.mul(-0.4).add(1)))
         paint(max(disc, max(cap, thread)).mul(smoothstep(this.ballFade.x, this.ballFade.y, p.x.abs())), ornTone as any, 1) // (solid: nothing shows through an ornament)
       }

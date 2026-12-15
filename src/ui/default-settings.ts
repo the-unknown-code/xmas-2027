@@ -1,4 +1,4 @@
-// The panel's values as exported on 14 December 2026 (23:11): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 15 December 2026 (10:03): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -135,12 +135,12 @@ export const DEFAULT_SETTINGS: any = {
                 "Glass scratches (mouse over the globe)": {
                     "controllers": {
                         "scratches on": true,
-                        "a scratch every (travel, × radius)": 0.01,
+                        "a scratch every (travel, × radius)": 0.025,
                         "chance each time": 1,
                         "shortest (× radius)": 0.03,
                         "longest (× radius)": 0.11,
-                        "how deep each is drawn": 0.28,
-                        "how much light they catch": 0.18
+                        "how deep each is drawn": 0.47,
+                        "how much light they catch": 0.32
                     },
                     "folders": {}
                 },
@@ -152,18 +152,18 @@ export const DEFAULT_SETTINGS: any = {
                         "swap: flash fades in (s)": 0.9,
                         "swap: rim glows up as you shake (share of the flash)": 0.23,
                         "swap: flash only round the edge (1) … all over (0)": 0.84,
-                        "turbulence (live)": 0.0007510067373527121,
+                        "turbulence (live)": 0.002807173066354956,
                         "typical sink speed": "4.74 mm/s"
                     },
                     "folders": {}
                 },
                 "Hand (picking it up)": {
                     "controllers": {
-                        "stiffness": 245,
-                        "damping": 0.45,
+                        "stiffness": 250,
+                        "damping": 0.55,
                         "tilt stiffness": 90,
                         "tilt damping": 7,
-                        "wrist twist": 0.2,
+                        "wrist twist": 0.22,
                         "lift when picked up": 0.015
                     },
                     "folders": {}
@@ -311,7 +311,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 87.05207900365171,
+                        "backdrop seed": 19.473831523142426,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -330,6 +330,11 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "Moon": {
                     "controllers": {
+                        "its ornament (a little moon): paler by": 0.69,
+                        "its ornament (a little moon): craters": 3.2,
+                        "its ornament (a little moon): size (× the others; on the next hanging)": 1.45,
+                        "its ornament: brighter while the moon is in it": 0.8,
+                        "its ornament: moonlit halo while the moon is in it": 0.28,
                         "moon drop: fall time (s)": 0.6,
                         "moon drop: squash and stretch": 0.35,
                         "moon ornament: how far to pull (screen heights)": 0.3,
@@ -345,7 +350,19 @@ export const DEFAULT_SETTINGS: any = {
                         "moon up: whole picture brighter by": 0.3,
                         "moonlight: flicker": 0.82
                     },
-                    "folders": {}
+                    "folders": {
+                        "Moon pulled again: hauled back up": {
+                            "controllers": {
+                                "1 anticipation: sinks for (s)": 0.42,
+                                "1 anticipation: how far down": 0.07,
+                                "1 anticipation: squashed wide": 0.25,
+                                "2 hold, trembling (s)": 0.12,
+                                "3 zip out: gone in (s)": 0.18,
+                                "3 zip out: most stretch (by speed)": 1.1
+                            },
+                            "folders": {}
+                        }
+                    }
                 },
                 "Animals": {
                     "controllers": {
@@ -459,7 +476,7 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "🎬 Film titles (first time a film scene is found)": {
                     "controllers": {
-                        "Title style": "cinema",
+                        "Title style": "reveal",
                         "Every time a scene comes (not only the first)": false,
                         "Shrinks from start to end (of its size)": 0.22,
                         "Letters imperfect (0 clean … 3 rough)": 0.3,
@@ -473,6 +490,18 @@ export const DEFAULT_SETTINGS: any = {
                         "Sparks a second": 305
                     },
                     "folders": {
+                        "Reveal style (black → title → ink)": {
+                            "controllers": {
+                                "title block: height (of the screen)": 0.3,
+                                "title: starts this big, settles to 1": 1.2,
+                                "film icon: height (of the block)": 0.2,
+                                "year: height (of the block)": 0.11,
+                                "ink: starts opening at (s)": 2.9,
+                                "ink: clears the picture in (s)": 1.7,
+                                "ink: how ragged its edge": 1
+                            },
+                            "folders": {}
+                        },
                         "Title frame": {
                             "controllers": {
                                 "Page frame: width at rest (px)": 12,
@@ -491,7 +520,7 @@ export const DEFAULT_SETTINGS: any = {
                 "🚂 The Polar Express": {
                     "controllers": {
                         "Knocks on the floor": 3,
-                        "…within (s)": 1.5,
+                        "…within (s)": 2.5,
                         "Knock hint: said this many times, then rests": 3,
                         "Knock hint: rests for (s)": 60,
                         "Sideways ≤ × down": 0.5,
@@ -794,6 +823,8 @@ export const DEFAULT_SETTINGS: any = {
                                 "how many": 5,
                                 "room: how dark while they are out": 0.8,
                                 "room: darkening in and out (s)": 0.5,
+                                "picture: trembles while they are out (px)": 4,
+                                "balls on the floor: leap with fright (m/s)": 3.2,
                                 "each one's trip (s)": 4.2,
                                 "seconds between them": 0.35,
                                 "how far round the glass": 1.16,
@@ -832,12 +863,39 @@ export const DEFAULT_SETTINGS: any = {
                 "🎥 Rack focus (a film's scene comes in)": {
                     "controllers": {
                         "on": true,
+                        "the picture starts this much closer": 0.15,
+                        "…and eases back over (s)": 2.5,
                         "how soft, at most": 0.9,
                         "room: how soft once the focus is on the globe": 0.55,
                         "globe soft before the pull (s)": 0.25,
                         "the pull (s)": 1.3,
                         "room stays soft (s)": 1.1,
                         "room sharpens again (s)": 1.4
+                    },
+                    "folders": {}
+                },
+                "🎀 Hint ribbon (round what can be touched)": {
+                    "controllers": {
+                        "on": true,
+                        "every (s) — from": 5.4,
+                        "every (s) — to": 8.5,
+                        "first one after the scene comes (s)": 2.5,
+                        "each runs for (s)": 3.95,
+                        "size (× the thing)": 2,
+                        "times round": 2.65,
+                        "curl: flat … round": 0.74,
+                        "flight: comes from / goes to this far off (× size)": 9,
+                        "flight: share spent coming in (and going out)": 0.32,
+                        "flight: how wide it bows": 1.59,
+                        "fades in along the way in, out along the way out (of the way)": 0.9,
+                        "thin at its far ends (× its thickness round the thing)": 0.15,
+                        "strands": 2,
+                        "delay between strands (s)": 0.45,
+                        "lit at once (of each strand)": 0.38,
+                        "thickness round the thing (px)": 2,
+                        "glow behind": 1.05,
+                        "sound: how loud": 0.8,
+                        "sound: how high it glitters": 1.96
                     },
                     "folders": {}
                 },
@@ -924,6 +982,7 @@ export const DEFAULT_SETTINGS: any = {
                                 "candle: size": 1.4,
                                 "book stacks, ladder, stool, pages: size (0 = none)": 1.41,
                                 "candle: flame brightness": 0.89,
+                                "candles out (the drop): the room goes darker by": 0.5,
                                 "books fall: lift the globe at least this high, then drop it": 0.4,
                                 "books fall: how many of the loose ones (at the hardest drop)": 0.82
                             },
@@ -997,10 +1056,10 @@ export const DEFAULT_SETTINGS: any = {
                         },
                         "Dream edge (the frame ripples)": {
                             "controllers": {
-                                "strength": 0.6,
-                                "starts this far from the middle (dream 2)": 0.34,
+                                "strength": 1,
+                                "starts this far from the middle (dream 2)": 0.31,
                                 "how far it melts the picture (dream 2)": 0.003,
-                                "pale haze in it (dream 2)": 0.32
+                                "pale haze in it (dream 2)": 0.38
                             },
                             "folders": {}
                         },
@@ -1092,6 +1151,11 @@ export const DEFAULT_SETTINGS: any = {
                         },
                         "Tornado → Oz (scroll sideways)": {
                             "controllers": {
+                                "set down after the tornado: the picture shakes (px)": 9,
+                                "set down: turns on to face us once the spin drops below (rad/s)": 1.2,
+                                "set down: shake lasts (s)": 0.9,
+                                "spinning toward it: the globe rises off the floor (how high)": 0.18,
+                                "spinning toward it: the globe trembles": 0.012,
                                 "tornado: the globe carried up before the change (how high)": 0.8,
                                 "tornado: carried up from (s)": 2.4,
                                 "tornado: spin for (s)": 2.5,
@@ -1150,6 +1214,13 @@ export const DEFAULT_SETTINGS: any = {
                         "Moon rocket (hold the moon)": {
                             "controllers": {},
                             "folders": {
+                                "Sounds": {
+                                    "controllers": {
+                                        "launch: how loud": 0.8,
+                                        "hits the moon: how loud": 0.9
+                                    },
+                                    "folders": {}
+                                },
                                 "Rocket and launch": {
                                     "controllers": {
                                         "rocket: position along its ramp": 0.055,
@@ -1392,6 +1463,8 @@ export const DEFAULT_SETTINGS: any = {
                 "Pirates: Santa speaks after (s)": 1.5,
                 "Pirates: camera rises and falls": 0.05,
                 "Pirates: camera rolls (rad)": 0.035,
+                "Pirates: backdrop sways the other way (× the camera)": 0.35,
+                "Pirates: seasick — the picture drifts out of focus now and then": 0.45,
                 "Pirates: swell speed": 1
             },
             "folders": {
@@ -1416,6 +1489,31 @@ export const DEFAULT_SETTINGS: any = {
                         "glass mist: blur": 1.35,
                         "glass mist: darkens": 0.5,
                         "glass mist: pale haze": 0.61
+                    },
+                    "folders": {}
+                },
+                "Pirates: rain rippling on the table": {
+                    "controllers": {
+                        "on": true,
+                        "drops a second (at full rain)": 135,
+                        "how wide a ring spreads": 0.22,
+                        "each lasts (s)": 0.75,
+                        "brightness": 0.54,
+                        "land this close toward us": 2.5,
+                        "…and this far behind the globe": 3,
+                        "…and this far to each side": 1.4
+                    },
+                    "folders": {}
+                },
+                "Pirates: the balls on the floor float (E34)": {
+                    "controllers": {
+                        "how far they settle in (× their size)": 0.45,
+                        "smaller ones deeper by": 0.8,
+                        "bobbing up and down (× their size)": 0.16,
+                        "bobbing: speed (slow swell)": 1.1,
+                        "rocking on the swell (radians)": 0.22,
+                        "drifting to and fro (× their size)": 0.25,
+                        "a ring spreads from each every (s)": 1.6
                     },
                     "folders": {}
                 }
@@ -1879,7 +1977,7 @@ export const DEFAULT_SETTINGS: any = {
         "🔎 Bottom icons and found counter": {
             "controllers": {
                 "shown": true,
-                "score so far (not shown yet)": 0,
+                "score so far (not shown yet)": 10,
                 "score: points a film": 10,
                 "found: sparks in the burst": 22,
                 "found: a ribbon of light round the corner": true,
@@ -1929,7 +2027,7 @@ export const DEFAULT_SETTINGS: any = {
                         "E31 · I wanna be rich: points": 3,
                         "E32 · Beetlejuice: three knocks: points": 4,
                         "E33 · The paper frog croaks: points": 2,
-                    "E34 · Lighthouse: the baubles float: points": 5
+                        "E34 · Lighthouse: the baubles float: points": 5
                     },
                     "folders": {}
                 },
@@ -1994,8 +2092,8 @@ export const DEFAULT_SETTINGS: any = {
                 "on: hold the globe to open the menu": true,
                 "hold for (s, the dark gathers meanwhile) ": 0.2,
                 "markers start (× radius from the middle)": 1.04,
-                "big marker length (× radius)": 0.11,
-                "small marker length (× radius)": 0.055,
+                "big marker length (× radius)": 0.145,
+                "small marker length (× radius)": 0.045,
                 "marker thickness (px)": 1.1,
                 "film icon size": 0.82,
                 "stagger: seconds between markers (average)": 0.015,

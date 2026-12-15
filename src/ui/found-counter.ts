@@ -120,7 +120,7 @@ const CSS = `
 .found { position: fixed; left: var(--ic-side, 18px); bottom: var(--ic-bottom, 14px); height: 34px; z-index: 70; display: flex; gap: var(--ic-gap, 12px); align-items: center; pointer-events: none; }
 .found[hidden] { display: none; }
 .fc[hidden] { display: none; }
-.fc { pointer-events: auto; cursor: default; display: flex; align-items: center; gap: 7px; color: #ececec; font: 400 15px/1 Didot, 'Bodoni 72', 'Playfair Display', Georgia, serif; letter-spacing: .04em; opacity: .82; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.fc { pointer-events: auto; cursor: default; display: flex; align-items: center; gap: 7px; color: #ececec; font: 400 12px/1 var(--sf-font-mono); letter-spacing: var(--sf-tracking); opacity: .82; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .fc svg { overflow: visible; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .fc__line { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .fc__thin { stroke-width: 6; }

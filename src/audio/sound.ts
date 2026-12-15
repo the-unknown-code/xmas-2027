@@ -1699,6 +1699,40 @@ export class Sound {
       d.connect(b).connect(dg).connect(out); this.release(d, t + 0.06, now)
     }
   }
+  /** a film found: a short sting of our own — a rising run of bell tones, a warm chord swelling under it, and a
+   *  shimmer of tiny bells on top, ringing away. level: how loud; bells / pad / shimmer: each part's share */
+  readonly jingleMix = { level: 0.7, bells: 1, pad: 0.6, shimmer: 0.5 }
+  filmJingle() {
+    if (!this.ctx) return
+    const ctx = this.ctx, now = ctx.currentTime + 0.05, M = this.jingleMix
+    const out = ctx.createGain(); out.gain.value = M.level; out.connect(this.bus.events)
+    const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
+    // a bell: a sine and a bright inharmonic partial, struck and ringing away
+    const bell = (m: number, at: number, k: number, ring = 1.8) => {
+      for (const [mul, g] of [[1, 1], [2.76, 0.28], [5.4, 0.08]] as const) {
+        const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = hz(m) * mul
+        og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(k * g * 0.22 * M.bells, at + 0.006); og.gain.exponentialRampToValueAtTime(0.0001, at + ring / mul ** 0.4)
+        o.connect(og).connect(out); this.release(o, at + ring + 0.1, at)
+      }
+    }
+    // the run: up through a bright chord, the last note held longer
+    const run = [62, 66, 69, 73, 76, 81]
+    run.forEach((m, i) => bell(m, now + i * 0.085, 0.75 + i * 0.05, i === run.length - 1 ? 3.2 : 1.6))
+    bell(78, now + 0.62, 0.55, 3); bell(85, now + 0.7, 0.35, 2.6) // (a last answer above it)
+    // the chord under it: soft detuned saws through a slowly opening filter, swelling and dying away
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6
+    lp.frequency.setValueAtTime(300, now); lp.frequency.exponentialRampToValueAtTime(2200, now + 1.2); lp.frequency.exponentialRampToValueAtTime(600, now + 3.4)
+    const pg = ctx.createGain(); pg.gain.setValueAtTime(0.0001, now); pg.gain.exponentialRampToValueAtTime(0.09 * M.pad, now + 0.5); pg.gain.exponentialRampToValueAtTime(0.0001, now + 3.6)
+    lp.connect(pg).connect(out)
+    for (const m of [50, 57, 62, 66, 69]) for (const det of [-6, 6]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det; o.connect(lp); this.release(o, now + 3.7, now)
+    }
+    // the shimmer: tiny high bells, scattered, thinning away
+    for (let i = 0; i < 16; i++) {
+      const at = now + 0.4 + Math.pow(Math.random(), 1.3) * 2.2
+      bell(run[Math.floor(Math.random() * run.length)] + 24, at, 0.18 * M.shimmer * (1 - (at - now) / 3), 0.6)
+    }
+  }
   readonly snakeMix = { rattle: 0.35, drone: 0.5, scrape: 0.7, hush: 1.4 }
   private snakeOut: GainNode | null = null
   /** out with no room echo on it (past the muffle and the room) */

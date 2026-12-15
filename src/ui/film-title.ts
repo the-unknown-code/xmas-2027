@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, float, hash, length, log2, max, min, mix, screenSize, screenUV, smoothstep, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, float, hash, length, log2, max, min, mix, screenSize, screenUV, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
 import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
 
@@ -9,7 +9,23 @@ import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
  *  once lit (s), how long it takes to go (s), its size (of the screen's height), how high off the bottom it sits
  *  (of the screen's height), and how many sparks fly off its burning edge a second.
  *  style: 'cinema' (the title framed: black bars, a dimmed picture, a silent beat) or 'burn' (the title alone, as it was) */
-export const FILM_TITLE = { style: 'cinema', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 0.95, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
+export const FILM_TITLE = { style: 'reveal', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 0.95, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
+
+/** style 'reveal' — the first time a film is found: all goes black; its title comes up big in the middle (the film
+ *  icon over it, its year under it), settling from `from` × its size to 1 the whole time; and before it has gone the
+ *  black is eaten away by ink, from the middle out, onto the scene already playing.
+ *  size: the title block's height (of the screen's) · from: its scale at first · inkAt: when the ink starts (s after the
+ *  title) · fadeIn: how long the old scene takes to fade to black (s; the new one is put in under it) · inkTime: how long it takes to clear the picture (s) · rag: how ragged the ink's edge · icon / year: their
+ *  heights (of the block's) */
+export const REVEAL = { titleOut: 1, flare: 1, flareAt: 0.5, flareFor: 1.8, iconGap: 0.1, yearGap: 0.025, flashOut: 0.8, goAt: 0.35, fadeIn: 0.5, size: 0.3, from: 1.2, inkAt: 2.9, inkTime: 1.7, rag: 1, icon: 0.2, year: 0.11 }
+
+/** the year each film came out (shown small, under its title, in style 'reveal') */
+/** the flare's strength, as a uniform the shader reads */
+const REVEAL_U = { flare: uniform(1) }
+
+export const FILM_YEARS: Record<string, string> = {
+  polar: '2004', wonka: '1971', neverending: '1984', rocket: '1902', emerald: '1939', homealone: '1990', scrooge: '1951', nightmare: '1993',
+}
 
 /** the title of each film scene ('/' breaks it onto a second, smaller line) */
 export const FILM_TITLES: Record<string, string> = {
@@ -49,6 +65,26 @@ export class FilmTitle {
   private frame = uniform(FRAME.rest)
   private frameWas = -1
   readonly bars = uniform(0) // (each cinema band, as a share of the screen height)
+  /** style 'reveal': the black over everything (0 … 1), and how far the ink has eaten it away (0 … 1) */
+  private black = uniform(0)
+  private inkOpen = uniform(0)
+  private inkRag = uniform(1)
+  /** the change's flash, held over everything and fading to the black (its white now, 0 … 1) */
+  private whiteK = uniform(0)
+  /** the film icon's flare: where the icon is in the title's picture (centre x, y up; half width, half height), how bright
+   *  the flare is now (0 … 1), and where the shine sweeping across the icon has got to (−1 … 1 of its width) */
+  private iconRect = uniform(new THREE.Vector4(0.5, 0.8, 0, 0))
+  private flareK = uniform(0)
+  private sweepX = uniform(-2)
+  private iconRects = new Map<string, THREE.Vector4>()
+  /** a film's title, as it comes in (style 'reveal'): the jingle */
+  onJingle?: () => void
+  private whiteFrom = 0
+  private whiteT = -1
+  /** the ink has begun to open onto the scene (the camera's arrival can start then) */
+  onInk?: () => void
+  private inked = false
+  private revealing = false
   private rough = uniform(FILM_TITLE.rough)
   private canvas = document.createElement('canvas')
   private tex: THREE.CanvasTexture
@@ -58,10 +94,13 @@ export class FilmTitle {
    *  mipmaps) a 2048×512 picture inside the frame, which held up the moment a film was found by 100–200 ms */
   private ready = new Map<string, THREE.CanvasTexture>()
   preload(renderer: THREE.WebGPURenderer) {
-    for (const text of new Set(Object.values(FILM_TITLES))) {
+    for (const s of Object.keys(FILM_TITLES)) {
+      const text = FILM_TITLES[s]
+      this.extra = FILM_TITLE.style === 'reveal' ? { icon: true, year: FILM_YEARS[s] ?? '' } : null
       const k = this.key(text)
-      if (this.ready.has(k)) continue
+      if (this.ready.has(k)) { this.extra = null; continue }
       const t = new THREE.CanvasTexture(this.painted.get(k) ?? this.paint(text))
+      this.extra = null
       t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4
       renderer.initTexture(t)
       this.ready.set(k, t)
@@ -102,6 +141,17 @@ export class FilmTitle {
       const d = length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(r)
       const inBar = smoothstep(-0.5, 0.5, d).mul(this.bars.greaterThan(0.0005).select(1, 0))
       const out = vec4(input.rgb.mul(this.dim.oneMinus()).mul(float(1).sub(inBar)), input.a).toVar()
+      If(this.black.greaterThan(0.001), () => {
+        // all black, eaten away by ink from the middle out: a ragged blot that spreads, its edge creeping in fingers
+        const c = screenUV.sub(0.5).mul(vec2(screenSize.x.div(screenSize.y), 1))
+        const n1 = texNoise(vec3(screenUV.x.mul(2.6), screenUV.y.mul(2.0), 11.0)).sub(0.5)
+        const n2 = texNoise(vec3(screenUV.x.mul(11), screenUV.y.mul(9), 13.0)).sub(0.5)
+        const n3 = texNoise(vec3(screenUV.x.mul(38), screenUV.y.mul(30), 17.0)).sub(0.5)
+        const field = length(c).add(n1.mul(0.6).add(n2.mul(0.16)).add(n3.mul(0.05)).mul(this.inkRag))
+        const front = mix(float(-0.7), float(1.5), this.inkOpen) // (closed: wholly black, ragged edge and all)
+        const covered = smoothstep(front.sub(0.012), front.add(0.012), field)
+        out.assign(vec4(mix(out.rgb, vec3(this.whiteK), this.black.mul(covered)), out.a)) // (over everything: the change's own flash too — its white held, fading to black)
+      })
       If(this.on.greaterThan(0.5), () => {
         const R = this.rect
         const p = vec2(screenUV.x.sub(R.x).div(R.z).add(0.5), screenUV.y.oneMinus().sub(R.y).div(R.w).add(0.5)).toVar() // (y up)
@@ -130,6 +180,21 @@ export class FilmTitle {
           const flick = hash(time.mul(16).floor().add(3.1)).sub(0.5).mul(0.08).add(1)
           const col = vec3(1, 0.975, 0.93).mul(uneven.mul(heat.add(1))).mul(flick).min(vec3(3))
           out.assign(vec4(mix(out.rgb, col, shape.mul(shown).clamp(0, 1)), out.a))
+          // the film icon: a shine sweeping across its lines, and a flare blooming on it — a long low streak, a short
+          // upright one, and a soft core (in the block's own proportions, so the streaks keep their shape)
+          If(this.flareK.greaterThan(0.001).and(this.iconRect.z.greaterThan(0)), () => {
+            const IR = this.iconRect, A = CW / CH
+            const d = p.sub(IR.xy).mul(vec2(A, 1)), ax = d.x.abs(), ay = d.y.abs()
+            const inIcon = step(ax, IR.z.mul(A).mul(1.1)).mul(step(ay, IR.w.mul(1.1)))
+            const across = d.x.div(IR.z.mul(A))
+            const band = smoothstep(0.35, 0, across.sub(this.sweepX).abs())
+            const shine = shape.mul(shown).mul(inIcon).mul(band).mul(1.6)
+            const streak = ay.mul(-110).exp().mul(ax.mul(-1.4).exp()).mul(0.75)
+            const upright = ax.mul(-120).exp().mul(ay.mul(-7).exp()).mul(0.3)
+            const core = d.length().mul(-16).exp().mul(0.7)
+            const glow = streak.add(upright).add(core).mul(this.flareK)
+            out.assign(vec4(out.rgb.add(vec3(1, 0.97, 0.9).mul(glow.add(shine.mul(this.flareK.sqrt())).mul(REVEAL_U.flare))), out.a))
+          })
         })
       })
       return out
@@ -142,15 +207,44 @@ export class FilmTitle {
     if (FILM_TITLE.always && this.found.has(scene) && this.t >= 0) return
     this.found.add(scene)
     this.onFound?.(scene)
+    if (FILM_TITLE.style === 'reveal') { this.cover(); this.revealText(FILM_TITLES[scene], FILM_YEARS[scene] ?? ''); return }
     this.show(FILM_TITLES[scene])
   }
+  /** style 'reveal': will this scene's film be found now (its title not yet seen)? */
+  willReveal(scene: string) { return FILM_TITLE.style === 'reveal' && !!FILM_TITLES[scene] && (!this.found.has(scene) || FILM_TITLE.always) }
+  /** play a film's reveal again (debug) */
+  replay(scene: string) { if (!FILM_TITLES[scene]) return; if (FILM_TITLE.style !== 'reveal') { this.show(FILM_TITLES[scene]); return } this.cover(); this.revealText(FILM_TITLES[scene], FILM_YEARS[scene] ?? '') }
+  /** black over everything at once (the film's scene arriving, before its title) */
+  /** style 'reveal': the black or the title is up (the film's own flash is not wanted under it) */
+  get revealingNow() { return this.revealing || this.black.value > 0.001 }
+  /** style 'reveal': the title is up and the ink has not yet begun to open (the film's scene waits, still, until then) */
+  get beforeInk() { const R = REVEAL; return this.revealing && this.t < Math.max(R.inkAt + R.inkTime, R.inkAt + R.inkTime * R.goAt + R.titleOut) } // (until the ink is all open and the title gone)
+  /** the black is all the way up */
+  get blackFull() { return this.black.value >= 0.999 }
+  /** `flash`: how white the picture is now (the change's flash): then the cover is that white at once, fading to black —
+   *  the old scene never seen again; without one, the old scene fades to black */
+  cover(flash = 0) {
+    if (this.blackIn >= 0 || this.black.value >= 0.999) return
+    if (flash > 0.25) { this.black.value = 1; this.whiteFrom = Math.min(1, flash); this.whiteK.value = this.whiteFrom; this.whiteT = 0; this.inkOpen.value = 0; this.inked = false; return }
+    this.blackIn = 0; this.inkOpen.value = 0; this.inked = false }
+  /** seconds since the black began to come up (−1: not coming up) */
+  private blackIn = -1
+  private revealText(text: string, year: string) {
+    this.extra = { icon: true, year }
+    this.onJingle?.()
+    this.burn(text)
+    this.extra = null
+    this.framed = false; this.revealing = true
+  }
+  /** what is painted with the title (style 'reveal'): the film icon over it and the year under it */
+  private extra: { icon: boolean; year: string } | null = null
 
   /** the title (or its frame) is up */
   get showing() { return this.t >= 0 || (this.cinema?.busy ?? false) }
   /** the title has been struck and is only being held now (or none is showing): the film's scene is there to use */
-  get settled() { if (!this.showing) return true; const s = this.cinema?.busy ? this.cinema.since : this.t; return s >= FILM_TITLE.strike }
+  get settled() { if (this.revealing) return this.t >= REVEAL.inkAt; if (this.black.value > 0.001) return false; if (!this.showing) return true; const s = this.cinema?.busy ? this.cinema.since : this.t; return s >= FILM_TITLE.strike }
   /** take the title away at once (leaving its film) */
-  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide(); this.at = null }
+  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide(); this.at = null; this.black.value = 0; this.blackIn = -1; this.whiteT = -1; this.whiteK.value = 0; this.flareK.value = 0; this.revealing = false }
 
   /** the same lettering, struck in the same way, but placed where it is wanted (centre and width, in page pixels) and
    *  held there — still slowly drawing back — until it is hidden: the menu's line in the glass */
@@ -177,6 +271,7 @@ export class FilmTitle {
   /** shown inside the frame: in the bottom bar, in the middle of it, top to bottom */
   private framed = false
   private burn(text: string) {
+    { const ir = this.iconRects.get(this.key(text)); if (ir && this.extra) this.iconRect.value.copy(ir); else this.iconRect.value.z = 0 }
     this.framed = FILM_TITLE.style === 'cinema' && !!this.cinema
     // (painted ahead, while the browser was idle, if it could be: painting it here — every letter three times, soft
     // edged, on a big canvas — stopped the picture just as the film's scene came)
@@ -198,14 +293,17 @@ export class FilmTitle {
 
   /** titles painted ahead, by their text and the look they were painted with */
   private painted = new Map<string, HTMLCanvasElement>()
-  private key(text: string) { return text + (this.fixedPx ?? '') + JSON.stringify(FILM_TITLE) }
+  private key(text: string) { return text + (this.fixedPx ?? '') + (this.extra ? '|' + this.extra.year + JSON.stringify(REVEAL) : '') + JSON.stringify(FILM_TITLE) }
   /** paint every film's title ahead, one at a time while the browser is idle, so none costs a frame when it comes */
   warm() {
-    const todo = [...new Set(Object.values(FILM_TITLES))]
+    const todo = Object.keys(FILM_TITLES)
     const next = () => {
-      const t = todo.shift()
-      if (t === undefined) return
+      const s = todo.shift()
+      if (s === undefined) return
+      const t = FILM_TITLES[s]
+      if (FILM_TITLE.style === 'reveal') this.extra = { icon: true, year: FILM_YEARS[s] ?? '' }
       if (!this.painted.has(this.key(t))) this.paint(t)
+      this.extra = null
       const idle = (window as any).requestIdleCallback as ((f: () => void, o?: object) => void) | undefined
       idle ? idle(next, { timeout: 2000 }) : setTimeout(next, 200)
     }
@@ -227,11 +325,14 @@ export class FilmTitle {
     const widest = Math.max(...lines.map(widthOf))
     const fitW = 0.94
     if (widest > W * fitW && this.fixedPx === null) px *= (W * fitW) / widest // (a fixed size is kept: the lines are broken to fit it)
+    const X = this.extra, iconH = X ? REVEAL.icon * H : 0, yearH = X && X.year ? REVEAL.year * H : 0, gapI = X ? H * REVEAL.iconGap : 0, gapY = X ? H * REVEAL.yearGap : 0
     const tall = px * (1 + (lines.length - 1) * C.lineHeight) // (and the lines must fit the picture's height)
-    const fitH = 0.9
+    const fitH = X ? 0.9 - (iconH + yearH + gapI + gapY) / H : 0.9
     if (tall > H * fitH && this.fixedPx === null) px *= (H * fitH) / tall
     m.font = font(px)
-    const lineH = px * C.lineHeight, top = H / 2 - (lineH * (lines.length - 1)) / 2
+    const lineH = px * C.lineHeight
+    const block = iconH + gapI + px * (1 + (lines.length - 1) * C.lineHeight) + (yearH ? gapY + yearH : 0)
+    const top = X ? H / 2 - block / 2 + iconH + gapI + px / 2 : H / 2 - (lineH * (lines.length - 1)) / 2
     // every letter, where it stands and its own little imperfection
     type L = { ch: string; x: number; y: number; w: number; rot: number; s: number }
     const all: L[] = []
@@ -267,6 +368,31 @@ export class FilmTitle {
         g.restore()
       })
     }
+    if (X) {
+      // the film icon over the title (a camera's body and its two reels, as on the films' counter) — first to come;
+      // and the year under it, small — the last
+      const iy = H / 2 - block / 2, s = iconH / 56, ix = W / 2 - 42 * s
+      this.iconRects.set(this.key(text), new THREE.Vector4(0.5, 1 - (iy + 28 * s) / H, (42 * s) / W, (28 * s) / H)) // (y up, as the shader reads it)
+      const yy = top + (lines.length - 1) * lineH + px / 2 + gapY + yearH / 2
+      ;[0, 1, 2].forEach((k) => {
+        const g = m
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0)
+        const ink = (when: number) => (k === 0 ? '#f00' : k === 1 ? `rgb(0,${Math.round(when * 255)},0)` : '#00f')
+        g.strokeStyle = ink(0); g.lineWidth = 4.2 * s; g.lineJoin = 'round'
+        if (k === 0) { g.shadowColor = 'rgba(255,0,0,0.8)'; g.shadowBlur = 3 * s }
+        g.beginPath(); g.roundRect(ix, iy, 84 * s, 56 * s, 8 * s); g.stroke()
+        g.lineWidth = 3 * s
+        for (const cx of [24, 60]) { g.beginPath(); g.arc(ix + cx * s, iy + 28 * s, 11 * s, 0, Math.PI * 2); g.stroke() }
+        if (yearH) {
+          const yp = yearH * 0.9
+          g.font = `500 ${yp}px ${'Didot, "Bodoni 72", "Playfair Display", Georgia, serif'}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+          if (k === 2) { const rad = g.createRadialGradient(W / 2, yy, 0, W / 2, yy, yp * 2.2); rad.addColorStop(0, '#000'); rad.addColorStop(1, '#00f'); g.fillStyle = rad } else g.fillStyle = ink(1)
+          const txt = [...X.year].join(String.fromCharCode(8202)) // (a hair apart)
+          g.fillText(txt, W / 2, yy)
+        }
+        g.restore()
+      })
+    }
     m.globalCompositeOperation = 'source-over'
     return cv
   }
@@ -282,6 +408,16 @@ export class FilmTitle {
     const fr = Math.round((FRAME.rest + (FRAME.wide - FRAME.rest) * k) * 4) / 4
     this.frame.value = fr
     if (fr !== this.frameWas) { this.frameWas = fr; document.documentElement.style.setProperty('--frame', `${fr}px`); document.documentElement.style.setProperty('--frame-round', `${FRAME.round}px`) }
+    if (this.whiteT >= 0) { // (the flash's white, eased down to black)
+      const k = Math.min(1, (this.whiteT += dt) / Math.max(0.01, REVEAL.flashOut))
+      this.whiteK.value = this.whiteFrom * (1 - k * k * (3 - 2 * k))
+      if (k >= 1) { this.whiteT = -1; this.whiteK.value = 0 }
+    }
+    if (this.blackIn >= 0) { // (the black comes up gently, eased at both ends, after the change's flash)
+      const k = Math.min(1, (this.blackIn += dt) / Math.max(0.01, REVEAL.fadeIn))
+      if (this.inkOpen.value <= 0) this.black.value = k * k * (3 - 2 * k)
+      if (k >= 1) this.blackIn = -1
+    }
     if (this.t < 0) { this.sparks.update(dt, null); return }
     const C = FILM_TITLE
     this.t += dt
@@ -297,6 +433,31 @@ export class FilmTitle {
       this.rect.value.set(this.at.x / innerWidth, 1 - this.at.y / innerHeight, w, hh)
       const pxH = innerHeight * hh
       this.sparks.update(dt, t < S ? { cx: this.at.x, cy: this.at.y, rx: r0 * (pxH * this.aspect) * 0.5, ry: pxH * 0.35, rate: C.sparks } : null)
+      return
+    }
+    if (this.revealing) {
+      // style 'reveal': big in the middle, settling from too big the whole time; struck in, held; the ink opens the
+      // black onto the scene before it has gone, and it goes as the picture comes
+      const R = REVEAL, inkEnd = R.inkAt + R.inkTime, goFrom = R.inkAt + R.inkTime * R.goAt, END = Math.max(inkEnd, goFrom + R.titleOut)
+      const rr = t < S ? ease(t / S) : t < goFrom ? 1 : 1 - ease((t - goFrom) / Math.max(0.05, R.titleOut))
+      this.reveal.value = rr
+      this.heatK.value = 1 - ease(t / (S * 1.3))
+      if (t >= R.inkAt && !this.inked) { this.inked = true; this.onInk?.() }
+      this.inkRag.value = R.rag
+      { // the icon's flare: blooming and fading over flareFor, from flareAt; the shine crossing it in its first part
+        const x = (t - R.flareAt) / Math.max(0.1, R.flareFor)
+        this.flareK.value = x <= 0 || x >= 1 ? 0 : Math.pow(Math.sin(Math.PI * x), 1.5) * (0.92 + 0.08 * Math.sin(t * 23))
+        this.sweepX.value = -1.4 + Math.min(1, Math.max(0, x / 0.45)) * 2.8
+        REVEAL_U.flare.value = R.flare
+      }
+      this.inkOpen.value = t < R.inkAt ? 0 : ease((t - R.inkAt) / R.inkTime) // (eased: quick to spread, slowing as it reaches the corners)
+      const sc = R.from + (1 - R.from) * (1 - Math.pow(1 - Math.min(1, t / END), 2)) // (slowly, the whole time)
+      const fitH = Math.min(R.size, (0.92 * innerWidth) / (this.aspect * innerHeight))
+      const hh = fitH * sc
+      this.rect.value.set(0.5, 0.5, (hh * this.aspect * innerHeight) / innerWidth, hh)
+      const pxH = innerHeight * hh
+      this.sparks.update(dt, t < S ? { cx: innerWidth / 2, cy: innerHeight / 2, rx: rr * (pxH * this.aspect) * 0.35, ry: pxH * 0.3, rate: C.sparks } : null)
+      if (t > END && t > inkEnd) { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.black.value = 0; this.revealing = false }
       return
     }
     const r = t < S ? ease(t / S) : t < H ? 1 : 1 - ease((t - H) / C.out)

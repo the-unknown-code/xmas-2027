@@ -62,6 +62,8 @@ export class HintRibbon {
     this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
   }
 
+  /** gone at once, mid-flight or not (a film's black coming up) */
+  clear() { for (const f of this.flights) f.glowEl.remove(); this.flights = []; this.cv?.getContext('2d')?.clearRect(0, 0, this.cv.width, this.cv.height) }
   /** it has been used (clicked): no more ribbons round it until the scene is left and come back to */
   used(key: string) { this.done.add(key) }
 

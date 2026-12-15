@@ -11,7 +11,7 @@ import { SWIRL_IN } from '../render/swirl-in'
 import { TRAIN_DUST } from '../scenes/films/train-dust'
 import { TRAIN_WIN } from '../backdrop/mood'
 import { TWIST_CAM } from '../render/twist-cam'
-import { SHARD_WIND } from '../render/glass-break'
+import { SHARD_WIND , SHARD_HOP } from '../render/glass-break'
 import { CAN_SHAKE } from './window-shake'
 import { PAINT_CANS } from '../scenes/films/paint-cans'
 import { FEATHERS } from '../scenes/films/feather-fan'
@@ -57,7 +57,7 @@ import { PLASMA } from '../scenes/plasma'
 import { EGG_ICONS } from './egg-icons'
 import { WONKA_CUE } from './wonka-cue'
 import { WINDOW_SHAKE } from './window-shake'
-import { FILM_TITLE } from './film-title'
+import { FILM_TITLE, REVEAL } from './film-title'
 import { CINEMA_TITLE } from './cinema-title'
 import { MUSIC_BOX } from '../scenes/music-box'
 import { IGLOO } from '../scenes/igloo'
@@ -427,6 +427,12 @@ export function initDebug(xp: Experience, visible = true) {
   fsq.add(xp.sky.landTone, 'value', 0.05, 1, 0.01).name('sequoias: how dark (lower = darker)')
   fsq.add(xp.sky.landGlow, 'value', 0, 1.5, 0.01).name('sequoias: light in the mist behind them')
   fsq.add(xp.sky.landSize, 'value', 0.4, 1.8, 0.01).name('sequoias: thickness')
+  { const fnt = fwo.addFolder('Note ornaments: the notes drawn on them (1, 2, 3 = the order)'); fnt.close()
+    fnt.add(xp.sky.noteInk, 'value', -0.5, 1, 0.01).name('notes: how bright (− = darker than the ball)')
+    fnt.add(xp.sky.noteSize, 'value', 0.3, 1.5, 0.01).name('how big (of the ball)')
+    fnt.add(xp.sky.noteGlow, 'value', 0, 2, 0.01).name('glow round the notes')
+    fnt.add(xp.sky.noteHalo, 'value', 0, 1.5, 0.01).name('halo round the ball')
+    fnt.add(xp.sky, 'noteOrnSize', 0.6, 2.5, 0.05).name('the ball: size (× the others; on the next hanging)') }
   const fmo = fwo.addFolder('Moon')
   fmo.add(xp.sky.moonOrnLight, 'value', 0, 1, 0.01).name('its ornament (a little moon): paler by')
   fmo.add(xp.sky.moonOrnCraters, 'value', 0, 5, 0.05).name('its ornament (a little moon): craters')
@@ -780,7 +786,30 @@ export function initDebug(xp: Experience, visible = true) {
   } }, 'go').name('▶ Le Voyage dans la Lune (the film) now')
   fTitle.add({ go: () => xp.filmTitleNow() }, 'go').name('▶ film title of this scene: show')
   fTitle.add({ go: () => xp.filmTitle.forget() }, 'go').name('↺ film titles: forget which were found')
-  fTitle.add(FILM_TITLE, 'style', { 'framed (black bars, silent beat)': 'cinema', 'title alone': 'burn' }).name('Title style')
+  fTitle.add(FILM_TITLE, 'style', { 'black, title in the middle, ink reveals the film': 'reveal', 'framed (black bars, silent beat)': 'cinema', 'title alone': 'burn' }).name('Title style')
+  { const fr = fTitle.addFolder('Reveal style (black → title → ink)'); fr.close()
+    fr.add(REVEAL, 'flashOut', 0.05, 3, 0.05).name('flash: its white fades to black over (s, the title comes in meanwhile)')
+    fr.add(REVEAL, 'fadeIn', 0, 3, 0.05).name('no flash: the old scene fades to black over (s)')
+    fr.add(REVEAL, 'size', 0.15, 0.8, 0.01).name('title block: height (of the screen)')
+    fr.add(REVEAL, 'from', 1, 1.6, 0.01).name('title: starts this big, settles to 1')
+    fr.add(REVEAL, 'icon', 0, 0.35, 0.01).name('film icon: height (of the block)')
+    fr.add(REVEAL, 'year', 0, 0.25, 0.005).name('year: height (of the block)')
+    fr.add(REVEAL, 'iconGap', 0, 0.3, 0.005).name('gap: icon to title (of the block)')
+    fr.add(REVEAL, 'yearGap', 0, 0.2, 0.005).name('gap: title to year (of the block)')
+    fr.add(REVEAL, 'inkAt', 0, 6, 0.05).name('ink: starts opening at (s)')
+    fr.add(REVEAL, 'inkTime', 0.2, 5, 0.05).name('ink: clears the picture in (s)')
+    fr.add(REVEAL, 'rag', 0, 3, 0.05).name('ink: how ragged its edge')
+    fr.add(xp.sound.jingleMix, 'level', 0, 2, 0.01).name('jingle: how loud')
+    fr.add(xp.sound.jingleMix, 'bells', 0, 2, 0.01).name('jingle: bells')
+    fr.add(xp.sound.jingleMix, 'pad', 0, 2, 0.01).name('jingle: warm chord under them')
+    fr.add(xp.sound.jingleMix, 'shimmer', 0, 2, 0.01).name('jingle: shimmer on top')
+    fr.add({ j: () => xp.sound.filmJingle() }, 'j').name('▶ hear the jingle')
+    fr.add(REVEAL, 'flare', 0, 3, 0.05).name('icon flare: brightness (0 = none)')
+    fr.add(REVEAL, 'flareAt', 0, 4, 0.05).name('icon flare: blooms at (s after the title starts)')
+    fr.add(REVEAL, 'flareFor', 0.2, 5, 0.05).name('icon flare: lasts (s)')
+    fr.add(REVEAL, 'titleOut', 0.1, 4, 0.05).name('title: goes over (s; the scene starts once it has gone and the ink is open)')
+    fr.add(REVEAL, 'goAt', 0, 1, 0.01).name('title: starts going once the ink is this far open (0 … 1)')
+    fr.add({ go: () => xp.filmTitleNow() }, 'go').name('▶ play it (this scene\'s film)') }
   const fCin = fTitle.addFolder('Title frame')
   fCin.add(FRAME, 'rest', 0, 40, 1).name('Page frame: width at rest (px)')
   fCin.add(FRAME, 'wide', 0, 60, 1).name('Page frame: width while the bands are in (px)')
@@ -1325,6 +1354,9 @@ export function initDebug(xp: Experience, visible = true) {
   fPol.add(xp, 'polarSwap', 0.5, 8, 0.05).name('Trigger to scene change (s)')
   fPolTrain.add(xp, 'trainSpeed', 0.1, 2, 0.01).name('Far train speed')
   fPolTrain.add(xp, 'trainShake', 0, 3, 0.05).name('Ground shake as it passes')
+  fPolTrain.add(SHARD_HOP, 'on').name('Ground shake: broken glass on the floor hops')
+  fPolTrain.add(SHARD_HOP, 'high', 0, 3, 0.05).name('Ground shake: broken glass hops this high (× the baubles)')
+  fPolTrain.add(SHARD_HOP, 'often', 0, 3, 0.05).name('Ground shake: broken glass hops this often (×)')
   fPolTrain.add(xp.sky.trainY, 'value', 0.05, 0.8, 0.005).name('Far train height')
   fPolTrain.add(xp.sky.trainSize, 'value', 0.05, 0.8, 0.005).name('Far train size')
   fPolTrain.add(xp.sky.trainTone, 'value', 0, 1, 0.01).name('Far train darkness (lower = darker)')
@@ -1414,6 +1446,7 @@ export function initDebug(xp: Experience, visible = true) {
   fCap.add(xp, 'knockHintText').name('text: globe knocked on the floor')
   fCap.add(xp, 'moonHintText').name('text: light cord not pulled far enough')
   fCap.add(xp, 'notesHintText').name('text: first chime rung')
+  fCap.add(xp, 'notesHintWait', 0, 8, 0.1).name('…only if no other note is rung within (s)')
   fCap.add(xp, 'spinHintText').name('text: globe spun, but not long enough')
   fCap.add(xp, 'spinHintAfter', 0.2, 3, 0.05).name('…after spinning fast for (s)')
   fCap.add(xp, 'whirlFrom', 0, 2.5, 0.05).name('spinning: wind builds toward the tornado after (s)')
@@ -1941,7 +1974,9 @@ export function initDebug(xp: Experience, visible = true) {
     const saved = localStorage.getItem(SAVE_KEY)
     // (the about sign's words and the lesson's step words always come from the code: a copy saved in this browser must not keep old wording)
     const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line') || k === 'Step words (| breaks the line)') delete o[k]; else keepWords(o[k]) } }
-    if (saved) { const s = JSON.parse(saved); keepWords(s); restore(gui, s) }
+    // (once: a 'cinema' title style saved before the reveal existed gives way to the reveal)
+    const toReveal = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k === 'Title style' && o[k] === 'cinema') delete o[k]; else toReveal(o[k]) } }
+    if (saved) { const s = JSON.parse(saved); keepWords(s); if (!localStorage.getItem('snowreel-reveal-v1')) { toReveal(s); localStorage.setItem('snowreel-reveal-v1', '1') } restore(gui, s) }
   } catch {
     /* unreadable or blocked: keep the built-in defaults */
   }

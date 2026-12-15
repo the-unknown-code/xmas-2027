@@ -41,7 +41,7 @@ import { GiftDrop } from '../scenes/films/gift-drop'
 import { WonkaSafe, SAFE } from '../scenes/films/wonka-safe'
 import { Lollipops, LOLLIPOPS } from '../scenes/films/lollipops'
 import { EmeraldDrop } from '../scenes/films/emerald-drop'
-import { FilmTitle, FILM_TITLES } from '../ui/film-title'
+import { FilmTitle, FILM_TITLES, REVEAL } from '../ui/film-title'
 import { CinemaTitle } from '../ui/cinema-title'
 import { Sound } from '../audio/sound'
 import { WonkaCue, WONKA_CUE, voiceUrl } from '../ui/wonka-cue'
@@ -228,7 +228,7 @@ export class Experience {
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
   /** the film's title, struck in the first time its scene is found */
-  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); return f })()
+  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); f.onJingle = () => { this.sound.hushMusic(3.5); this.sound.filmJingle() }; f.onInk = () => { if (!this.titleMode && !this.logoMode) { this.filmInT = 0; if (RACK.on) this.rackT = 0 } }; return f })()
   private foundWait = 0
   private filmOwed: string | null = null
   private filmSceneWas = ''
@@ -284,7 +284,7 @@ export class Experience {
   }
   private rocketStruckWas = false
   /** show this scene's film title now (debug), found before or not */
-  filmTitleNow() { const t = FILM_TITLES[this.cfg.scene]; if (t) this.filmTitle.show(t) }
+  filmTitleNow() { this.filmTitle.replay(this.cfg.scene) }
   isWebGPU = false
   snowCount = 0
 
@@ -388,7 +388,13 @@ export class Experience {
   private ribbonSize = new THREE.Vector3()
   private ribbonBox = new THREE.Box3()
   /** each scene's things to touch, for the hint ribbon */
-  private ribbonTargets(): RibbonTarget[] { return this.sceneTargets().filter((t) => !t.egg || !this.secretsFound.has(t.egg)) } // (a secret found: its thing is never rung again)
+  /** the owl, out on its limb in this backdrop (not flown off): rung wherever it shows, until it has been found */
+  private owlTarget: RibbonTarget = { key: 'owl', egg: 'E09', get: () => {
+    const o = this.sky.owlSpot
+    if (!o || this.owlSeen.at < 0 || this.sky.beasts.owlFlying || this.owlGoneIn === this.cfg.scene) return null
+    return { screen: { x: o.x, y: o.y, r: o.r } }
+  } }
+  private ribbonTargets(): RibbonTarget[] { return [...this.sceneTargets(), this.owlTarget].filter((t) => !t.egg || !this.secretsFound.has(t.egg)) } // (a secret found: its thing is never rung again)
   private sceneTargets(): RibbonTarget[] {
     if (this.cfg.scene === 'polar') return [
       // the walnut, in the nutcracker's mouth
@@ -1706,14 +1712,19 @@ export class Experience {
   }
   /** the Christmas balls have rained down (it happens once) */
   private ballsFell = false
+  /** the first note's hint: said only if no note follows within this long (s) */
+  notesHintWait = 2
+  private noteStamp = 0
   private wonkaNote(c: number) {
     if (this.tutorial.active) return // (the lesson: nothing but it)
     // (no hurry: only the order counts, however long between the notes)
     if (c === this.wonkaSeq) this.wonkaSeq++
     else { this.wonkaDone = 0; this.wonkaSeq = c === 0 ? 1 : 0 } // (a wrong note: start again — from it, if it is the first)
-    // the right first note, at the very start: a hint of what the right order opens, until Wonka has been found
+    const stamp = ++this.noteStamp
+    // the right first note, at the very start: a hint of what the right order opens, until Wonka has been found —
+    // but only if no other note follows it within `notesHintWait` s (someone already playing on needs no hint)
     if (this.wonkaSeq === 1 && this.wonkaDone === 0 && !this.wonkaFound && this.cfg.scene !== 'wonka' && this.sky.allRevealed) // (not before the hidden ornaments have come down)
-      this.hint.show(this.notesHintText, true, 'notes')
+      setTimeout(() => { if (stamp === this.noteStamp && this.wonkaSeq === 1 && !this.wonkaFound && this.cfg.scene !== 'wonka') this.hint.show(this.notesHintText, true, 'notes') }, this.notesHintWait * 1000)
     if (this.wonkaSeq < 3) return
     this.wonkaSeq = 0
     // the first rounds, outside his scene: a line of the film comes up, in a burst of dust (and is spoken, if its clip is there)
@@ -1997,6 +2008,13 @@ export class Experience {
   readonly rainRipples = new RainRipples()
   private waterlineList: { x: number; z: number; r: number }[] = []
   private piratesWere = false
+  /** a film's scene waiting for the black to come up over the old one (then put in under it) */
+  private revealDefer: SceneId | null = null
+  private revealSwapping = false
+  /** the film's scene held still under the black and its title (see tick) */
+  private revealHold = false
+  /** after a film's reveal: seconds its own arrival flash is still kept off */
+  private noFlashFor = 0
   private rocketHitWas = false
   /** the clock menu: a found secret's picture filling the glass behind its words */
   readonly eggShot = new EggShot()
@@ -2035,6 +2053,12 @@ export class Experience {
   private sceneWas: SceneId | null = null
   private swapNow(scene: SceneId) {
     if (this.tutorial.active) return // (the lesson: no scene changes)
+    // a film found for the first time: the old scene fades to black first, and only then is the film put in, under the
+    // black (OLD SCENE → TITLE → NEW SCENE); see revealStep
+    if (!this.rehearsing && !this.revealSwapping && scene !== 'rocket' && this.filmTitle.willReveal(scene) && this.cfg.scene !== scene) { // (Méliès' is found when the moon is struck, not when it comes)
+      if (this.revealDefer !== scene) { this.revealDefer = scene; this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear() }
+      return
+    }
     if (scene === 'neverending' && this.cfg.scene !== 'neverending') this.dreamFrom = this.cfg.scene
     const next = { ...this.cfg, scene }
     this.applyAll(next, true)
@@ -2770,6 +2794,24 @@ export class Experience {
     const dt = Math.min(raw, 1 / 30)
     if (this.paused) return
     this.adapt(raw)
+    // a film found for the first time: from the moment it is put in under the black until the ink begins to open, its
+    // scene waits — nothing in it moves, nothing starts — so all of its arrival (Oz's fall, Wonka's lollipops, the book
+    // opening, Santa's line…) plays after the title, as the ink reveals it
+    { // (any way a film comes for the first time — put in by swapNow, by the tornado, by a film's own sequence — it is held)
+      const s = this.cfg.scene
+      if (!this.revealHold && !this.rehearsing && s !== this.filmSceneWas && s !== 'rocket' && this.filmTitle.willReveal(s)) { this.revealHold = true; this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear() }
+    }
+    if (this.revealHold) {
+      const ft = this.filmTitle, s = this.cfg.scene
+      if (s !== this.filmSceneWas && FILM_TITLES[s] && s !== 'rocket') { this.filmSceneWas = s; this.filmOwed = s; this.snow.scatter() }
+      this.foundWait = this.filmOwed ? this.foundWait + dt : 0
+      if (this.filmOwed && this.foundWait > Math.max(0.15, REVEAL.fadeIn * 0.6)) { ft.discover(this.filmOwed); this.filmOwed = null }
+      ft.update(dt)
+      if (!this.filmOwed && !ft.beforeInk) { this.revealHold = false; this.noFlashFor = 2.5 } // (the film's own arrival flash, picking up where it was held, is not shown either)
+      this.post.blind.value = 0 // (the film's own flash is not shown under the ink)
+      this.post.render()
+      return
+    }
     this.elapsed += dt
     // the knock hint, once the time for a second knock has run out (and not while it rests after being said 3 times)
     if (this.knockHintAt >= 0 && this.elapsed >= this.knockHintAt) {
@@ -3036,7 +3078,8 @@ export class Experience {
     this.wonkaStep(dt)
     this.nesStep(dt)
     // (leaving Wonka's scene, his gobstoppers go with it)
-    if (this.gobsOut && this.cfg.scene !== 'wonka') { this.baubles.clearGobs(); this.gobsOut = false }
+    if (this.gobsOut && this.cfg.scene !== 'wonka' && this.revealDefer !== 'wonka') { // (not while Wonka waits under its black to be put in)
+      this.baubles.clearGobs(); this.gobsOut = false }
     if (this.homePending && this.phase === 'idle' && this.twistT < 0 && !this.polarBusy && this.wonkaT < 0 && this.nesT < 0 && this.filmExitT < 0 && this.flashToT < 0 && this.dramaT < 0) {
       this.homePending = false
       // (only from the House, as it still is: if something else came in the meantime — a tornado, a film — it is dropped)
@@ -3075,6 +3118,7 @@ export class Experience {
       g.position.x += Math.sin(t * 53) * a * 0.6
       g.position.y += Math.abs(Math.sin(t * 41 + 0.7)) * a
       this.baubles.rumble(this.trainShakeK, dt)
+      this.glassBreak.rumble(this.trainShakeK, dt) // (and the broken glass on the floor hops with them)
     }
     if (this.rumble > 0.001) {
       // the rocket's engine shakes the whole globe on the floor: a fast, small rattle
@@ -3348,7 +3392,7 @@ export class Experience {
     { const g = this.globe.group; this.rainRipples.update(dt, this.world.rain.value, g.position, GLOBE.radius * g.scale.x) } // (rain on the table)
     this.hintRibbon.onRing ??= (d, pan) => this.sound.ribbonSweep(d, pan) // (its glittering sweep)
     // the hint ribbon: only while nothing else is going on (not in the lesson, a menu, a change of scene)
-    this.hintRibbon.update(dt, this.cfg.scene, this.ribbonTargets(), !this.tutorial.active && this.phase === 'idle' && !this._menu?.isOpen && !this.logoMode && !this.titleMode && !this.polarBusy && this.flashToT < 0, this.camera) // (as soon as the train's arrival is over: not its long fade after)
+    this.hintRibbon.update(dt, this.cfg.scene, this.ribbonTargets(), !this.tutorial.active && this.phase === 'idle' && this.filmTitle.settled && !this._menu?.isOpen && !this.logoMode && !this.titleMode && !this.polarBusy && this.flashToT < 0, this.camera) // (as soon as the train's arrival is over: not its long fade after)
     if (wasOut && !this.stripeSnakes.active) this.sound.snakeEnd() // (the last tail gone: silence)
     // the room goes dark while the snakes are out, and comes back as the last goes (the train's own darkening wins while it runs)
     this.snakeK = Math.min(1, Math.max(0, this.snakeK + (this.stripeSnakes.active ? 1 : -1) * dt / Math.max(0.05, this.snakeFade)))
@@ -3457,16 +3501,19 @@ export class Experience {
       if (this.rehearsing) this.filmSceneWas = s // (a rehearsal: no film found, no snow stirred)
       else if (s !== this.filmSceneWas) {
         this.filmSceneWas = s; this.filmOwed = s === 'rocket' ? null : s
+        if (this.filmOwed && this.filmTitle.willReveal(s)) { this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear(); this.revealHold = true } // (a film found for the first time: black, and its scene held until the ink)
         if (FILM_TITLES[s]) this.snow.scatter() // (a film found: the globe's snow fills it, as after a shake, however it came)
       }
       const hitNow = s === 'rocket' && this.sky.struckFor >= 0
       if (hitNow && !this.rocketHitWas) this.sound.rocketHit() // (the capsule buries its nose in the moon)
       this.rocketHitWas = hitNow
       const struck = s === 'rocket' && this.sky.struckFor >= 0.3
-      if (struck && !this.rocketStruckWas) { this.snow.scatter(); this.filmOwed = 'rocket'; this.cueKind = 'melies'; this.cueT = 0 }
+      if (struck && !this.rocketStruckWas) { this.snow.scatter(); this.filmOwed = 'rocket'; if (this.filmTitle.willReveal('rocket')) { this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear(); this.revealHold = true } this.cueKind = 'melies'; this.cueT = 0 }
       this.rocketStruckWas = struck
-      this.foundWait = this.filmOwed && this.post.blind.value < 0.02 ? this.foundWait + dt : 0
-      if (this.filmOwed && this.foundWait > 0.5) { this.filmTitle.discover(this.filmOwed); this.filmOwed = null }
+      if (this.revealDefer && this.filmTitle.blackFull) { const d = this.revealDefer; this.revealDefer = null; this.revealSwapping = true; this.swapNow(d); this.revealSwapping = false; this.revealHold = true }
+      const revealing = !!this.filmOwed && this.filmTitle.willReveal(this.filmOwed)
+      this.foundWait = this.filmOwed && (this.post.blind.value < 0.02 || revealing) ? this.foundWait + dt : 0
+      if (this.filmOwed && this.foundWait > (this.filmTitle.willReveal(this.filmOwed) ? Math.max(0.15, REVEAL.fadeIn * 0.6) : 0.5)) { this.filmTitle.discover(this.filmOwed); this.filmOwed = null }
       this.filmTitle.update(dt)
     }
     this.gifts.cameraZ = this.camera.position.z
@@ -3602,6 +3649,8 @@ export class Experience {
       if (this.inkIn >= 1) this.post.setInk(false)
     }
     this.post.reveal.value = this.inkIn
+    if (this.noFlashFor > 0) this.noFlashFor -= dt
+    if (this.filmTitle.revealingNow || this.noFlashFor > 0) this.post.blind.value = 0 // (a film's own arrival flash, still running under its title: the ink opens onto the scene, not onto white)
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
     // frame). Everything still runs every frame — only the drawing waits — so it costs less, not more.
     // (…and, only if NIGHTMARE.smoothSwarm, not while the spider swarm runs: then the whole picture is drawn every frame)
