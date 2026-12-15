@@ -73,7 +73,6 @@ if (import.meta.hot && new URLSearchParams(location.search).has('report')) {
     send('status', { webgpu: !!a, backend: xp?.renderer?.backend?.isWebGPUBackend ? 'webgpu' : xp?.renderer ? 'webgl2' : 'none', phase: xp?.phase, scene: xp?.cfg?.scene, fps: Math.round(fr / 2), logs: ((window as any).__logs || []).slice(-15), fallback: !!document.querySelector('.fallback'), initError: (window as any).__initError?.slice(0, 600) ?? null })
   }, 25000)
 }
-import { passwordGate } from './ui/password-gate'
 import { prefetchTextures } from './assets/ktx'
 import { IS_SAFARI } from './core/util'
 import { defaultConfig, readFromUrl } from './core/config'
@@ -85,9 +84,6 @@ import { Preloader } from './ui/preloader'
 import { MouseTrail } from './ui/mouse-trail'
 import { LivingFavicon } from './ui/living-favicon'
 
-// production: nothing loads until the password is given (remembered in this browser afterwards)
-// (`npm run build:nopass`: a production build without the password, for testing)
-if (import.meta.env.PROD && !import.meta.env.VITE_NO_PASSWORD) await passwordGate()
 prefetchTextures() // (the pictures start downloading now, while the graphics engine starts)
 
 const canvas = document.querySelector<HTMLCanvasElement>('#webgl')!

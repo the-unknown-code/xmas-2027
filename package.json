@@ -7,8 +7,6 @@
     "dev": "vite",
     "dev:http": "NO_HTTPS=1 vite",
     "build": "tsc && vite build",
-    "build:nopass": "tsc && VITE_NO_PASSWORD=1 vite build",
-    "preview:nopass": "npm run build:nopass && vite preview",
     "preview": "vite preview"
   },
   "devDependencies": {
