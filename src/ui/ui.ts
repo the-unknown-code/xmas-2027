@@ -4,6 +4,7 @@ import { IconBar } from './icon-bar'
 import { ShareCard, SHARE } from './share-card'
 import { FOUND } from './found-counter'
 import { WindowShake, CAN_SHAKE } from './window-shake'
+import { FrameShake } from './frame-shake'
 import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
 import type { Experience } from '../core/experience'
 import { SCENE_LABEL } from '../scenes/scenes'
@@ -131,6 +132,8 @@ export class UI {
       if (now - fellAt < 2.5) return // (the same shake, still going: it brought the ornaments down, it does not also turn on the 3-D)
       deep.click()
     }
+    // (Brave hides the window's place: there, dragging the dark around the globe shakes the frame instead — frame-shake.ts)
+    new FrameShake((x, y) => { const c = this.xp.globeCircle(); return !!c && Math.hypot(x - c.x, y - c.y) < c.r * 1.05 }, this.xp.renderer.domElement).start()
     new WindowShake('x').start().onShake = windowShaken
     new WindowShake('y').start().onShake = windowShaken
     // in Home Alone a small shake of the window, either way, lets the paint cans go

@@ -19,10 +19,11 @@ export const HOUSE_JUMP = { height: 0.15, crouch: 0.32, air: 0.5, settle: 0.75, 
  *  on the dark, it leans back and shivers, the striped band creeps round faster and faster; then the lights come
  *  back, one by one, and the door slams. out (s: first light goes) · step (s between lights) · flicker (s each
  *  stutters first) · door (s: it starts to open) · doorOpen (radians) · doorOver (s) · shiver (radians) · lean
- *  (radians, back) · back (s: lights return, door slams) · creep (stripes a second, at its fastest) */
-export const HOUSE_SCARE = { out: 0.3, step: 0.2, flicker: 0.35, door: 0.7, doorOpen: 1.3, doorOver: 1.6, shiver: 0.012, lean: 0.06, back: 6, creep: 1.4 }
+ *  (radians, back) · back (s: lights return, door slams) · creep (stripes a second, at its fastest) · swap (how many times a
+ *  second the band's black and white change places while the snakes are out; 0 = never) */
+export const HOUSE_SCARE = { out: 0.3, step: 0.2, flicker: 0.35, door: 0.7, doorOpen: 1.3, doorOver: 1.6, shiver: 0.012, lean: 0.06, back: 6, creep: 1.4, swap: 10 }
 export const MODEL_HOUSE = {
-  size: 1, rise: 0.06, plateau: 0.55, shadow: uniform(0.6), lean: 0.04, stripes: 28, bandPhase: uniform(0), light: uniform(0.68), lit: uniform(3.2), wallLight: uniform(1),
+  size: 1, rise: 0.06, plateau: 0.55, shadow: uniform(0.6), lean: 0.04, stripes: 28, bandPhase: uniform(0), bandSwap: uniform(0), light: uniform(0.68), lit: uniform(3.2), wallLight: uniform(1),
   colors: {
     walls: col('#d6d2c8'), roofs: col('#2b2b2e'), trim: col('#efeee9'), dark: col('#1c1c1e'),
     windows: col('#ffc35e'), door: col('#4d463f'), moss: col('#4a5436'), path: col('#8a7a5c'), tree: col('#2a2622'),
@@ -77,7 +78,7 @@ export function modelHouse(r: Rand) {
   const lights: { value: number }[] = []
   const winM = () => { const on = uniform(1); lights.push(on); const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = K.windows.mul(C.lit).mul(on); return m }
   const band = new THREE.MeshBasicNodeMaterial()
-  band.colorNode = mix(K.stripeA, K.stripeB, step(C.light, fract(atan(positionLocal.z, positionLocal.x).div(Math.PI * 2).mul(C.stripes).add(C.bandPhase)))).mul(C.wallLight)
+  band.colorNode = mix(K.stripeA, K.stripeB, step(C.light, fract(atan(positionLocal.z, positionLocal.x).div(Math.PI * 2).mul(C.stripes).add(C.bandPhase))).sub(C.bandSwap).abs()) // (bandSwap 1: black and white change places).mul(C.wallLight)
 
   // ── the hill: a mossy dome rising from the globe's floor, its foot a striped band sunk into the ground ──
   const R = GLOBE.groundRadius * 0.82, foot = groundHeight(R, 0) - 0.04, base = groundHeight(0, 0) + C.rise, hM = 0.13
@@ -193,7 +194,8 @@ export function modelHouse(r: Rand) {
       shiverZ = (Math.sin(st * 53 + 2) + Math.sin(st * 29) * 0.6) * X.shiver * sk
       lean = -X.lean * sk
       C.bandPhase.value += dt * X.creep * sk * sk * Math.min(1, st / 3) // (the band creeps round, faster and faster)
-      if (st > X.back + 1.2) { st = -1; lights.forEach((l) => (l.value = 1)); hinge.rotation.y = 0 }
+      C.bandSwap.value = X.swap > 0 && st > X.out && st < X.back ? Math.floor(st * X.swap) % 2 : 0 // (black and white swapping, fast, while the snakes are out)
+      if (st > X.back + 1.2) { st = -1; lights.forEach((l) => (l.value = 1)); hinge.rotation.y = 0; C.bandSwap.value = 0 }
     }
     const J = HOUSE_JUMP, a = J.crouch, b = a + J.air, c = b + J.settle
     let sy = 1, y = 0, tilt = 0

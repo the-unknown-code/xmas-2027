@@ -61,6 +61,7 @@ import { PLASMA } from '../scenes/plasma'
 import { EGG_ICONS } from './egg-icons'
 import { WONKA_CUE } from './wonka-cue'
 import { WINDOW_SHAKE } from './window-shake'
+import { FRAME_SHAKE } from './frame-shake'
 import { FILM_TITLE, HELD_TEXT, REVEAL, TEXT_THIN } from './film-title'
 import { GHOST_TITLE } from './ghost-title'
 import { HAND_COLOUR } from '../render/hand-colour'
@@ -309,6 +310,13 @@ export function initDebug(xp: Experience, visible = true) {
   f3d.add(WINDOW_SHAKE, 'turns', 2, 8, 1).name('window shake toggles it: turns it takes')
   f3d.add(WINDOW_SHAKE, 'swing', 10, 200, 1).name('window shake: each swing at least (px)')
   f3d.add(WINDOW_SHAKE, 'within', 0.4, 3, 0.05).name('window shake: within (s)')
+  { const fb = f3d.addFolder('Brave: shake the frame (drag the dark round the globe)'); fb.close()
+    fb.add(FRAME_SHAKE, 'on').name('on')
+    fb.add(FRAME_SHAKE, 'onlyBrave').name('only in Brave (off: every browser, to try it)')
+    fb.add(FRAME_SHAKE, 'gain', 0.2, 4, 0.05).name('a drag counts as (× its px)')
+    fb.add(FRAME_SHAKE, 'jolt', 0, 0.5, 0.01).name('page jolts with it (× the drag)')
+    fb.add(FRAME_SHAKE, 'joltMax', 0, 40, 1).name('jolt at most (px)')
+    fb.add(FRAME_SHAKE, 'back', 2, 40, 0.5).name('springs back (faster →)') }
   f3d.add(xp, 'depth3d', 0, 4, 0.01).name('3D glasses: depth strength')
   f3d.add(xp.post.lift3d, 'value', 0, 1, 0.01).name('3D: lift the darks (dark picture)')
   const eyes = { get swap() { return xp.post.swapEyes.value > 0.5 }, set swap(v: boolean) { xp.post.swapEyes.value = v ? 1 : 0 } }
@@ -714,6 +722,7 @@ export function initDebug(xp: Experience, visible = true) {
       fh.add(HOUSE_SCARE, 'shiver', 0, 0.05, 0.001).name('shiver')
       fh.add(HOUSE_SCARE, 'lean', 0, 0.3, 0.005).name('leans back')
       fh.add(HOUSE_SCARE, 'creep', 0, 6, 0.05).name('band: stripes creep a second')
+      fh.add(HOUSE_SCARE, 'swap', 0, 30, 0.5).name('band: black and white swap (times a second, 0 = off)')
       fh.add(HOUSE_SCARE, 'back', 1, 12, 0.1).name('lights back, door slams (s)') }
     { const fj = fmh.addFolder('🦘 Jump (second knock)'); fj.close()
       fj.add(HOUSE_JUMP, 'height', 0, 0.4, 0.005).name('how high')

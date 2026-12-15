@@ -1,3 +1,4 @@
+import { frameOffset } from './frame-shake'
 /** shaking the browser window side to side (or up and down): how many changes of direction it takes, how far each swing must go (px),
  *  within how long (s), and the rest after one is caught before the next can be (s) */
 export const WINDOW_SHAKE = { turns: 3, swing: 30, within: 1.5, rest: 1.5 }
@@ -12,7 +13,7 @@ export const CAN_SHAKE = { turns: 2, swing: 15, within: 1, rest: 1 }
 export class WindowShake {
   /** which way to watch: side to side (x) or up and down (y) */
   constructor(private axis: 'x' | 'y' = 'x', private C: typeof WINDOW_SHAKE = WINDOW_SHAKE) { this.from = this.peak = this.pos() }
-  private pos() { return this.axis === 'x' ? screenX : screenY }
+  private pos() { return this.axis === 'x' ? screenX + frameOffset.x : screenY + frameOffset.y } // (+ the frame dragged about, where the window's place is hidden: frame-shake.ts)
   onShake?: () => void
   /** the way it is going (−1, 0, 1), where this swing began, and the farthest it has got */
   private dir = 0
