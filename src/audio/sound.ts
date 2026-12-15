@@ -1839,9 +1839,9 @@ export class Sound {
   /** a scene changing by a shake. As the storm gathers: a soft breath of air sweeping up, a high shimmer under it.
    *  As the new world appears: three glass-bell notes rising (a chord, each time its own shape), ringing long and soft,
    *  drifting the way the storm blew. Made here, quiet: an accent, not a fanfare. */
-  sceneSwish(dir = 1, after = 0) {
+  sceneSwish(dir = 1, after = 0, loud = 1) {
     if (!this.room(30) || !this.spaced('sceneSwish', 0.4) || this.mix.sceneSwap <= 0) return
-    const ctx = this.ctx!, now = ctx.currentTime + after, L = this.mix.sceneSwap
+    const ctx = this.ctx!, now = ctx.currentTime + after, L = Math.min(1.5, this.mix.sceneSwap * loud)
     const out = ctx.createGain(), p = ctx.createStereoPanner()
     out.gain.value = L; p.pan.setValueAtTime(-0.4 * dir, now); p.pan.linearRampToValueAtTime(0.4 * dir, now + 0.6)
     out.connect(p).connect(this.bus.events)

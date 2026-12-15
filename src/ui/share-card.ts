@@ -1,7 +1,10 @@
 /** The share card: the globe as it is right now, lifted out of the scene into a postcard, with a rank (Snowflake … Santa Claus) by points.
  *  Shutter flash → the frame flies off the glass into the card, developing like a print → the card's words come in from the middle → snow keeps falling in it.
- *  Only a link to copy. */
-export const SHARE = { flash: 0.55, lift: 1.25, develop: 1.8, size: 440, border: 12, bottom: 34, gap: 26, out: 0.3, tilt: 6, flakes: 18, crop: 1.3, lower: 0.5, dim: 0.92 }
+ *  Only the image to download. */
+export const SHARE = { flash: 0.55, lift: 1.25, develop: 1.8, size: 440, border: 12, bottom: 34, gap: 26, out: 0.3, tilt: 6, flakes: 18, crop: 1.3, lower: 0.5, dim: 0.55, blur: 14 }
+/** the striped edge's two colours: grey for every rank, red and dark green once you are Santa Claus */
+export const SHARE_STRIPES = { plain: ['#d9d9d6', '#2a2a2a'], santa: ['#b3121b', '#163d24'] }
+let stripes = SHARE_STRIPES.plain
 export const RANKS = [
   { name: 'Snowflake', from: 0, say: 'Every storm begins with one.' },
   { name: 'Stocking Stuffer', from: 10, say: 'Small, but you found your way in.' },
@@ -30,7 +33,6 @@ for (const t of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseu
 export class ShareCard {
   private el: HTMLDivElement | null = null
   private from: Shot | null = null
-  private url = ''
   constructor(private get: { shot: (aspect: number) => Shot | null; stats: () => ShareStats; blocked: () => boolean }) {
     if (!document.getElementById('share-card-css')) { const s = document.createElement('style'); s.id = 'share-card-css'; s.textContent = CSS; document.head.append(s) }
     shareCard = this
@@ -40,15 +42,15 @@ export class ShareCard {
   open() {
     if (this.el || this.get.blocked()) return
     const s = this.get.stats(), r = rankOf(s.points), rank = RANKS[r], L = SHARE.lift
-    this.url = `${location.origin}${location.pathname}` // (just the experience: no card, no scores)
     const fl = document.createElement('div'); fl.className = 'sc-flash'; document.body.append(fl)
     fl.animate([{ opacity: 0 }, { opacity: SHARE.flash, offset: 0.15 }, { opacity: 0 }], { duration: 560, easing: 'ease-out' }).onfinish = () => fl.remove()
 
+    stripes = r === RANKS.length - 1 ? SHARE_STRIPES.santa : SHARE_STRIPES.plain
     const name = [...rank.name], mid = (name.length - 1) / 2
     const el = (this.el = document.createElement('div')); el.className = 'sc'
     const t = (k: number) => `${(L * k).toFixed(2)}s`
-    el.style.cssText = `--cw:${SHARE.size}px;--b:${SHARE.border}px;--pb:${SHARE.bottom}px;--pg:${SHARE.gap}px;--t1:${t(0.3)};--t2:${t(0.55)};--t3:${t(0.7)};--t4:${t(0.95)};--t5:${t(1.2)}`
-    el.innerHTML = `<div class="sc__back"></div>
+    el.style.cssText = `--cw:${SHARE.size}px;--b:${SHARE.border}px;--pb:${SHARE.bottom}px;--pg:${SHARE.gap}px;--blur:${SHARE.blur}px;--s1:${stripes[0]};--s2:${stripes[1]};--t1:${t(0.3)};--t2:${t(0.55)};--t3:${t(0.7)};--t4:${t(0.95)};--t5:${t(1.2)}`
+    el.innerHTML = `<div class="sc__blur"></div><div class="sc__back"></div>
       <div class="sc__stage">
         <div class="sc__card">
           <div class="sc__paper"></div>
@@ -67,7 +69,7 @@ export class ShareCard {
             </div>
           </div>
         </div>
-        <div class="sc__acts"><button class="sc__copy" type="button"><span>Copy link</span></button><button class="sc__copy sc__save" type="button"><span>Download image</span></button></div>
+        <div class="sc__acts"><button class="sc__copy sc__save" type="button"><span>Download</span></button></div>
       </div>
       <button class="sc__close" type="button" aria-label="Close">Close</button>`
     const pic = el.querySelector<HTMLDivElement>('.sc__pic')!
@@ -128,7 +130,6 @@ export class ShareCard {
     }
     if (e.type !== 'click') return
     if (tg.closest('.sc__save')) { this.download(tg.closest('.sc__save') as HTMLButtonElement); return }
-    if (tg.closest('.sc__copy')) return this.copy(tg.closest('.sc__copy') as HTMLButtonElement)
     if (tg.closest('.sc__close') || !tg.closest('.sc__card')) this.close()
   }
 
@@ -160,7 +161,7 @@ export class ShareCard {
       g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(bw, bw, W - bw * 2, H - bw * 2); g.clip('evenodd')
       g.fillStyle = '#efeeea'; g.fillRect(0, 0, W, H)
       const P = 36 * k * Math.SQRT2, L = W + H
-      for (let c = -L; c < L * 2; c += P) for (const [a, z, col] of [[0, 13, '#d9d9d6'], [18, 31, '#2a2a2a']] as const) {
+      for (let c = -L; c < L * 2; c += P) for (const [a, z, col] of [[0, 13, stripes[0]], [18, 31, stripes[1]]] as const) {
         const c0 = c + a * k * Math.SQRT2, c1 = c + z * k * Math.SQRT2
         g.fillStyle = col; g.beginPath(); g.moveTo(c0, 0); g.lineTo(c1, 0); g.lineTo(c1 - L, L); g.lineTo(c0 - L, L); g.fill()
       }
@@ -207,16 +208,8 @@ export class ShareCard {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
       a.download = fileName; a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 4000)
-      b.classList.add('is-done'); b.firstElementChild!.textContent = 'Saved'; setTimeout(() => { b.classList.remove('is-done'); if (b.firstElementChild) b.firstElementChild.textContent = 'Download image' }, 2200)
+      b.classList.add('is-done'); b.firstElementChild!.textContent = 'Saved'; setTimeout(() => { b.classList.remove('is-done'); if (b.firstElementChild) b.firstElementChild.textContent = 'Download' }, 2200)
     }, 'image/png')
-  }
-
-  private copy(b: HTMLButtonElement) {
-    const done = () => { b.classList.add('is-done'); b.firstElementChild!.textContent = 'Link copied'; setTimeout(() => { b.classList.remove('is-done'); if (b.firstElementChild) b.firstElementChild.textContent = 'Copy link' }, 2200) }
-    navigator.clipboard?.writeText(this.url).then(done, () => {
-      const ta = document.createElement('textarea'); ta.value = this.url; ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select()
-      try { document.execCommand('copy'); done() } catch { /* (nothing more to try) */ } ta.remove()
-    }) ?? done()
   }
 }
 
@@ -235,10 +228,12 @@ const DIDOT = `Didot, 'Bodoni 72', 'Bodoni Moda', serif`
 const CSS = `
 .sc { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; perspective: 1400px; }
 .sc__back { position: absolute; inset: 0; background: #0a0a0a; opacity: 0; }
+.sc__blur { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); opacity: 0; transition: opacity .7s ease-out; }
+.sc.is-in .sc__blur { opacity: 1; } .sc.is-out .sc__blur { opacity: 0; }
 .sc__stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 26px; }
 .sc__card { position: relative; width: min(var(--cw), 88vw, calc((100vh - 150px) * .74)); aspect-ratio: 4 / 5.4; container-type: inline-size; color: #ececec; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .7s cubic-bezier(.2,.8,.2,1); transform-style: preserve-3d; }
 /* air-mail paper: the striped edge (light, paper, dark, paper — the scene's greys), then a band of paper round the picture */
-.sc__paper { position: absolute; inset: 0; border-radius: 3px; z-index: 2; pointer-events: none; background: repeating-linear-gradient(-45deg, #d9d9d6 0 13px, #efeeea 13px 18px, #2a2a2a 18px 31px, #efeeea 31px 36px) border-box; -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); border: var(--b) solid transparent; box-shadow: 0 50px 90px -30px #000, 0 0 0 1px rgba(0,0,0,.4); opacity: 0; transform: scale(.94); transition: opacity 1s ease var(--t1), transform 1.2s cubic-bezier(.16,1,.3,1) var(--t1); }
+.sc__paper { position: absolute; inset: 0; border-radius: 3px; z-index: 2; pointer-events: none; background: repeating-linear-gradient(-45deg, var(--s1) 0 13px, #efeeea 13px 18px, var(--s2) 18px 31px, #efeeea 31px 36px) border-box; -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); border: var(--b) solid transparent; box-shadow: 0 50px 90px -30px #000, 0 0 0 1px rgba(0,0,0,.4); opacity: 0; transform: scale(.94); transition: opacity 1s ease var(--t1), transform 1.2s cubic-bezier(.16,1,.3,1) var(--t1); }
 .sc__pic { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; transform-origin: 0 0; background: #000; }
 .sc__pic canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
 .sc__snow, .sc__sheen, .sc__shade { position: absolute; inset: 0; pointer-events: none; }
@@ -262,6 +257,13 @@ const CSS = `
 .sc__copy::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: currentColor; transform: scaleX(0); transition: transform 1s cubic-bezier(.16,1,.3,1) calc(var(--t5) + .2s); }
 .sc.is-in .sc__copy { opacity: .8; } .sc.is-in .sc__copy::after { transform: scaleX(.35); } .sc__copy:hover { opacity: 1 !important; } .sc__copy:hover::after, .sc__copy.is-done::after { transform: scaleX(1); transition-delay: 0s; }
 .sc__acts { display: flex; gap: 34px; }
+/* Download: the word opens up, and a thread of snow drops into it from above, like a print slipping into your hand */
+.sc__save { cursor: url(/cursors/download.svg) 20 20, pointer; }
+.sc__save span { display: inline-block; transition: letter-spacing .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); }
+.sc__save:hover span { letter-spacing: .34em; transform: translateY(2px); }
+.sc__save::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 1px; height: 16px; background: linear-gradient(transparent, currentColor); transform: translate(-50%, -10px) scaleY(0); transform-origin: 50% 0; opacity: 0; transition: transform .6s cubic-bezier(.16,1,.3,1), opacity .4s ease; }
+.sc__save:hover::before { transform: translate(-50%, 0) scaleY(1); opacity: .8; }
+.sc__save.is-busy span { opacity: .4; }
 .sc__close { position: absolute; top: 22px; right: 26px; } .sc.is-in .sc__close { opacity: .45; } .sc__close:hover { opacity: 1 !important; }
 .sc.is-out * { transition-delay: 0s !important; transition-duration: .35s !important; }
 .sc-flash { position: fixed; inset: 0; z-index: 100002; background: #fff; pointer-events: none; opacity: 0; }

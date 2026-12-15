@@ -1,8 +1,8 @@
-import { FoundCounter, FOUND_FILMS } from './found-counter'
+import { FoundCounter, FOUND_FILMS, filmPoints } from './found-counter'
 import { riseWhenShown } from './icon-fit'
 import { IconBar } from './icon-bar'
 import { ShareCard, SHARE } from './share-card'
-import { FOUND, SCORE } from './found-counter'
+import { FOUND } from './found-counter'
 import { WindowShake, CAN_SHAKE } from './window-shake'
 import { SCENES, encode, seedLabel, type GlobeConfig } from '../core/config'
 import type { Experience } from '../core/experience'
@@ -90,7 +90,7 @@ export class UI {
     new FoundCounter(() => ({ films: FOUND_FILMS.filter((f) => this.xp.filmsFound.has(f)).length, secrets: this.xp.secretsFound.size, points: this.xp.score }))
     const shareCard = new ShareCard({
       shot: (aspect) => this.xp.globeShot(SHARE.crop, aspect, SHARE.lower),
-      stats: () => ({ films: FOUND_FILMS.filter((f) => this.xp.filmsFound.has(f)).length, filmsOf: FOUND_FILMS.length, filmPts: FOUND_FILMS.filter((f) => this.xp.filmsFound.has(f)).length * SCORE.film, secrets: this.xp.secretsFound.size, secretsOf: FOUND.secrets, points: this.xp.score }),
+      stats: () => ({ films: FOUND_FILMS.filter((f) => this.xp.filmsFound.has(f)).length, filmsOf: FOUND_FILMS.length, filmPts: filmPoints(this.xp.filmsFound), secrets: this.xp.secretsFound.size, secretsOf: FOUND.secrets, points: this.xp.score }),
       blocked: () => this.xp.tutorial.active,
     })
     new IconBar({

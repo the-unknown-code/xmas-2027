@@ -1,4 +1,6 @@
 import { FLOAT } from '../physics/baubles'
+import { FILM_EXIT } from './film-exit-hint'
+import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
 import { HINT_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
@@ -93,8 +95,8 @@ import { SCRATCH } from '../render/glass-scratches'
 import { FRAME } from './film-title'
 import { LAMPLIGHTER } from '../scenes/films/lamplighter'
 import { TUTORIAL, STEPS } from './tutorial'
-import { FOUND, SCORE, FOUND_RIBBON, foundCounter } from './found-counter'
-import { SHARE, RANKS, shareCard } from './share-card'
+import { FOUND, SCORE, FOUND_RIBBON, foundCounter, SANTA_GOLD } from './found-counter'
+import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
 import { INK_TITLE, RACK } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
@@ -541,6 +543,7 @@ export function initDebug(xp: Experience, visible = true) {
 
   // ── the events: each with its own trigger first, then its settings ──
   const fev = gui.addFolder('✨ Scenes and events')
+  fev.add(xp, 'revealAll').name('🏆 reveal everything: all films, all secrets, max points')
   fev.add({ go: () => xp.filmExitNow() }, 'go').name('▶ shake out of the film now')
   { const fh = fev.addFolder('Méliès: the print coloured by hand (E35)'); fh.close()
     fh.add({ go: () => xp.post.handColour.play() }, 'go').name('▶ colour it now')
@@ -1533,6 +1536,8 @@ export function initDebug(xp: Experience, visible = true) {
   fCap.add(xp, 'houseHintText').name('text: in the House (Home Alone)')
   fCap.add(xp, 'houseHintAfter', 2, 60, 1).name('…after this long in the House (s)')
   fCap.add(xp, 'owlSayAfter', 0, 10, 0.1).name('Santa sees the owl: after it has been there (s)')
+  fCap.add(xp, 'owlClickText').name('text: owl clicked (Santa, as it flies off; empty = none)')
+  fCap.add(xp, 'owlClickAfter', 0, 5, 0.1).name('…after the click (s)')
   fCap.add(xp, 'moonSayAfter', 0, 5, 0.1).name('Santa sees the moon: after the pull (s)')
   fCap.add(xp, 'oompaSayAfter', 0, 5, 0.1).name('Santa on the Oompa-Loompas: after the reveal (s)')
   fCap.add(xp, 'homeSayAfter', 0, 5, 0.1).name('Santa on Home Alone: after the reveal (s)')
@@ -1659,12 +1664,16 @@ export function initDebug(xp: Experience, visible = true) {
     sf.add(SHARE, 'lower', -0.5, 1.5, 0.01).name('picture: globe sits higher (room for the words below)')
     sf.add(SHARE, 'size', 260, 700, 5).name('card: width (px — kept inside the window)')
     sf.add(SHARE, 'border', 0, 40, 1).name('card: striped edge (px)')
+    sf.addColor(SHARE_STRIPES.santa, 0 as any).name('Santa Claus rank: edge stripe 1 (red)')
+    sf.addColor(SHARE_STRIPES.santa, 1 as any).name('Santa Claus rank: edge stripe 2 (dark green)')
+    sf.addColor(SANTA_GOLD, 'colour').name('Santa Claus rank: counter gold (bottom left)')
     sf.add(SHARE, 'bottom', 0, 80, 1).name('card: space under the scores (px)')
     sf.add(SHARE, 'gap', 0, 60, 1).name('card: space between the title and the scores (px)')
     sf.add(SHARE, 'tilt', 0, 15, 0.5).name('card tilts with the mouse (°)')
     sf.add(SHARE, 'flakes', 0, 60, 1).name('snow falling in the picture')
     sf.add(SHARE, 'out', 0.05, 1.5, 0.05).name('closing: fades out over (s)')
     sf.add(SHARE, 'dim', 0, 1, 0.01).name('the room behind: how dark')
+    sf.add(SHARE, 'blur', 0, 40, 0.5).name('the room behind: blur (px)')
     { const rf = sf.addFolder('Ranks (by points)'); rf.close()
       RANKS.forEach((r, i) => { rf.add(r, 'name').name(`${i + 1}: name`); rf.add(r, 'from', 0, 200, 1).name(`${i + 1}: from points`); rf.add(r, 'say').name(`${i + 1}: Santa's line`) }) }
     sf.add({ play: () => { shareCard?.close(); setTimeout(() => shareCard?.open(), 800) } }, 'play').name('▶ open the card')
@@ -1673,6 +1682,8 @@ export function initDebug(xp: Experience, visible = true) {
     ff.add(FOUND, 'on').name('shown')
     ff.add({ get score() { return (xp as any).score } }, 'score').name('score so far (not shown yet)').listen().disable()
     ff.add(SCORE, 'film', 0, 50, 1).name('score: points a film')
+    ff.add(SCORE.bonus, 'rocket', 0, 30, 1).name('score: Méliès film, extra points')
+    ff.add(SCORE.bonus, 'neverending', 0, 30, 1).name('score: NeverEnding film, extra points')
     { const fp = ff.addFolder('Secrets: points'); fp.close()
       EGG_ICONS.forEach((e) => fp.add(e, 'pts', 0, 10, 1).name(`${e.id} · ${e.name}: points`)) }
     ff.add(FOUND, 'sparks', 0, 60, 1).name('found: sparks in the burst')
@@ -1698,6 +1709,22 @@ export function initDebug(xp: Experience, visible = true) {
     ff.add(FOUND, 'secrets', 1, 60, 1).name('secrets: out of')
     ff.add({ go: () => { for (let i = 1; i <= 3; i++) (xp as any).secretsFound.add('TEST' + Math.random()) } }, 'go').name('▶ find 3 secrets (test)')
     ff.add({ go: () => { for (const k of ['snowreel-found-secrets', 'snowreel-found-films', 'snowreel-3d']) try { localStorage.removeItem(k) } catch { /* */ } xp.secretsFound.clear(); xp.filmsFound.clear(); xp.deepFound = false } }, 'go').name('▶ forget saved progress (secrets, films, 3D) in this browser') }
+  { const fx = gui.addFolder('🚪 Inside a film: how to leave (foot of the picture)'); fx.close()
+    fx.add(FILM_EXIT, 'on').name('on')
+    fx.add(FILM_EXIT, 'text').name('text')
+    fx.add(FILM_EXIT, 'after', 0, 5, 0.1).name('comes in after the title has gone (s)')
+    fx.add(FILM_EXIT, 'stay', 0.5, 10, 0.1).name('stays (s)')
+    fx.add(FILM_EXIT, 'fade', 0.1, 2, 0.05).name('fades in / out over (s)')
+    fx.add(FILM_EXIT, 'opacity', 0, 1, 0.01).name('opacity')
+    fx.addColor(FILM_EXIT, 'colour').name('colour')
+    fx.add(FILM_EXIT, 'times', 0, 10, 1).name('not shown again once a film has been shaken out of this many times') }
+  { const fp = gui.addFolder('⏳ Preloader: lines under the globe (next load)'); fp.close()
+    fp.add(PRELOADER_TIPS, 'on').name('on')
+    fp.add(PRELOADER_TIPS, 'every', 0.8, 5, 0.1).name('each line is up for (s)')
+    fp.add(PRELOADER_TIPS, 'fade', 0.05, 1.5, 0.05).name('fades in / out over (s)')
+    fp.add(PRELOADER_TIPS, 'below', 1, 4, 0.05).name('under the globe (× its radius)')
+    fp.add(PRELOADER_TIPS, 'opacity', 0, 1, 0.01).name('how bright')
+    PRELOADER_TIPS.lines.forEach((_, i) => fp.add(PRELOADER_TIPS.lines, i as any).name(`line ${i + 1}`)) }
   { const ft = gui.addFolder('🎬 Title card and lesson'); ft.close()
     ft.add(TUTORIAL, 'on').name('on (after the preloader)').onChange((v: boolean) => { if (!v) xp.tutorial.stop() })
     ft.add(TUTORIAL, 'once').name('lesson only the first visit')
@@ -1712,6 +1739,7 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL, 'after', 0, 4, 0.1).name('lesson starts after the title (s)')
     ft.add(TUTORIAL, 'min', 0, 5, 0.1).name('each step shown at least (s)')
     ft.add(TUTORIAL, 'spin', 0.05, 3, 0.05).name('step II: how fast a spin counts (turns/s)')
+    ft.add(TUTORIAL, 'spinSound', 0, 5, 0.1).name('step II done: swirl and bells, louder by (× the scene-change sound; 0 = none)')
     ft.add(TUTORIAL, 'done', 0, 4, 0.1).name('tick held before the next step (s)')
     { const fi = ft.addFolder('Title'); fi.close()
       fi.add(INK_TITLE, 'soak', 0.2, 8, 0.1).name('title fades in, middle to ends (s)')
@@ -1767,6 +1795,7 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(xp.sound.mix, 'tickBig', 0, 3, 0.01).name('tick: big markers (volume, 0 = silent)')
     fm.add(xp.sound.mix, 'tickSmall', 0, 3, 0.01).name('tick: small markers (volume, 0 = silent) ')
     fm.add(HOUR_MENU, 'intro').name('lettered in the glass as it opens (| or / = new line)')
+    fm.add(HOUR_MENU, 'introMore').name('…and under it, how to go on (| or / = new line; empty = none)')
     fm.add(HOUR_MENU, 'introAfter', 0, 5, 0.1).name('…after (s)')
     fm.add(HOUR_MENU, 'introWide', 0.2, 1.4, 0.01).name('…this wide (× the glass)')
     HOUR_HINTS.forEach((_, i) => fm.add(HOUR_HINTS as unknown as Record<string, string>, String(i)).name(`riddle ${i + 1} (written in the glass)`))
@@ -2061,7 +2090,13 @@ export function initDebug(xp: Experience, visible = true) {
     const keepWords = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k.startsWith('about sign: line') || k === 'Step words (| breaks the line)') delete o[k]; else keepWords(o[k]) } }
     // (once: a 'cinema' title style saved before the reveal existed gives way to the reveal)
     const toReveal = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (k === 'Title style' && o[k] === 'cinema') delete o[k]; else toReveal(o[k]) } }
-    if (saved) { const s = JSON.parse(saved); keepWords(s); if (!localStorage.getItem('snowreel-reveal-v1')) { toReveal(s); localStorage.setItem('snowreel-reveal-v1', '1') } restore(gui, s) }
+    // (once: the secrets' points and the films' saved before the scoring was set to reach 200 give way to the new ones)
+    const toPoints = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (/^E\d\d · .*: points$/.test(k) || k === 'score: points a film') delete o[k]; else toPoints(o[k]) } }
+    if (saved) { const s = JSON.parse(saved); keepWords(s); if (!localStorage.getItem('snowreel-reveal-v1')) { toReveal(s); localStorage.setItem('snowreel-reveal-v1', '1') } if (!localStorage.getItem('snowreel-points-200')) { toPoints(s); localStorage.setItem('snowreel-points-200', '1') } // (the reveal-everything test switch is never kept; the Wonka greeting and the clock's opening words take the new defaults, once)
+      const drop = (o: any, keys: string[]) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (keys.includes(k)) delete o[k]; else drop(o[k], keys) } }
+      drop(s, ['🏆 reveal everything: all films, all secrets, max points'])
+      if (!localStorage.getItem('snowreel-texts-1534')) { drop(s, ['Santa, as he appears: text', 'lettered in the glass as it opens (| or / = new line)']); localStorage.setItem('snowreel-texts-1534', '1') }
+      restore(gui, s) }
   } catch {
     /* unreadable or blocked: keep the built-in defaults */
   }

@@ -11,7 +11,8 @@ import { RainRipples } from '../scenes/films/rain-ripples'
 import { SwirlIn } from '../render/swirl-in'
 import { TrainDust } from '../scenes/films/train-dust'
 import { TwistCam } from '../render/twist-cam'
-import { FOUND_FILMS, SCORE } from '../ui/found-counter'
+import { FilmExitHint } from '../ui/film-exit-hint'
+import { FOUND_FILMS, filmPoints } from '../ui/found-counter'
 import type { MusicTrack } from '../audio/sound'
 import { FallingSword, SWORD } from '../scenes/films/falling-sword'
 import { StoneSpires } from '../scenes/films/stone-spires'
@@ -154,6 +155,7 @@ export class Experience {
     // (emptied again while its blizzard is up — skipped mid-shake: the woods still come in with the snow, not before)
     empty: (on) => { this.sound.lessonMusic(on); if (on || this.phase === 'idle') { this.emptyGlobe = on; this.heroShown(!on) } },
     shake: () => { this.shakeNow(1.4); if (this.emptyGlobe && this.phase === 'idle') { this.pending = { ...this.cfg }; this.phase = 'rising' } },
+    spun: (dir, loud) => this.sound.sceneSwish(dir, 0, loud),
     fill: () => { if (!this.emptyGlobe || this.phase !== 'idle') { this.tutorialFill(); return } this.pending = { ...this.cfg }; this.phase = 'rising' },
   })
   /** the NeverEnding sword, falling beside the globe */
@@ -363,6 +365,8 @@ export class Experience {
   filmInZoom = 0.15
   filmInOver = 2.5
   private filmInT = -1
+  /** inside a film, once its title has gone: how to get out (a line at the foot of the picture) */
+  readonly filmExit = new FilmExitHint()
   /** the tornado sets the globe down: how hard the picture shakes (px), and for how long (s) */
   landShake = 9
   beetleHop = 3.2 // (m/s: how hard the balls on the floor leap when the third knock is answered)
@@ -406,7 +410,7 @@ export class Experience {
       { key: 'cap', egg: 'E17', get: () => {
         const h = this.capHat
         if (!h || !h.visible || this.capK < 1 || this.capJumpT >= 0) return null
-        return { at: h.getWorldPosition(this.ribbonAt[1]), size: 0.16 * h.scale.x } // (its size by its own scale: its bounds take in more than the cap)
+        return { at: this.ribbonBox.setFromObject(h).getCenter(this.ribbonAt[1]), size: 0.16 * h.scale.x } // (round its middle — its origin sits at the brim; its size by its own scale: its bounds take in more than the cap)
       } },
     ]
     if (this.cfg.scene === 'lighthouse') {
@@ -463,7 +467,7 @@ export class Experience {
       const HG_MID = 0.5, HG_SIZE = 0.3 // (the hourglass: its middle, up from its foot, and how big round — × its size)
       return [
         // the paper frog, hopping in front (clicked, it croaks)
-        { key: 'frog', egg: 'E33', get: () => { const fr = this.library!.frog; if (!fr.group.visible) return null; this.ribbonBox.setFromObject(fr.frog); return { at: this.ribbonBox.getCenter(this.ribbonAt[0]), size: this.ribbonBox.getSize(this.ribbonSize).length() * 0.42 } } }, // (its folded paper's own bounds: centred on it as it hops)
+        { key: 'frog', egg: 'E33', get: () => { const fr = this.library!.frog; if (!fr.group.visible) return null; this.ribbonBox.setFromObject(fr.frog); return { at: this.ribbonBox.getCenter(this.ribbonAt[0]), size: this.ribbonBox.getSize(this.ribbonSize).length() * 0.3 } } }, // (its folded paper's own bounds: centred on it as it hops)
         // the globe's base (lifted high and brought down hard, the books fall)
         { key: 'globe', egg: 'E21', flow: 'up', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[1].copy(g.position), size: GLOBE.radius * s * 0.75 } } }, // (in from below, round the globe, away up: lift it)
         // the hourglass on the floor (its sand run to the last grain)
@@ -1213,12 +1217,16 @@ export class Experience {
     // Santa can't help it (assets/audio/hints/lantern.mp3, when there)
     if (HINT_VOICES.lantern) { this.hint.show(this.lanternSay, true, 'lantern'); void this.sound.hintSay(HINT_VOICES.lantern) }
   }
+  /** what Santa says when the owl is clicked away (empty = nothing), and how long after the click (s) */
+  owlClickText = 'Hoo-hoo… off you go, old watcher. Somebody has to keep an eye on the night.'
+  owlClickAfter = 0.6
   private pressOwl = (e: PointerEvent) => {
     if (this.tutorial.active) return // (the lesson: nothing else meanwhile)
     if (this.caughtT >= 0 || this.overGlobe(e.clientX, e.clientY)) return
     void this.sky.owlAt(this.renderer, e.clientX, e.clientY).then((hit) => {
       if (!hit || this.caughtT >= 0 || this.sky.beasts.owlFlying) return
       this.foundSecret('E09'); this.sky.beasts.owlFly() // (off it flies, fading; back on its limb in the next scene)
+      setTimeout(() => { if (this.owlClickText) this.hint.show(this.owlClickText, true, 'owl-click'); if (HINT_VOICES['owl-found']) void this.sound.hintSay(HINT_VOICES['owl-found']) }, this.owlClickAfter * 1000) // (Santa's line as it goes, and hints/owl-found as the eyes come)
       this.owlGoneIn = this.cfg.scene
       this.catchEyes()
     })
@@ -1483,9 +1491,25 @@ export class Experience {
   private rackT = -1
   readonly filmsFound = new SavedSet('films')
   foundSecret(id: string) { if (!this.tutorial.active) this.secretsFound.add(id) }
+  /** debug: every film and every secret found at once (the most points there are) — and, turned off, back to what was
+   *  found before (on the ?debug page nothing of it is kept for the next visit) */
+  get revealAll() { return !!this.revealWas }
+  set revealAll(on: boolean) {
+    if (on && !this.revealWas) {
+      this.revealWas = { films: [...this.filmsFound], secrets: [...this.secretsFound], titles: [...this.filmTitle.found] }
+      for (const f of Object.keys(FILM_TITLES)) { this.filmsFound.add(f); this.filmTitle.found.add(f) } // (no film's title comes again)
+      for (const e of EGG_ICONS) this.secretsFound.add(e.id)
+    } else if (!on && this.revealWas) {
+      const W = this.revealWas
+      this.filmsFound.clear(); this.secretsFound.clear(); this.filmTitle.found.clear()
+      W.films.forEach((f) => this.filmsFound.add(f)); W.secrets.forEach((s) => this.secretsFound.add(s)); W.titles.forEach((t) => this.filmTitle.found.add(t))
+      this.revealWas = null
+    }
+  }
+  private revealWas: { films: string[]; secrets: string[]; titles: string[] } | null = null
 
   /** the score so far (shown later; for now in the debug panel): SCORE.film for each film found, each secret its own points */
-  get score() { return FOUND_FILMS.filter((f) => this.filmsFound.has(f)).length * SCORE.film + [...this.secretsFound].reduce((n, id) => n + (EGG_ICONS.find((e) => e.id === id)?.pts ?? 0), 0) }
+  get score() { return filmPoints(this.filmsFound) + [...this.secretsFound].reduce((n, id) => n + (EGG_ICONS.find((e) => e.id === id)?.pts ?? 0), 0) }
   /** the 3-D has been found (turned on once, in this browser): its icon shows from then on */
   deepFound = savedFlag.get('3d')
   /** red/cyan 3-D picture on or off; returns the new state */
@@ -1671,7 +1695,7 @@ export class Experience {
   private wonkaT = -1
   private gobsOut = false
   /** Wonka: what Santa says as the figure steps into the doorway */
-  safeGreetText = 'Hello, my old friend… still making the impossible, I see.'
+  safeGreetText = 'Hello, my friend… the snow tastes of sugar in here.'
   /** Wonka: the safe-door beside the globe (99, 44, 100), and the number shown over its dial while the pointer is on it */
   /** Santa's line as the tornado takes the Oompa-Loompas up: this long after it starts (s) */
   wonkaTornadoSayAfter = 1.2
@@ -1808,6 +1832,7 @@ export class Experience {
   filmExitNow() {
     if (!(SECRET_SCENES.includes(this.cfg.scene) || this.titleMode) || this.filmExitT >= 0) return
     this.filmExitT = 0
+    if (FOUND_FILMS.includes(this.cfg.scene)) this.filmExit.shookOut() // (counted: the 'how to leave' line stops after a couple)
     this.exitHold = Math.min(this.beatWait, Math.max(0, this.sound.untilBeat())) // (the cut lands on the music's beat)
     // (a film's sequence still running ends here, or it would pull its scene back: the Polar Express runs on for a while after its change)
     if (this.polarT >= 0) { this.polarT = -1; this.post.trainDim.value = 0; this.trainDustK = 0; this.world.steamT.value = -1; this.sky.trainOn.value = this.sky.trainGlow.value = 0; this.trainShakeK = 0 }
@@ -3934,6 +3959,8 @@ export class Experience {
     }
     // the tornado: the camera pushes in on the globe and shakes, the picture smearing with it (render/twist-cam.ts)
     { const c = this.twistT >= 0 ? this.globeCircle() : null; this.twistCam.apply(this.camera, this.twistT, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
+    this.filmExit.update(dt, FOUND_FILMS.includes(this.cfg.scene) && !this.titleMode && !this.logoMode ? this.cfg.scene : '',
+      this.phase === 'idle' && !this.filmTitle.showing && !this._menu?.isOpen && !this.tutorial.active && !this.changing)
     // a film's scene comes in: the picture starts a little close and eases back; and set down by the tornado, it shakes
     {
       let z = 1

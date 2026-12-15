@@ -18,7 +18,7 @@ export const HOUR_MENU = {
   /** the secrets' icons at the small markers' tips: how tall on screen (px) */
   eggPx: 24,
   /** show each secret's own icon at its marker (off: the question mark, as before — until secrets can be found) */
-  eggIcons: false, intro: 'The clock knows/more than it shows.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, smokeSeen: 1, eggOpacity: 1, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')), eggColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
+  eggIcons: false, intro: 'The clock knows/more than it shows.', introMore: 'Click the hands/to know more.', introAfter: 0.8, introWide: 0.78, enabled: true, dark: 1.4, filmDark: 1.65, smokeSeen: 1, eggOpacity: 1, hold: 1.2, from: 1.1, big: 0.2, small: 0.07, thick: 2, icon: 1.15, stagger: 0.09, each: 1.1, slide: 1.1, travel: 0.1, tone: uniform(1.3), bigColor: uniform(new THREE.Color('#ffffff')), smallColor: uniform(new THREE.Color('#ffffff')), eggColor: uniform(new THREE.Color('#ffffff')) } // (drawn over everything: a face laid on the picture)
 // (hold: seconds held for the dark to gather and the menu to open; thick: the markers' width in pixels; draw: seconds from
 //  stagger: seconds between one marker starting and the next (on average: the ring is eased, so closer in the middle); each: how long one takes to draw its line; slide: how long it takes to move in
 //  to its place; travel: how far out each starts, × its place)
@@ -135,7 +135,9 @@ export class HourMenu {
   /** the letter sizes the riddles are actually set at (worked out as the menu opens: see sizeForAll) */
   private hintSize = 80
   /** the opening line, broken and sized as the secrets' riddles are */
-  introLines() { return lines(HOUR_MENU.intro, this.hintSize) }
+  /** the opening line, and under it how to go on (its own setting, so an older saved opening line cannot lose it) */
+  get introText() { const a = HOUR_MENU.intro, b = HOUR_MENU.introMore.trim(); return !b || a.includes(b) ? a : `${a}/${b}` }
+  introLines() { return lines(this.introText, this.hintSize) }
   get introPx() { return this.hintSize }
   private filmSize = 88
   /** it has been put away (the scene is let go again) */
@@ -197,7 +199,7 @@ export class HourMenu {
   get isOpen() { return this.want > 0 }
   /** the films found so far: only theirs show their icon at the tip (a film not yet found is a bare marker) */
   private found = new Set<string>()
-  open(found?: Set<string>) { if (this.want) return; this.hintSize = sizeForAll([HOUR_MENU.intro, ...EGG_ICONS.map((e) => e.hint)], HOUR_MENU.hintPx); this.filmSize = sizeForAll(HOUR_HINTS, HOUR_MENU.filmPx); this.found = new Set(found ?? []); lockedBy = this; document.body.dataset.menu = 'close'; this.marks.forEach((m) => (m.rang = false)); this.onOpen?.(); this.want = 1; this.t = 0; this.group.visible = true; this.writer.clear() }
+  open(found?: Set<string>) { if (this.want) return; this.hintSize = sizeForAll([this.introText, ...EGG_ICONS.map((e) => e.hint)], HOUR_MENU.hintPx); this.filmSize = sizeForAll(HOUR_HINTS, HOUR_MENU.filmPx); this.found = new Set(found ?? []); lockedBy = this; document.body.dataset.menu = 'close'; this.marks.forEach((m) => (m.rang = false)); this.onOpen?.(); this.want = 1; this.t = 0; this.group.visible = true; this.writer.clear() }
   /** while the globe is held, before it opens: the dark gathers with the hold (0 … 1) */
   charge(p: number) { if (p > 0 && !this.charged) this.onGather?.(); else if (p <= 0 && this.charged > 0 && !this.want) this.onLetGo?.(); this.charged = p }
   /** the hold let go before it opened */

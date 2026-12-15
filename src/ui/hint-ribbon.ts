@@ -51,14 +51,15 @@ export class HintRibbon {
     if ((this.wait -= dt) > 0) return
     this.wait = HINT_RIBBON.every + Math.random() * Math.max(0, HINT_RIBBON.everyTo - HINT_RIBBON.every)
     // one of them at random — not the same one twice running, when there is a choice
-    const live = targets.filter((t) => !this.done.has(t.key)).map((t) => ({ key: t.key, t: t.get() })).filter((o) => o.t)
+    // (only what can be seen: a thing out of the frame — the nutcracker off the side of a narrow window — is not rung)
+    const live = targets.filter((t) => !this.done.has(t.key)).map((t) => ({ key: t.key, t: t.get() })).filter((o) => o.t && this.inFrame(o.t, camera))
     if (!live.length) return
     const pool = live.length > 1 ? live.filter((o) => o.key !== this.last) : live
     const pick = pool[Math.floor(Math.random() * pool.length)]
     this.last = pick.key
     // (it follows the thing as it moves — the frog hops on while it is rung)
     const target = targets.find((t) => t.key === pick.key)!, t = pick.t!
-    if (t.screen) { if (t.screen.x < 0 || t.screen.x > innerWidth || t.screen.y < 0 || t.screen.y > innerHeight) return; this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow); return }
+    if (t.screen) { this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow); return }
     this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
   }
 
@@ -66,6 +67,14 @@ export class HintRibbon {
   clear() { for (const f of this.flights) f.glowEl.remove(); this.flights = []; this.cv?.getContext('2d')?.clearRect(0, 0, this.cv.width, this.cv.height) }
   /** it has been used (clicked): no more ribbons round it until the scene is left and come back to */
   used(key: string) { this.done.add(key) }
+
+  /** on screen, inside a small margin (and in front of the camera) */
+  private inFrame(t: NonNullable<ReturnType<RibbonTarget['get']>>, camera: THREE.Camera) {
+    const m = 0.02
+    if (t.screen) return t.screen.x > innerWidth * m && t.screen.x < innerWidth * (1 - m) && t.screen.y > innerHeight * m && t.screen.y < innerHeight * (1 - m)
+    this.v.copy(t.at!).project(camera)
+    return this.v.z < 1 && Math.abs(this.v.x) < 1 - 2 * m && Math.abs(this.v.y) < 1 - 2 * m
+  }
 
   /** ring a point in the world, `size` world units round, as seen through `camera` */
   ringWorld(at: THREE.Vector3, size: number, camera: THREE.Camera, track?: () => THREE.Vector3 | null, flow?: 'up' | 'lr') {

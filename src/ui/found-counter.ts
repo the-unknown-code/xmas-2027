@@ -1,5 +1,8 @@
 import { withTip } from './icon-bar'
 import { fitIcon, riseWhenShown } from './icon-fit'
+import { RANKS } from './share-card'
+/** the colour the counter turns once you reach the top rank (Santa Claus): the star fills */
+export const SANTA_GOLD = { colour: '#e2b75a' }
 /**
  * Bottom left: what has been found so far — a tiny film reel with the films found (of 7) and a snowflake with the
  * secrets found (of FOUND.secrets), in the icons' pale line and the title's Didot. A count that goes up pops a little.
@@ -13,7 +16,9 @@ export const FOUND_RIBBON = { size: 1, loops: 1.2, strands: 2, delay: 0.12, dura
 export let foundCounter: FoundCounter | null = null
 
 /** points (the score, shown later): a film; a secret, unless it has its own in `secrets` (by id) */
-export const SCORE = { film: 10 } // (a secret's own points: EGG_ICONS[…].pts, ui/egg-icons.ts)
+export const SCORE = { film: 10, bonus: { rocket: 5, neverending: 5 } as Record<string, number> } // (a secret's own points: EGG_ICONS[…].pts, ui/egg-icons.ts; `bonus`: a film's extra, the harder ones to find)
+/** the points for the films found: SCORE.film each, and its bonus */
+export const filmPoints = (found: Set<string>) => FOUND_FILMS.filter((f) => found.has(f)).reduce((n, f) => n + SCORE.film + (SCORE.bonus[f] ?? 0), 0)
 
 /** the films counted (the clock's seven big markers) */
 export const FOUND_FILMS = ['emerald', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare', 'rocket']
@@ -106,6 +111,10 @@ export class FoundCounter {
     const pts = n.points, el = this.points, show = pts > 0
     if (show && el.hidden) { el.hidden = false; requestAnimationFrame(() => fitIcon(el.querySelector('svg')!)); el.classList.remove('is-up'); void el.offsetWidth; el.classList.add('is-up') }
     if (!show) el.hidden = true
+    // Santa Claus (the top rank): the counter turns gold and the star fills
+    const gold = pts >= RANKS[RANKS.length - 1].from
+    if (gold !== this.el.classList.contains('is-gold')) this.el.classList.toggle('is-gold', gold)
+    this.el.style.setProperty('--gold', SANTA_GOLD.colour)
     const shownPts = Number(el.dataset.v ?? 0)
     if (pts !== shownPts) {
       el.dataset.v = String(pts)
@@ -125,6 +134,10 @@ const CSS = `
 .fc__line { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .fc__thin { stroke-width: 6; }
 .fc__fill { fill: #ececec; }
+.found.is-gold .fc { color: var(--gold); }
+.found.is-gold .fc__line { stroke: var(--gold); transition: stroke .8s ease, fill .8s ease; }
+.found.is-gold .fc[aria-label="Points"] .fc__line { fill: var(--gold); }
+.found.is-gold .fc svg { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 6px color-mix(in srgb, var(--gold) 45%, transparent)); }
 .fc-spark { position: fixed; z-index: 76; border-radius: 50%; background: #fff; pointer-events: none; box-shadow: 0 0 6px 1px rgba(255,255,255,.85); animation: fc-spark var(--d) cubic-bezier(.15,.7,.35,1) forwards; }
 @keyframes fc-spark { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) } 60% { opacity: .9 } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y) + var(--f))) scale(.4) } }
 .fc-ribbon { position: fixed; left: 0; bottom: 0; z-index: 69; pointer-events: none; }

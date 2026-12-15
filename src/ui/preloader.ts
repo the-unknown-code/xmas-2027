@@ -7,6 +7,7 @@
  */
 import { GlobeDrawer } from './preloader-draw'
 import { TITLE } from './preloader-title'
+import { PreloaderTips } from './preloader-tips'
 
 export class Preloader {
   private root = document.createElement('div')
@@ -15,6 +16,7 @@ export class Preloader {
   private worker: Worker | null = null
   private drawer: GlobeDrawer | null = null
   private raf = 0
+  private tips: PreloaderTips
   /** the loading globe stirred by a click while it loads (a secret: E01) */
   stirred = false
   private stir = () => { this.stirred = true; this.worker?.postMessage({ stir: true }); this.drawer?.stir() }
@@ -27,6 +29,7 @@ export class Preloader {
     this.titleCv.className = 'preloader__title'
     this.root.append(this.cv, this.titleCv)
     document.body.append(this.root)
+    this.tips = new PreloaderTips(this.root) // (how to handle the globe, a line at a time under it)
     addEventListener('pointerdown', this.stir) // (a click while it loads stirs its snow)
     const W = innerWidth, H = innerHeight
     try {
@@ -56,6 +59,7 @@ export class Preloader {
   async done() {
     removeEventListener('pointerdown', this.stir)
     this.set(1)
+    this.tips.stop()
     await new Promise((r) => setTimeout(r, 400))
     this.worker?.postMessage({ shake: true })
     this.drawer?.shake()
