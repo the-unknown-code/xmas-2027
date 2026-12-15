@@ -53,7 +53,9 @@ export class ClockLegend {
     this.closedFor += dt
     // (the riddle: never with the clock open (it has its own key), nor over another line there — the film-exit line, a
     //  caption, Santa's words — nor while the scene is busy (the waiting cursor); and gone as soon as what it hints at is found)
-    const others = !!document.querySelector('.film-exit.is-on, .wonka-cue.is-on:not(.is-out)') || document.body.dataset.cursor === 'wait'
+    const b = document.body
+    const others = !!document.querySelector('.film-exit.is-on, .wonka-cue.is-on:not(.is-out)') || b.dataset.cursor === 'wait'
+      || 'lesson' in b.dataset || b.classList.contains('intro-hold') || b.classList.contains('pre-open') // (nor over the opening: the preloader, the title card, the lesson)
     // (and not until `afterClock` s after the clock has closed)
     const free = quiet && L.hint && !others && this.closedFor >= L.afterClock && (this.hintT < 0 || riddles.some((r) => r.text === this.source))
     if (this.hintT >= 0) {
