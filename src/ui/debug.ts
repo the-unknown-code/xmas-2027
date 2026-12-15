@@ -226,7 +226,7 @@ export function initDebug(xp: Experience, visible = true) {
   fp.add(xp, 'adaptUpAfter', 0, 120, 1).name('adaptive: raised again no sooner than (s after lowering)')
   fp.add(QUALITY, 'maxMegapixels', 1, 10, 0.1).name('pixel budget (megapixels; bigger windows drawn smaller)').onChange(() => dispatchEvent(new Event('resize')))
   fp.add(xp, 'degrade').name('stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)').listen().disable()
-  setInterval(() => {
+  if (visible) setInterval(() => { // (readouts only: not run while the panel is hidden — production, a plain visit)
     perf.fps = Math.round(xp.fps)
     perf.resolution = `${Math.round(xp.scale * 100)}% · pixel ratio ${xp.renderer.getPixelRatio().toFixed(2)}`
     perf.tier = `${xp.isWebGPU ? 'WebGPU' : 'WebGL2'} · ${Math.round(xp.snowCount / 1000)}k snow`
@@ -1273,8 +1273,8 @@ export function initDebug(xp: Experience, visible = true) {
     const hud = document.createElement('div')
     hud.className = 'nes-hud'
     Object.assign(hud.style, { position: 'fixed', left: '8px', bottom: '90px', zIndex: '99', font: '11px monospace', color: '#fff', background: 'rgba(0,0,0,0.6)', padding: '4px 6px', pointerEvents: 'none', whiteSpace: 'pre' })
-    document.body.appendChild(hud)
-    setInterval(() => {
+    if (visible) document.body.appendChild(hud)
+    if (visible) setInterval(() => {
       const x = xp as any
       hud.textContent = `∞ ${x.infinity.info}\n∞ nes ${x.nesT.toFixed(2)}  phase ${x.phase} storm ${x.storm.toFixed(2)}  drawing ${x.signDrawing}  scene ${x.cfg.scene}  blind ${x.post.blind.value.toFixed(2)}`
     }, 100)
@@ -1924,7 +1924,7 @@ export function initDebug(xp: Experience, visible = true) {
   ftw.add(xp, 'twistAfter', 0.5, 6, 0.1).name('tornado: spin for (s)')
   ftw.add(xp, 'twistSpeed', 0.1, 3, 0.05).name('tornado: at least this fast (turns a second)')
   { const read = { now: '' }; const c = ftw.add(read, 'now').name('globe turning now').disable()
-    setInterval(() => { read.now = `${Math.abs(xp.spinTurns).toFixed(2)} turns/s · fast for ${xp.spinFastSecs.toFixed(1)} s`; c.updateDisplay() }, 150) }
+    if (visible) setInterval(() => { read.now = `${Math.abs(xp.spinTurns).toFixed(2)} turns/s · fast for ${xp.spinFastSecs.toFixed(1)} s`; c.updateDisplay() }, 150) }
   ftw.add(xp, 'twistSettle', 0.3, 4, 0.1).name('tornado: settle after (s)')
   ftw.add(xp, 'twistGravity', 2, 20, 0.1).name('tornado: how hard things fall')
   ftw.add(xp, 'twistBounce', 0, 0.7, 0.01).name('tornado: globe bounce')
@@ -2115,7 +2115,7 @@ export function initDebug(xp: Experience, visible = true) {
   // everything starts folded away: the panel itself and each folder inside it
   gui.foldersRecursive().forEach((f) => f.close())
   gui.close()
-  if (!visible) gui.hide()
+  if (!visible) { gui.hide(); gui.controllersRecursive().forEach((c) => c.listen(false)) } // (hidden: its live readouts stop polling every frame)
 
   const tick = () => {
     live.turbulence = ph.turbulence

@@ -76,30 +76,6 @@ export const BAUBLES = [
   glossy('#d0141c'), glossy('#c3121a'), glossy('#1f5fd6'), glossy('#e0a42a', { metal: true, roughness: 0.22 }),
 ]
 
-/** Hang baubles + fairy lights on a pine (in its local, unscaled space). */
-export function decorate(tree: THREE.Group, r: Rand, baubles = 16, bulbs = 0) {
-  const tiers = 6
-  for (let i = 0; i < baubles; i++) {
-    const k = Math.floor(r() * (tiers - 1)) / tiers
-    const radius = 0.5 * (1 - k * 0.82) * 1.06
-    const y = 0.14 + k * 0.78 - 0.15
-    const a = r() * Math.PI * 2
-    const m = new THREE.Mesh(BAUBLE_GEO, BAUBLES[Math.floor(r() * BAUBLES.length)])
-    m.scale.setScalar(0.035 + r() * 0.012)
-    m.position.set(Math.cos(a) * radius, y, Math.sin(a) * radius)
-    tree.add(m)
-  }
-  const cols = ['#ffd27a', '#ff6b5a', '#ffe9b0']
-  for (let i = 0; i < bulbs; i++) {
-    const t = r()
-    const radius = 0.5 * (1 - t * 0.82) * 1.0
-    const a = t * 28 + r() * 0.3
-    const m = new THREE.Mesh(BAUBLE_GEO, glow(cols[i % 3], 5))
-    m.scale.setScalar(0.012)
-    m.position.set(Math.cos(a) * radius, 0.1 + t * 0.75, Math.sin(a) * radius)
-    tree.add(m)
-  }
-}
 
 export function starMesh(size: number) {
   const s = new THREE.Shape()

@@ -116,30 +116,3 @@ export function glossy(c: string, o: { metal?: boolean; roughness?: number } = {
   })
 }
 
-/**
- * Studio "softbox" environment: dark room, a few big emitters.
- * Gives the glass and lacquer crisp product-shot highlights.
- */
-export function studioEnvironment(renderer: THREE.WebGPURenderer) {
-  const env = new THREE.Scene()
-  const room = new THREE.Mesh(
-    new THREE.BoxGeometry(10, 10, 10),
-    new THREE.MeshBasicMaterial({ color: '#1a0f12', side: THREE.BackSide }),
-  )
-  env.add(room)
-  const box = (w: number, h: number, c: string, i: number, p: [number, number, number]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) }))
-    m.position.set(...p)
-    m.lookAt(0, 0, 0)
-    env.add(m)
-  }
-  box(3.2, 4.5, '#ffffff', 6, [-3.5, 2.5, 3.5]) // key softbox, upper left front
-  box(1.2, 5, '#ffe2c4', 3, [4.6, 0.5, 1.5]) // warm strip right
-  box(6, 1.2, '#ffffff', 2.5, [0, 4.9, 0]) // top
-  box(5, 2, '#ff6a5a', 1.2, [0, -1, -4.9]) // red bounce behind
-  box(8, 1.5, '#ffffff', 1.4, [0, -4.9, 0]) // snow bounce
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const tex = pmrem.fromScene(env, 0.02).texture
-  pmrem.dispose()
-  return tex
-}
