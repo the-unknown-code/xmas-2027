@@ -11,10 +11,22 @@ export const SI = { k: uniform(0), at: uniform(new THREE.Vector2(0.5, 0.5)), rea
 
 export class SwirlIn {
   private t = -1
+  /** the swirl gathering before a change (0 … 1 of its strength), turning on its own clock (set from outside; 0 = none) */
+  pre = 0
+  private preT = 0
   start() { if (SWIRL_IN.on) this.t = 0 }
   /** each frame; at: the globe's middle on screen (uv) */
   update(dt: number, at: { x: number; y: number } | null) {
-    if (this.t < 0) { SI.k.value = 0; SI.zoom.value = 0; return }
+    if (this.t < 0) {
+      // (the gathering twirl, before the change: the same waves, coming on as `pre` rises)
+      if (this.pre > 0.001) {
+        this.preT += dt
+        SI.k.value = SWIRL_IN.amount * this.pre; SI.zoom.value = 0; SI.reach.value = SWIRL_IN.reach; SI.waves.value = SWIRL_IN.waves
+        SI.phase.value = this.preT * SWIRL_IN.flow * Math.PI * 2
+        if (at) SI.at.value.set(at.x, at.y)
+      } else { this.preT = 0; SI.k.value = 0; SI.zoom.value = 0 }
+      return
+    }
     this.t += dt
     const u = Math.min(1, this.t / Math.max(0.1, SWIRL_IN.over))
     // (full from the first frame, holding through most of it, then calming: gone by the end)

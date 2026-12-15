@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
 import { normalize, positionView, reflect, attribute, float, normalView, positionLocal, step, texture, uniform, uv, vec2, vec3, sin, atan, mix, smoothstep } from 'three/tsl'
-import { noiseAny } from '../../render/noise'
+import { noiseAny, texNoise } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ktx } from '../../assets/ktx'
 import { type Rand, tinMaterial, felt } from '../shared'
@@ -53,7 +53,7 @@ export function wonkaHat() {
 export function wonka(r: Rand) {
   const g = new THREE.Group()
   g.add(wonkaBar())
-  const spiral = wonkaSpiral()
+  const spiral = wonkaFall()
   g.add(spiral)
   const oompas = oompaLoompas(r)
   g.add(oompas)
@@ -61,30 +61,60 @@ export function wonka(r: Rand) {
   return g
 }
 
-/** debug: the spiral filling the back of the globe in Willy Wonka's scene */
-export const WONKA_SPIRAL = { speed: 0.3, turns: 3.5, light: 0.26, dark: 0.1, storm: 10 }
+/** the chocolate waterfall at the back of the globe in Willy Wonka's scene: how fast it pours · how wide the fall (of the
+ *  glass) · where its lip is and where it lands (−1 bottom … 1 top) · its greys: the chocolate, the light running in it,
+ *  the foam where it lands, the dark rock behind · how many streaks · how much its edges wander · how much faster in the
+ *  Oompa tornado */
+export const WONKA_FALL = { speed: 0.45, width: 2.2, lip: 1.05, land: -0.42, body: 0.55, light: 1.5, foam: 1.9, back: 0.12, streaks: 1, wander: 1, storm: 5 }
 
 /**
- * The back of the globe in Willy Wonka's scene, behind everything in it: a great spiral filling the glass, a broad
- * pale band winding in round a darker one to a hook in the middle (the film's hypnotic candy swirl), turning and
- * turning. Monochrome: two greys. Painted on the back of the glass itself (the far half of a shell just inside it), so
- * nothing in the globe ever passes through it; seen from the front, as a flat disc, however the globe is turned.
+ * The back of the globe in Willy Wonka's scene, behind everything in it: a wall of chocolate pouring down the whole
+ * of it, a waterfall (stylised, as in a cel-shaded game: noise scrolled down the fall, stretched long, cut into hard bands
+ * of light; the lip catching the light as the river tips over it; churning foam where it lands, rings spreading from
+ * it). Monochrome. Painted on the back of the glass itself (the far half of a shell just inside it), so nothing in the
+ * globe passes through it; seen from the front as a flat picture, however the globe is turned.
  */
-function wonkaSpiral() {
-  const S = WONKA_SPIRAL
-  const turnU = uniform(0), turnsU = uniform(S.turns), lightU = uniform(S.light), darkU = uniform(S.dark)
-  // (solid: the inside of the globe is drawn in a pass that skips transparent things. No cut-out rim either — its
-  // ragged edge, seen edge-on at the top of the glass as the spiral turned, was a glitch: the bands fade out instead)
+function wonkaFall() {
+  const F = WONKA_FALL
+  const flowU = uniform(0)
+  const U = { width: uniform(F.width), lip: uniform(F.lip), land: uniform(F.land), body: uniform(F.body), light: uniform(F.light), foam: uniform(F.foam), back: uniform(F.back), streaks: uniform(F.streaks), wander: uniform(F.wander) }
   const mat = new THREE.MeshBasicNodeMaterial()
   mat.fog = false
-  const RS = 0.985 // (right inside the glass: no gap round it)
-  const q = vec2(positionLocal.x, positionLocal.y).div(RS) as any // (the shell seen straight on: a flat disc)
-  const r = q.length(), a = atan(q.y, q.x).div(Math.PI * 2)
-  const s = r.mul(turnsU).sub(a).add(turnU).fract()
-  const band = smoothstep(0.46, 0.5, s).mul(smoothstep(1, 0.96, s)).add(smoothstep(0.04, 0, s)).mul(smoothstep(0.04, 0.12, r)).mul(smoothstep(0.97, 0.85, r))
-  mat.colorNode = vec3(mix(darkU, lightU, band))
+  const RS = 0.985
+  const q = vec2(positionLocal.x, positionLocal.y).div(RS) as any // (the shell seen straight on: x across, y up, −1 … 1)
+  const r = q.length(), x = q.x, y = q.y, T = flowU
+  const N = (p: any) => texNoise(p).mul(0.5).add(0.5) // (noise 0 … 1)
+  // the rock behind: dark, a little uneven
+  const rock = U.back.add(N(vec3(x.mul(3), y.mul(3), 2.0)).sub(0.5).mul(0.05))
+  // the fall: its edges wander as it pours, and it spreads a little as it falls
+  const drop = U.lip.sub(y).max(0) // (how far below the lip)
+  const half = U.width.mul(0.5).mul(drop.mul(0.25).add(1)).add(N(vec3(y.sub(T).mul(3), 1.5, 7.0)).sub(0.5).mul(0.06).mul(U.wander))
+  const inFall = smoothstep(half.add(0.012), half.sub(0.012), x.abs()).mul(step(y, U.lip)).mul(smoothstep(U.land.sub(0.08), U.land, y))
+  // streaks: noise stretched long down the fall, scrolled down it — faster lower down (it falls), cut into hard bands
+  const v = drop.pow(0.7).sub(T) // (falling: slower at the lip, gathering speed)
+  const n1 = N(vec3(x.mul(9).mul(U.streaks), v.mul(1.4), 11.0))
+  const n2 = N(vec3(x.mul(23).mul(U.streaks), v.mul(3.2), 13.0))
+  const flow = n1.mul(0.65).add(n2.mul(0.35))
+  const lit = smoothstep(0.53, 0.56, flow).mul(0.55).add(smoothstep(0.64, 0.67, flow).mul(0.45))
+  const dark = smoothstep(0.4, 0.36, flow).mul(U.body.mul(0.35))
+  const edge = smoothstep(half.sub(0.05), half, x.abs()).mul(0.35) // (its edges catch the light: thinner there)
+  const fall = U.body.add(lit.add(edge).mul(U.light.sub(U.body))).sub(dark)
+  // the lip: a bright curl of chocolate as it tips over
+  const lipBand = smoothstep(0.035, 0.0, y.sub(U.lip).abs()).mul(smoothstep(half.add(0.03), half.mul(0.7), x.abs()))
+  // the landing: churning foam, and rings running out from it across the pool
+  const atLand = y.sub(U.land)
+  const churn = N(vec3(x.mul(10), atLand.mul(10).add(T.mul(1.7)), 17.0)).add(N(vec3(x.mul(20), atLand.mul(20).sub(T.mul(2.3)), 19.0)).mul(0.5))
+  const foamZone = smoothstep(0.16, 0.0, atLand.abs()).mul(smoothstep(half.mul(1.8), half.mul(0.6), x.abs()))
+  const foam = smoothstep(0.75, 0.9, churn.mul(foamZone.add(0.35)))
+  const pool = smoothstep(U.land.add(0.02), U.land.sub(0.02), y)
+  const rings = smoothstep(0.85, 1.0, x.mul(x).mul(4).add(atLand.mul(atLand).mul(60)).sqrt().mul(6).sub(T.mul(3)).fract()).mul(pool).mul(smoothstep(1.2, 0.2, x.abs())).mul(0.06)
+  let c: any = rock
+  c = mix(c, U.body.add(rings), pool)
+  c = mix(c, fall, inFall)
+  c = mix(c, U.light, lipBand.mul(0.8))
+  c = mix(c, U.foam, foam)
+  mat.colorNode = vec3(c.mul(smoothstep(0.99, 0.88, r)))
   mat.side = THREE.BackSide // (we see the inside of the far half)
-  // the far half of a sphere: a hemisphere round +y, turned to lie round −z (away from us)
   const disc = new THREE.Mesh(new THREE.SphereGeometry(RS, 96, 32, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), mat)
   disc.renderOrder = -1
   disc.frustumCulled = false
@@ -92,12 +122,14 @@ function wonkaSpiral() {
   disc.onBeforeRender = (_r, _s, cam) => {
     cam.getWorldQuaternion(camQ)
     disc.parent?.getWorldQuaternion(parQ)
-    // round the globe's middle, its far half turned away from the camera
     disc.quaternion.copy(parQ.invert()).multiply(camQ)
     disc.updateMatrixWorld()
   }
-  // (in the tornado it whirls: `storm` times as fast at its height, easing up and down with it)
-  disc.userData.update = (dt: number) => { turnU.value += dt * S.speed * (1 + (S.storm - 1) * OOMPA_TWIST.k); turnsU.value = S.turns; lightU.value = S.light; darkU.value = S.dark }
+  // (in the Oompa tornado it pours `storm` times as fast at its height)
+  disc.userData.update = (dt: number) => {
+    flowU.value += dt * F.speed * (1 + (F.storm - 1) * OOMPA_TWIST.k)
+    for (const k of Object.keys(U) as (keyof typeof U)[]) U[k].value = F[k]
+  }
   return disc
 }
 

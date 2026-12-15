@@ -145,6 +145,8 @@ export class MoodController {
   readonly eyeShift = uniform(0)
   /** the backdrop swayed on its own (the pirates' swell): x, y shift (of the picture) and roll (radians) about its middle */
   readonly sway = uniform(new THREE.Vector3())
+  /** the backdrop's trees bent over (+ the way the train runs: left to right), by how much at their tops */
+  readonly treeBend = uniform(0)
   /** the hanging ornaments: x of the hanging point (in screen heights from the middle), height (0 bottom … 1 top), radius, how far away (0 close … 1 far) */
   private ballsAt = Array.from({ length: BALLS }, () => new THREE.Vector4())
   private balls = uniformArray(this.ballsAt, 'vec4')
@@ -485,6 +487,18 @@ export class MoodController {
   }
   private spiderWas: [number, number] | null = null
   /** ornament i on screen: where its ball hangs (pixels), its radius (pixels), and the way its thread leans (radians) */
+  /** the note ornament that plays note `c` (0 low … 2 high), on screen (px), for a ribbon round it: its ball, or — while it
+   *  still hangs hidden above the picture — the loop of its rope; null if it is not hung */
+  noteCue(c: number) {
+    const i = this.chimes.indexOf(c)
+    if (i < 0 || this.ballsAt[i].x >= 50) return null
+    if (this.hiddenOrn[i]) {
+      const l = this.loopAt[i]
+      return { x: (l.x / this.aspect.value + 0.5) * innerWidth, y: (1 - (PIVOT - (l.y + this.loopPull[i]))) * innerHeight, r: Math.max(22, l.z * innerHeight * 1.3) }
+    }
+    const o = this.ornamentOnScreen(i)
+    return { x: o.x, y: o.y + o.r, r: o.r * 1.3 }
+  }
   ornamentOnScreen(i: number) {
     const b = this.ballsAt[i], o = i * (ROPE + 1)
     const [cx, cy] = this.ballCentre(i)
@@ -536,7 +550,7 @@ export class MoodController {
   private fallingOrn = new Array<boolean>(BALLS).fill(false)
   private ornRevealed = false
   /** which note's ornament hides (0 low, 1 middle, 2 high), drawn once when the page loads */
-  private hiddenNote = Math.floor(Math.random() * 3)
+  private hiddenNote = 1 + Math.floor(Math.random() * 2) // (the second or the third: never the first, so the tune can always be begun)
   /** each hidden ornament's rope loop: (x of its middle, how far it hangs down, half its width, how much it shows) */
   private loopAt = Array.from({ length: BALLS }, () => new THREE.Vector4(99, 0, 0.03, 0))
   private loops = uniformArray(this.loopAt, 'vec4')
@@ -1633,7 +1647,15 @@ export class MoodController {
     // (and swayed, when the picture rides a swell: turned about the middle, the turn kept round on a wide screen)
     const sp = screenUV.sub(0.5).mul(vec2(this.aspect, 1)), sc = this.sway.z.cos(), sn = this.sway.z.sin()
     const swayed = vec2(sp.x.mul(sc).sub(sp.y.mul(sn)), sp.x.mul(sn).add(sp.y.mul(sc))).div(vec2(this.aspect, 1)).add(0.5).sub(this.sway.xy)
-    scene.backgroundNode = this.backdropAt(vec2(swayed.x.sub(eye.mul(this.eyeShift)), swayed.y))
+    // (the train's draught: the trees bend the way it runs — their tops most, gusting — only where a tree is drawn)
+    // (moved wherever a tree is, here or where it is bent from — so a tree is carried over, not just thinned — and only
+    // there: the sky and hills keep still. Any tree, far in the mist or near.)
+    const lift = smoothstep(0.3, 0.95, swayed.y).pow(2.6).mul(2.2) // (from the top: the feet stay put, the crowns swing over)
+    const d = this.treeBend.mul(lift).mul(sin(time.mul(6.5)).mul(0.25).add(0.75))
+    const aHere = baked.sample(vec2(swayed.x, swayed.y.oneMinus())).a, aFrom = baked.sample(vec2(swayed.x.sub(d), swayed.y.oneMinus())).a
+    const treeHere = smoothstep(0.005, 0.05, max(aHere, aFrom))
+    const bent: any = swayed.x.sub(d.mul(treeHere))
+    scene.backgroundNode = this.backdropAt(vec2(bent.sub(eye.mul(this.eyeShift)), swayed.y))
 
     this.key.position.set(-3, 5, 4)
     scene.add(this.key, this.hemi)

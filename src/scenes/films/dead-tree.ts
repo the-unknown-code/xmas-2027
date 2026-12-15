@@ -191,8 +191,8 @@ export class DeadTree {
   /** where the web's middle is and how big round it is (world), for the hint ribbon; null once it has snapped */
   webAt(out: THREE.Vector3) {
     if (this.broken || !this.group.visible) return null
-    this.group.updateWorldMatrix(true, false)
-    return { at: this.group.localToWorld(out.copy(this.webMid)), size: this.webRad * this.group.getWorldScale(new THREE.Vector3()).x }
+    this.tree.updateWorldMatrix(true, false)
+    return { at: this.tree.localToWorld(out.copy(this.webMid)), size: this.webRad * this.tree.getWorldScale(new THREE.Vector3()).x } // (the web hangs in the tree, not the group: in the tree's own frame)
   }
   private remnant: THREE.Mesh | null = null
   private remnantT = 0

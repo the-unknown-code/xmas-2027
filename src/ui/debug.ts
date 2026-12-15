@@ -21,12 +21,12 @@ import { HINT } from './hint'
 import { SMOKE_WORDS } from './smoke-words'
 import { CAPTION_PLACE } from './sparkle-caption'
 import { TICKET } from '../scenes/films/polar'
-import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE } from '../scenes/classic'
+import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE , TREES_DRAUGHT } from '../scenes/classic'
 import { BACKDROP_SWAP, BACKDROP_SOFT, SPIDER_HANG, POLAR_AURORA, SEQUOIA_FRONT } from '../backdrop/mood'
 import { LIVING_FAVICON } from './living-favicon'
 import { FESTOON, FOIL, OOMPAS, TIN, WONKA_BAR } from '../scenes/scenes'
 import { TIN_MOUTH } from '../scenes/films/oz'
-import { WONKA_SPIRAL, OOMPA_TWIST } from '../scenes/films/wonka'
+import { WONKA_FALL, OOMPA_TWIST } from '../scenes/films/wonka'
 import { GOBS } from '../physics/baubles'
 import { WONKA_SPRITES, SPRITE_LAYERS } from '../backdrop/sprites'
 import { ROPE_FX } from '../backdrop/mood'
@@ -621,7 +621,7 @@ export function initDebug(xp: Experience, visible = true) {
   fSafe.add({ go: () => xp.safe.openNow() }, 'go').name('▶ open it now')
   fSafe.add({ go: () => xp.safe.reset() }, 'go').name('▶ close it again')
   const fWonkaCue = fWonka.addFolder('Trigger caption')
-  const fWonkaSpiral = fWonka.addFolder('Globe spiral')
+  const fWonkaSpiral = fWonka.addFolder('Chocolate waterfall (behind the globe)')
   const fWonkaTw = fWonka.addFolder('Oompa tornado')
   const fWonkaOompa = fWonka.addFolder('Oompa Loompas, hat, bar, gobstoppers')
   { const fmh = fev.addFolder('🏚 Model House'); fmh.close()
@@ -760,8 +760,12 @@ export function initDebug(xp: Experience, visible = true) {
     fd.add({ go: () => xp.polarNow() }, 'go').name('▶ play the train') }
   fWonka.add(xp, 'wonkaRounds', 1, 6, 1).name('Times the three chimes are played in order')
   fWonka.add(xp, 'wonkaRain', 0, 6, 0.1).name('melody played: rains gobstoppers for (s) before the change')
+  fWonka.add(xp, 'wonkaShakePx', 0, 20, 0.5).name('…meanwhile the picture shakes, up to (px)')
+  fWonka.add(xp, 'wonkaBlur', 0, 2, 0.01).name('…and drifts out of focus, up to')
+  fWonka.add(xp, 'wonkaTwirl', 0, 2, 0.01).name('…and the swirl gathers, up to (× the arrival swirl)')
   fWonka.add({ go: () => xp.wonkaNow() }, 'go').name('▶ melody played: rain, then Wonka')
   { const fs = fWonka.addFolder('Wonka: the swirl as it comes in'); fs.close()
+    fs.add(xp, 'swirlLead', 0, 3, 0.05).name('first time (film title): starts under the black this long before the ink (s)')
     fs.add(SWIRL_IN, 'on').name('on')
     fs.add(SWIRL_IN, 'amount', 0, 2, 0.01).name('how far each ring twists')
     fs.add(SWIRL_IN, 'waves', 1, 14, 0.5).name('waves (rings across it)')
@@ -804,10 +808,14 @@ export function initDebug(xp: Experience, visible = true) {
     fr.add(xp.sound.jingleMix, 'pad', 0, 2, 0.01).name('jingle: warm chord under them')
     fr.add(xp.sound.jingleMix, 'shimmer', 0, 2, 0.01).name('jingle: shimmer on top')
     fr.add({ j: () => xp.sound.filmJingle() }, 'j').name('▶ hear the jingle')
+    fr.add(xp, 'titleMusic', 1, 10, 0.1).name('film music: louder under the title (×)')
+    fr.add(xp, 'titleMusicBack', 0.2, 10, 0.1).name('film music: back to its own level over (s, once the scene is there)')
+    fr.add(xp, 'jingleHush', 0, 5, 0.05).name('jingle: the film\'s music held back under it for (s)')
     fr.add(REVEAL, 'flare', 0, 3, 0.05).name('icon flare: brightness (0 = none)')
+    fr.add(REVEAL, 'flareSize', 0.2, 4, 0.05).name('icon flare: size (its streaks and glow)')
     fr.add(REVEAL, 'flareAt', 0, 4, 0.05).name('icon flare: blooms at (s after the title starts)')
     fr.add(REVEAL, 'flareFor', 0.2, 5, 0.05).name('icon flare: lasts (s)')
-    fr.add(REVEAL, 'titleOut', 0.1, 4, 0.05).name('title: goes over (s; the scene starts once it has gone and the ink is open)')
+    fr.add(REVEAL, 'titleOut', 0.1, 4, 0.05).name('title: goes over (s, as the ink opens)')
     fr.add(REVEAL, 'goAt', 0, 1, 0.01).name('title: starts going once the ink is this far open (0 … 1)')
     fr.add({ go: () => xp.filmTitleNow() }, 'go').name('▶ play it (this scene\'s film)') }
   const fCin = fTitle.addFolder('Title frame')
@@ -1228,7 +1236,6 @@ export function initDebug(xp: Experience, visible = true) {
     }
     fSprites.add({ shuffle: re }, 'shuffle').name('New backdrop')
   }
-  fWonkaSpiral.add(WONKA_SPIRAL, 'speed', -2, 2, 0.01).name('Spin speed (turns a second)')
   fPolNut.add(NUTCRACKER, 'x', -5, 5, 0.01).name('Left/right of the globe')
   fPolNut.add(NUTCRACKER, 'z', -5, 5, 0.01).name('Back/front of the globe')
   fPolNut.add(NUTCRACKER, 'size', 0.3, 6, 0.01).name('Height')
@@ -1262,10 +1269,19 @@ export function initDebug(xp: Experience, visible = true) {
   fPolGifts.add(GIFTS, 'grip', 0, 1.2, 0.01).name('Grip on the floor')
   fPolGifts.add(GIFTS, 'nudge', 0, 3, 0.05).name('Pushed by the pointer')
   fPolGifts.add(GIFTS, 'ballMass', 0.05, 5, 0.05).name('Weight of a Christmas ball to them')
-  fWonkaSpiral.add(WONKA_SPIRAL, 'storm', 1, 30, 0.5).name('Faster in the tornado ×')
-  fWonkaSpiral.add(WONKA_SPIRAL, 'turns', 1, 8, 0.1).name('Turns')
-  fWonkaSpiral.add(WONKA_SPIRAL, 'light', 0, 1, 0.01).name('Light band')
-  fWonkaSpiral.add(WONKA_SPIRAL, 'dark', 0, 1, 0.01).name('Dark band')
+  fWonkaSpiral.add(WONKA_FALL, 'speed', 0, 2, 0.01).name('pours: speed')
+  fWonkaSpiral.add(xp.snow.candyHop, 'value', 0, 3, 0.01).name('sweets on the floor: hops a second (each, spouts from the fall)')
+  fWonkaSpiral.add(xp.snow.candyHopUp, 'value', 0, 1, 0.01).name('sweets on the floor: how high they hop')
+  fWonkaSpiral.add(WONKA_FALL, 'storm', 1, 20, 0.5).name('pours faster in the Oompa tornado ×')
+  fWonkaSpiral.add(WONKA_FALL, 'width', 0.1, 2.5, 0.01).name('fall: width (of the glass)')
+  fWonkaSpiral.add(WONKA_FALL, 'lip', -0.2, 1.2, 0.01).name('fall: lip height')
+  fWonkaSpiral.add(WONKA_FALL, 'land', -0.9, 0.2, 0.01).name('fall: lands at')
+  fWonkaSpiral.add(WONKA_FALL, 'streaks', 0.3, 3, 0.05).name('streaks: how many')
+  fWonkaSpiral.add(WONKA_FALL, 'wander', 0, 3, 0.05).name('edges: how much they wander')
+  fWonkaSpiral.add(WONKA_FALL, 'body', 0, 3, 0.01).name('grey: the chocolate')
+  fWonkaSpiral.add(WONKA_FALL, 'light', 0, 3, 0.01).name('grey: light running in it')
+  fWonkaSpiral.add(WONKA_FALL, 'foam', 0, 3, 0.01).name('grey: foam where it lands')
+  fWonkaSpiral.add(WONKA_FALL, 'back', 0, 1, 0.01).name('grey: the rock behind')
   fWonkaCue.add(WONKA_CUE, 'hold', 0.5, 6, 0.1).name('Caption held (s)')
   fWonkaCue.add(WONKA_CUE, 'dust', 0, 400, 10).name('Caption dust')
   fWonkaCue.add(WONKA_CUE, 'size', 0.5, 2, 0.05).name('Caption size')
@@ -1354,6 +1370,10 @@ export function initDebug(xp: Experience, visible = true) {
   fPol.add(xp, 'polarSwap', 0.5, 8, 0.05).name('Trigger to scene change (s)')
   fPolTrain.add(xp, 'trainSpeed', 0.1, 2, 0.01).name('Far train speed')
   fPolTrain.add(xp, 'trainShake', 0, 3, 0.05).name('Ground shake as it passes')
+  fPolTrain.add(xp, 'trainTremor', 0, 25, 0.5).name('Ground shake: the picture trembles (px)')
+  fPolTrain.add(xp, 'trainBend', 0, 0.4, 0.005).name('Trees in the backdrop: bend after the train')
+  fPolTrain.add(xp, 'trainBendGlobe', 0, 3, 0.05).name('Trees in the globe (the woods): bend after the train')
+  fPolTrain.add(TREES_DRAUGHT, 'lean', 0, 0.35, 0.005).name('Trees in the globe: how far they lean (rad)')
   fPolTrain.add(SHARD_HOP, 'on').name('Ground shake: broken glass on the floor hops')
   fPolTrain.add(SHARD_HOP, 'high', 0, 3, 0.05).name('Ground shake: broken glass hops this high (× the baubles)')
   fPolTrain.add(SHARD_HOP, 'often', 0, 3, 0.05).name('Ground shake: broken glass hops this often (×)')
@@ -1565,6 +1585,12 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add(CROOKED.stone, 'value', 0, 1.5, 0.01).name('stone brightness')
     fk.add(CROOKED.lamp, 'value', 0, 4, 0.05).name('lantern brightness')
     fk.add(xp.sound.mix, 'clock', 0, 2, 0.01).name('sound: ticks and the bell (volume)')
+    fk.add(xp.sound.tollMix, 'level', 0, 3, 0.01).name('midnight bell: louder by (×)')
+    fk.add(xp.sound.tollMix, 'body', 0, 2, 0.01).name('midnight bell: the deep shudder under it')
+    fk.add(xp.tollTilt, 'angle', 0, 0.3, 0.005).name('midnight bell: camera knocked over by (rad)')
+    fk.add(xp.tollTilt, 'swing', 0.5, 8, 0.1).name('midnight bell: how fast it swings back')
+    fk.add(xp.tollTilt, 'settle', 0.2, 4, 0.05).name('midnight bell: how soon it settles')
+    fk.add({ go: () => xp.sound.toll() }, 'go').name('▶ hear the bell')
     fk.add({ go: () => xp.setClock(11, 59) }, 'go').name('▶ set to 11:59 (test)') }
   { const sf = gui.addFolder('📮 Share card'); sf.close()
     sf.add(SHARE, 'flash', 0, 1, 0.01).name('shutter flash: how bright')
@@ -1961,13 +1987,13 @@ export function initDebug(xp: Experience, visible = true) {
       try {
         localStorage.removeItem(SAVE_KEY)
       } catch { /* nothing to remove */ }
-      flash(forgetCtl, '✓ cleared — reload for the defaults (11 Dec, 17:31)', '✕ clear saved settings')
+      flash(forgetCtl, '✓ cleared — reload for the built-in defaults', '✕ clear saved settings')
     },
   }
   const saveCtl = fset.add(store, 'save').name('💾 save')
   const forgetCtl = fset.add(store, 'forget').name('✕ clear saved settings')
 
-  // the built-in defaults first (the values exported on 13 Dec, 10:36), then whatever was saved in this browser over them
+  // the built-in defaults first (the values exported on 15 Dec, 10:03, and changed since), then whatever was saved in this browser over them
   restore(gui, DEFAULT_SETTINGS)
   // apply what was saved last time
   try {

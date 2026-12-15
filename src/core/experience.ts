@@ -17,7 +17,7 @@ import { OrigamiFrog } from '../scenes/films/origami-frog'
 import { FLOOR } from '../physics/baubles'
 import { DREAM_EDGE, RACK } from '../render/post'
 import { IGLOO_EYES } from '../scenes/igloo-eyes'
-import { RABBIT } from '../scenes/classic'
+import { RABBIT, TREES_DRAUGHT } from '../scenes/classic'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
@@ -228,7 +228,7 @@ export class Experience {
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
   /** the film's title, struck in the first time its scene is found */
-  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); f.onJingle = () => { this.sound.hushMusic(3.5); this.sound.filmJingle() }; f.onInk = () => { if (!this.titleMode && !this.logoMode) { this.filmInT = 0; if (RACK.on) this.rackT = 0 } }; return f })()
+  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); f.onJingle = () => { this.sound.hushMusic(this.jingleHush); this.sound.filmJingle() }; f.onInk = () => { if (!this.titleMode && !this.logoMode) { this.filmInT = 0; if (RACK.on) this.rackT = 0 } }; return f })()
   private foundWait = 0
   private filmOwed: string | null = null
   private filmSceneWas = ''
@@ -664,7 +664,7 @@ export class Experience {
   /** where the tornado goes: Oz, or back from it */
   private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' ? 'emerald' : this.beforeOz }
   private startTwist(dir: number) {
-    this.twistT = 0
+    this.flashFree = true; this.noFlashFor = 0; this.twistT = 0
     if (this.cfg.scene === 'wonka') this.foundSecret('E19') // (a secret: the Oompa-Loompas taken by the wind)
     this.twistSwapped = false
     this.twistDir = dir
@@ -1153,7 +1153,7 @@ export class Experience {
       // fell asleep: the smoke filled the glass and was left there a while — stirring now doesn't wake us, it carries us
       // into the dream (the NeverEnding Story), with the white flash; the smoke clears behind it
       const asleep = this.seanceT >= SEANCE.rise + this.asleepAfter && !SECRET_SCENES.includes(this.cfg.scene) && !this.changing && this.phase === 'idle' && !this.logoMode
-      if (asleep) { this.prepare('neverending'); this.flashToT = 0; this.flashTo = 'neverending' }
+      if (asleep) { this.prepare('neverending'); this.flashFree = true; this.noFlashFor = 0; this.flashToT = 0; this.flashTo = 'neverending' }
       this.seanceOut = 0
       this.seanceFrom = 1 - (1 - Math.min(1, this.seanceT / SEANCE.rise)) ** 1.35
       // Santa, woken from a deep sleep (the first time only, and only once it had really come)
@@ -1528,6 +1528,11 @@ export class Experience {
   /** how hard the ground shakes as the train passes (globe rattle, balls on the floor hop) */
   trainShake = 1
   private trainShakeK = 0
+  /** the train going by: the picture trembles this much (px, at full shake), and the trees in the backdrop bend this far after it */
+  trainTremor = 6
+  trainBend = 0.12
+  trainBendGlobe = 1
+  private trainTrembling = false
   /** how straight down a knock must be: sideways speed at most this × the downward speed */
   polarStraight = 0.5
   /** how high (globe radii) it must have been lifted since the last knock */
@@ -1592,7 +1597,7 @@ export class Experience {
     else if (this.polarTimes.length >= 2) this.knockHintAt = -1
     if (this.polarTimes.length >= this.polarHits && this.cfg.scene !== 'polar' && this.phase === 'idle' && this.twistT < 0 && this.polarT < 0 && this.wonkaT < 0) {
       this.polarTimes = []
-      this.polarT = 0
+      this.flashFree = true; this.noFlashFor = 0; this.polarT = 0
       this.polarFound = true
       { this.hint.hide(); const url = HINT_VOICES.train; if (url) void this.sound.hintSay(url) } // (Santa: the train is coming!)
       this.prepare('polar') // (built and compiled while the fog rolls in, so the swap costs nothing)
@@ -1721,6 +1726,12 @@ export class Experience {
     if (c === this.wonkaSeq) this.wonkaSeq++
     else { this.wonkaDone = 0; this.wonkaSeq = c === 0 ? 1 : 0 } // (a wrong note: start again — from it, if it is the first)
     const stamp = ++this.noteStamp
+    // the right note: a ribbon at once round the next one in the tune (its ball, or its rope while it still hangs hidden),
+    // until Wonka has been found
+    if (this.wonkaSeq >= 1 && this.wonkaSeq <= 2 && !this.filmsFound.has('wonka') && this.cfg.scene !== 'wonka') {
+      const next = this.wonkaSeq, at = this.sky.noteCue(next)
+      if (at) this.hintRibbon.ring(at.x, at.y, at.r, () => { const p = this.sky.noteCue(next); return p ? { x: p.x, y: p.y } : null })
+    }
     // the right first note, at the very start: a hint of what the right order opens, until Wonka has been found —
     // but only if no other note follows it within `notesHintWait` s (someone already playing on needs no hint)
     if (this.wonkaSeq === 1 && this.wonkaDone === 0 && !this.wonkaFound && this.cfg.scene !== 'wonka' && this.sky.allRevealed) // (not before the hidden ornaments have come down)
@@ -1738,7 +1749,7 @@ export class Experience {
     }
     if (++this.wonkaDone >= this.wonkaRounds && this.wonkaT < 0 && this.cfg.scene !== 'wonka' && this.phase === 'idle' && !this.changing) {
       this.wonkaDone = 0
-      this.wonkaT = 0; this.oompaSaid = false
+      this.flashFree = true; this.noFlashFor = 0; this.wonkaT = 0; this.oompaSaid = false
       this.wonkaFound = true
       this.wonkaSwapped = false
       this.prepare('wonka') // (built while the white comes up)
@@ -1848,6 +1859,27 @@ export class Experience {
   }
   get changing() { return this.wonkaT >= 0 || this.twistT >= 0 || this.polarBusy || this.nesT >= 0 || this.filmExitT >= 0 || this.flashToT >= 0 || this.dramaT >= 0 }
   wonkaNow() { if (this.tutorial.active) return; if (this.wonkaT < 0 && this.twistT < 0 && !this.polarBusy && this.nesT < 0 && this.cfg.scene !== 'wonka') { this.wonkaT = 0; this.wonkaFound = true; this.wonkaSwapped = false; this.oompaSaid = false; this.prepare('wonka'); this.prepareOz() } }
+  /** the melody played, the gobstoppers raining: how hard the picture shakes (px), how far out of focus it drifts, how strong the swirl gathers before the change */
+  wonkaShakePx = 6
+  wonkaBlur = 0.6
+  wonkaTwirl = 0.6
+  /** the film's own music, while its scene is in the globe (also under its title, the first time: see tick) — lifted
+   *  `titleMusic` × while the title is up, easing back to its own level over `titleMusicBack` s once the scene is there */
+  titleMusic = 4
+  titleMusicBack = 3
+  private filmMusic(dt = 1 / 60) {
+    { const want = this.filmTitle.revealingNow ? this.titleMusic : 1, b = this.sound.musicBoost
+      this.sound.musicBoost = want > b ? want : b + (want - b) * (1 - Math.exp(-dt * 3 / Math.max(0.1, this.titleMusicBack))) }
+    const oz = this.cfg.scene === 'emerald' && !this.logoMode && !this.titleMode
+    const moon = this.cfg.scene === 'rocket' && !this.logoMode && this.sky.struckFor >= 0.3 // (from the moment the capsule strikes)
+    const wonka = this.cfg.scene === 'wonka' && !this.logoMode && !this.titleMode
+    const fantasia = this.cfg.scene === 'neverending' && !this.logoMode && !this.titleMode
+    const express = this.cfg.scene === 'polar' && !this.logoMode && !this.titleMode
+    const halloween = this.cfg.scene === 'nightmare' && !this.logoMode && !this.titleMode
+    const home = this.cfg.scene === 'homealone' && !this.logoMode && !this.titleMode
+    if (oz || moon || wonka || fantasia || express || halloween || home) this.sound.musicTrack = moon ? 'voyage' : wonka ? 'golden' : fantasia ? 'fantasia' : express ? 'polar' : halloween ? 'nightmare' : home ? 'homealone' : this.sound.ozTrack // (left as it was while one fades out)
+    this.sound.musicWant = oz || moon || wonka || fantasia || express || halloween || home ? 1 : 0
+  }
   private wonkaStep(dt: number) {
     if (this.wonkaT < 0) return
     const t0 = this.wonkaT, t1 = (this.wonkaT += dt)
@@ -1856,6 +1888,15 @@ export class Experience {
     const R = Math.max(0, this.wonkaRain)
     if (t0 === 0) { this.baubles.scatterGobs(this.camera, this.globe.group.position); if (R > 0) this.sound.wonkaChord() }
     const t = t1 - R // (the flash's own clock, as it was)
+    // while the gobstoppers rain: the picture shakes, harder and harder, it drifts out of focus, and the swirl of
+    // Wonka's world begins to gather — the change is coming
+    {
+      const k = R > 0 ? Math.min(1, t1 / R) : 1, on = t < 0.35 && !this.wonkaSwapped
+      const amp = on ? this.wonkaShakePx * Math.pow(k, 1.5) : 0
+      this.canvas.style.transform = amp > 0.05 ? `translate(${(Math.random() - 0.5) * amp}px, ${(Math.random() - 0.5) * amp}px)` : ''
+      this.post.soft.value = on ? this.wonkaBlur * k * k : 0
+      this.swirlIn.pre = on ? this.wonkaTwirl * Math.max(0, (k - 0.45) / 0.55) ** 2 : 0
+    }
     // a white flash, and under it the scene changes
     this.post.blind.value = t < 0 ? 0 : Math.min(1, t / 0.25) * (1 - ease((t - 0.6) / 0.8))
     if (t > 0.35 && !this.wonkaSwapped) {
@@ -1866,7 +1907,7 @@ export class Experience {
     }
     // Santa, on the Oompa-Loompas: `oompaSayAfter` s after the world is revealed
     if (this.wonkaSwapped && !this.oompaSaid && t > 0.35 + this.oompaSayAfter) { this.oompaSaid = true; this.hint.hide(); const url = HINT_VOICES.oompa; if (url) void this.sound.hintSay(url) }
-    if (t > 1.5 && (this.oompaSaid || !HINT_VOICES.oompa)) { this.wonkaT = -1; this.post.blind.value = 0 }
+    if (t > 1.5 && (this.oompaSaid || !HINT_VOICES.oompa)) { this.wonkaT = -1; this.post.blind.value = 0; this.swirlIn.pre = 0 }
     else if (t > 1.5) this.post.blind.value = 0
   }
   /** The NeverEnding Story: an ∞ drawn on the glass with the pointer — found in the line left on it */
@@ -1884,7 +1925,7 @@ export class Experience {
   }
   neverendingNow() {
     if (this.changing) return // (in its own scene too: the sign is breathed on the glass again, and the flash)
-    this.nesT = 0
+    this.flashFree = true; this.noFlashFor = 0; this.nesT = 0
     if (this.cfg.scene !== 'neverending') this.prepare('neverending') // (built while the sign fogs up)
     this.fogSign.show()
   }
@@ -1946,7 +1987,7 @@ export class Experience {
     sky.trainGlow.value = running ? ease((t - 5.4) / 1.2) : 0
     // the ground trembles as it goes by: up as it comes, gone as the white takes it
     this.trainShakeK = running ? ease((t - 0.8) / 1.5) * (1 - ease((t - (SWAP - 0.8)) / 0.6)) * this.trainShake : 0
-    this.post.blind.value = ease((t - 6.25) / 0.4) * (1 - ease((t - 6.9) / 0.8))
+    if (t < 7.9 && this.twistT < 0) this.post.blind.value = ease((t - 6.25) / 0.4) * (1 - ease((t - 6.9) / 0.8)) // (its own flash only: once it is over, or with a tornado blowing, the white is left to them)
     // the ambience darker as the train goes by — back up out of the white
     const passing = ease((t - this.trainDarkFrom) / 1.2) * (1 - ease((t - 6.5) / 0.5))
     this.post.trainDim.value = this.trainDark * passing
@@ -1998,6 +2039,10 @@ export class Experience {
   private clockTurn = 0
   private clockWait = 0
   private midnightT = -1
+  /** midnight's bell: the camera's tilt — how far it is knocked over (rad), how fast it swings back, how soon it settles */
+  readonly tollTilt = { angle: 0.07, swing: 3.2, settle: 1.1 }
+  private tollT = -1
+  private tollSide = 1
   /** midnight: how far the picture has gone to black (held through the flash into the Nightmare) */
   private midnightBlack = 0
   /** midnight: bats loose in the room as the dark comes down */
@@ -2013,8 +2058,16 @@ export class Experience {
   private revealSwapping = false
   /** the film's scene held still under the black and its title (see tick) */
   private revealHold = false
+  /** Wonka's arrival swirl starts this long (s) before its reveal's ink opens (under the black) */
+  swirlLead = 1
+  /** the jingle: the film's music held back this long (s) under it, then it comes up */
+  jingleHush = 1.2
   /** after a film's reveal: seconds its own arrival flash is still kept off */
   private noFlashFor = 0
+  /** a new change has begun since the last reveal: its flash is not held back */
+  private flashFree = false
+  /** the black over a film's arrival, from this moment's flash */
+  private coverNow(onNew = false) { this.flashFree = false; this.filmTitle.cover(this.post.blind.value, onNew) } // (onNew: the film is already in, and in sight: the black comes at once, not slowly over it)
   private rocketHitWas = false
   /** the clock menu: a found secret's picture filling the glass behind its words */
   readonly eggShot = new EggShot()
@@ -2027,7 +2080,7 @@ export class Experience {
       const k = Math.min(1, this.midnightT / Math.max(0.05, CROOKED.midnight)); this.midnightDark = CROOKED.dark * k * k * (3 - 2 * k)
       // …and all the way out to black — nothing left — held black into the Nightmare's (black) flash
       this.midnightBlack = Math.pow(k, 1.5); this.post.blindTone.value = 0; this.post.blind.value = this.midnightBlack
-      if (this.midnightT >= CROOKED.midnight + CROOKED.hold && !this.changing) { this.midnightT = -1; this.prepare('nightmare'); this.flashToT = 0; this.flashTo = 'nightmare' }
+      if (this.midnightT >= CROOKED.midnight + CROOKED.hold && !this.changing) { this.midnightT = -1; this.prepare('nightmare'); this.flashFree = true; this.noFlashFor = 0; this.flashToT = 0; this.flashTo = 'nightmare' }
       return
     }
     // turning the globe turns a hand, one step for each few degrees: spun to the right, the hours go on one by one;
@@ -2044,7 +2097,7 @@ export class Experience {
       this.clockTurn -= (right ? 1 : -1) * step
       clk.step(right ? 1 : 0, right ? 0 : 5) // (an hour, or five minutes: always a clean time)
       this.sound.clockStep(right)
-      if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.clockTurn = 0; (clk as { burst?: () => void }).burst?.(); const g = this.globe.group; this.midnightBats.start(g.position, GLOBE.radius * g.scale.x, this.camera); break } // (and a flock of them loose in the room) // (and the bats burst out of the clock)
+      if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.tollT = 0; this.tollSide = Math.random() < 0.5 ? -1 : 1; this.shakeNow(0.6); this.clockTurn = 0; (clk as { burst?: () => void }).burst?.(); const g = this.globe.group; this.midnightBats.start(g.position, GLOBE.radius * g.scale.x, this.camera); break } // (and a flock of them loose in the room) // (and the bats burst out of the clock)
     }
   }
   /** Oz: the paper frog from the NeverEnding Story, carried along by its tornado — there only when Oz was reached from it */
@@ -2056,7 +2109,7 @@ export class Experience {
     // a film found for the first time: the old scene fades to black first, and only then is the film put in, under the
     // black (OLD SCENE → TITLE → NEW SCENE); see revealStep
     if (!this.rehearsing && !this.revealSwapping && scene !== 'rocket' && this.filmTitle.willReveal(scene) && this.cfg.scene !== scene) { // (Méliès' is found when the moon is struck, not when it comes)
-      if (this.revealDefer !== scene) { this.revealDefer = scene; this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear() }
+      if (this.revealDefer !== scene) { this.revealDefer = scene; this.coverNow(); this.hintRibbon.clear() }
       return
     }
     if (scene === 'neverending' && this.cfg.scene !== 'neverending') this.dreamFrom = this.cfg.scene
@@ -2799,14 +2852,21 @@ export class Experience {
     // opening, Santa's line…) plays after the title, as the ink reveals it
     { // (any way a film comes for the first time — put in by swapNow, by the tornado, by a film's own sequence — it is held)
       const s = this.cfg.scene
-      if (!this.revealHold && !this.rehearsing && s !== this.filmSceneWas && s !== 'rocket' && this.filmTitle.willReveal(s)) { this.revealHold = true; this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear() }
+      if (!this.revealHold && !this.rehearsing && s !== this.filmSceneWas && s !== 'rocket' && this.filmTitle.willReveal(s)) { this.revealHold = true; this.coverNow(true); this.hintRibbon.clear() }
     }
     if (this.revealHold) {
       const ft = this.filmTitle, s = this.cfg.scene
       if (s !== this.filmSceneWas && FILM_TITLES[s] && s !== 'rocket') { this.filmSceneWas = s; this.filmOwed = s; this.snow.scatter() }
       this.foundWait = this.filmOwed ? this.foundWait + dt : 0
-      if (this.filmOwed && this.foundWait > Math.max(0.15, REVEAL.fadeIn * 0.6)) { ft.discover(this.filmOwed); this.filmOwed = null }
+      if (this.filmOwed && this.foundWait > this.filmTitle.titleWait) { ft.discover(this.filmOwed); this.filmOwed = null }
       ft.update(dt)
+      // (its music already comes in under the title — the scene waits, the film's sound does not)
+      this.filmMusic(dt)
+      this.sound.update(dt, { wind: this.world.windNow, gust: 0, moving: 0, turning: 0, squall: 0 })
+      // Wonka's swirl: begun under the black, `swirlLead` s before the ink opens, so the ink (as the white did) opens on
+      // it already calming — not on its first, strongest turn round the globe
+      if (s === 'wonka' && this.swirlSceneWas !== s && ft.since >= REVEAL.inkAt - this.swirlLead) { this.swirlIn.start(); this.swirlSceneWas = s }
+      if (this.swirlSceneWas === s) { const c = this.globeCircle(); this.swirlIn.update(dt, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
       if (!this.filmOwed && !ft.beforeInk) { this.revealHold = false; this.noFlashFor = 2.5 } // (the film's own arrival flash, picking up where it was held, is not shown either)
       this.post.blind.value = 0 // (the film's own flash is not shown under the ink)
       this.post.render()
@@ -3088,7 +3148,7 @@ export class Experience {
       if (ok) {
       this.homeFound = true
       this.logoMode = this.titleMode = false
-      if (this.cfg.scene !== 'homealone' && this.flashToT < 0) { this.prepare('homealone'); this.flashToT = 0; this.flashTo = 'homealone' } // (in a white flash, as the other films come: the one warmed ahead, if it is ready)
+      if (this.cfg.scene !== 'homealone' && this.flashToT < 0) { this.prepare('homealone'); this.flashFree = true; this.noFlashFor = 0; this.flashToT = 0; this.flashTo = 'homealone' } // (in a white flash, as the other films come: the one warmed ahead, if it is ready)
       }
     }
     this.warmUp(dt)
@@ -3119,7 +3179,13 @@ export class Experience {
       g.position.y += Math.abs(Math.sin(t * 41 + 0.7)) * a
       this.baubles.rumble(this.trainShakeK, dt)
       this.glassBreak.rumble(this.trainShakeK, dt) // (and the broken glass on the floor hops with them)
-    }
+      // …and the whole picture trembles with the ground
+      const amp = this.trainTremor * this.trainShakeK
+      this.canvas.style.transform = amp > 0.05 ? `translate(${(Math.random() - 0.5) * amp}px, ${(Math.random() - 0.5) * amp}px)` : ''
+      this.trainTrembling = true
+    } else if (this.trainTrembling) { this.trainTrembling = false; this.canvas.style.transform = '' }
+    this.sky.treeBend.value += ((this.trainShakeK > 0.001 ? this.trainShakeK * this.trainBend : 0) - this.sky.treeBend.value) * (1 - Math.exp(-dt * 2.5)) // (the trees lean into the draught and spring back after)
+    TREES_DRAUGHT.push = this.trainShakeK > 0.001 ? Math.min(1, this.trainShakeK) * this.trainBendGlobe : 0 // (and the woods in the globe: pushed over with it, springing back on their own when it has gone)
     if (this.rumble > 0.001) {
       // the rocket's engine shakes the whole globe on the floor: a fast, small rattle
       const t = this.elapsed, a = this.rumble * this.rumble * 0.014
@@ -3404,7 +3470,8 @@ export class Experience {
       this.saySceneWas = this.cfg.scene
     }
     // Wonka's world coming in, however it came (the notes, the menu, a shake): spun in a swirl that unwinds
-    if (this.cfg.scene !== this.swirlSceneWas) { if (this.cfg.scene === 'wonka' && !this.rehearsing && !this.preloading) this.swirlIn.start(); this.swirlSceneWas = this.cfg.scene }
+    // (a film's reveal: the swirl waits until the ink has wholly opened, so it turns the whole picture once — not inside the ink's hole first)
+    if (this.cfg.scene !== this.swirlSceneWas && !this.filmTitle.revealingNow) { if (this.cfg.scene === 'wonka' && !this.rehearsing && !this.preloading) this.swirlIn.start(); this.swirlSceneWas = this.cfg.scene }
     { const c = this.globeCircle(); this.swirlIn.update(dt, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
     this.trainDust.update(this.trainDustK, dt, this.camera)
     this.crookedClock(dt)
@@ -3501,19 +3568,19 @@ export class Experience {
       if (this.rehearsing) this.filmSceneWas = s // (a rehearsal: no film found, no snow stirred)
       else if (s !== this.filmSceneWas) {
         this.filmSceneWas = s; this.filmOwed = s === 'rocket' ? null : s
-        if (this.filmOwed && this.filmTitle.willReveal(s)) { this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear(); this.revealHold = true } // (a film found for the first time: black, and its scene held until the ink)
+        if (this.filmOwed && this.filmTitle.willReveal(s)) { this.coverNow(true); this.hintRibbon.clear(); this.revealHold = true } // (a film found for the first time: black, and its scene held until the ink)
         if (FILM_TITLES[s]) this.snow.scatter() // (a film found: the globe's snow fills it, as after a shake, however it came)
       }
       const hitNow = s === 'rocket' && this.sky.struckFor >= 0
       if (hitNow && !this.rocketHitWas) this.sound.rocketHit() // (the capsule buries its nose in the moon)
       this.rocketHitWas = hitNow
       const struck = s === 'rocket' && this.sky.struckFor >= 0.3
-      if (struck && !this.rocketStruckWas) { this.snow.scatter(); this.filmOwed = 'rocket'; if (this.filmTitle.willReveal('rocket')) { this.filmTitle.cover(this.post.blind.value); this.hintRibbon.clear(); this.revealHold = true } this.cueKind = 'melies'; this.cueT = 0 }
+      if (struck && !this.rocketStruckWas) { this.snow.scatter(); this.filmOwed = 'rocket'; if (this.filmTitle.willReveal('rocket')) { this.coverNow(); this.hintRibbon.clear(); this.revealHold = true } this.cueKind = 'melies'; this.cueT = 0 }
       this.rocketStruckWas = struck
       if (this.revealDefer && this.filmTitle.blackFull) { const d = this.revealDefer; this.revealDefer = null; this.revealSwapping = true; this.swapNow(d); this.revealSwapping = false; this.revealHold = true }
       const revealing = !!this.filmOwed && this.filmTitle.willReveal(this.filmOwed)
       this.foundWait = this.filmOwed && (this.post.blind.value < 0.02 || revealing) ? this.foundWait + dt : 0
-      if (this.filmOwed && this.foundWait > (this.filmTitle.willReveal(this.filmOwed) ? Math.max(0.15, REVEAL.fadeIn * 0.6) : 0.5)) { this.filmTitle.discover(this.filmOwed); this.filmOwed = null }
+      if (this.filmOwed && this.foundWait > (this.filmTitle.willReveal(this.filmOwed) ? this.filmTitle.titleWait : 0.5)) { this.filmTitle.discover(this.filmOwed); this.filmOwed = null }
       this.filmTitle.update(dt)
     }
     this.gifts.cameraZ = this.camera.position.z
@@ -3531,15 +3598,7 @@ export class Experience {
     this.world.update(dt)
     // the music: Oz's while the Tin Man is in the globe (it comes up under the white of the tornado's flash);
     // the piano for Méliès' moon, from the launch site to the film's title card
-    const oz = this.cfg.scene === 'emerald' && !this.logoMode && !this.titleMode
-    const moon = this.cfg.scene === 'rocket' && !this.logoMode && this.sky.struckFor >= 0.3 // (from the moment the capsule strikes)
-    const wonka = this.cfg.scene === 'wonka' && !this.logoMode && !this.titleMode
-    const fantasia = this.cfg.scene === 'neverending' && !this.logoMode && !this.titleMode
-    const express = this.cfg.scene === 'polar' && !this.logoMode && !this.titleMode
-    const halloween = this.cfg.scene === 'nightmare' && !this.logoMode && !this.titleMode
-    const home = this.cfg.scene === 'homealone' && !this.logoMode && !this.titleMode
-    if (oz || moon || wonka || fantasia || express || halloween || home) this.sound.musicTrack = moon ? 'voyage' : wonka ? 'golden' : fantasia ? 'fantasia' : express ? 'polar' : halloween ? 'nightmare' : home ? 'homealone' : this.sound.ozTrack // (left as it was while one fades out)
-    this.sound.musicWant = oz || moon || wonka || fantasia || express || halloween || home ? 1 : 0
+    this.filmMusic(dt)
     // and the floor the globe stands on is the moon's in Méliès' scene
     {
       // the film dirt: in Méliès' scene the picture becomes a running print — its dirt moving frame to frame
@@ -3650,7 +3709,7 @@ export class Experience {
     }
     this.post.reveal.value = this.inkIn
     if (this.noFlashFor > 0) this.noFlashFor -= dt
-    if (this.filmTitle.revealingNow || this.noFlashFor > 0) this.post.blind.value = 0 // (a film's own arrival flash, still running under its title: the ink opens onto the scene, not onto white)
+    if ((this.filmTitle.revealingNow || this.noFlashFor > 0) && !this.flashFree) this.post.blind.value = 0 // (a new change begun since — its own flash is shown) // (a film's own arrival flash, still running under its title: the ink opens onto the scene, not onto white)
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
     // frame). Everything still runs every frame — only the drawing waits — so it costs less, not more.
     // (…and, only if NIGHTMARE.smoothSwarm, not while the spider swarm runs: then the whole picture is drawn every frame)
@@ -3773,10 +3832,20 @@ export class Experience {
     }
     this.camera.lookAt(this.camLook)
     if (k > 0.001) this.camera.rotateZ(Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * k)
+    // midnight's bell: the stroke knocks the picture over to one side — the camera lurches and rolls back, swinging
+    // a little past level a couple of times as it settles (the backdrop tilting with it)
+    let tollRoll = 0
+    if (this.tollT >= 0) {
+      const t = (this.tollT += dt), T = this.tollTilt
+      tollRoll = T.angle * Math.sin(t * T.swing) * Math.exp(-t * T.settle) * this.tollSide
+      this.camera.rotateZ(tollRoll)
+      if (t > 6) this.tollT = -1
+    }
     // (the backdrop is drawn to the screen: it does not ride with the camera — it sways on its own, the other way
     // and less, so the far sea and sky lag against the deck)
     if (this.sky) {
       if (k > 0.001) { const t = this.elapsed * W.speed, b = this.backdropSway * k; this.sky.sway.value.set(-Math.sin(t * 0.55 + 1.1) * W.rise * 0.6 * 0.4 * b, -Math.sin(t * 0.9) * W.rise * 0.4 * b, -Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * b) }
+      else if (tollRoll !== 0) this.sky.sway.value.set(0, 0, tollRoll) // (the bell's tilt: the backdrop with the room)
       else if (this.sky.sway.value.lengthSq() > 0) this.sky.sway.value.set(0, 0, 0)
     }
     // the tornado: the camera pushes in on the globe and shakes, the picture smearing with it (render/twist-cam.ts)

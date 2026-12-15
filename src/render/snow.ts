@@ -50,6 +50,10 @@ export class Snow {
   readonly candy = uniform(0)
   /** how much bigger a sweet is than a scrap of paper */
   readonly candySize = uniform(4.5)
+  /** Wonka's: the sweets lying on the bed hop now and then, gently, as if thrown up by the chocolate falling behind
+   *  them (more toward the back, where it lands): hops a second each, how hard (up) */
+  readonly candyHop = uniform(0.6)
+  readonly candyHopUp = uniform(0.22)
   /** of the snow's pieces, the share that are sweets (fewer and bigger, so each reads as one) */
   readonly candyShare = uniform(0.07)
   readonly beamAt = uniform(new THREE.Vector3())
@@ -279,6 +283,16 @@ export class Snow {
         }).Else(() => {
           // turbulent bursts pick flakes off the bed and into the flow
           p.y.addAssign(uj.length().sub(crit).mul(this.dt).mul(this.liftAmt).mul(hash(id.add(jt)).add(0.5)))
+        })
+        // Wonka's sweets, lying on the bed: now and then one is tossed up — a little spout — and sinks back through the
+        // liquid (the flow's own drag brings it down gently); more of them toward the back, where the waterfall lands
+        const sweetHere = this.candy.mul(step(hash(id.add(907)), this.candyShare))
+        const back = smoothstep(0.4, -0.6, p.z.div(R)).mul(0.75).add(0.25)
+        If(sweetHere.greaterThan(0.5).and(hash(key.add(uint(31337))).lessThan(this.candyHop.mul(this.dt).mul(back))), () => {
+          v.y.assign(this.candyHopUp.mul(hash(key.add(uint(4242))).mul(0.8).add(0.6)))
+          v.x.addAssign(hash(key.add(uint(777))).sub(0.5).mul(0.06))
+          v.z.addAssign(hash(key.add(uint(888))).mul(0.05))
+          p.y.addAssign(0.003)
         })
       })
     })().compute(N)

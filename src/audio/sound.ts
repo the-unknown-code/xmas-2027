@@ -339,6 +339,8 @@ export class Sound {
     const toStrong = (Math.ceil(pos / strong) * strong - pos) * beat, toBeat = (Math.ceil(pos) - pos) * beat
     return toStrong < 0.75 ? toStrong : toBeat
   }
+  /** the films' music lifted for a while (× its level): under a film's title, the first time it is found */
+  musicBoost = 1
   private updateMusic(twister: number, squall: number) {
     const ctx = this.ctx!, mb = this.musicBufs[this.musicTrack], tr = TRACKS[this.musicTrack]
     // (the other piece was chosen: the one playing makes way)
@@ -362,7 +364,7 @@ export class Sound {
     const mu = this.music
     if (!mu) return
     // soft, under the wind; held down while a tornado blows or a squall passes, rising as it dies
-    const level = this.mix.music * 0.6 * tr.gain * 10 ** ((MUSIC_LUFS - tr.lufs) / 20) * this.musicWant * (1 - 0.85 * clamp(twister)) * (1 - 0.4 * clamp(squall))
+    const level = this.mix.music * this.musicBoost * 0.6 * tr.gain * 10 ** ((MUSIC_LUFS - tr.lufs) / 20) * this.musicWant * (1 - 0.85 * clamp(twister)) * (1 - 0.4 * clamp(squall))
     this.follow(mu.g.gain, level, Math.max(0.02, this.musicFade / 3)) // (there, near enough, in musicFade s)
     if (this.musicWant === 0 && mu.g.gain.value < 0.002) {
       mu.src.stop()
@@ -733,12 +735,18 @@ export class Sound {
     s.buffer = this.tickBuf; s.playbackRate.value = hour ? 0.82 : 1.05; g.gain.value = this.mix.clock * (hour ? 1.3 : 0.9)
     s.connect(g).connect(this.voiceOut); this.voices++; s.start(); s.onended = () => { this.voices--; s.disconnect(); g.disconnect() }
   }
+  /** midnight's bell: how loud (× the clock's sounds), and how much of the deep shudder under it */
+  readonly tollMix = { level: 1.6, body: 1 }
   /** midnight: a great old bell, struck — deep, its overtones beating, ringing a long time */
   toll() {
     const ctx = this.ctx
     if (!ctx || ctx.state !== 'running') return
-    const now = ctx.currentTime, v = this.mix.clock
-    for (const [f, a, len] of [[98, 0.5, 6], [196, 0.28, 4.5], [233, 0.18, 3.5], [294, 0.14, 3], [392, 0.08, 2.2], [523, 0.05, 1.6], [98.6, 0.3, 6]] as const) {
+    const now = ctx.currentTime, v = this.mix.clock * this.tollMix.level
+    // (under it all, felt more than heard: the tower itself shuddering with the stroke)
+    { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(62, now); o.frequency.exponentialRampToValueAtTime(44, now + 1.2)
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.9 * v * this.tollMix.body, now + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4)
+      o.connect(g).connect(this.voiceOut); this.voices++; o.start(now); o.stop(now + 2.5); o.onended = () => { this.voices--; o.disconnect(); g.disconnect() } }
+    for (const [f, a, len] of [[49, 0.35, 7], [98, 0.5, 7], [196, 0.28, 5], [233, 0.18, 4], [294, 0.14, 3.4], [392, 0.08, 2.4], [523, 0.05, 1.8], [98.6, 0.3, 7]] as const) {
       const o = ctx.createOscillator(), g = ctx.createGain()
       o.type = 'sine'; o.frequency.value = f
       g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(a * v, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + len)
@@ -746,7 +754,7 @@ export class Sound {
     }
     const s = ctx.createBufferSource(), f2 = ctx.createBiquadFilter(), g2 = ctx.createGain() // (the clapper's strike)
     s.buffer = this.white; f2.type = 'bandpass'; f2.frequency.value = 1400; f2.Q.value = 2
-    g2.gain.setValueAtTime(0, now); g2.gain.linearRampToValueAtTime(0.5 * v, now + 0.002); g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
+    g2.gain.setValueAtTime(0, now); g2.gain.linearRampToValueAtTime(0.8 * v, now + 0.002); g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
     s.connect(f2).connect(g2).connect(this.voiceOut); this.voices++; s.start(now); s.stop(now + 0.15); s.onended = () => { this.voices--; s.disconnect(); f2.disconnect(); g2.disconnect() }
   }
   /** fetched ahead (the first tick must not be late): called as the menu starts to gather */

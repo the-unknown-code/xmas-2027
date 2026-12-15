@@ -710,6 +710,8 @@ function snowmanReact(body: THREE.Object3D, headG: THREE.Object3D, arms: THREE.O
  * `amount` = how far a shake bends them (rad); `pace` = how quick (×); `settle` = how soon they come to rest (0 rings … 1 none).
  */
 export const TREES_SETTLE = { amount: 0.05, pace: 1, settle: 0.12 }
+/** a draught blowing through the woods (the train going by): 0 none … 1 full — the trees lean over with it (+: to the right), gusting */
+export const TREES_DRAUGHT = { push: 0, lean: 0.14 }
 function treesSettle(hero: THREE.Object3D, pines: THREE.InstancedMesh[], pose: { pos: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[][], star: THREE.Object3D) {
   const starOff = star.position.clone().sub(hero.position) // (the star rides the top of the tree)
   const T = TREES_SETTLE
@@ -717,15 +719,19 @@ function treesSettle(hero: THREE.Object3D, pines: THREE.InstancedMesh[], pose: {
   // one spring for each tree: lean across (x) and toward us (z), and how fast it is going
   const all = [{ h: heroH }, ...pose.flat().map((p) => ({ h: p.s.y }))].map((t, i) => ({ h: t.h, ax: 0, az: 0, vx: 0, vz: 0, w: 7 / Math.sqrt(Math.max(0.12, t.h)), k: 0.7 + ((i * 0.618) % 1) * 0.6 }))
   const tilt = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), qq = new THREE.Quaternion()
-  let lastTurb = 0, lastPush = 0, moving = false
+  let lastTurb = 0, lastPush = 0, moving = false, clock = 0
   return (dt: number, f: SceneFrame) => {
     dt = Math.min(dt, 1 / 30)
     const jolt = Math.max(0, f.turbulence - lastTurb) / Math.max(dt, 1e-3), dPush = (f.push - lastPush) / Math.max(dt, 1e-3)
     lastTurb = f.turbulence; lastPush = f.push
     const kick = (jolt > 0.2 || Math.abs(dPush) > 0.5) ? 1 : 0
     let energy = 0
-    for (const t of all) {
+    clock += dt
+    const D = TREES_DRAUGHT
+    for (const [i, t] of all.entries()) {
       const w = t.w * T.pace, c = 2 * w * T.settle
+      // the draught: it pushes them over toward a lean, gusting — each a little out of step with the next
+      if (D.push !== 0) t.vx += w * w * D.push * D.lean * t.k * (0.7 + 0.3 * Math.sin(clock * 6 + i * 1.7)) * dt
       if (kick) { t.vx += (-dPush * 0.02 + (Math.random() - 0.5) * jolt * 0.06) * T.amount * 20 * t.k * dt * 60 / Math.max(1, w * 0.3); t.vz += (Math.random() - 0.5) * jolt * 0.03 * T.amount * 20 * t.k * dt * 60 / Math.max(1, w * 0.3) }
       t.vx += (-w * w * t.ax - c * t.vx) * dt; t.ax = THREE.MathUtils.clamp(t.ax + t.vx * dt, -0.35, 0.35)
       t.vz += (-w * w * t.az - c * t.vz) * dt; t.az = THREE.MathUtils.clamp(t.az + t.vz * dt, -0.35, 0.35)

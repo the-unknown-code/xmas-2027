@@ -1,4 +1,4 @@
-// The panel's values as exported on 15 December 2026 (10:03): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 15 December 2026 (12:32): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -152,7 +152,7 @@ export const DEFAULT_SETTINGS: any = {
                         "swap: flash fades in (s)": 0.9,
                         "swap: rim glows up as you shake (share of the flash)": 0.23,
                         "swap: flash only round the edge (1) … all over (0)": 0.84,
-                        "turbulence (live)": 0.002807173066354956,
+                        "turbulence (live)": 0,
                         "typical sink speed": "4.74 mm/s"
                     },
                     "folders": {}
@@ -311,7 +311,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 19.473831523142426,
+                        "backdrop seed": 68.37718154821569,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -325,6 +325,16 @@ export const DEFAULT_SETTINGS: any = {
                         "sequoias: how dark (lower = darker)": 0.45,
                         "sequoias: light in the mist behind them": 0.42,
                         "sequoias: thickness": 1.22
+                    },
+                    "folders": {}
+                },
+                "Note ornaments: the notes drawn on them (1, 2, 3 = the order)": {
+                    "controllers": {
+                        "notes: how bright (− = darker than the ball)": 1.6,
+                        "how big (of the ball)": 1,
+                        "glow round the notes": 0.5,
+                        "halo round the ball": 0.9,
+                        "the ball: size (× the others; on the next hanging)": 1.4
                     },
                     "folders": {}
                 },
@@ -492,13 +502,30 @@ export const DEFAULT_SETTINGS: any = {
                     "folders": {
                         "Reveal style (black → title → ink)": {
                             "controllers": {
+                                "flash: its white fades to black over (s, the title comes in meanwhile)": 0.35,
+                                "no flash: the old scene fades to black over (s)": 0.5,
                                 "title block: height (of the screen)": 0.3,
                                 "title: starts this big, settles to 1": 1.2,
-                                "film icon: height (of the block)": 0.2,
-                                "year: height (of the block)": 0.11,
+                                "film icon: height (of the block)": 0.16,
+                                "year: height (of the block)": 0.105,
+                                "gap: icon to title (of the block)": 0.145,
+                                "gap: title to year (of the block)": 0.01,
                                 "ink: starts opening at (s)": 2.9,
                                 "ink: clears the picture in (s)": 1.7,
-                                "ink: how ragged its edge": 1
+                                "ink: how ragged its edge": 1,
+                                "jingle: how loud": 0.7,
+                                "jingle: bells": 1,
+                                "jingle: warm chord under them": 0.6,
+                                "jingle: shimmer on top": 0.5,
+                                "film music: louder under the title (×)": 4,
+                                "film music: back to its own level over (s, once the scene is there)": 3,
+                                "jingle: the film's music held back under it for (s)": 1.2,
+                                "icon flare: brightness (0 = none)": 1.4,
+                                "icon flare: size (its streaks and glow)": 0.4,
+                                "icon flare: blooms at (s after the title starts)": 0.25,
+                                "icon flare: lasts (s)": 1.8,
+                                "title: goes over (s, as the ink opens)": 0.6,
+                                "title: starts going once the ink is this far open (0 … 1)": 0
                             },
                             "folders": {}
                         },
@@ -578,6 +605,13 @@ export const DEFAULT_SETTINGS: any = {
                             "controllers": {
                                 "Far train speed": 2,
                                 "Ground shake as it passes": 1,
+                                "Ground shake: the picture trembles (px)": 6,
+                                "Trees in the backdrop: bend after the train": 0.12,
+                                "Trees in the globe (the woods): bend after the train": 1,
+                                "Trees in the globe: how far they lean (rad)": 0.14,
+                                "Ground shake: broken glass on the floor hops": true,
+                                "Ground shake: broken glass hops this high (× the baubles)": 0.8,
+                                "Ground shake: broken glass hops this often (×)": 1,
                                 "Far train height": 0.14,
                                 "Far train size": 0.675,
                                 "Far train darkness (lower = darker)": 0.74,
@@ -622,6 +656,9 @@ export const DEFAULT_SETTINGS: any = {
                         "tornado: Santa speaks after (s) — hints/wonka-tornado": 1.2,
                         "Times the three chimes are played in order": 3,
                         "melody played: rains gobstoppers for (s) before the change": 2.2,
+                        "…meanwhile the picture shakes, up to (px)": 6,
+                        "…and drifts out of focus, up to": 0.6,
+                        "…and the swirl gathers, up to (× the arrival swirl)": 0.6,
                         "Each round of the chimes louder by (0.6 = +60%)": 0.6
                     },
                     "folders": {
@@ -706,13 +743,21 @@ export const DEFAULT_SETTINGS: any = {
                             },
                             "folders": {}
                         },
-                        "Globe spiral": {
+                        "Chocolate waterfall (behind the globe)": {
                             "controllers": {
-                                "Spin speed (turns a second)": 0.4,
-                                "Faster in the tornado ×": 10,
-                                "Turns": 3.5,
-                                "Light band": 0.3,
-                                "Dark band": 0.1
+                                "pours: speed": 0.79,
+                                "sweets on the floor: hops a second (each, spouts from the fall)": 0.6,
+                                "sweets on the floor: how high they hop": 0.15,
+                                "pours faster in the Oompa tornado ×": 5,
+                                "fall: width (of the glass)": 1.1,
+                                "fall: lip height": 0.93,
+                                "fall: lands at": -0.55,
+                                "streaks: how many": 1.45,
+                                "edges: how much they wander": 0.65,
+                                "grey: the chocolate": 0.63,
+                                "grey: light running in it": 0.57,
+                                "grey: foam where it lands": 2.82,
+                                "grey: the rock behind": 0.84
                             },
                             "folders": {}
                         },
@@ -747,6 +792,7 @@ export const DEFAULT_SETTINGS: any = {
                         },
                         "Wonka: the swirl as it comes in": {
                             "controllers": {
+                                "first time (film title): starts under the black this long before the ink (s)": 1,
                                 "on": true,
                                 "how far each ring twists": 0.45,
                                 "waves (rings across it)": 3.5,
@@ -1785,6 +1831,7 @@ export const DEFAULT_SETTINGS: any = {
                 "text: globe knocked on the floor": "Three rings of a bell, they say, and the night train comes…",
                 "text: light cord not pulled far enough": "Not every star falls for a gentle hand…",
                 "text: first chime rung": "Low, then higher, then higher still… somewhere a world of “pure imagination” is listening.",
+                "…only if no other note is rung within (s)": 2,
                 "text: globe spun, but not long enough": "The yellow brick road begins where the storm ends…",
                 "…after spinning fast for (s)": 0.8,
                 "spinning: wind builds toward the tornado after (s)": 0,
@@ -1913,7 +1960,12 @@ export const DEFAULT_SETTINGS: any = {
                 "wood brightness": 0.62,
                 "stone brightness": 0.55,
                 "lantern brightness": 1.6,
-                "sound: ticks and the bell (volume)": 0.9
+                "sound: ticks and the bell (volume)": 0.9,
+                "midnight bell: louder by (×)": 1.6,
+                "midnight bell: the deep shudder under it": 1,
+                "midnight bell: camera knocked over by (rad)": 0.07,
+                "midnight bell: how fast it swings back": 3.2,
+                "midnight bell: how soon it settles": 1.1
             },
             "folders": {
                 "Midnight: bats loose in the room": {
@@ -1977,7 +2029,7 @@ export const DEFAULT_SETTINGS: any = {
         "🔎 Bottom icons and found counter": {
             "controllers": {
                 "shown": true,
-                "score so far (not shown yet)": 10,
+                "score so far (not shown yet)": 0,
                 "score: points a film": 10,
                 "found: sparks in the burst": 22,
                 "found: a ribbon of light round the corner": true,
