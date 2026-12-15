@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { atan, float, positionLocal, smoothstep, step, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { GLOBE } from '../../core/dims'
-import planUrl from '../../assets/textures/battle-plan.jpg'
+import { ktx } from '../../assets/ktx'
 
 /** the battle plan covering the inside of the back of the glass in the Home Alone scene: where on the glass it sits
  *  (left and right edges, 0 … 1 across the far half; bottom and top, −1 … 1 up the glass), how bright it is, and how
@@ -19,8 +19,7 @@ export class BattleMap {
   private u = { left: uniform(BATTLE_MAP.left), right: uniform(BATTLE_MAP.right), bottom: uniform(BATTLE_MAP.bottom), top: uniform(BATTLE_MAP.top), paper: uniform(BATTLE_MAP.paper), cut: uniform(BATTLE_MAP.cut) }
 
   constructor() {
-    const tex = (BattleMap.tex ??= new THREE.TextureLoader().load(planUrl))
-    tex.colorSpace = THREE.SRGBColorSpace
+    const tex = (BattleMap.tex ??= ktx('battle-plan'))
     tex.anisotropy = 4
     const U = this.u
     const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }) // (painted on the glass: seen from inside and, turned round, from out)

@@ -21,12 +21,12 @@ import { HINT } from './hint'
 import { SMOKE_WORDS } from './smoke-words'
 import { CAPTION_PLACE } from './sparkle-caption'
 import { TICKET, TICKET_GOLD } from '../scenes/films/polar'
-import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE , TREES_DRAUGHT } from '../scenes/classic'
+import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE , TREES_DRAUGHT, HOUSE_COLOUR } from '../scenes/classic'
 import { BACKDROP_SWAP, BACKDROP_SOFT, SPIDER_HANG, POLAR_AURORA, SEQUOIA_FRONT } from '../backdrop/mood'
 import { LIVING_FAVICON } from './living-favicon'
 import { FESTOON, FOIL, OOMPAS, TIN, WONKA_BAR } from '../scenes/scenes'
 import { TIN_MOUTH } from '../scenes/films/oz'
-import { WONKA_FALL, OOMPA_TWIST } from '../scenes/films/wonka'
+import { WONKA_FALL, OOMPA_TWIST, WONKA_COLOUR } from '../scenes/films/wonka'
 import { GOBS } from '../physics/baubles'
 import { WONKA_SPRITES, SPRITE_LAYERS } from '../backdrop/sprites'
 import { ROPE_FX } from '../backdrop/mood'
@@ -36,7 +36,7 @@ import { MOUSE_TRAIL } from './mouse-trail'
 import { INFINITY, FOG_SIGN } from './infinity'
 import { POPUP } from '../scenes/films/popup-book'
 import { LIBRARY, CASES, LADDER, CANDLE_SMOKE } from '../scenes/films/library'
-import { HOURGLASS } from '../scenes/films/hourglass'
+import { HOURGLASS, NEVER_COLOUR } from '../scenes/films/hourglass'
 import { FROG } from '../scenes/films/origami-frog'
 import { SPIRES } from '../scenes/films/stone-spires'
 import { DREAM_EDGE } from '../render/post'
@@ -98,7 +98,7 @@ import { SHARE, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
 import { INK_TITLE, RACK } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
-import { COFFIN } from '../scenes/films/coffin-gift'
+import { COFFIN, NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { SPIDER_WEB } from '../scenes/films/dead-tree'
 
 /** Tuning panel: open the page with ?debug */
@@ -561,6 +561,22 @@ export function initDebug(xp: Experience, visible = true) {
     fg.add(GEM_GREEN, 'fadeIn', 0.05, 5, 0.05).name('comes in over (s)')
     fg.add(GEM_GREEN, 'blots', 0.5, 12, 0.1).name('green blots: more = smaller')
     fg.add(GEM_GREEN, 'edge', 0, 2, 0.05).name('wet edges: darker') }
+  { const fn = fcol.addFolder('Nightmare: the ribbon red, the pumpkin orange'); fn.close()
+    fn.add({ go: () => { xp.nightColour = true } }, 'go').name('▶ colour them now (in the Nightmare)')
+    fn.add(NIGHT_COLOUR, 'strength', 0, 1, 0.01).name('how much colour')
+    fn.add(NIGHT_COLOUR, 'fadeIn', 0.05, 5, 0.05).name('comes in over (s)') }
+  { const fh = fcol.addFolder('Home Alone: the lights red, the windows yellow'); fh.close()
+    fh.add({ go: () => { xp.houseColour = true } }, 'go').name('▶ colour them now (in Home Alone)')
+    fh.add(HOUSE_COLOUR, 'strength', 0, 1, 0.01).name('how much colour')
+    fh.add(HOUSE_COLOUR, 'fadeIn', 0.05, 5, 0.05).name('comes in over (s)') }
+  { const fw = fcol.addFolder('Willy Wonka: the bar, the ticket, the chocolate, the hat'); fw.close()
+    fw.add({ go: () => { xp.wonkaColour = true } }, 'go').name('▶ colour them now (in Willy Wonka)')
+    fw.add(WONKA_COLOUR, 'strength', 0, 1, 0.01).name('how much colour')
+    fw.add(WONKA_COLOUR, 'fadeIn', 0.05, 5, 0.05).name('comes in over (s)') }
+  { const fe = fcol.addFolder('NeverEnding Story: the hourglass and the candles'); fe.close()
+    fe.add({ go: () => { xp.neverColour = true } }, 'go').name('▶ colour them now (in the NeverEnding Story)')
+    fe.add(NEVER_COLOUR, 'strength', 0, 1, 0.01).name('how much colour')
+    fe.add(NEVER_COLOUR, 'fadeIn', 0.05, 5, 0.05).name('comes in over (s)') }
   { const ft = fcol.addFolder('Polar Express: the ticket gold'); ft.close()
     ft.add({ go: () => { xp.ticketGold = true } }, 'go').name('▶ gild it now (in the Polar Express)')
     ft.add(TICKET_GOLD, 'strength', 0, 1, 0.01).name('how much gold')

@@ -15,6 +15,9 @@ import { IS_SAFARI } from '../core/util'
 /** Gable house with snow-covered roof and glowing windows. */
 /** the house scene: how big the house is in the globe, how far back it stands, and how many lights it wears */
 export const HOUSE = { size: 1.95, back: -0.08, lights: 1 }
+/** Home Alone's colours by hand (once the Méliès print has been, E35: the moon's cord pulled there): the little lights
+ *  outside the house red, the lit windows a warm yellow — how much, how long it takes to come (s). `k`: how far in */
+export const HOUSE_COLOUR = { strength: 0.9, fadeIn: 1.5, k: uniform(0) }
 
 /**
  * A big red-brick Georgian house on a winter night, all its windows lit and every one of them outlined in little
@@ -143,7 +146,9 @@ function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
   }
   // the lights: one instanced mesh of little warm points
   const keep = lights.filter(() => r() < HOUSE.lights)
-  const dot = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0055, 6, 4), glow('#ffcf7a', 4), keep.length)
+  const bulb = glow('#ffcf7a', 4)
+  bulb.colorNode = mix(bulb.colorNode as any, vec3(1, 0.06, 0.05).mul(3.2), HOUSE_COLOUR.k) // (red, coloured by hand: Home Alone only)
+  const dot = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0055, 6, 4), bulb, keep.length)
   const m = new THREE.Matrix4()
   keep.forEach((p, i) => dot.setMatrixAt(i, m.makeTranslation(p[0], p[1], p[2])))
   g.add(dot)
@@ -236,7 +241,9 @@ function shadowWindows() {
   const d4 = figure(ts.mul(-0.12), ts.abs().mul(0.06), vec2(0.14, 0.26), vec2(-0.14, 0.24), ts.mul(0.1)).d
   const d = d0.mul(k[0]).add(d1.mul(k[1])).add(d2.mul(k[2])).add(d3.mul(k[3])).add(d4.mul(k[4])).add(k[0].add(k[1]).add(k[2]).add(k[3]).add(k[4]).oneMinus().mul(9))
   const shadow = smoothstep(0.03, -0.01, d).mul(fade).mul(HOME_SHADOWS.dark)
-  m.colorNode = mix(color('#ffbf5e').mul(3.2), color('#ffbf5e').mul(0.08), shadow) // (the light is bright: a shadow has to be near black to read)
+  const pane = mix(color('#ffbf5e'), color('#fff07a'), HOUSE_COLOUR.k) // (yellow, coloured by hand)
+  m.colorNode = mix(pane.mul(mix(float(3.2), float(1.25), HOUSE_COLOUR.k)), pane.mul(0.08), shadow) // (coloured, a little less bright: white-hot glass shows no colour)
+  void 0; // (the light is bright: a shadow has to be near black to read)
   shadowGlass = m
   return m
 }

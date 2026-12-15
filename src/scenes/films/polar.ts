@@ -93,7 +93,7 @@ export const TICKET_GOLD = { strength: 0.9, fadeIn: 1.5, blots: 5, edge: 0.5, k:
 /** the ticket's own colours (the printed ticket as it really is: gold, its holly green and red), the same picture as
  *  polar-ticket.ktx2 laid out the same way — read only once the ticket is gilded (loaded with the scene) */
 let goldTex: THREE.Texture | null = null
-const goldTexture = () => (goldTex ??= Object.assign(new THREE.TextureLoader().load(new URL('../../assets/textures/polar-ticket-colour.jpg', import.meta.url).href), { colorSpace: THREE.SRGBColorSpace }))
+const goldTexture = () => (goldTex ??= ktx('polar-ticket-colour'))
 
 /** the golden ticket's foil: how much it mirrors, how strong its holographic sheen, its highlights, and the tiny relief of its embossing */
 export const FOIL = { reflect: uniform(0.4), holo: uniform(0.3), shine: uniform(1.0), relief: uniform(0.35) }

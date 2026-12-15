@@ -1,6 +1,17 @@
 import * as THREE from 'three/webgpu'
 import { color, float, fract, instanceIndex, instancedBufferAttribute, hash, normalView, positionLocal, positionViewDirection, screenUV, sin, smoothstep, step, time, uniform, vec3, viewportSharedTexture } from 'three/tsl'
 import { NeverBook } from './never-book'
+import { mix as mixN } from 'three/tsl'
+
+/** the NeverEnding Story's colours by hand (once the Méliès print has been, E35: the moon's cord pulled there): the
+ *  hourglass's wood a warm brown and its sand gold, the candles' wax a warm ivory and their flames orange, the paper frog green — how much, how
+ *  long it takes to come (s). `k`: how far in */
+export const NEVER_COLOUR = { strength: 0.9, fadeIn: 1.5, k: uniform(0) }
+/** a grey turned to a colour, its brightness kept, by NEVER_COLOUR */
+export const neverTint = (grey: any, rgb: [number, number, number]) => {
+  const l = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+  return mixN(grey, vec3(grey.dot ? grey.dot(vec3(0.2126, 0.7152, 0.0722)) : grey).mul(vec3(rgb[0] / l, rgb[1] / l, rgb[2] / l)), NEVER_COLOUR.k)
+}
 import { LIGHT } from '../../render/materials'
 
 /** the hourglass on the library floor: where it stands and how big it is (× the globe's radius), how long its sand
@@ -102,7 +113,7 @@ export class Hourglass {
       const n = normalView, v = positionViewDirection
       const hl = n.dot(v.add(LIGHT.keyDir as any).normalize()).max(0).pow(HOURGLASS.woodGloss)
       const sheen = float(1).sub(n.dot(v).abs()).pow(3)
-      wood.colorNode = (wood.colorNode as any).mul(HOURGLASS.wood).add(hl.add(sheen.mul(0.35)).mul(HOURGLASS.woodShine))
+      wood.colorNode = neverTint((wood.colorNode as any).mul(HOURGLASS.wood), [0.5, 0.28, 0.13]).add(hl.add(sheen.mul(0.35)).mul(HOURGLASS.woodShine))
     }
     // the ends: turned, with a bead and a cove
     const endProf = [[0.001, 0], [0.34, 0], [0.352, 0.008], [0.352, 0.03], [0.34, 0.036], [0.345, 0.042], [0.345, 0.052], [0.33, 0.058], [0.3, 0.062], [0.29, 0.07], [0.25, 0.074], [0.205, 0.08], [0.001, 0.08]] // (a thick rim with a raised band round it, stepping in to the glass)
@@ -123,7 +134,7 @@ export class Hourglass {
     const sandMat = (top: boolean) => {
       const m = NeverBook.look(0.25, 0.1, 0.12, 0.42)
       m.side = THREE.DoubleSide
-      m.colorNode = (m.colorNode as any).mul(HOURGLASS.sand)
+      m.colorNode = neverTint((m.colorNode as any).mul(HOURGLASS.sand), [0.88, 0.58, 0.2]).mul(mixN(float(1), float(0.8), NEVER_COLOUR.k))
       const r = positionLocal.xz.length(), y = positionLocal.y
       const cut = top
         ? float(NECK).add(this.topLevel.mul(TOP - NECK)).sub(smoothstep(0.09, 0, r).mul(0.035).mul(this.topLevel.greaterThan(0.02).select(1, 0))) // (sinking at the middle, where it drains)
@@ -136,8 +147,9 @@ export class Hourglass {
     const botSand = new THREE.Mesh(new THREE.LatheGeometry(sandProf(BOT + 0.01, NECK - 0.004).reverse(), 40), sandMat(false))
     // the thread through the waist: thin, flickering grain by grain as it falls
     const sm = NeverBook.look(0.2, 0, 0.1, 0.42)
+    sm.colorNode = neverTint(sm.colorNode as any, [0.9, 0.5, 0.08]) // (the thread a deeper gold: so thin, it blends with what is behind it)
     const grain = fract(sin(positionLocal.y.mul(173).add(time.mul(-31))).mul(4375.5))
-    sm.opacityNode = smoothstep(0.25, 0.7, grain).mul(0.6).add(0.4)
+    sm.opacityNode = mixN(smoothstep(0.25, 0.7, grain).mul(0.6).add(0.4), smoothstep(0.25, 0.7, grain).mul(0.25).add(0.75), NEVER_COLOUR.k)
     sm.transparent = true
     this.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 6, 1, true), sm)
     // the glass, made as the globe's is: what is behind it seen through it — bent more toward its edges, where the glass
@@ -158,7 +170,7 @@ export class Hourglass {
     glass.renderOrder = 6
     // the surfaces of the sand: the top's a shallow funnel, the heap's a cone — closed, so the sand reads solid
     const capMat = NeverBook.look(0.25, 0.1, 0.12, 0.42); capMat.side = THREE.DoubleSide
-    capMat.colorNode = (capMat.colorNode as any).mul(HOURGLASS.sand).mul(1.08) // (its top catches a little more light)
+    capMat.colorNode = neverTint((capMat.colorNode as any).mul(HOURGLASS.sand).mul(1.08), [0.88, 0.58, 0.2]).mul(mixN(float(1), float(0.8), NEVER_COLOUR.k)) // (its top catches a little more light)
     this.topCap = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 40, 1, true), capMat); this.topCap.rotation.x = Math.PI
     this.pileCap = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 40, 1, true), capMat)
     // the falling grains: a few at a time, quickening as they fall
@@ -166,7 +178,7 @@ export class Hourglass {
     const ga = instancedBufferAttribute(this.grainAt) as any
     gm.positionNode = ga.xyz
     gm.scaleNode = ga.w.mul(hash(float(instanceIndex).mul(3.3)).mul(0.5).add(0.6)).mul(0.011)
-    gm.colorNode = vec3(0.55).mul(HOURGLASS.sand)
+    gm.colorNode = neverTint(vec3(0.55).mul(HOURGLASS.sand), [0.9, 0.5, 0.08])
     gm.opacityNode = float(0.95)
     this.grains = new THREE.Sprite(gm); this.grains.count = 24; this.grains.frustumCulled = false
     this.group.add(topSand, botSand, this.topCap, this.pileCap, this.stream, this.grains, glass)
@@ -208,6 +220,7 @@ export class Hourglass {
     const from = NECK + 0.01, to = ya
     this.stream.position.y = (from + to) / 2
     this.stream.scale.y = Math.max(0.001, from - to)
+    { const w = 1 + 0.6 * NEVER_COLOUR.k.value; this.stream.scale.x = this.stream.scale.z = w } // (a touch fuller in colour, so its gold reads)
   }
 
   /** the grains: each falls from the waist to the heap, faster and faster, and starts again */

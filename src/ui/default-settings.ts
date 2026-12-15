@@ -1,4 +1,4 @@
-// The panel's values as exported on 15 December 2026 (12:32): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 15 December 2026 (14:39): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -311,7 +311,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
                 "Layout and mist": {
                     "controllers": {
-                        "backdrop seed": 68.37718154821569,
+                        "backdrop seed": 52.900705475140576,
                         "backdrop swap: takes (s)": 3.2,
                         "front sequoias: darkness (share of their usual tone)": 0.55,
                         "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -343,6 +343,7 @@ export const DEFAULT_SETTINGS: any = {
                         "its ornament (a little moon): paler by": 0.69,
                         "its ornament (a little moon): craters": 3.2,
                         "its ornament (a little moon): size (× the others; on the next hanging)": 1.45,
+                        "its ornament: biggest it may be (radius, of the screen height; on the next hanging)": 0.04,
                         "its ornament: brighter while the moon is in it": 0.8,
                         "its ornament: moonlit halo while the moon is in it": 0.28,
                         "moon drop: fall time (s)": 0.6,
@@ -474,12 +475,79 @@ export const DEFAULT_SETTINGS: any = {
         "✨ Scenes and events": {
             "controllers": {
                 "Shake out of a film: each swing at least (px)": 30,
-                "Shake out of a film: swings back and forth": 3,
+                "Shake out of a film: swings back and forth": 2,
                 "Shake out of a film: within (s)": 1.2,
                 "Shake out of a film: white comes up in (s)": 0.08,
                 "Shake out of a film: white clears in (s)": 0.7
             },
             "folders": {
+                "Méliès: the print coloured by hand (E35)": {
+                    "controllers": {
+                        "how much colour": 0.75,
+                        "comes in over (s)": 1.2,
+                        "stays (s)": 4,
+                        "goes over (s)": 2.5,
+                        "colour blots: smaller ←→ bigger (more = smaller)": 2.4,
+                        "the moon: how yellow": 0.8,
+                        "blots creep": 0.03,
+                        "wet edges: darker": 0.6,
+                        "moon ornament → palette (live)": 0
+                    },
+                    "folders": {}
+                },
+                "🎨 Moon cord colours (after E35)": {
+                    "controllers": {
+                        "moon cord gives colours without E35 (no Méliès needed)": false
+                    },
+                    "folders": {
+                        "Oz: the emeralds green": {
+                            "controllers": {
+                                "how much green": 0.9,
+                                "comes in over (s)": 1.5,
+                                "green blots: more = smaller": 3,
+                                "wet edges: darker": 0.6
+                            },
+                            "folders": {}
+                        },
+                        "Nightmare: the ribbon red, the pumpkin orange": {
+                            "controllers": {
+                                "how much colour": 0.9,
+                                "comes in over (s)": 1.5
+                            },
+                            "folders": {}
+                        },
+                        "Home Alone: the lights red, the windows yellow": {
+                            "controllers": {
+                                "how much colour": 0.9,
+                                "comes in over (s)": 1.5
+                            },
+                            "folders": {}
+                        },
+                        "Willy Wonka: the bar, the ticket, the chocolate, the hat": {
+                            "controllers": {
+                                "how much colour": 0.9,
+                                "comes in over (s)": 1.5
+                            },
+                            "folders": {}
+                        },
+                        "NeverEnding Story: the hourglass and the candles": {
+                            "controllers": {
+                                "how much colour": 0.9,
+                                "comes in over (s)": 1.5
+                            },
+                            "folders": {}
+                        },
+                        "Polar Express: the ticket gold": {
+                            "controllers": {
+                                "how much gold": 0.78,
+                                "comes in over (s)": 1.5,
+                                "gold blots: more = smaller": 2.1,
+                                "wet edges: darker": 0.25
+                            },
+                            "folders": {}
+                        }
+                    }
+                },
                 "Go to a scene": {
                     "controllers": {},
                     "folders": {}
@@ -502,7 +570,7 @@ export const DEFAULT_SETTINGS: any = {
                     "folders": {
                         "Reveal style (black → title → ink)": {
                             "controllers": {
-                                "flash: its white fades to black over (s, the title comes in meanwhile)": 0.35,
+                                "flash: its white fades to black over (s, the title comes in meanwhile)": 0.8,
                                 "no flash: the old scene fades to black over (s)": 0.5,
                                 "title block: height (of the screen)": 0.3,
                                 "title: starts this big, settles to 1": 1.2,
@@ -524,10 +592,23 @@ export const DEFAULT_SETTINGS: any = {
                                 "icon flare: size (its streaks and glow)": 0.4,
                                 "icon flare: blooms at (s after the title starts)": 0.25,
                                 "icon flare: lasts (s)": 1.8,
-                                "title: goes over (s, as the ink opens)": 0.6,
-                                "title: starts going once the ink is this far open (0 … 1)": 0
+                                "title: goes over (s, as the ink opens)": 1,
+                                "title: starts going once the ink is this far open (0 … 1)": 0.35
                             },
-                            "folders": {}
+                            "folders": {
+                                "Ghost title (huge, faint, behind)": {
+                                    "controllers": {
+                                        "on": true,
+                                        "letters' height (of the screen: 1 = top to bottom)": 1,
+                                        "blur (of the screen height)": 0.009,
+                                        "how visible": 0.02,
+                                        "drifts left (screen widths a second)": 0.05,
+                                        "starts at (0 = centre, + right)": -0.5,
+                                        "fades in over (s)": 0.9
+                                    },
+                                    "folders": {}
+                                }
+                            }
                         },
                         "Title frame": {
                             "controllers": {
@@ -900,9 +981,9 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "🐺 Wolf howl": {
                     "controllers": {
-                        "how loud": 0.4,
-                        "how far off (duller)": 0.6,
-                        "waver": 1
+                        "how loud": 0.41,
+                        "how far off (duller)": 0,
+                        "waver": 0
                     },
                     "folders": {}
                 },
@@ -1033,6 +1114,17 @@ export const DEFAULT_SETTINGS: any = {
                                 "books fall: how many of the loose ones (at the hardest drop)": 0.82
                             },
                             "folders": {
+                                "candles out: their smoke": {
+                                    "controllers": {
+                                        "on": true,
+                                        "lasts (s)": 3.5,
+                                        "rises (of its column a second)": 0.55,
+                                        "how much it shows": 0.7,
+                                        "how much it curls": 1,
+                                        "width": 1
+                                    },
+                                    "folders": {}
+                                },
                                 "Bookcase 1 (tall, left)": {
                                     "controllers": {
                                         "left / right (× globe)": -1.54,
@@ -2079,7 +2171,8 @@ export const DEFAULT_SETTINGS: any = {
                         "E31 · I wanna be rich: points": 3,
                         "E32 · Beetlejuice: three knocks: points": 4,
                         "E33 · The paper frog croaks: points": 2,
-                        "E34 · Lighthouse: the baubles float: points": 5
+                        "E34 · Lighthouse: the baubles float: points": 5,
+                        "E35 · Méliès: the print coloured by hand: points": 5
                     },
                     "folders": {}
                 },
@@ -2234,7 +2327,8 @@ export const DEFAULT_SETTINGS: any = {
                         "E31 · I wanna be rich (| = new line)": "Greed is just counting to ten in green.",
                         "E32 · Beetlejuice: three knocks (| = new line)": "Some names are better left unsaid. The crooked house only needs to hear it knocked.",
                         "E33 · The paper frog croaks (| = new line)": "Folded paper has a voice too, if you ask it the right way.",
-                        "E34 · Lighthouse: the baubles float (| = new line)": "When the sea comes ashore, what lies on the floor has nowhere left to stand."
+                        "E34 · Lighthouse: the baubles float (| = new line)": "When the sea comes ashore, what lies on the floor has nowhere left to stand.",
+                        "E35 · Méliès: the print coloured by hand (| = new line)": "Once the rocket is in the moon's eye, its ornament carries paint. Pull, and the old film is coloured by hand."
                     },
                     "folders": {}
                 }

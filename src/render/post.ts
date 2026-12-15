@@ -113,6 +113,8 @@ export class Post {
   readonly keepTint = uniform(new THREE.Vector3(0.2, 0.8, 0.35))
   /** 1: any colour within the box keeps (not only `keepTint`'s) */
   readonly keepAnyHue = uniform(0)
+  /** how strong a colour has to be to keep it */
+  readonly keepChroma = uniform(0.32)
   /** …and only within this part of the screen (x0, y0, x1, y1: screen uv, y down) */
   readonly keepBox = uniform(new THREE.Vector4(0, 0, 1, 1))
   /** the light pool round the globe: x = how much brighter at the globe, y = how far it reaches (× the globe's radius),
@@ -498,13 +500,20 @@ export class Post {
       // (the two eyes arrive already grey, one per colour channel: mixing the channels would undo the 3-D)
       // (things painted strongly in the colour asked for keep it while `keepColour` is up — the emeralds washed green — though
       // the picture is graded grey: only colour well clear of the lights' faint tints)
-      const chroma = max(lit.r, max(lit.g, lit.b)).sub(min(lit.r, min(lit.g, lit.b))).div(max(lit.r, max(lit.g, lit.b)).max(0.001))
-      // (only the colour asked for, `keepTint`: the emeralds' green and not the yellow bricks, the ticket's gold…)
-      const hueOf = (c: any) => c.sub(vec3(lum(c))).normalize()
-      const likeIt = smoothstep(0.9, 0.97, hueOf(lit).dot(hueOf(this.keepTint)))
-      const inBox = step(this.keepBox.x, screenUV.x).mul(step(screenUV.x, this.keepBox.z)).mul(step(this.keepBox.y, screenUV.y)).mul(step(screenUV.y, this.keepBox.w))
-      const lo = mix(float(0.32), float(0.06), this.keepAnyHue) // (the ticket: all of it, in its box — its pale gold and its holly too)
-      const satHere = max(this.saturation, smoothstep(lo, lo.add(0.12), chroma).mul(mix(likeIt, float(1), this.keepAnyHue)).mul(inBox).mul(this.keepColour)) // (strong colour only: the lights' warm glints stay grey)
+      const litK = lit // (the strong colours kept through the grey grade: worked out only while some are)
+      const satHere = Fn(() => {
+        const satHere = float(this.saturation).toVar()
+        If(this.keepColour.greaterThan(0.0005), () => {
+            const chroma = max(litK.r, max(litK.g, litK.b)).sub(min(litK.r, min(litK.g, litK.b))).div(max(litK.r, max(litK.g, litK.b)).max(0.001))
+            // (only the colour asked for, `keepTint`: the emeralds' green and not the yellow bricks, the ticket's gold…)
+            const hueOf = (c: any) => c.sub(vec3(lum(c))).normalize()
+            const likeIt = smoothstep(0.9, 0.97, hueOf(litK).dot(hueOf(this.keepTint)))
+            const inBox = step(this.keepBox.x, screenUV.x).mul(step(screenUV.x, this.keepBox.z)).mul(step(this.keepBox.y, screenUV.y)).mul(step(screenUV.y, this.keepBox.w))
+            const lo = this.keepChroma // (the ticket: all of it, in its box — its pale gold and its holly too: a low bar)
+            satHere.assign(max(this.saturation, smoothstep(lo, lo.add(0.12), chroma).mul(mix(likeIt, float(1), this.keepAnyHue)).mul(inBox).mul(this.keepColour).mul(1.3))) // (and a little richer than painted: the grade's contrast dulls it) // (strong colour only: the lights' warm glints stay grey)
+        })
+        return satHere
+      })()
       const sat = lens ? mix(vec3(lum(lit)), lit, satHere) : lit
       // high contrast: crush the darks to black, push the lit fog toward white
       const graded = mix(sat, pow(max(sat, 0), vec3(1.6)).mul(1.35), this.contrast)

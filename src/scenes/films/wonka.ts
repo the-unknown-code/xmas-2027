@@ -11,9 +11,20 @@ import { type Rand, tinMaterial, felt } from '../shared'
  * a satin band round its foot, and a brim curling up at the sides. (Red in the film; here one mid grey,
  * the band paler and with a sheen.)
  */
+/** Willy Wonka's colours by hand (once the Méliès print has been, E35: the moon's cord pulled there): the Wonka bar's
+ *  wrapper in its own colours (brown, a pink and red border, WONKA cream, BAR and the hat yellow), the chocolate milk
+ *  brown, the golden ticket gold, and the hat rust-red — how much, how long it takes to come (s). `k`: how far in */
+export const WONKA_COLOUR = { strength: 0.9, fadeIn: 1.5, k: uniform(0) }
+/** the wrapper in colour (the same picture as wonka-bar.ktx2, coloured as the real one): loaded with the scene */
+let barTex: THREE.Texture | null = null
+const barColour = () => (barTex ??= ktx('wonka-bar-colour'))
+const milk = (v: any) => vec3(0.4, 0.21, 0.11).div(0.25).mul(v) // (milk chocolate, its grey's brightness kept)
+
 export function wonkaHat() {
   const g = new THREE.Group()
   const cloth = felt(0.09)
+  // (in colour: rust-red felt, its own shading kept)
+  cloth.colorNode = mix(cloth.colorNode as any, vec3(0.74, 0.27, 0.17).mul((cloth.colorNode as any).x.div(0.09).mul(0.42)), WONKA_COLOUR.k)
   const Rb = 0.2, Rt = 0.215, H = 0.4
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(Rt, Rb, H, 64, 6, true).translate(0, H / 2 + 0.012, 0), cloth))
   g.add(new THREE.Mesh(new THREE.CircleGeometry(Rt, 64).rotateX(-Math.PI / 2).translate(0, H + 0.012, 0), cloth))
@@ -40,7 +51,8 @@ export function wonkaHat() {
   {
     const n = normalView, v = normalize(positionView)
     const sheen = n.dot(normalize(vec3(-0.3, 0.2, 1))).max(0).pow(6)
-    satin.colorNode = vec3(0.42).add(vec3(0.5).mul(sheen)).mul(n.dot(v.negate()).abs().mul(0.4).add(0.6))
+    const grey = vec3(0.42).add(vec3(0.5).mul(sheen)).mul(n.dot(v.negate()).abs().mul(0.4).add(0.6))
+    satin.colorNode = mix(grey, vec3(0.5, 0.13, 0.08).mul(grey.x.mul(1.1)).add(vec3(0.9, 0.5, 0.4).mul(sheen).mul(0.3)), WONKA_COLOUR.k) // (in colour: a deep rust ribbon, its sheen warm)
     satin.fog = false
   }
   const bandH = 0.075
@@ -166,7 +178,8 @@ export function wonkaBar() {
   {
     const n = normalView, v = normalize(positionView)
     const sheen = reflect(v, n).dot(normalize(vec3(-0.3, 0.6, 0.7))).max(0).pow(12)
-    choc.colorNode = vec3(0.17).mul(n.dot(normalize(vec3(-0.35, 0.6, 0.75))).mul(0.5).add(0.5).mul(0.9).add(0.35)).add(vec3(sheen.mul(0.3)))
+    const shade = n.dot(normalize(vec3(-0.35, 0.6, 0.75))).mul(0.5).add(0.5).mul(0.9).add(0.35)
+    choc.colorNode = mix(vec3(0.17).mul(shade).add(vec3(sheen.mul(0.3))), milk(float(0.17).mul(shade)).add(vec3(0.9, 0.62, 0.42).mul(sheen.mul(0.14))), WONKA_COLOUR.k) // (in colour its gloss is warm and softer: a white sheen would read as grey chocolate)
     choc.opacityNode = unbitten()
     choc.alphaTest = 0.5
     choc.fog = false
@@ -198,7 +211,8 @@ export function wonkaBar() {
     wall.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
     wall.computeVertexNormals()
     const inner = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })
-    inner.colorNode = vec3(0.15).mul(noiseAny(positionLocal.mul(260)).mul(0.5).add(0.5).mul(0.35).add(0.8))
+    const crumb = float(0.15).mul(noiseAny(positionLocal.mul(260)).mul(0.5).add(0.5).mul(0.35).add(0.8))
+    inner.colorNode = mix(vec3(crumb), milk(crumb), WONKA_COLOUR.k)
     inner.fog = false
     bar.add(new THREE.Mesh(wall, inner))
   }
@@ -238,7 +252,8 @@ export function wonkaBar() {
     {
       const n = normalView, v = normalize(positionView), px = (texture as any)(tt, uv())
       const sheen = reflect(v, n).dot(normalize(vec3(-0.2, 0.5, 0.85))).max(0).pow(8)
-      gold.colorNode = vec3(px.r).mul(0.95).add(vec3(sheen.mul(0.6)).mul(px.r))
+      const paperGold = mix(vec3(0.22, 0.12, 0.04), vec3(1, 0.86, 0.38), px.r) // (in colour: pale gold paper, its print a dark brown)
+      gold.colorNode = mix(vec3(px.r).mul(0.95), paperGold.mul(0.95), WONKA_COLOUR.k).add(vec3(1, 0.9, 0.6).mul(sheen.mul(0.6)).mul(px.r))
       gold.opacityNode = px.a
       gold.alphaTest = 0.5
       gold.fog = false
@@ -252,7 +267,7 @@ export function wonkaBar() {
     const uvA = g.attributes.uv as THREE.BufferAttribute
     for (let i = 0; i < uvA.count; i++) uvA.setX(i, uvA.getX(i) * LABEL)
     const paper = new THREE.MeshBasicNodeMaterial()
-    paper.colorNode = lit((texture as any)(tex, uv()).rgb)
+    paper.colorNode = mix(lit((texture as any)(tex, uv()).rgb), lit((texture as any)(barColour(), uv()).rgb), WONKA_COLOUR.k)
     paper.opacityNode = step(positionLocal.x, tearAt(positionLocal.y).add(shift))
     paper.alphaTest = 0.5
     paper.fog = false
@@ -261,7 +276,8 @@ export function wonkaBar() {
     const sides = tinMaterial(0)
     sides.colorNode = (sides.colorNode as any).mul(1.1)
     const hide = new THREE.MeshBasicNodeMaterial({ visible: false })
-    bar.add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, D + 0.006, ZW - Z0 + 0.004).translate(0, 0, (ZW + Z0) / 2), [sides, sides, sides, sides, hide, plain(0.14)]))
+    const back = plain(0.14); back.colorNode = mix(back.colorNode as any, milk((back.colorNode as any).x), WONKA_COLOUR.k) // (its back, chocolate brown in colour too)
+    bar.add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.006, D + 0.006, ZW - Z0 + 0.004).translate(0, 0, (ZW + Z0) / 2), [sides, sides, sides, sides, hide, back]))
   }
   // ---- the foil, torn with the paper and curling back along the tear: a ragged silver strip ----
   {

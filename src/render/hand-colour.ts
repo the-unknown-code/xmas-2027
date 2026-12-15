@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { float, mix, screenUV, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
+import { Fn, If, float, mix, screenUV, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
 import { texNoise } from './noise'
 
 /**
@@ -52,31 +52,38 @@ export class HandColour {
 
   /** the picture (linear light) washed in the colour; viewZ: the picture's depth (camera space) */
   node(rgb: any, viewZ: any, moonSeen: any) {
-    const k = this.k
-    const uv = screenUV.mul(vec2(this.tan.x.div(this.tan.y), 1)).mul(this.blotsU)
-    const drift = time.mul(this.creepU)
-    // where the brush went: only what is drawn inside the glass — the point the pixel shows, put back in space from
-    // the depth, lies within the globe (so a flake or anything else in front of it, and the room behind, stay grey)
-    const ndc = vec2(screenUV.x.mul(2).sub(1), screenUV.y.mul(-2).add(1))
-    const seen = (vec3 as any)(ndc.mul(this.tan).mul(viewZ.negate()), viewZ)
-    const d = seen.sub(this.globe.xyz).length().div(this.globe.w)
-    const inGlass = smoothstep(1.1, 1.04, d) // (the glass itself is drawn into the depth: its surface counts as inside)
-    // …and the base it stands on: a drum below the glass (down to just above the floor, out to the base's edge)
-    const rel = seen.sub(this.globe.xyz).div(this.globe.w)
-    const inBase = smoothstep(1.08, 1.0, vec2(rel.x, rel.z).length()).mul(smoothstep(-1.12, -1.08, rel.y)).mul(smoothstep(-0.3, -0.4, rel.y))
-    const brushed = inGlass.max(inBase)
-    // which colour: two slow fields between three pigments, each blot with a darker wet rim where it dried
-    const n1 = texNoise(vec3(uv.x.add(drift), uv.y, 5.0))
-    const n2 = texNoise(vec3(uv.x.mul(1.3), uv.y.mul(1.3).sub(drift), 9.0))
-    const ochre = vec3(1.0, 0.8, 0.48), rose = vec3(0.98, 0.58, 0.6), teal = vec3(0.5, 0.8, 0.82)
-    const c = mix(mix(ochre, rose, smoothstep(-0.12, 0.12, n1)), teal, smoothstep(0.05, 0.3, n2))
-    const lum = c.dot(vec3(0.2126, 0.7152, 0.0722))
-    const tint = c.div(lum) // (colour only: the light stays as it was)
-    const rim = smoothstep(0.1, 0.0, n1.abs()).add(smoothstep(0.1, 0.0, n2.sub(0.18).abs())).min(1).mul(this.edgeU).mul(0.35)
-    const w = k.mul(brushed)
-    const washed = mix(rgb, rgb.mul(tint).mul(float(1).sub(rim)), w)
-    // the moon, yellow: only where it is seen (the backdrop marks it), nothing nearer standing before it
-    const yellow = vec3(1.0, 0.86, 0.42), yl = yellow.dot(vec3(0.2126, 0.7152, 0.0722))
-    return mix(washed, washed.mul(yellow.div(yl)), moonSeen.mul(this.amt).mul(this.moonK))
+    // (worked out only while it is up: otherwise one check a pixel)
+    return Fn(() => {
+      const out = vec3(rgb).toVar()
+      If(this.amt.greaterThan(0.0005), () => {
+        const k = this.k
+        const uv = screenUV.mul(vec2(this.tan.x.div(this.tan.y), 1)).mul(this.blotsU)
+        const drift = time.mul(this.creepU)
+        // where the brush went: only what is drawn inside the glass — the point the pixel shows, put back in space from
+        // the depth, lies within the globe (so a flake or anything else in front of it, and the room behind, stay grey)
+        const ndc = vec2(screenUV.x.mul(2).sub(1), screenUV.y.mul(-2).add(1))
+        const seen = (vec3 as any)(ndc.mul(this.tan).mul(viewZ.negate()), viewZ)
+        const d = seen.sub(this.globe.xyz).length().div(this.globe.w)
+        const inGlass = smoothstep(1.1, 1.04, d) // (the glass itself is drawn into the depth: its surface counts as inside)
+        // …and the base it stands on: a drum below the glass (down to just above the floor, out to the base's edge)
+        const rel = seen.sub(this.globe.xyz).div(this.globe.w)
+        const inBase = smoothstep(1.08, 1.0, vec2(rel.x, rel.z).length()).mul(smoothstep(-1.12, -1.08, rel.y)).mul(smoothstep(-0.3, -0.4, rel.y))
+        const brushed = inGlass.max(inBase)
+        // which colour: two slow fields between three pigments, each blot with a darker wet rim where it dried
+        const n1 = texNoise(vec3(uv.x.add(drift), uv.y, 5.0))
+        const n2 = texNoise(vec3(uv.x.mul(1.3), uv.y.mul(1.3).sub(drift), 9.0))
+        const ochre = vec3(1.0, 0.8, 0.48), rose = vec3(0.98, 0.58, 0.6), teal = vec3(0.5, 0.8, 0.82)
+        const c = mix(mix(ochre, rose, smoothstep(-0.12, 0.12, n1)), teal, smoothstep(0.05, 0.3, n2))
+        const lum = c.dot(vec3(0.2126, 0.7152, 0.0722))
+        const tint = c.div(lum) // (colour only: the light stays as it was)
+        const rim = smoothstep(0.1, 0.0, n1.abs()).add(smoothstep(0.1, 0.0, n2.sub(0.18).abs())).min(1).mul(this.edgeU).mul(0.35)
+        const w = k.mul(brushed)
+        const washed = mix(rgb, rgb.mul(tint).mul(float(1).sub(rim)), w)
+        // the moon, yellow: only where it is seen (the backdrop marks it), nothing nearer standing before it
+        const yellow = vec3(1.0, 0.86, 0.42), yl = yellow.dot(vec3(0.2126, 0.7152, 0.0722))
+          out.assign(mix(washed, washed.mul(yellow.div(yl)), moonSeen.mul(this.amt).mul(this.moonK)))
+      })
+      return out
+    })()
   }
 }

@@ -21,6 +21,21 @@ export const NIGHTMARE = {
   flame: uniform(1),
 }
 
+/** only the part of a shell round the carved face (its triangles there): the wall layers show only at the cuts, so
+ *  the rest of each — hidden behind the skin, but paid for in full (cut by alpha, so nothing is skipped early) — is
+ *  not drawn at all */
+function faceOnly(geo: THREE.BufferGeometry) {
+  const idx = geo.index!, pa = geo.attributes.position, keep: number[] = [], c = new THREE.Vector3(), t = new THREE.Vector3()
+  for (let i = 0; i < idx.count; i += 3) {
+    c.set(0, 0, 0)
+    for (let k = 0; k < 3; k++) c.add(t.fromBufferAttribute(pa, idx.getX(i + k)))
+    c.normalize()
+    if (c.z > 0.05 && Math.abs(Math.atan2(c.x, c.z)) < 0.95 && c.y > -0.62 && c.y < 0.58) keep.push(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2))
+  }
+  geo.setIndex(keep)
+  return geo
+}
+
 /** a pumpkin's shape: squat, in uneven lobes with deep grooves between, a little lopsided, dimpled at the top where the
  *  stem grows and at the bottom; `groove` per vertex: how deep in a groove it lies (for the shading) */
 function pumpkinShape(rad: number, seg: number, lobes: number, squash = 0.78, dimple = 1) {
@@ -131,13 +146,13 @@ function carvedPumpkin(R: number, squash: number, dimple: number, withCandle: bo
   const layers = 4
   for (let i = 1; i <= layers; i++) {
     const k = i / layers
-    const m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5, side: THREE.DoubleSide })
+    const m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 }) // (front faces only: their backs lie beyond the hollow, hidden)
     const grain = noiseAny(positionLocal.mul(220 / R * 0.27)).mul(0.12).add(0.92)
     m.colorNode = mix(vec3(0.95, 0.74, 0.38), vec3(1, 0.62, 0.22), k).mul(flame.mul(0.35 + 0.25 * k).add(0.18)).mul(grain)
     m.opacityNode = cut.oneMinus()
     // (the same number of segments as the skin: coarser, a layer's surface cut straight across the skin's narrow
     // grooves — and showed through them, a pale strip outside)
-    walls.add(new THREE.Mesh(pumpkinShape(R * (1 - S.wall * k * 0.98), 96, lobes, squash, dimple), m))
+    walls.add(new THREE.Mesh(faceOnly(pumpkinShape(R * (1 - S.wall * k * 0.98), 96, lobes, squash, dimple)), m))
   }
   // the hollow: scraped out — stringy fibres hanging down, gouges of the spoon, a few seeds left clinging — filled with
   // the candle's light, brightest low down round the flame

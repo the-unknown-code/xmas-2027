@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { NeverBook } from './never-book'
+import { NEVER_COLOUR, neverTint } from './hourglass'
 
 /** the origami frog in front of the globe: how far in front of it (× the globe's radius), how far it ranges each way,
  *  its size, how long and how high each hop, how long it waits between hops (s), and its paper's brightness */
@@ -54,7 +55,8 @@ export class OrigamiFrog {
   constructor() {
     const mat = NeverBook.look(0.45, 0.6, 0, 0)
     mat.side = THREE.DoubleSide
-    mat.colorNode = (mat.colorNode as any).add(FROG.tone).add(this.glow)
+    const paper = (mat.colorNode as any).add(FROG.tone)
+    mat.colorNode = neverTint(paper, [0.3, 0.72, 0.28]).mul(NEVER_COLOUR.k.mul(-0.2).add(1)).add(this.glow) // (green paper, in colour)
     // the classic jumping frog, folded from one sheet (nose toward +x, up +y, its left side +z; mirrored for the
     // right): a pointed head; the body two broad flaps meeting at a valley crease down the middle, raised a little
     // either side of it as folded paper springs; two small front feet pointing forward and out; two big back legs,

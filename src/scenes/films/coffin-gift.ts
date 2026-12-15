@@ -11,6 +11,11 @@ import { abs, dot, float, mix, normalView, positionViewDirection, pow, smoothste
  * Its height (× the globe's radius), how it leans (°), how it is turned (°), how often it peeks (s, from … to), how far
  * the lid opens (rad), how long the eyes look about (s), how bright the eyes
  */
+/** the Nightmare's colours by hand (once the Méliès print has been, E35: the moon's cord pulled in that scene): the
+ *  coffin's ribbon washed red, the carved pumpkin its own orange — how much, how long it takes to come (s). `k`: how
+ *  far in it is (0 … 1) */
+export const NIGHT_COLOUR = { strength: 0.9, fadeIn: 1.5, k: uniform(0) }
+
 export const COFFIN = { height: 0.92, lean: -7, turn: -18, sink: 0.02, every: 6, everyTo: 12, open: 0.85, peek: 1.4, eyes: uniform(1.6), satin: uniform(0.82), edge: uniform(0.35) }
 /** (satin: how pale the ribbon; edge: how much backlight catches the lacquer's edges; sink: how far its foot is down in
  *  the snow, × the globe's radius) */
@@ -69,7 +74,10 @@ export class CoffinGift {
     wood.colorNode = vec3(float(0.018).add(pow(float(1).sub(facing), 3).mul(COFFIN.edge)))
     const inside = new THREE.MeshBasicNodeMaterial(); inside.colorNode = vec3(0.004)
     const satin = new THREE.MeshBasicNodeMaterial()
-    satin.colorNode = vec3(mix(float(0.32), float(1), smoothstep(0.1, 0.95, facing)).mul(COFFIN.satin).add(pow(facing, 24).mul(0.25)))
+    const sheen = mix(float(0.32), float(1), smoothstep(0.1, 0.95, facing)).mul(COFFIN.satin), gloss = pow(facing, 24).mul(0.25)
+    // (washed red by hand: deep in the folds, brighter where it faces the light, its gloss still pale)
+    const red = vec3(0.85, 0.035, 0.05).mul(sheen.mul(1.3)).add(vec3(1, 0.45, 0.45).mul(gloss))
+    satin.colorNode = mix(vec3(sheen.add(gloss)), red, NIGHT_COLOUR.k)
     const glow = new THREE.MeshBasicNodeMaterial(); glow.colorNode = vec3(1.0, 0.95, 0.7).mul(COFFIN.eyes)
     const bevel = { bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 3, curveSegments: 1 }
     // the box: its back and sides in wood; its open front (seen when the lid swings) dark inside

@@ -4,7 +4,7 @@ import { texNoise } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FLOOR } from '../../physics/baubles'
 import { NeverBook } from './never-book'
-import { Hourglass } from './hourglass'
+import { Hourglass, neverTint } from './hourglass'
 import { OrigamiFrog, FROG } from './origami-frog'
 
 /** the library round the NeverEnding Story's globe: how far back its wall of bookcases stands and how tall they are
@@ -90,14 +90,16 @@ export class Library {
     this.loose = looseSpec.map((l) => ({ w: l.w, h: l.h, d: l.d, s: new THREE.Vector3(1, 1, 1), local: l.local, at: l.cs, falling: false, down: false, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), spin: new THREE.Vector3(), wait: 0, lie: null }))
     // the candle: a stub of wax on a dish, a drip down its side, a flame that breathes — and more of them, each its own
     // height, on the other stacks of books and on top of the hourglass (all lit and put out together)
-    const wax = NeverBook.look(0.2, 0.25, 0.01, 0.78), dish = NeverBook.look(0.5, 0.5, 0, 0.08)
+    const wax = NeverBook.look(0.2, 0.25, 0.01, 0.78)
+    wax.colorNode = neverTint(wax.colorNode as any, [0.95, 0.82, 0.64]) // (warm ivory wax, in colour)
+    const dish = NeverBook.look(0.5, 0.5, 0, 0.08)
     const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
     const q = uv().sub(0.5), fl = sin(time.mul(11)).mul(0.04).add(sin(time.mul(17.3)).mul(0.03)).add(1)
     const body = smoothstep(0.5, 0.0, q.x.mul(2.2).length().add(q.y.add(0.15).max(0).mul(1.1)).add(q.y.sub(0.1).min(0).abs().mul(0.6)))
-    fm.colorNode = vec3(1, 0.93, 0.8).mul(body).mul(LIBRARY.flame).mul(fl).mul(this.lit)
+    fm.colorNode = neverTint(vec3(1, 0.93, 0.8), [1, 0.55, 0.15]).mul(body).mul(LIBRARY.flame).mul(fl).mul(this.lit)
     fm.opacityNode = float(1)
     const halo = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-    halo.colorNode = vec3(1, 0.9, 0.75).mul(smoothstep(0.5, 0, uv().sub(0.5).length()).pow(2.5)).mul(0.35).mul(LIBRARY.flame).mul(fl).mul(this.lit)
+    halo.colorNode = neverTint(vec3(1, 0.9, 0.75), [1, 0.55, 0.15]).mul(smoothstep(0.5, 0, uv().sub(0.5).length()).pow(2.5)).mul(0.35).mul(LIBRARY.flame).mul(fl).mul(this.lit)
     // the smoke as a candle goes out: a thin thread rising off the wick, curling as it climbs, spreading and thinning
     // to nothing (one picture shared by them all; each candle's turned its own way, so they do not curl alike)
     const sm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })

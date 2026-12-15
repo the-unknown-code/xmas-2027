@@ -1,3 +1,6 @@
+import { NEVER_COLOUR } from '../scenes/films/hourglass'
+import { WONKA_COLOUR } from '../scenes/films/wonka'
+import { NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { HintRibbon, type RibbonTarget } from '../ui/hint-ribbon'
 import { SavedSet, savedFlag } from './progress'
 import { EGG_ICONS } from '../ui/egg-icons'
@@ -17,7 +20,7 @@ import { OrigamiFrog } from '../scenes/films/origami-frog'
 import { FLOOR } from '../physics/baubles'
 import { DREAM_EDGE, RACK } from '../render/post'
 import { IGLOO_EYES } from '../scenes/igloo-eyes'
-import { RABBIT, TREES_DRAUGHT } from '../scenes/classic'
+import { RABBIT, TREES_DRAUGHT, HOUSE_COLOUR } from '../scenes/classic'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
@@ -1771,6 +1774,14 @@ export class Experience {
   gemsGreen = false
   /** the Polar Express: the ticket washed gold (the same, once E35 is found), for as long as the scene is up */
   ticketGold = false
+  /** the Nightmare: the coffin's ribbon red and the pumpkin orange (the same, once E35 is found) */
+  nightColour = false
+  /** Home Alone: the lights outside the house red, the windows yellow (the same, once E35 is found) */
+  houseColour = false
+  /** Willy Wonka: the bar, its chocolate and golden ticket in colour, the hat rust-red (the same, once E35 is found) */
+  wonkaColour = false
+  /** the NeverEnding Story: the hourglass and the candles in colour (the same, once E35 is found) */
+  neverColour = false
   private goldBox = new THREE.Box3()
   private goldV = new THREE.Vector3()
   /** debug: the moon's cord gives its colours (the emeralds in Oz…) as if the Méliès print had been coloured (E35) */
@@ -2617,6 +2628,10 @@ export class Experience {
           else if (this.sky.isMoonCord(ball) && this.sky.moonWanted && (this.secretsFound.has('E35') || this.coloursAlways)) { // (the print coloured by hand once: from then on the moon stays, and in some scenes the cord brings colour instead)
             if (this.cfg.scene === 'emerald' && !this.gemsGreen) { this.gemsGreen = true; this.sound.filmJingle() } // (Oz: the emeralds washed green — a colour, not a secret)
             if (this.cfg.scene === 'polar' && !this.ticketGold) { this.ticketGold = true; this.sound.filmJingle() } // (the Polar Express: the ticket washed gold)
+            if (this.cfg.scene === 'neverending' && !this.neverColour) { this.neverColour = true; this.sound.filmJingle() } // (the NeverEnding Story: the hourglass and the candles)
+            if (this.cfg.scene === 'wonka' && !this.wonkaColour) { this.wonkaColour = true; this.sound.filmJingle() } // (Willy Wonka: the bar, its chocolate and ticket, the hat)
+            if (this.cfg.scene === 'homealone' && !this.houseColour) { this.houseColour = true; this.sound.filmJingle() } // (Home Alone: the lights outside red, the windows yellow)
+            if (this.cfg.scene === 'nightmare' && !this.nightColour) { this.nightColour = true; this.sound.filmJingle() } // (the Nightmare: the coffin's ribbon red, the pumpkin orange)
           }
           else if (this.sky.isMoonCord(ball) && this.sky.moonWanted) { // (pulled again: the moon goes back up — except in Méliès' scene)
             if (this.cfg.scene !== 'rocket' && !this.moonAlways) this.sky.moonWanted = false // (not in Méliès' scene: there the moon stays)
@@ -3495,11 +3510,28 @@ export class Experience {
       const T = TICKET_GOLD, toT = this.ticketGold ? T.strength : 0
       T.k.value = toT > T.k.value ? Math.min(toT, T.k.value + dt / Math.max(0.05, T.fadeIn)) : toT
       T.blotsU.value = T.blots; T.edgeU.value = T.edge
+      if (this.cfg.scene !== 'nightmare') this.nightColour = false
+      const Nc = NIGHT_COLOUR, toN = this.nightColour ? Nc.strength : 0
+      Nc.k.value = toN > Nc.k.value ? Math.min(toN, Nc.k.value + dt / Math.max(0.05, Nc.fadeIn)) : toN
+      if (this.cfg.scene !== 'homealone') this.houseColour = false
+      const Hc = HOUSE_COLOUR, toH = this.houseColour ? Hc.strength : 0
+      Hc.k.value = toH > Hc.k.value ? Math.min(toH, Hc.k.value + dt / Math.max(0.05, Hc.fadeIn)) : toH
       // (through the grey grade: whichever is up, its own colour)
-      const gk = G.strength > 0 ? G.k.value / G.strength : 0, tk = T.strength > 0 ? T.k.value / T.strength : 0
-      this.post.keepColour.value = Math.max(gk, tk)
-      if (tk > gk) {
-        this.post.keepTint.value.set(0.95, 0.7, 0.22); this.post.keepAnyHue.value = 1
+      const gk = G.strength > 0 ? G.k.value / G.strength : 0, tk = T.strength > 0 ? T.k.value / T.strength : 0, nk = Nc.strength > 0 ? Nc.k.value / Nc.strength : 0
+      const hk = Hc.strength > 0 ? Hc.k.value / Hc.strength : 0
+      if (this.cfg.scene !== 'wonka') this.wonkaColour = false
+      const Wc = WONKA_COLOUR, toW = this.wonkaColour ? Wc.strength : 0
+      Wc.k.value = toW > Wc.k.value ? Math.min(toW, Wc.k.value + dt / Math.max(0.05, Wc.fadeIn)) : toW
+      const wk = Wc.strength > 0 ? Wc.k.value / Wc.strength : 0
+      if (this.cfg.scene !== 'neverending') this.neverColour = false
+      const Ec = NEVER_COLOUR, toE = this.neverColour ? Ec.strength : 0
+      Ec.k.value = toE > Ec.k.value ? Math.min(toE, Ec.k.value + dt / Math.max(0.05, Ec.fadeIn)) : toE
+      const ek = Ec.strength > 0 ? Ec.k.value / Ec.strength : 0
+      this.post.keepColour.value = Math.max(gk, tk, nk, hk, wk, ek)
+      this.post.keepChroma.value = 0.32
+      if (Math.max(nk, hk, wk, ek) > Math.max(gk, tk)) { this.post.keepAnyHue.value = 1; this.post.keepBox.value.set(0, 0, 1, 1); this.post.keepChroma.value = ek >= Math.max(nk, hk, wk) ? 0.18 : 0.45 } // (several colours: any strong one — strong enough that the settings' faint tints, a pinkish wood, stay grey)
+      else if (tk > gk) {
+        this.post.keepTint.value.set(0.95, 0.7, 0.22); this.post.keepAnyHue.value = 1; this.post.keepChroma.value = 0.06
         const o = TICKET_GOLD.obj, b = this.post.keepBox.value // (the ticket's own patch of screen: the stars' warm glints stay grey)
         if (o) {
           this.goldBox.setFromObject(o); b.set(1, 1, 0, 0)

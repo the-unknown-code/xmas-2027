@@ -23,7 +23,13 @@ const URLS: Record<string, string> = {
   'nightmare-sprites': new URL('./textures/nightmare-sprites.ktx2', import.meta.url).href,
   'moon-craters': new URL('./textures/moon-craters.ktx2', import.meta.url).href,
   'moon-struck': new URL('./textures/moon-struck.ktx2', import.meta.url).href,
+  // (in colour: the moon cord's hand-colouring, and Home Alone's battle plan)
+  'polar-ticket-colour': new URL('./textures/polar-ticket-colour.ktx2', import.meta.url).href,
+  'wonka-bar-colour': new URL('./textures/wonka-bar-colour.ktx2', import.meta.url).href,
+  'battle-plan': new URL('./textures/battle-plan.ktx2', import.meta.url).href,
 }
+/** the pictures that are colour (sRGB): the rest are greys read as they are */
+const SRGB = new Set(['moon-struck', 'polar-ticket-colour', 'wonka-bar-colour', 'battle-plan'])
 const loaded = new Map<string, THREE.Texture>()
 /** the pictures' bytes, fetched from the moment the page opens — while the graphics engine is still starting */
 const bytes = new Map<string, Promise<ArrayBuffer>>()
@@ -38,7 +44,7 @@ export async function preloadTextures(renderer: THREE.WebGPURenderer, onEach?: (
   await Promise.all(Object.entries(URLS).map(async ([name, url]) => {
     const pre = bytes.get(name)
     const t = (pre ? await new Promise((ok, no) => pre.then((b) => loader.parse(b, ok, no), () => loader.loadAsync(url).then(ok, no))) : await loader.loadAsync(url)) as THREE.Texture
-    t.colorSpace = name === 'moon-struck' ? THREE.SRGBColorSpace : THREE.NoColorSpace
+    t.colorSpace = SRGB.has(name) ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
     t.minFilter = t.mipmaps && t.mipmaps.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter
     t.magFilter = THREE.LinearFilter
