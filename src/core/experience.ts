@@ -3882,13 +3882,22 @@ export class Experience {
     this.sky.backdropEvery = Math.max(QUALITY.backdropEvery, [1, 2, 3][d])
     this.snow.object.count = Math.round(this.snow.count * (d >= 2 ? 0.6 : 1))
   }
+  /** after the resolution has been lowered, it is not raised again for this long (s): every change of resolution
+   *  resizes the picture's buffers, which costs a hitch of its own on slower machines — up and down again, over and
+   *  over, was felt as freezes */
+  adaptUpAfter = 30
+  private adaptDownAt = -1e9
   private adapt(frameTime: number) {
     if (frameTime <= 0 || frameTime > 0.5) return // tab was in the background
-    this.frameAvg += (frameTime - this.frameAvg) * 0.05
+    // (one long frame — a scene being changed, a title — counts as no more than a slow one: hitches alone never lower the
+    // resolution, only a picture that stays heavy does)
+    this.frameAvg += (Math.min(frameTime, 1 / 30) - this.frameAvg) * 0.05
     this.fps = 1 / this.frameAvg
     if (!this.adaptive) return
+    // (nothing is judged while a scene changes or a film's title is up: those moments are meant to be heavy)
+    if (this.phase !== 'idle' || this.changing || this.filmTitle.showing) { this.slowFor = this.fastFor = 0; return }
     this.slowFor = this.fps < 48 ? this.slowFor + frameTime : 0
-    this.fastFor = this.fps > 57 ? this.fastFor + frameTime : 0
+    this.fastFor = this.fps > 57 && this.elapsed - this.adaptDownAt > this.adaptUpAfter ? this.fastFor + frameTime : 0
     let next = this.scale
     // (past the lowest resolution, the next steps down: the backdrop repainted every other frame, then every third
     // with fewer flakes drawn; on the way back up those come back first, then the resolution)
@@ -3897,6 +3906,7 @@ export class Experience {
     if (this.slowFor > 1.2 && this.scale > QUALITY.minScale) next = Math.max(QUALITY.minScale, this.scale - 0.1)
     else if (this.fastFor > 2.5 && this.scale < 1) next = Math.min(1, this.scale + 0.1)
     if (next !== this.scale) {
+      if (next < this.scale) this.adaptDownAt = this.elapsed
       this.scale = next
       this.slowFor = this.fastFor = 0
       this.renderer.setPixelRatio(this.basePixelRatio() * this.scale)

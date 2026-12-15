@@ -1,4 +1,4 @@
-// The panel's values as exported on 15 December 2026 (16:09): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 15 December 2026 (17:15): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -21,10 +21,11 @@ export const DEFAULT_SETTINGS: any = {
             },
             "⏱ Performance": {
                 "controllers": {
-                    "frames per second": 60,
+                    "frames per second": 107,
                     "resolution scale": "100% · pixel ratio 1.00",
                     "quality tier": "WebGPU · 90k snow",
-                    "adaptive resolution": true,
+                    "adaptive resolution": false,
+                    "adaptive: raised again no sooner than (s after lowering)": 30,
                     "pixel budget (megapixels; bigger windows drawn smaller)": 4,
                     "stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)": 0
                 },
@@ -312,7 +313,7 @@ export const DEFAULT_SETTINGS: any = {
                 "folders": {
                     "Layout and mist": {
                         "controllers": {
-                            "backdrop seed": 25.205082024092505,
+                            "backdrop seed": 46.67935415279385,
                             "backdrop swap: takes (s)": 3.2,
                             "front sequoias: darkness (share of their usual tone)": 0.55,
                             "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -2128,7 +2129,7 @@ export const DEFAULT_SETTINGS: any = {
             "🔎 Bottom icons and found counter": {
                 "controllers": {
                     "shown": true,
-                    "score so far (not shown yet)": 0,
+                    "score so far (not shown yet)": 1,
                     "score: points a film": 10,
                     "score: Méliès film, extra points": 5,
                     "score: NeverEnding film, extra points": 5,

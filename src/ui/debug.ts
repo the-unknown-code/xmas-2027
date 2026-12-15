@@ -223,6 +223,7 @@ export function initDebug(xp: Experience, visible = true) {
   fp.add(perf, 'resolution').name('resolution scale').listen().disable()
   fp.add(perf, 'tier').name('quality tier').listen().disable()
   fp.add(xp, 'adaptive').name('adaptive resolution')
+  fp.add(xp, 'adaptUpAfter', 0, 120, 1).name('adaptive: raised again no sooner than (s after lowering)')
   fp.add(QUALITY, 'maxMegapixels', 1, 10, 0.1).name('pixel budget (megapixels; bigger windows drawn smaller)').onChange(() => dispatchEvent(new Event('resize')))
   fp.add(xp, 'degrade').name('stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)').listen().disable()
   setInterval(() => {
