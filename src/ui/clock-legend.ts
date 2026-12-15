@@ -9,8 +9,8 @@ export const CLOCK_LEGEND = {
   on: true, text: 'Hidden in this scene/Click a gold hand to know more', after: 0.6, fade: 0.6, opacity: 0.95,
   /** now and then, outside the clock, the riddle of something still hidden here: first after (s, from a scene's coming), then every (s), up for (s) */
   hint: true, hintFirst: 3, hintEvery: 7, hintStay: 3, afterClock: 2,
-  /** the ting it comes with (0 = none) */
-  ting: 0.02,
+  /** the soft sparkle sound it comes with (0 = none) */
+  sparkle: 0.05,
   /** gold sparks popping up off the words as they come: how many, how high (px), for how long (s) */
   sparks: 16, sparkRise: 46, sparkLife: 1.3,
 }
@@ -45,7 +45,7 @@ export class ClockLegend {
   onRiddle: ((r: Riddle) => void) | null = null
   update(dt: number, menu: boolean, quiet: boolean, scene: string, riddles: readonly Riddle[]) {
     const L = CLOCK_LEGEND
-    if (scene !== this.scene) { this.scene = scene; this.since = 0; this.nextAt = L.hintFirst; this.hintT = -1 }
+    if (scene !== this.scene) { this.scene = scene; this.since = 0; this.nextAt = L.hintFirst; this.hintT = -1; this.bag = []; this.once.clear() } // (a new scene: a fresh pool)
     this.since += dt
     if (!L.on) return this.show(false)
     if (menu) { this.hintT = -1; this.closedFor = 0; this.t = this.t < 0 ? 0 : this.t + dt; return this.show(this.t > L.after, L.text) }
@@ -58,9 +58,13 @@ export class ClockLegend {
     const free = quiet && L.hint && !others && this.closedFor >= L.afterClock && (this.hintT < 0 || riddles.some((r) => r.text === this.source))
     if (this.hintT >= 0) {
       this.hintT += dt
-      if (!free || this.hintT > L.hintStay) { this.hintT = -1; this.nextAt = this.since + L.hintEvery }
+      if (!free || this.hintT > L.hintStay) {
+        // (cut short — the clock opened, a caption came — before half its time: it goes back to come next, not lost from the round)
+        if (!free && this.hintT < L.hintStay * 0.5 && riddles.some((r) => r.text === this.source)) { this.bag.unshift(this.source); this.once.delete(this.source) }
+        this.hintT = -1; this.nextAt = this.since + L.hintEvery
+      }
     } else if (free && this.since >= this.nextAt) {
-      const riddle = riddles.length ? riddles[Math.floor(Math.random() * riddles.length)] : null
+      const riddle = this.next(riddles)
       if (riddle) { this.source = riddle.text; this.riddle = twoLines(riddle.text); this.hintT = 0; this.onRiddle?.(riddle) } else this.nextAt = this.since + L.hintEvery
     }
     this.show(this.hintT >= 0, this.riddle)
@@ -77,6 +81,25 @@ export class ClockLegend {
       document.body.append(p)
       setTimeout(() => p.remove(), (L.sparkLife * 1.2 + 0.5) * 1000)
     }
+  }
+
+  /** the next riddle: each of the pool once, in a shuffled order, before any comes again — never the same one twice running,
+   *  not even across a fresh shuffle; a pool of one shown once only (per scene); what has been found meanwhile left out */
+  private bag: string[] = []
+  private last = ''
+  private once = new Set<string>()
+  private next(riddles: readonly Riddle[]) {
+    const texts = riddles.map((r) => r.text)
+    if (texts.length === 1) { if (this.once.has(texts[0])) return null; this.once.add(texts[0]); this.last = texts[0]; return riddles[0] }
+    this.bag = this.bag.filter((t) => texts.includes(t))
+    if (!this.bag.length) {
+      this.bag = [...texts]
+      for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]] } // (an even shuffle)
+      if (this.bag.length > 1 && this.bag[0] === this.last) this.bag.push(this.bag.shift()!) // (not the one just shown, first)
+    }
+    const t = this.bag.shift()!
+    this.last = t
+    return riddles.find((r) => r.text === t) ?? null
   }
 
   private show(on: boolean, text = '') {

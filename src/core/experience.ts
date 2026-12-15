@@ -352,7 +352,7 @@ export class Experience {
     const l = new ClockLegend()
     // (a riddle up at the foot: its ting, and the ribbon flies to the thing it is about, if it has one in sight)
     l.onRiddle = (r) => {
-      this.sound.ting(CLOCK_LEGEND.ting)
+      this.sound.goldSparkle(CLOCK_LEGEND.sparkle)
       const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
       if (t) this.hintRibbon.ringTarget(t, this.camera)
     }

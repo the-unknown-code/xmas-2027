@@ -1829,7 +1829,7 @@ export function initDebug(xp: Experience, visible = true) {
       fl.add(CLOCK_LEGEND, 'hintEvery', 5, 300, 1).name('reminder: then every (s)')
       fl.add(CLOCK_LEGEND, 'hintStay', 1, 15, 0.5).name('reminder: stays up (s)')
       fl.add(CLOCK_LEGEND, 'afterClock', 0, 10, 0.1).name('reminder: not until this long after the clock closes (s)')
-      fl.add(CLOCK_LEGEND, 'ting', 0, 1, 0.01).name('riddle: its ting (0 = none)')
+      fl.add(CLOCK_LEGEND, 'sparkle', 0, 0.5, 0.005).name('riddle: its soft sparkle sound (0 = none)')
       fl.add(CLOCK_LEGEND, 'sparks', 0, 60, 1).name('gold sparks popping up off the words (0 = none)')
       fl.add(CLOCK_LEGEND, 'sparkRise', 5, 150, 1).name('sparks: how high (px)')
       fl.add(CLOCK_LEGEND, 'sparkLife', 0.3, 4, 0.05).name('sparks: last (s)') }

@@ -817,10 +817,22 @@ export class Sound {
       s.onended = () => { this.voices--; s.disconnect(); f.disconnect(); g.disconnect() }
     }
   }
-  /** a small bright ting: a riddle written in gold at the foot of the picture (level 0 … 1) */
-  ting(level: number) {
-    if (level < 0.01 || !this.spaced('ting', 0.3)) return
-    this.strike([[3150, 1.6, 0.7], [5240, 1.0, 0.38], [7900, 0.5, 0.2]], level * 0.12, 0, 0.01, 6400) // (soft: a hint, not an event — its click nearly gone too)
+  /** a riddle written in gold at the foot of the picture: a soft breath of sparkle — a few tiny, faint pings rising with
+   *  the sparks off the words, over a whisper of air; no strike, no click (level 0 … 1) */
+  goldSparkle(level: number) {
+    if (!this.ctx || level < 0.005 || !this.spaced('goldSparkle', 0.4)) return
+    const ctx = this.ctx, now = ctx.currentTime, dur = 1.1
+    const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, now); out.gain.exponentialRampToValueAtTime(level, now + 0.25); out.gain.exponentialRampToValueAtTime(0.0001, now + dur)
+    out.connect(this.bus.objects)
+    const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.5
+    bp.frequency.setValueAtTime(5200, now); bp.frequency.exponentialRampToValueAtTime(8600, now + dur)
+    const ng = ctx.createGain(); ng.gain.value = 0.18; n.connect(bp).connect(ng).connect(out); this.release(n, now + dur + 0.05, now)
+    for (let i = 0; i < 9; i++) {
+      const at = now + 0.05 + (i / 9) * dur * 0.7 + Math.random() * 0.04, f = 3600 + i * 260 + Math.random() * 900 // (rising, as the sparks do)
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.05 + Math.random() * 0.05, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.12 + Math.random() * 0.1)
+      o.connect(g).connect(out); this.release(o, at + 0.3, at)
+    }
   }
   /** a tiny gold bell striking the floor and ringing (level 0 … 1) */
   tinyBell(level: number) {
