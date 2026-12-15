@@ -20,7 +20,7 @@ import { ShakeInput } from '../physics/shake'
 import { HINT } from './hint'
 import { SMOKE_WORDS } from './smoke-words'
 import { CAPTION_PLACE } from './sparkle-caption'
-import { TICKET } from '../scenes/films/polar'
+import { TICKET, TICKET_GOLD } from '../scenes/films/polar'
 import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE , TREES_DRAUGHT } from '../scenes/classic'
 import { BACKDROP_SWAP, BACKDROP_SOFT, SPIDER_HANG, POLAR_AURORA, SEQUOIA_FRONT } from '../backdrop/mood'
 import { LIVING_FAVICON } from './living-favicon'
@@ -35,7 +35,7 @@ import { DEFAULT_SETTINGS } from './default-settings'
 import { MOUSE_TRAIL } from './mouse-trail'
 import { INFINITY, FOG_SIGN } from './infinity'
 import { POPUP } from '../scenes/films/popup-book'
-import { LIBRARY, CASES, LADDER } from '../scenes/films/library'
+import { LIBRARY, CASES, LADDER, CANDLE_SMOKE } from '../scenes/films/library'
 import { HOURGLASS } from '../scenes/films/hourglass'
 import { FROG } from '../scenes/films/origami-frog'
 import { SPIRES } from '../scenes/films/stone-spires'
@@ -49,7 +49,7 @@ import { OZ_BALLOONS } from '../scenes/films/oz-balloons'
 import { TIN_HEART } from '../scenes/films/oz'
 import { OZ_GORES } from '../scenes/films/oz-gores'
 import { BRICKS } from '../scenes/films/brick-road'
-import { EMERALDS, EmeraldDrop, GEM_FIRE } from '../scenes/films/emerald-drop'
+import { EMERALDS, EmeraldDrop, GEM_FIRE, GEM_GREEN } from '../scenes/films/emerald-drop'
 import { PAPER_CLOUD } from '../scenes/films/paper-cloud'
 import { SAFE, SAFE_LOOK, SAFE_FIGURE } from '../scenes/films/wonka-safe'
 import { LOLLIPOPS, LOLLI_LOOK } from '../scenes/films/lollipops'
@@ -58,6 +58,8 @@ import { EGG_ICONS } from './egg-icons'
 import { WONKA_CUE } from './wonka-cue'
 import { WINDOW_SHAKE } from './window-shake'
 import { FILM_TITLE, REVEAL } from './film-title'
+import { GHOST_TITLE } from './ghost-title'
+import { HAND_COLOUR } from '../render/hand-colour'
 import { CINEMA_TITLE } from './cinema-title'
 import { MUSIC_BOX } from '../scenes/music-box'
 import { IGLOO } from '../scenes/igloo'
@@ -437,6 +439,7 @@ export function initDebug(xp: Experience, visible = true) {
   fmo.add(xp.sky.moonOrnLight, 'value', 0, 1, 0.01).name('its ornament (a little moon): paler by')
   fmo.add(xp.sky.moonOrnCraters, 'value', 0, 5, 0.05).name('its ornament (a little moon): craters')
   fmo.add(xp.sky, 'moonOrnSize', 0.5, 3, 0.05).name('its ornament (a little moon): size (× the others; on the next hanging)')
+  fmo.add(xp.sky, 'moonOrnMax', 0.015, 0.1, 0.001).name('its ornament: biggest it may be (radius, of the screen height; on the next hanging)')
   fmo.add(xp.sky.moonOrnBright, 'value', 0, 0.8, 0.01).name('its ornament: brighter while the moon is in it')
   fmo.add(xp.sky.moonOrnHalo, 'value', 0, 1.5, 0.01).name('its ornament: moonlit halo while the moon is in it')
   fmo.add({ go: () => { xp.moonAlways = true } }, 'go').name('▶ drop the moon in now')
@@ -539,6 +542,31 @@ export function initDebug(xp: Experience, visible = true) {
   // ── the events: each with its own trigger first, then its settings ──
   const fev = gui.addFolder('✨ Scenes and events')
   fev.add({ go: () => xp.filmExitNow() }, 'go').name('▶ shake out of the film now')
+  { const fh = fev.addFolder('Méliès: the print coloured by hand (E35)'); fh.close()
+    fh.add({ go: () => xp.post.handColour.play() }, 'go').name('▶ colour it now')
+    fh.add(HAND_COLOUR, 'strength', 0, 1, 0.01).name('how much colour')
+    fh.add(HAND_COLOUR, 'fadeIn', 0.05, 4, 0.05).name('comes in over (s)')
+    fh.add(HAND_COLOUR, 'hold', 0, 15, 0.1).name('stays (s)')
+    fh.add(HAND_COLOUR, 'fadeOut', 0.05, 6, 0.05).name('goes over (s)')
+    fh.add(HAND_COLOUR, 'blots', 0.5, 8, 0.1).name('colour blots: smaller ←→ bigger (more = smaller)')
+    fh.add(HAND_COLOUR, 'moon', 0, 1, 0.01).name('the moon: how yellow')
+    fh.add(HAND_COLOUR, 'creep', 0, 0.3, 0.005).name('blots creep')
+    fh.add(HAND_COLOUR, 'edge', 0, 2, 0.05).name('wet edges: darker')
+    fh.add(xp.sky.paletteOrn, 'value', 0, 1, 0.01).name('moon ornament → palette (live)').listen() }
+  const fcol = fev.addFolder('🎨 Moon cord colours (after E35)'); fcol.close()
+  fcol.add(xp, 'coloursAlways').name('moon cord gives colours without E35 (no Méliès needed)')
+  { const fg = fcol.addFolder('Oz: the emeralds green'); fg.close()
+    fg.add({ go: () => { xp.gemsGreen = true } }, 'go').name('▶ green them now (in Oz)')
+    fg.add(GEM_GREEN, 'strength', 0, 1, 0.01).name('how much green')
+    fg.add(GEM_GREEN, 'fadeIn', 0.05, 5, 0.05).name('comes in over (s)')
+    fg.add(GEM_GREEN, 'blots', 0.5, 12, 0.1).name('green blots: more = smaller')
+    fg.add(GEM_GREEN, 'edge', 0, 2, 0.05).name('wet edges: darker') }
+  { const ft = fcol.addFolder('Polar Express: the ticket gold'); ft.close()
+    ft.add({ go: () => { xp.ticketGold = true } }, 'go').name('▶ gild it now (in the Polar Express)')
+    ft.add(TICKET_GOLD, 'strength', 0, 1, 0.01).name('how much gold')
+    ft.add(TICKET_GOLD, 'fadeIn', 0.05, 5, 0.05).name('comes in over (s)')
+    ft.add(TICKET_GOLD, 'blots', 0.5, 15, 0.1).name('gold blots: more = smaller')
+    ft.add(TICKET_GOLD, 'edge', 0, 2, 0.05).name('wet edges: darker') }
   fev.add(ShakeInput.SHAKE, 'swing', 5, 150, 1).name('Shake out of a film: each swing at least (px)')
   fev.add(ShakeInput.SHAKE, 'turns', 1, 8, 1).name('Shake out of a film: swings back and forth')
   fev.add(ShakeInput.SHAKE, 'within', 0.3, 3, 0.05).name('Shake out of a film: within (s)')
@@ -796,6 +824,14 @@ export function initDebug(xp: Experience, visible = true) {
     fr.add(REVEAL, 'fadeIn', 0, 3, 0.05).name('no flash: the old scene fades to black over (s)')
     fr.add(REVEAL, 'size', 0.15, 0.8, 0.01).name('title block: height (of the screen)')
     fr.add(REVEAL, 'from', 1, 1.6, 0.01).name('title: starts this big, settles to 1')
+    { const fg = fr.addFolder('Ghost title (huge, faint, behind)')
+      fg.add(GHOST_TITLE, 'on').name('on')
+      fg.add(GHOST_TITLE, 'size', 0.2, 1.5, 0.01).name("letters' height (of the screen: 1 = top to bottom)")
+      fg.add(GHOST_TITLE, 'blur', 0, 0.04, 0.001).name('blur (of the screen height)')
+      fg.add(GHOST_TITLE, 'alpha', 0, 0.4, 0.005).name('how visible')
+      fg.add(GHOST_TITLE, 'drift', 0, 0.2, 0.001).name('drifts left (screen widths a second)')
+      fg.add(GHOST_TITLE, 'start', -0.5, 0.5, 0.01).name('starts at (0 = centre, + right)')
+      fg.add(GHOST_TITLE, 'fadeIn', 0.05, 4, 0.05).name('fades in over (s)') }
     fr.add(REVEAL, 'icon', 0, 0.35, 0.01).name('film icon: height (of the block)')
     fr.add(REVEAL, 'year', 0, 0.25, 0.005).name('year: height (of the block)')
     fr.add(REVEAL, 'iconGap', 0, 0.3, 0.005).name('gap: icon to title (of the block)')
@@ -1125,7 +1161,14 @@ export function initDebug(xp: Experience, visible = true) {
     fLib.add(LIBRARY, 'candle', 0.5, 5, 0.05).name('candle: size').onChange(() => xp.library.reset())
     fLib.add(LIBRARY, 'props', 0, 2, 0.01).name('book stacks, ladder, stool, pages: size (0 = none)').onChange(() => xp.library.reset())
     fLib.add(LIBRARY.flame, 'value', 0, 3, 0.01).name('candle: flame brightness')
-    fLib.add(LIBRARY, 'dark', 0, 1, 0.01).name('candles out (the drop): the room goes darker by')
+    fLib.add(LIBRARY, 'dark', 0, 1, 0.01).name('candles out (the drop): the room looks darker by (0.4 = 40%)')
+  { const fsm = fLib.addFolder('candles out: their smoke'); fsm.close()
+    fsm.add(CANDLE_SMOKE, 'on').name('on')
+    fsm.add(CANDLE_SMOKE, 'last', 0.5, 10, 0.1).name('lasts (s)')
+    fsm.add(CANDLE_SMOKE, 'rise', 0.1, 2, 0.01).name('rises (of its column a second)')
+    fsm.add(CANDLE_SMOKE, 'show', 0, 1, 0.01).name('how much it shows')
+    fsm.add(CANDLE_SMOKE, 'curl', 0, 3, 0.05).name('how much it curls')
+    fsm.add(CANDLE_SMOKE, 'thin', 0.3, 3, 0.05).name('width') }
     CASES.forEach((c, i) => {
       const f = fLib.addFolder(['Bookcase 1 (tall, left)', 'Bookcase 2 (low, behind right)'][i] ?? `Bookcase ${i + 1}`)
       const re = () => xp.library.reset()

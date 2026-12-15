@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Fn, If, float, hash, length, log2, max, min, mix, screenSize, screenUV, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
 import { CINEMA_TITLE, CinemaTitle } from './cinema-title'
+import { GhostTitle } from './ghost-title'
 
 /** the film's title shown the first time its scene is found: shown every time (testing), how much it shrinks from
  *  start to end (of its size: it keeps moving the whole time), how imperfect its letters are
@@ -115,6 +116,8 @@ export class FilmTitle {
   /** a film found (kept for the next visit by the experience) */
   onFound?: (scene: string) => void
   private sparks: SparkLayer
+  /** the title again, huge and faint on the black, drifting left */
+  readonly ghost = new GhostTitle()
 
   constructor() {
     this.canvas.width = CW; this.canvas.height = CH
@@ -150,7 +153,8 @@ export class FilmTitle {
         const field = length(c).add(n1.mul(0.6).add(n2.mul(0.16)).add(n3.mul(0.05)).mul(this.inkRag))
         const front = mix(float(-0.7), float(1.5), this.inkOpen) // (closed: wholly black, ragged edge and all)
         const covered = smoothstep(front.sub(0.012), front.add(0.012), field)
-        out.assign(vec4(mix(out.rgb, vec3(this.whiteK), this.black.mul(covered)), out.a)) // (over everything: the change's own flash too — its white held, fading to black)
+        out.assign(vec4(mix(out.rgb, vec3(this.whiteK), this.black.mul(covered)), out.a))
+        out.assign(vec4(mix(out.rgb, vec3(1), this.ghost.node().mul(this.black).mul(covered)), out.a)) // (the ghost title: on the black, eaten by the ink with it) // (over everything: the change's own flash too — its white held, fading to black)
       })
       If(this.on.greaterThan(0.5), () => {
         const R = this.rect
@@ -244,6 +248,7 @@ export class FilmTitle {
   private revealText(text: string, year: string) {
     this.extra = { icon: true, year }
     this.onJingle?.()
+    this.ghost.start(text)
     this.burn(text)
     this.extra = null
     this.framed = false; this.revealing = true
@@ -418,6 +423,7 @@ export class FilmTitle {
   update(dt: number) {
     this.viewH.value = innerHeight
     this.cinema?.update(dt)
+    if (this.revealing) this.ghost.update(dt); else this.ghost.stop()
     this.dim.value = this.cinema?.dimNow ?? 0
     this.bars.value = this.cinema?.barsNow ?? 0
     // the page frame widens with the bands (12 → 24 px) and goes back as they leave

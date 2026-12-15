@@ -36,11 +36,11 @@ import { BrickRoad } from '../scenes/films/brick-road'
 import { Nutcracker } from '../scenes/films/nutcracker'
 import { HANGING_SPIDER, HangingSpider } from '../scenes/films/hanging-spider'
 import { HalloweenGate } from '../scenes/films/halloween-gate'
-import { TICKET } from '../scenes/films/polar'
+import { TICKET, TICKET_GOLD } from '../scenes/films/polar'
 import { GiftDrop } from '../scenes/films/gift-drop'
 import { WonkaSafe, SAFE } from '../scenes/films/wonka-safe'
 import { Lollipops, LOLLIPOPS } from '../scenes/films/lollipops'
-import { EmeraldDrop } from '../scenes/films/emerald-drop'
+import { EmeraldDrop, GEM_GREEN } from '../scenes/films/emerald-drop'
 import { FilmTitle, FILM_TITLES, REVEAL } from '../ui/film-title'
 import { CinemaTitle } from '../ui/cinema-title'
 import { Sound } from '../audio/sound'
@@ -426,6 +426,8 @@ export class Experience {
           const m = this.sky.moonAt.value
           return { screen: { x: (0.5 + m.x / (innerWidth / innerHeight)) * innerWidth, y: (1 - m.y) * innerHeight, r: m.z * innerHeight * 1.15 } }
         } },
+        // the rocket in the moon's eye (Méliès' picture), the moon's ornament is a painter's palette: pulled, the print is coloured by hand (E35)
+        { key: 'palette', egg: 'E35', get: () => { if (!this.meliesStruck || this.sky.paletteOrn.value < 0.9 || this.post.handColour.playing) return null; const m = this.sky.moonCordOnScreen(); return m && m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.2 } } : null } },
       ]
     }
     if (this.cfg.scene === 'musicbox') return [
@@ -1761,6 +1763,18 @@ export class Experience {
   /** debug: one of the trigger's captions */
   wonkaCuePreview(i: number) { (this.wonkaCue ??= new WonkaCue()).show(WONKA_CUE.lines[i]); this.sound.wonkaChord(); this.sound.voice(voiceUrl(i + 1), 0.35) }
   /** debug: Méliès' moon (the rocket scene) now */
+  /** the rocket has struck the moon: Méliès' own picture, Le Voyage dans la Lune (the palette ornament, E35, only now) */
+  get meliesStruck() { return this.cfg.scene === 'rocket' && this.sky.struckFor >= 0 }
+  /** the Méliès title card in the globe is not the scene being busy: the hand is free */
+  private get handFree() { return this.phase === 'idle' && !this.changing && !this.logoMode && this.filmTitle.settled && !this.filmOwed }
+  /** Oz: the emeralds washed green (a colour the moon's cord gives once E35 is found), for as long as the scene is up */
+  gemsGreen = false
+  /** the Polar Express: the ticket washed gold (the same, once E35 is found), for as long as the scene is up */
+  ticketGold = false
+  private goldBox = new THREE.Box3()
+  private goldV = new THREE.Vector3()
+  /** debug: the moon's cord gives its colours (the emeralds in Oz…) as if the Méliès print had been coloured (E35) */
+  coloursAlways = false
   meliesNow() { if (this.cfg.scene !== 'rocket') { this.logoMode = this.titleMode = false; this.swapNow('rocket') } }
   /** debug: the Tin Man's scene (Oz) now, without the tornado */
   ozNow() {
@@ -2597,6 +2611,13 @@ export class Experience {
           fired = true
           // the secret is found: Christmas balls rain down onto the floor, and stay
           if (this.sky.isSecret(ball)) { if (!this.ballsFell) { this.ballsFell = true; this.foundSecret('E04'); this.baubles.scatter(this.camera, this.globe.group.position); this.sky.retire(ball); this.ballsVoiceDue = true } } // (once only: after the shower, that ornament does nothing more)
+          else if (this.sky.isMoonCord(ball) && this.meliesStruck) { // (Méliès' scene, the moon down: its ornament is a palette — the print coloured by hand, a secret)
+            if (!this.post.handColour.playing) { this.post.handColour.play(); this.foundSecret('E35'); this.sound.filmJingle() }
+          }
+          else if (this.sky.isMoonCord(ball) && this.sky.moonWanted && (this.secretsFound.has('E35') || this.coloursAlways)) { // (the print coloured by hand once: from then on the moon stays, and in some scenes the cord brings colour instead)
+            if (this.cfg.scene === 'emerald' && !this.gemsGreen) { this.gemsGreen = true; this.sound.filmJingle() } // (Oz: the emeralds washed green — a colour, not a secret)
+            if (this.cfg.scene === 'polar' && !this.ticketGold) { this.ticketGold = true; this.sound.filmJingle() } // (the Polar Express: the ticket washed gold)
+          }
           else if (this.sky.isMoonCord(ball) && this.sky.moonWanted) { // (pulled again: the moon goes back up — except in Méliès' scene)
             if (this.cfg.scene !== 'rocket' && !this.moonAlways) this.sky.moonWanted = false // (not in Méliès' scene: there the moon stays)
           }
@@ -2648,6 +2669,7 @@ export class Experience {
     this.post = new Post(this.renderer, this.scene, this.camera, {
       extras: QUALITY.extras,
       treeAt: (uv) => this.sky.treeAt(uv),
+      moonSeenAt: (uv) => this.sky.moonSeenAt(uv),
       dof: flag('dof') === 1,
       bloom: flag('bloom') === 1,
     })
@@ -3373,7 +3395,7 @@ export class Experience {
       if (this.houseFor > this.houseHintAfter && !this.houseHinted) { this.houseHinted = true; this.hint.show(this.houseHintText, true, 'house') }
     } else if (this.cfg.scene !== 'cabin') { this.houseFor = 0; this.houseHinted = false }
     // the scene busy — changing, a tornado, a jump through time, the film's title, the intro: the waiting cursor
-    this.cursors.lock(!this.tutorial.active && !this._menu?.isOpen && !this._reel?.isOpen && (!this.menuAllowed || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
+    this.cursors.lock(!this.tutorial.active && !this._menu?.isOpen && !this._reel?.isOpen && (!this.handFree || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
     {
       const c = this.cursors.state
       if (ph.holding && this.cursors.down && c !== 'pull' && c !== 'moon') this.cursors.set(ph.turbulence > 0.45 ? 'shake' : 'grabbing')
@@ -3462,7 +3484,37 @@ export class Experience {
     if (wasOut && !this.stripeSnakes.active) this.sound.snakeEnd() // (the last tail gone: silence)
     // the room goes dark while the snakes are out, and comes back as the last goes (the train's own darkening wins while it runs)
     this.snakeK = Math.min(1, Math.max(0, this.snakeK + (this.stripeSnakes.active ? 1 : -1) * dt / Math.max(0.05, this.snakeFade)))
-    if (this.polarT < 0) this.post.trainDim.value = Math.max(this.snakeDark * this.snakeK * this.snakeK * (3 - 2 * this.snakeK), this.cfg.scene === 'neverending' && this.library ? LIBRARY.dark * (1 - this.library.litLevel) : 0) // (and the library, its candles out: darker)
+    if (this.polarT < 0) this.post.trainDim.value = Math.max(this.snakeDark * this.snakeK * this.snakeK * (3 - 2 * this.snakeK), this.cfg.scene === 'neverending' && this.library ? (1 - Math.pow(1 - LIBRARY.dark, 2.2)) * (this.library.candlesOut ? 1 : 0) : 0) // (and the library, its candles out: darker — at once, as the flames go)
+    this.post.handColour.update(dt)
+    { // the emeralds green: only in Oz, coming in slowly; gone with the scene
+      if (this.cfg.scene !== 'emerald') this.gemsGreen = false
+      const G = GEM_GREEN, to = this.gemsGreen ? G.strength : 0
+      G.k.value = to > G.k.value ? Math.min(to, G.k.value + dt / Math.max(0.05, G.fadeIn)) : to
+      G.blotsU.value = G.blots; G.edgeU.value = G.edge
+      if (this.cfg.scene !== 'polar') this.ticketGold = false
+      const T = TICKET_GOLD, toT = this.ticketGold ? T.strength : 0
+      T.k.value = toT > T.k.value ? Math.min(toT, T.k.value + dt / Math.max(0.05, T.fadeIn)) : toT
+      T.blotsU.value = T.blots; T.edgeU.value = T.edge
+      // (through the grey grade: whichever is up, its own colour)
+      const gk = G.strength > 0 ? G.k.value / G.strength : 0, tk = T.strength > 0 ? T.k.value / T.strength : 0
+      this.post.keepColour.value = Math.max(gk, tk)
+      if (tk > gk) {
+        this.post.keepTint.value.set(0.95, 0.7, 0.22); this.post.keepAnyHue.value = 1
+        const o = TICKET_GOLD.obj, b = this.post.keepBox.value // (the ticket's own patch of screen: the stars' warm glints stay grey)
+        if (o) {
+          this.goldBox.setFromObject(o); b.set(1, 1, 0, 0)
+          for (let i = 0; i < 8; i++) {
+            const v = this.goldV.set(i & 1 ? this.goldBox.max.x : this.goldBox.min.x, i & 2 ? this.goldBox.max.y : this.goldBox.min.y, i & 4 ? this.goldBox.max.z : this.goldBox.min.z).project(this.camera)
+            const u = v.x * 0.5 + 0.5, w = 0.5 - v.y * 0.5
+            b.set(Math.min(b.x, u), Math.min(b.y, w), Math.max(b.z, u), Math.max(b.w, w))
+          }
+          const mx = (b.z - b.x) * 0.12, my = (b.w - b.y) * 0.08 // (a margin: all of the ticket, its ends and notches too, whatever the frame's lag)
+          b.set(b.x - mx, b.y - my, b.z + mx, b.w + my)
+        }
+      } else { this.post.keepTint.value.set(0.18, 0.82, 0.36); this.post.keepBox.value.set(0, 0, 1, 1); this.post.keepAnyHue.value = 0 }
+    }
+    if (this.post.handColour.playing) { this.post.handColour.place(this.camera, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x); } // (inside the glass and its base only)
+    this.sky.paletteOrn.value += ((this.meliesStruck ? 1 : 0) - this.sky.paletteOrn.value) * (1 - Math.exp(-dt * 3)) // (only once the rocket has struck the moon — Méliès' picture: the moon's ornament turns palette)
     // the NeverEnding Story's world come, however it came: Santa wonders if he is dreaming (hints/neverending), a moment in
     if (this.cfg.scene !== this.saySceneWas) {
       if (this.cfg.scene === 'neverending' && !this.rehearsing && !this.preloading && !this.tutorial.active && HINT_VOICES.neverending)

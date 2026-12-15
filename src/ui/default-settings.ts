@@ -1028,7 +1028,7 @@ export const DEFAULT_SETTINGS: any = {
                                 "candle: size": 1.4,
                                 "book stacks, ladder, stool, pages: size (0 = none)": 1.41,
                                 "candle: flame brightness": 0.89,
-                                "candles out (the drop): the room goes darker by": 0.5,
+                                "candles out (the drop): the room looks darker by (0.4 = 40%)": 0.4,
                                 "books fall: lift the globe at least this high, then drop it": 0.4,
                                 "books fall: how many of the loose ones (at the hardest drop)": 0.82
                             },

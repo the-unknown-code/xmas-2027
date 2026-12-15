@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { ktx } from '../assets/ktx'
 import {
   convertToTexture, dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
-  smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, rtt,
+  min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, rtt,
 } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
@@ -13,6 +13,7 @@ import { texNoise, texNoiseXYZ } from './noise'
 import { drawDirt } from './dirt-draw'
 import { TU } from './twist-cam'
 import { SI } from './swirl-in'
+import { HandColour } from './hand-colour'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
 /** the wave's travel: how far out real distance counts, and how much the sky adds per screen height */
@@ -26,6 +27,8 @@ export interface PostOptions {
   extras: boolean
   /** how near a tree of the backdrop is at a screen position (0 = none) — the eyes in the fog live in the trees */
   treeAt: (uv: any) => any
+  /** how much of the backdrop's moon is seen at a screen position (0 … 1) */
+  moonSeenAt: (uv: any) => any
   /**
    * Both are off unless asked for (?dof=1&bloom=1): the Limbo look sets them to zero, yet each
    * would still cost full-screen passes.
@@ -102,6 +105,16 @@ export class Post {
   readonly vignette = uniform(0.4)
   /** the globe on screen (set every frame): its middle (0…1 of the picture) and radius (fraction of the height) */
   readonly focusAt = uniform(new THREE.Vector3(0.5, 0.5, 0.25))
+  /** Méliès' hand-coloured print (E35): the globe washed in watercolour for a while */
+  readonly handColour = new HandColour()
+  /** 0 … 1: let things painted in a strong colour keep it through the grey grade */
+  readonly keepColour = uniform(0)
+  /** …and which colour that is (only things near its hue keep theirs) */
+  readonly keepTint = uniform(new THREE.Vector3(0.2, 0.8, 0.35))
+  /** 1: any colour within the box keeps (not only `keepTint`'s) */
+  readonly keepAnyHue = uniform(0)
+  /** …and only within this part of the screen (x0, y0, x1, y1: screen uv, y down) */
+  readonly keepBox = uniform(new THREE.Vector4(0, 0, 1, 1))
   /** the light pool round the globe: x = how much brighter at the globe, y = how far it reaches (× the globe's radius),
    *  z = how dark the far edges go (0 = not at all … 1 = black) */
   readonly focusLook = uniform(new THREE.Vector3(0.22, 2.6, 0.55))
@@ -483,7 +496,16 @@ export class Post {
         lit = lit.add(this.glow.rgb)
       }
       // (the two eyes arrive already grey, one per colour channel: mixing the channels would undo the 3-D)
-      const sat = lens ? mix(vec3(lum(lit)), lit, this.saturation) : lit
+      // (things painted strongly in the colour asked for keep it while `keepColour` is up — the emeralds washed green — though
+      // the picture is graded grey: only colour well clear of the lights' faint tints)
+      const chroma = max(lit.r, max(lit.g, lit.b)).sub(min(lit.r, min(lit.g, lit.b))).div(max(lit.r, max(lit.g, lit.b)).max(0.001))
+      // (only the colour asked for, `keepTint`: the emeralds' green and not the yellow bricks, the ticket's gold…)
+      const hueOf = (c: any) => c.sub(vec3(lum(c))).normalize()
+      const likeIt = smoothstep(0.9, 0.97, hueOf(lit).dot(hueOf(this.keepTint)))
+      const inBox = step(this.keepBox.x, screenUV.x).mul(step(screenUV.x, this.keepBox.z)).mul(step(this.keepBox.y, screenUV.y)).mul(step(screenUV.y, this.keepBox.w))
+      const lo = mix(float(0.32), float(0.06), this.keepAnyHue) // (the ticket: all of it, in its box — its pale gold and its holly too)
+      const satHere = max(this.saturation, smoothstep(lo, lo.add(0.12), chroma).mul(mix(likeIt, float(1), this.keepAnyHue)).mul(inBox).mul(this.keepColour)) // (strong colour only: the lights' warm glints stay grey)
+      const sat = lens ? mix(vec3(lum(lit)), lit, satHere) : lit
       // high contrast: crush the darks to black, push the lit fog toward white
       const graded = mix(sat, pow(max(sat, 0), vec3(1.6)).mul(1.35), this.contrast)
       // flipped already, or the wave has passed — not both; and a strobe can throw the whole picture
@@ -496,7 +518,7 @@ export class Post {
       // open up — which is what the light picture has by nature.
       const dark: any = lens ? graded : pow(mix(shown, shown.pow(0.72).mul(0.82).add(0.18), this.lift3d), vec3(2.2))
       const turned: any = mix(dark, pow(shown.oneMinus(), vec3(2.2)), negative)
-      const toned: any = mix(turned.mul(this.trainDim.oneMinus()), vec3(this.blindTone), this.blind)
+      const toned: any = mix(this.handColour.node(turned, viewZ, opts.moonSeenAt(screenUV).mul(step(60, viewZ.negate()))).mul(this.trainDim.oneMinus()), vec3(this.blindTone), this.blind)
       const v = screenUV.sub(0.5).length()
       // the frame's light gathers on the globe: brighter round it, falling away toward the edges (an ellipse a little
       // wider than tall, as a pool of light on the backdrop would be), so the eye goes to the globe first

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { float, sin, time, uniform, uv, vec3, smoothstep } from 'three/tsl'
+import { texNoise } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { FLOOR } from '../../physics/baubles'
 import { NeverBook } from './never-book'
@@ -10,7 +11,10 @@ import { OrigamiFrog, FROG } from './origami-frog'
  *  (× the globe's radius; each case its own share of that); where the reading candle stands (x, z × the radius) and how bright its flame is; how high
  *  the globe must be lifted before it is dropped for the books to fall off the shelves (units), and how many of the
  *  loose books fall at the hardest drop (a share) */
-export const LIBRARY = { dark: 0.5, back: 1.6, height: 2.6, candleX: -1.3, candleZ: 0.6, candle: 1.6, props: 1, flame: uniform(1), dropLift: 0.35, fall: 0.55, whirl: 18 }
+/** the thin smoke each candle gives off as it goes out: how long it lasts (s), how fast it rises (a second, of its
+ *  column's height), how much it shows, how much it curls, how thin it is */
+export const CANDLE_SMOKE = { on: true, last: 3.5, rise: 0.55, show: 0.7, curl: 1, thin: 1 }
+export const LIBRARY = { dark: 0.4, back: 1.6, height: 2.6, candleX: -1.3, candleZ: 0.6, candle: 1.6, props: 1, flame: uniform(1), dropLift: 0.35, fall: 0.55, whirl: 18 }
 
 /** the two bookcases (× the globe's radius): where each stands, how it is turned, how tall and how wide it is */
 export const CASES: { x: number; z: number; turn: number; h: number; w: number }[] = [
@@ -41,6 +45,12 @@ export class Library {
   private makeCandle!: (into: THREE.Group, h: number) => THREE.Group
   /** how lit the candles are now (1 … 0): the room darkens as they go out */
   get litLevel() { return this.lit.value }
+  /** the candles are out (or going: the room goes dark at once) */
+  get candlesOut() { return this.litTo === 0 }
+  /** time since the candles went out (s; −1: no smoke) */
+  private smokeT = uniform(-1)
+  private smokeU = { rise: uniform(0.55), show: uniform(0.45), curl: uniform(1), thin: uniform(1) }
+  private wasLit = true
   /** the flame: 1 burning … 0 out (a shake of the room or the wind puts it out; it is lit again next time) */
   private lit = uniform(1)
   private litTo = 1
@@ -88,6 +98,21 @@ export class Library {
     fm.opacityNode = float(1)
     const halo = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
     halo.colorNode = vec3(1, 0.9, 0.75).mul(smoothstep(0.5, 0, uv().sub(0.5).length()).pow(2.5)).mul(0.35).mul(LIBRARY.flame).mul(fl).mul(this.lit)
+    // the smoke as a candle goes out: a thin thread rising off the wick, curling as it climbs, spreading and thinning
+    // to nothing (one picture shared by them all; each candle's turned its own way, so they do not curl alike)
+    const sm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+    {
+      const S = this.smokeU, p = uv(), y = p.y, t = this.smokeT
+      const front = t.mul(S.rise) // (how far up it has got)
+      const curl = sin(y.mul(9).sub(t.mul(2.2))).mul(0.1).add(texNoise(vec3(y.mul(5).sub(t.mul(0.8)), t.mul(0.3), 4.0)).mul(0.12)).mul(y).mul(S.curl)
+      const w = float(0.05).add(y.mul(0.16)).mul(S.thin)
+      const line = smoothstep(w, w.mul(0.2), p.x.sub(0.5).sub(curl).abs())
+      const up = smoothstep(front, front.sub(0.15), y) // (not yet above where it has risen to)
+      const age = float(1).sub(t.div(CANDLE_SMOKE.last).clamp(0, 1)).pow(1.5)
+      const thinOut = float(1).sub(y).pow(1.3).mul(smoothstep(0, 0.04, y))
+      sm.colorNode = vec3(0.78, 0.76, 0.74)
+      sm.opacityNode = line.mul(up).mul(age).mul(thinOut).mul(S.show).mul(t.greaterThanEqual(0).select(1, 0))
+    }
     const candle = (into: THREE.Group, h: number) => {
       const d = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.012, 24), dish); d.position.y = 0.006
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, h, 18), wax); c.position.y = 0.012 + h / 2
@@ -97,7 +122,10 @@ export class Library {
       flame.onBeforeRender = (_r, _s, cam) => flame.quaternion.copy(cam.quaternion)
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), halo); glow.position.y = 0.05 + h
       glow.onBeforeRender = (_r, _s, cam) => glow.quaternion.copy(cam.quaternion)
-      into.add(d, c, drip, wick, glow, flame)
+      const smoke = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.5), sm); smoke.position.y = 0.026 + h + 0.25
+      smoke.onBeforeRender = (_r, _s, cam) => smoke.quaternion.copy(cam.quaternion)
+      smoke.renderOrder = 2
+      into.add(d, c, drip, wick, glow, flame, smoke)
       return into
     }
     candle(this.candle, 0.12)
@@ -274,7 +302,7 @@ export class Library {
   }
 
   /** the scene has gone: next time it comes, the room is set up afresh where the globe stands then */
-  reset() { this.placed = false; this.litTo = 1; this.lit.value = 1; this.flyers.forEach(f => (f.flying = false)); this.frogFlying = false; this.moving = false; this.swarmOn = false; for (const f of this.swarm) f.g.visible = false; for (const l of this.loose) l.flying = false }
+  reset() { this.placed = false; this.litTo = 1; this.lit.value = 1; this.smokeT.value = -1; this.wasLit = true; this.flyers.forEach(f => (f.flying = false)); this.frogFlying = false; this.moving = false; this.swarmOn = false; for (const f of this.swarm) f.g.visible = false; for (const l of this.loose) l.flying = false }
 
   /** the globe brought down hard: the room shakes, and books fall off the shelves (more, the harder) */
   drop(hard: number) {
@@ -363,7 +391,14 @@ export class Library {
     if (!this.placed) { this.place(globe, radius); this.hourglass.onDone = () => this.onDreamEnd?.() }
     this.hourglass.update(Math.min(dt, 1 / 20))
     if (!this.frogFlying) this.frog.update(Math.min(dt, 1 / 20))
-    this.lit.value += (this.litTo - this.lit.value) * (1 - Math.exp(-dt * (this.litTo ? 2 : 9)))
+    this.lit.value += (this.litTo - this.lit.value) * (1 - Math.exp(-dt * (this.litTo ? 2 : 40))) // (out: at once, as a candle is blown out)
+    { // the smoke off the wicks, as they go out (only if they were burning)
+      const C = CANDLE_SMOKE, S = this.smokeU
+      if (this.litTo === 0 && this.wasLit && C.on) this.smokeT.value = 0
+      this.wasLit = this.litTo !== 0
+      if (this.smokeT.value >= 0) { this.smokeT.value += dt; if (this.smokeT.value > C.last) this.smokeT.value = -1 }
+      S.rise.value = C.rise; S.show.value = C.show; S.curl.value = C.curl; S.thin.value = C.thin
+    }
     { const hs = this.hourglass.group.scale.x; if (hs > 0) this.glassCandle.scale.setScalar(this.candle.scale.x / hs) } // (the hourglass's own: the same size as the others)
     this.tornado(Math.min(dt, 1 / 20), globe, tw, twistDir)
     if (!this.moving) return

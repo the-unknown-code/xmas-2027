@@ -169,9 +169,13 @@ export class MoodController {
   readonly moonOrnCraters = uniform(2.6)
   /** …how much bigger than the others (on the next hanging), and its moonlight while the moon is still up in it: how much brighter, how wide its halo */
   moonOrnSize = 1.45
+  /** …but never bigger than this (its radius, of the screen's height) */
+  moonOrnMax = 0.04
   readonly moonOrnGlow = uniform(0)
   readonly moonOrnBright = uniform(0.5)
   readonly moonOrnHalo = uniform(1)
+  /** the rocket in the moon's eye (Méliès' picture): the moon's ornament turns into a painter's palette (0 moon … 1 palette: secret E35) */
+  readonly paletteOrn = uniform(0)
   /** (eased toward 1 while the moon is not out, 0 once it is: the light has gone into the sky) */
   private moonOrnLit = 1
   /** how many of the ornaments are something other than a plain ball: 0 none … 1 all */
@@ -387,7 +391,7 @@ export class MoodController {
         x = (-half + 0.08) + ((i + 0.25 + r() * 0.5) / n) * (2 * half - 0.16)
         y = 0.83 + r() * 0.09 // short ropes, clear of the globe below
       }
-      b.set(x, y, (wide ? size : size * 0.7) * (i === this.moonCord ? this.moonOrnSize : this.chimes[i] >= 0 ? this.noteOrnSize : 1), far)
+      { const s = (wide ? size : size * 0.7) * (i === this.moonCord ? this.moonOrnSize : this.chimes[i] >= 0 ? this.noteOrnSize : 1); b.set(x, y, i === this.moonCord ? Math.min(s, this.moonOrnMax) : s, far) }
       this.ballRest[i] = b.y
       // (the balls' ornament, once it has done its work, is gone for good — wherever the ornaments are hung again)
       if (i === this.secret && this.secretGone) { b.set(99, 0.9, 0.01, 0); this.ballRest[i] = b.y }
@@ -804,6 +808,8 @@ export class MoodController {
   backdropAt!: (uv: any) => any
   /** how near a tree of the backdrop is at a screen position (uv, y down): 0 = no tree … 1 = the black pines in front */
   treeAt!: (uv: any) => any
+  /** how much of the moon is seen at a screen position, nothing in front of it (0 … 1) */
+  moonSeenAt!: (uv: any) => any
   private spots: { x: number; y: number; near: number }[] = []
   private spotsKey = ''
   /**
@@ -1072,6 +1078,10 @@ export class MoodController {
         col = mix(col, fogTone.mul(0.97), wreath.mul(0.85).mul(this.moonWreath).min(1).mul(out).mul(L))
         col = mix(col, vec3(this.moonTone.mul(1.1)), cloud.mul(0.8).mul(L))
       }
+      // (the moon as it stands now, before anything in front of it is painted: kept, to find at the end where it is
+      // still seen — for the hand-coloured print, E35, which washes only the moon yellow, not what passes before it)
+      moonDisc = smoothstep(moonR, moonR.mul(0.9), moonD).mul(this.moonOut)
+      moonCol = col
       // Distance. What is far is seen through a great deal of air: besides having its tones drawn
       // toward the sky's (above), the moon has mist lying in front of it — slow, uneven, and
       // thicker toward its lower half, where the air is deeper — so it sinks into the sky the way
@@ -1406,7 +1416,12 @@ export class MoodController {
         const flare = fract(t.mul(tiers)).mul(0.5).add(0.5)
         // kept narrow enough that a tree never reaches the edge of its slot in the row
         const width = t.mul(flare).mul(mix(0.13, 0.22, rnd(id, 5))).mul(slim).add(0.006 * slim)
-        const dx = lx.add(lean.mul(float(1).sub(t)).mul(H)).abs().div(freq)
+        // (the train's draught: each tree bent over the way it runs — its foot planted, its tip furthest, a tall one
+        // further than a short one — gusting, each a little out of step with its neighbours)
+        const up1 = float(1).sub(t).max(0)
+        const gust = sin(time.mul(6.5).add(rnd(id, 8).mul(6.28))).mul(0.25).add(0.75)
+        const bend = this.treeBend.mul(up1.mul(up1)).mul(gust).mul(-4)
+        const dx = lx.add(lean.mul(up1).add(bend).mul(H)).abs().div(freq)
         const pine = smoothstep(blur, -blur, dx.sub(width.mul(H))).mul(smoothstep(-0.02, 0.02, t)).mul(smoothstep(1.06, 1.0, t))
         // (none in Willy Wonka's scene: its candy land is drawn from the sprite sheet instead)
         const body = pine.mul(this.wonkaLand.oneMinus())
@@ -1553,6 +1568,15 @@ export class MoodController {
           craters = craters.add(smoothstep(1, 0.78, d).mul(-0.1)).add(smoothstep(0.7, 0.95, d).mul(smoothstep(1.2, 0.98, d)).mul(lit.max(0)).mul(0.09))
         }
         const moonFace = this.moonOrnLight.add(this.moonOrnGlow.mul(this.moonOrnBright)).add(mq.length().mul(mq.length()).oneMinus().max(0).mul(0.1)).add(craters.mul(this.moonOrnCraters))
+        // …or, in Méliès' scene once the moon is down, a painter's palette: pale wood, a thumb hole, dabs of paint in
+        // greys (the colour comes when it is pulled)
+        let dabs: any = float(0)
+        for (const [cx, cy, cr, g] of [[-0.42, 0.18, 0.2, -0.32], [-0.08, 0.48, 0.18, 0.28], [0.3, 0.36, 0.17, -0.18], [-0.36, -0.3, 0.16, 0.22], [0.1, -0.5, 0.14, -0.26]]) {
+          dabs = dabs.add(smoothstep(cr, cr * 0.75, mq.sub(vec2(cx, cy)).length()).mul(g))
+        }
+        const hole = smoothstep(0.12, 0.09, mq.sub(vec2(0.38, -0.16)).length()).mul(-0.35)
+        const paletteFace = float(0.62).add(this.moonOrnGlow.mul(this.moonOrnBright).mul(0.4)).add(dabs).add(hole).add(sheen)
+        const moonOrPalette = mix(moonFace, paletteFace, this.paletteOrn)
         // a note ornament: notes drawn on it — one, two beamed or three beamed — by its place in the tune
         const noteN = pat.sub(6), isNote = step(6.5, pat), nq = vec2(sxq, v).mul(this.noteSize.reciprocal())
         let notes: any = float(0), noteSoft: any = float(0)
@@ -1570,7 +1594,7 @@ export class MoodController {
         const beam = smoothstep(0.055, 0.035, nq.y.add(0.36).add(nq.x.mul(0.12)).abs()).mul(step(firstX, nq.x)).mul(step(nq.x, lastX)).mul(step(1.5, noteN))
         const flag = smoothstep(0.035, 0.018, nq.y.add(0.36).sub(nq.x.sub(firstX).mul(1.4)).abs()).mul(step(firstX, nq.x)).mul(step(nq.x, firstX.add(0.14))).mul(step(noteN, 1.5)) // (a lone note: its little flag)
         const noteMark = max(notes, max(beam, flag)).mul(this.noteInk).add(noteSoft.mul(this.noteGlow).mul(0.5)).mul(isNote) // (the notes lit, glowing softly round their lines)
-        const surface = noteMark.add(moonFace.mul(is(6)).add(stripes.mul(is(1)).add(dots.mul(is(2))).add(frost.mul(is(3))).add(mirror.mul(is(4))).add(glitter.mul(is(5))).add(sheen)))
+        const surface = noteMark.add(moonOrPalette.mul(is(6)).add(stripes.mul(is(1)).add(dots.mul(is(2))).add(frost.mul(is(3))).add(mirror.mul(is(4))).add(glitter.mul(is(5))).add(sheen)))
         const ornTone = mix(float(0.12), float(0.36), far).add(surface.mul(disc).mul(far.mul(-0.4).add(1)))
         paint(max(disc, max(cap, thread)).mul(smoothstep(this.ballFade.x, this.ballFade.y, p.x.abs())), ornTone as any, 1) // (solid: nothing shows through an ornament)
       }
@@ -1602,13 +1626,15 @@ export class MoodController {
       col = col.add(vec3(bank).mul(this.bank).mul(this.layers))
       // slow pulse of the light, like old film stock
       col = col.mul(sin(time.mul(1.3)).mul(0.03).mul(this.layers).add(1))
-      treesOut = nearness.add(step(0.5, owlMark).mul(4)) // (the owl: 4 more, read back by owlAt; the trees' own reading is kept under 1)
+      const moonSeen = moonDisc.mul(smoothstep(0.3, 0.12, col.sub(moonCol).length())) // (where the picture is still the moon: nothing came in front)
+      treesOut = nearness.add(step(0.5, owlMark).mul(4)).add(step(0.5, moonSeen).mul(8)) // (and the moon seen: 8 more, read back by moonSeenAt) // (the owl: 4 more, read back by owlAt; the trees' own reading is kept under 1)
       return col
     }
     // The backdrop is soft, so it is painted into a small texture (once per frame) and that texture is
     // what the screen and the glass refraction read. Far cheaper than re-computing every layer for
     // every pixel, three times over inside the globe.
     let treesOut: any = float(0)
+    let moonDisc: any = float(0), moonCol: any = vec3(0)
     const paintBackdrop = this.backdropAt
     const [bw, bh] = QUALITY.backdropSize
     const painted = paintBackdrop(vec2(uv().x, uv().y.oneMinus()))
@@ -1639,7 +1665,9 @@ export class MoodController {
       const open = smoothstep(rim, rim.sub(0.004), reach) // a clean, hard edge: no shading inside it, as in Limbo
       return mix(was, now, open)
     }
-    this.treeAt = (at: any) => { const a = baked.sample(vec2(at.x, at.y.oneMinus())).a, owl = step(3.5, a); return a.sub(owl.mul(4)).max(owl).min(1) }
+    const treeA = (at: any) => { const a = baked.sample(vec2(at.x, at.y.oneMinus())).a; return a.sub(step(7.5, a).mul(8)) } // (without the moon's 8)
+    this.treeAt = (at: any) => { const a = treeA(at), owl = step(3.5, a); return a.sub(owl.mul(4)).max(owl).min(1) }
+    this.moonSeenAt = (at: any) => smoothstep(6, 8, baked.sample(vec2(at.x, at.y.oneMinus())).a)
     // In red/cyan 3-D each eye must see the backdrop slightly shifted, or it would sit flat on the
     // screen in front of the globe instead of far behind it. The shift follows how far the eye that
     // is drawing stands from the middle (zero in the normal picture).
@@ -1647,15 +1675,9 @@ export class MoodController {
     // (and swayed, when the picture rides a swell: turned about the middle, the turn kept round on a wide screen)
     const sp = screenUV.sub(0.5).mul(vec2(this.aspect, 1)), sc = this.sway.z.cos(), sn = this.sway.z.sin()
     const swayed = vec2(sp.x.mul(sc).sub(sp.y.mul(sn)), sp.x.mul(sn).add(sp.y.mul(sc))).div(vec2(this.aspect, 1)).add(0.5).sub(this.sway.xy)
-    // (the train's draught: the trees bend the way it runs — their tops most, gusting — only where a tree is drawn)
     // (moved wherever a tree is, here or where it is bent from — so a tree is carried over, not just thinned — and only
     // there: the sky and hills keep still. Any tree, far in the mist or near.)
-    const lift = smoothstep(0.3, 0.95, swayed.y).pow(2.6).mul(2.2) // (from the top: the feet stay put, the crowns swing over)
-    const d = this.treeBend.mul(lift).mul(sin(time.mul(6.5)).mul(0.25).add(0.75))
-    const aHere = baked.sample(vec2(swayed.x, swayed.y.oneMinus())).a, aFrom = baked.sample(vec2(swayed.x.sub(d), swayed.y.oneMinus())).a
-    const treeHere = smoothstep(0.005, 0.05, max(aHere, aFrom))
-    const bent: any = swayed.x.sub(d.mul(treeHere))
-    scene.backgroundNode = this.backdropAt(vec2(bent.sub(eye.mul(this.eyeShift)), swayed.y))
+    scene.backgroundNode = this.backdropAt(vec2(swayed.x.sub(eye.mul(this.eyeShift)), swayed.y))
 
     this.key.position.set(-3, 5, 4)
     scene.add(this.key, this.hemi)

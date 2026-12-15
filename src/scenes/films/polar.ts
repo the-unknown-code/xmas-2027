@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
 import { normalize, positionView, reflect, screenUV, float, mix, normalView, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, instanceIndex, sin } from 'three/tsl'
-import { noiseAny } from '../../render/noise'
+import { noiseAny, texNoise } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ktx } from '../../assets/ktx'
 import { starMesh } from '../props'
@@ -85,6 +85,16 @@ export function conductorCap() {
   return g
 }
 
+/** the ticket coloured by hand (once the Méliès print has been, E35: the moon's cord pulled in the Polar Express) — its
+ *  own grey print washed in gold watercolour, bronze in the darks to pale gold in the lights: how much colour, how long
+ *  it takes to come (s), how big the blots are (more = smaller), how dark their wet edges dry. `k`: how far in it is */
+export const TICKET_GOLD = { strength: 0.9, fadeIn: 1.5, blots: 5, edge: 0.5, k: uniform(0), blotsU: uniform(5), edgeU: uniform(0.5), obj: null as THREE.Object3D | null }
+
+/** the ticket's own colours (the printed ticket as it really is: gold, its holly green and red), the same picture as
+ *  polar-ticket.ktx2 laid out the same way — read only once the ticket is gilded (loaded with the scene) */
+let goldTex: THREE.Texture | null = null
+const goldTexture = () => (goldTex ??= Object.assign(new THREE.TextureLoader().load(new URL('../../assets/textures/polar-ticket-colour.jpg', import.meta.url).href), { colorSpace: THREE.SRGBColorSpace }))
+
 /** the golden ticket's foil: how much it mirrors, how strong its holographic sheen, its highlights, and the tiny relief of its embossing */
 export const FOIL = { reflect: uniform(0.4), holo: uniform(0.3), shine: uniform(1.0), relief: uniform(0.35) }
 
@@ -115,7 +125,21 @@ export function foilMaterial(tex: THREE.Texture, half: number) {
   const base = vec3(smoothstep(0.12, 0.88, c.r).mul(TICKET.bright)) // (the print, its contrast lifted: gold on gold reads faint in grey)
   const mirror = env.mul(1.4).mul(c.r.mul(0.6).add(0.5))
   const col = mix(base, mirror, foil.mul(FOIL.reflect)).add(vec3(bands.mul(foil).mul(FOIL.holo).mul(0.5))).add(vec3(spec).mul(foil))
-  m.colorNode = col.mul(fres)
+  const lit = col.mul(fres)
+  { // gold by hand: the ticket's own colours (gold, the holly's green and red) laid over its grey, in blots of
+    // warmer and cooler gold that sit a little off the print, their edges darker where they dried
+    const G = TICKET_GOLD
+    const ramp = (texture as any)(goldTexture(), t).rgb // (its own colours, from the real ticket)
+    const at = vec3(uv().x.mul(G.blotsU).mul(2.7), uv().y.mul(G.blotsU), float(half * 7 + 2))
+    const n1 = texNoise(at), n2 = texNoise(at.mul(1.8).add(vec3(4, 0, 0)))
+    const warm: any = mix(ramp, ramp.mul(vec3(1.06, 0.95, 0.8)), smoothstep(-0.2, 0.2, n2))
+    const tint = warm.div(warm.dot(vec3(0.2126, 0.7152, 0.0722)).max(0.02))
+    const rim = smoothstep(0.08, 0.0, n1.abs()).mul(G.edgeU).mul(0.35)
+    const grey = vec3(lit.dot(vec3(0.2126, 0.7152, 0.0722)))
+    // (mostly the print's own colour as it is, lit a little by the foil's shine; less of it carried by the foil's greys, which over-colour)
+    const own = mix(ramp.mul(1.12), grey.mul(tint), 0.3).add(vec3(1, 0.85, 0.5).mul(grey.x.sub(0.85).max(0)))
+    m.colorNode = mix(lit, own.mul(float(1).sub(rim)), G.k)
+  }
   m.opacityNode = c.a
   m.alphaTest = 0.5
   m.fog = false
@@ -200,6 +224,7 @@ export function polar(_r: Rand) {
   ticket.add(front, back, believeWord(Wt, Ht))
   // floating in the water, in the middle of the globe
   ticket.position.set(0, 0.05, 0)
+  TICKET_GOLD.obj = front // (where it is on screen: only there does the gold come through the grey grade)
   g.add(ticket)
   // it drifts: turning slowly to and fro so the foil catches the light, bobbing and tipping a little
   const t0 = performance.now()

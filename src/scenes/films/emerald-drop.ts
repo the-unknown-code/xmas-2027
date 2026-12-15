@@ -1,16 +1,22 @@
 import * as THREE from 'three/webgpu'
 import * as CANNON from 'cannon-es'
-import { abs, cameraPosition, cos, dFdx, dFdy, exp, float, floor, hash, instanceIndex, instancedBufferAttribute, max, normalWorld, positionWorld, reflectVector, refract, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { mix, abs, cameraPosition, cos, dFdx, dFdy, exp, float, floor, hash, instanceIndex, instancedBufferAttribute, max, normalWorld, positionWorld, reflectVector, refract, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { GiftDrop, type DropConfig, type Gift } from './gift-drop'
 import { NeverBook } from './never-book'
 import { LIGHT } from '../../render/materials'
+import { texNoise } from '../../render/noise'
 
 /** the emeralds that fall round the globe when the Tin Man (Oz) scene comes: how many (a random count from min to
  *  max), their size, brightness, how near and far from the globe they land, the wait before the first and between
  *  them (s), the height they fall from, gravity, bounce, grip on the floor, how much the pointer pushes them, and how
  *  heavy a Christmas ball is to them */
 export const EMERALDS: DropConfig = { min: 30, max: 40, size: 1, bright: 0.9, near: 1.3, far: 3.0, delay: 0.8, gap: 0.05, height: 4, gravity: 9.8, bounce: 0.35, grip: 0.45, nudge: 1, ballMass: 0.6 }
+
+/** the emeralds coloured by hand (once the Méliès print has been, E35: the moon's cord pulled in Oz): washed green in watercolour, as the
+ *  old prints were — how much colour, how long it takes to come (s), how big the blots of green are (more = smaller),
+ *  how dark their wet edges dry. `k` is how far in it is now (0 … 1) */
+export const GEM_GREEN = { strength: 0.9, fadeIn: 1.5, blots: 3, edge: 0.6, k: uniform(0), blotsU: uniform(3), edgeU: uniform(0.6) }
 
 /** the stones' fire: rainbow light split by the facets (how much), and the star flares when a facet turns the light
  *  straight at us (how bright, how big × the stone, how sharply a facet has to face us for one) */
@@ -110,7 +116,17 @@ export class EmeraldDrop extends GiftDrop {
     // its facet edges: fine bright lines where one flat face meets the next
     const edge = smoothstep(0.08, 0.5, dFdx(N).length().add(dFdy(N).length())).mul(GEM_FIRE.edges)
     const darker = float(1).sub(GEM_FIRE.dark.mul(hash(float(instanceIndex).mul(5.17).add(0.3)).lessThan(GEM_FIRE.darkShare).select(1, 0)))
-    mat.colorNode = (mat.colorNode as any).mul(shade).add(glint).add(fire).add(inner).add(edge).mul(darker)
+    const lit = (mat.colorNode as any).mul(shade).add(glint).add(fire).add(inner).add(edge).mul(darker)
+    { // washed green by hand: two greens in slow blots laid over the stone (not quite on its shapes), their edges darker where they dried
+      const G = GEM_GREEN, at = positionWorld.mul(G.blotsU).add(vec3(id.mul(0.01)))
+      const n1 = texNoise(at.add(vec3(0, 0, 3))), n2 = texNoise(at.mul(1.7).add(vec3(5, 0, 0)))
+      const green = vec3(0.18, 0.82, 0.36), deep = vec3(0.06, 0.6, 0.32), pale = vec3(0.4, 0.9, 0.45) // (emerald: clear greens, a touch toward blue in the deep)
+      const tone = mix(mix(green, deep, smoothstep(-0.15, 0.15, n1)), pale, smoothstep(0.2, 0.45, n2))
+      const tint = tone.div(tone.dot(vec3(0.2126, 0.7152, 0.0722)))
+      const rim = smoothstep(0.08, 0.0, n1.abs()).mul(G.edgeU).mul(0.35)
+      const greyLit = vec3(lit.dot(vec3(0.2126, 0.7152, 0.0722))) // (the stone's rainbow fire goes grey under the paint: no purple in the green)
+      mat.colorNode = mix(lit, greyLit.mul(tint).mul(float(1).sub(rim)), G.k)
+    }
     for (const cut of CUTS) {
       const geo = new ConvexGeometry(cut.points().map(([x, y, z]) => new THREE.Vector3(x, y, z)))
       geo.computeBoundingBox()
