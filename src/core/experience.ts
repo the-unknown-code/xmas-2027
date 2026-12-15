@@ -3715,7 +3715,7 @@ export class Experience {
             const g = this.menuGold()
             this.legendRiddles = [...[...g.eggs].map((id) => ({ text: EGG_ICONS.find((e) => e.id === id)?.hint ?? '', egg: id })), ...[...g.films].map((f) => ({ text: HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === f)] ?? '', film: f }))].filter((r) => !!r.text)
           }
-          this.clockLegend.update(dt, open && !this.tutorial.active && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet, this.cfg.scene, this.legendRiddles) // (no gold words during the lesson)
+          this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
         }
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()
