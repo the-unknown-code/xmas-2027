@@ -346,6 +346,8 @@ export function initDebug(xp: Experience, visible = true) {
   f3.add(ph, 'tiltC', 1, 20, 0.5).name('tilt damping')
   f3.add(ph, 'wristTwist', 0, 0.3, 0.005).name('wrist twist')
   f3.add(ph, 'lift', 0, 0.5, 0.005).name('lift when picked up')
+  f3.add(ShakeInput.REACH, 'side', 0.2, 3, 0.05).name('furthest it goes sideways when shaken (units)')
+  f3.add(ShakeInput.REACH, 'up', 0.1, 2, 0.05).name('furthest it goes up and down when shaken (units)')
 
   const f1 = fg.addFolder('Liquid')
   const liquid = () => ph.setLiquid()
@@ -790,6 +792,8 @@ export function initDebug(xp: Experience, visible = true) {
     fh.add(HINT_RIBBON, 'length', 0.05, 1, 0.01).name('lit at once (of each strand)')
     fh.add(HINT_RIBBON, 'thick', 0.3, 6, 0.05).name('thickness round the thing (px)')
     fh.add(HINT_RIBBON, 'glow', 0, 3, 0.05).name('glow behind')
+    fh.addColor(HINT_RIBBON, 'colour').name('colour (gold, as the clock’s)')
+    fh.add(HINT_RIBBON, 'random').name('also on its own, at random (off: only with the riddle at the foot)')
     fh.add(xp.sound.ribbonMix, 'level', 0, 1, 0.01).name('sound: how loud')
     fh.add(xp.sound.ribbonMix, 'high', 0.4, 2, 0.01).name('sound: how high it glitters')
     fh.add({ go: () => { HINT_RIBBON.on && (xp as any).hintRibbon && ((xp as any).hintRibbon.wait = 0) } }, 'go').name('▶ ring one now') }
@@ -1821,10 +1825,15 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(HOUR_MENU, 'introMore').name('…and under it, how to go on (| or / = new line; empty = none)')
     { const fl = fm.addFolder('Legend at the foot (what gold means)')
       fl.add(CLOCK_LEGEND, 'on').name('show it')
-      fl.add(CLOCK_LEGEND, 'text').name('words')
+      fl.add(CLOCK_LEGEND, 'text').name('words (| or / = new line)')
       fl.add(CLOCK_LEGEND, 'after', 0, 3, 0.05).name('comes in after the clock opens (s)')
       fl.add(CLOCK_LEGEND, 'fade', 0.1, 2, 0.05).name('fade (s)')
-      fl.add(CLOCK_LEGEND, 'opacity', 0.1, 1, 0.01).name('opacity') }
+      fl.add(CLOCK_LEGEND, 'opacity', 0.1, 1, 0.01).name('opacity')
+      fl.add(CLOCK_LEGEND, 'hint').name('now and then outside the clock: a riddle of something hidden here')
+      fl.add(CLOCK_LEGEND, 'hintFirst', 0, 120, 1).name('reminder: first after a scene comes (s)')
+      fl.add(CLOCK_LEGEND, 'hintEvery', 5, 300, 1).name('reminder: then every (s)')
+      fl.add(CLOCK_LEGEND, 'hintStay', 1, 15, 0.5).name('reminder: stays up (s)')
+      fl.add(CLOCK_LEGEND, 'ting', 0, 1, 0.01).name('riddle: its ting (0 = none)') }
     fm.add(HOUR_MENU, 'introAfter', 0, 5, 0.1).name('…after (s)')
     fm.add(HOUR_MENU, 'introWide', 0.2, 1.4, 0.01).name('…this wide (× the glass)')
     HOUR_HINTS.forEach((_, i) => fm.add(HOUR_HINTS as unknown as Record<string, string>, String(i)).name(`riddle ${i + 1} (written in the glass)`))

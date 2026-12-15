@@ -86,7 +86,7 @@ export class SparkleCaption {
       L.append(s)
     })
     L.style.setProperty('--size', String(this.look.size))
-    L.style.bottom = `${CAPTION_PLACE.bottom}vh`
+    L.style.bottom = `max(${CAPTION_PLACE.bottom}vh, var(--cap-min, 0px))` // (kept above the gold key at the foot while it is up: clock-legend.ts)
     L.style.left = `${CAPTION_PLACE.across}vw`; L.style.right = `${-CAPTION_PLACE.across}vw`
     this.root.classList.remove('is-out')
     this.root.classList.add('is-on')

@@ -1,5 +1,5 @@
 import { NEVER_COLOUR } from '../scenes/films/hourglass'
-import { ClockLegend } from '../ui/clock-legend'
+import { ClockLegend, CLOCK_LEGEND, type Riddle } from '../ui/clock-legend'
 import { WONKA_COLOUR } from '../scenes/films/wonka'
 import { NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { HintRibbon, type RibbonTarget } from '../ui/hint-ribbon'
@@ -31,8 +31,8 @@ import { Lamplighter } from '../scenes/films/lamplighter'
 import { Tutorial, TUTORIAL } from '../ui/tutorial'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
-import { FilmReel } from '../ui/film-reel'
-import { HourMenu, HOUR_MENU, BETWEEN } from '../ui/hour-menu'
+import { FilmReel, REEL_FILMS } from '../ui/film-reel'
+import { HourMenu, HOUR_MENU, HOUR_HINTS, BETWEEN } from '../ui/hour-menu'
 import { GlassBreak } from '../render/glass-break'
 import { WitchMelt } from '../scenes/films/witch-melt'
 import { CROOKED } from '../scenes/crooked-clock'
@@ -348,7 +348,18 @@ export class Experience {
   }
   /** the clock's gold (this scene's secrets) kept through the grey grade: 0 … 1 */
   private menuGoldK = 0
-  private clockLegend = new ClockLegend()
+  private clockLegend = (() => {
+    const l = new ClockLegend()
+    // (a riddle up at the foot: its ting, and the ribbon flies to the thing it is about, if it has one in sight)
+    l.onRiddle = (r) => {
+      this.sound.ting(CLOCK_LEGEND.ting)
+      const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : undefined
+      if (t) this.hintRibbon.ringTarget(t, this.camera)
+    }
+    return l
+  })()
+  private legendCheck = 0
+  private legendRiddles: Riddle[] = []
 
   private cfg: GlobeConfig
   private pending: GlobeConfig | null = null
@@ -442,7 +453,15 @@ export class Experience {
     if (!o || this.owlSeen.at < 0 || this.sky.beasts.owlFlying || this.owlGoneIn === this.cfg.scene) return null
     return { screen: { x: o.x, y: o.y, r: o.r } }
   } }
-  private ribbonTargets(): RibbonTarget[] { return [...this.sceneTargets(), this.owlTarget].filter((t) => !t.egg || !this.secretsFound.has(t.egg)) } // (a secret found: its thing is never rung again)
+  private ribbonTargets(): RibbonTarget[] {
+    const own = this.sceneTargets()
+    // (and in every scene, the hanging ornaments' own: the moon's cord and the secret bauble — unless the scene has its own for them)
+    const orn: RibbonTarget[] = [
+      { key: 'orn-moon', egg: 'E03', get: () => { if (this.sky.moonWanted) return null; const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } },
+      { key: 'orn-balls', egg: 'E04', get: () => { const o = this.sky.ornamentInfo().find((x) => x.role === 'balls' && x.shown && x.y > 0 && x.y < innerHeight); return o ? { screen: { x: o.x, y: o.y, r: o.r * 1.2 } } : null } },
+    ].filter((t) => !own.some((x) => x.egg === t.egg))
+    return [...own, ...orn, this.owlTarget].filter((t) => !t.egg || !this.secretsFound.has(t.egg))
+  } // (a secret found: its thing is never rung again)
   private sceneTargets(): RibbonTarget[] {
     if (this.cfg.scene === 'polar') return [
       // the walnut, in the nutcracker's mouth
@@ -1531,7 +1550,7 @@ export class Experience {
   /** the rack focus as a film's scene comes in: its clock (s; < 0 none) */
   private rackT = -1
   readonly filmsFound = new SavedSet('films')
-  foundSecret(id: string) { if (!this.tutorial.active) this.secretsFound.add(id) }
+  foundSecret(id: string) { if (!this.tutorial.active) { this.secretsFound.add(id); this.legendCheck = 0 } } // (and the riddles at the foot looked at again at once: one up for it goes)
   /** debug: every film and every secret found at once (the most points there are) — and, turned off, back to what was
    *  found before (on the ?debug page nothing of it is kept for the next visit) */
   get revealAll() { return !!this.revealWas }
@@ -3674,7 +3693,7 @@ export class Experience {
           this.holdAt = -1
           this.shake.release(); this.shake.frozen = true // (the globe let go of, and kept still while the menu is up)
           this.filmTitle.hide() // (the film's title, if it is still held, gives way to the menu)
-          { const g = this.menuGold(); this.menu.sceneEggs = g.eggs; this.menu.sceneFilms = g.films } // (what can still be found from here: gold in the clock)
+          { const g = this.menuGold(); this.menu.sceneEggs = g.eggs; this.menu.sceneFilms = g.films } // (what can still be found from here: gold in the clock — the lesson's too; only the gold words at the foot wait for it to end)
           this.menu.open(this.filmsFound)
         }
         // (while it is held, before it opens, the dark gathers with the hold)
@@ -3682,7 +3701,18 @@ export class Experience {
         if (HOUR_MENU.enabled) this.menu.charge(this.holdAt >= 0 && !this._menu?.isOpen ? Math.min(1, (performance.now() - this.holdAt) / (HOUR_MENU.hold * 1000)) : 0)
         if (this._menu) this._menu.boost.value = 1 / Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))) // (as the post dims the picture — never below its floor — so the markers stay as bright however dark the room)
         if (this._menu) this._menu.update(dt, g.position, GLOBE.radius * g.scale.x, this.camera)
-        this.clockLegend.update(dt, !!this._menu && this._menu.isOpen && this._menu.sceneEggs.size + this._menu.sceneFilms.size > 0) // (what the gold means, at the foot)
+        { // the gold key at the foot: in the clock, what gold means; now and then outside it, that the clock shows what is hidden here
+          const m = this._menu, open = !!m && m.isOpen
+          const quiet = !open && !this.tutorial.active && this.phase === 'idle' && !this.changing && !this.logoMode && !this.titleMode && !this.filmTitle.showing && !this.filmTitle.revealingNow
+          // (what can still be found from here, as the clock gives their riddles — a secret's or a film's: worked out once a
+          //  second, not every frame; a riddle up whose thing is found meanwhile is taken down)
+          if ((this.legendCheck -= dt) <= 0) {
+            this.legendCheck = 1
+            const g = this.menuGold()
+            this.legendRiddles = [...[...g.eggs].map((id) => ({ text: EGG_ICONS.find((e) => e.id === id)?.hint ?? '', egg: id })), ...[...g.films].map((f) => ({ text: HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === f)] ?? '' }))].filter((r) => !!r.text)
+          }
+          this.clockLegend.update(dt, open && !this.tutorial.active && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet, this.cfg.scene, this.legendRiddles) // (no gold words during the lesson)
+        }
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()
           const at = c ? { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide } : null

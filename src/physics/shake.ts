@@ -124,7 +124,7 @@ export class ShakeInput {
     const hop = Math.max(0, -ay - WINDOW_GRAVITY)
     if (slide !== 0 || hop > 0) {
       this.winCarry = this.physics.holding = true
-      this.physics.target.set(THREE.MathUtils.clamp(-slide * 0.022, -1.4, 1.4), Math.min(0.8, hop * 0.02), 0)
+      this.physics.target.set(THREE.MathUtils.clamp(-slide * 0.022, -ShakeInput.REACH.side, ShakeInput.REACH.side), Math.min(0.8, hop * 0.02), 0)
     } else if (this.winCarry) {
       this.winCarry = this.physics.holding = false
     }
@@ -181,8 +181,9 @@ export class ShakeInput {
     this.countSwings(e.clientX, e.clientY)
     const u = this.unitsPerPixel()
     // limited reach: the hand can only move the globe so far
-    const dx = THREE.MathUtils.clamp((e.clientX - this.grab.x) * u, -1.4, 1.4)
-    const dy = THREE.MathUtils.clamp(-(e.clientY - this.grab.y) * u, -0.9, 0.9)
+    const R = ShakeInput.REACH
+    const dx = THREE.MathUtils.clamp((e.clientX - this.grab.x) * u, -R.side, R.side)
+    const dy = THREE.MathUtils.clamp(-(e.clientY - this.grab.y) * u, -R.up, R.up)
     this.physics.target.set(dx, dy, 0)
   }
 
@@ -190,6 +191,8 @@ export class ShakeInput {
    *  `turns` times within `within` seconds sets `shookAt` (s, performance clock) */
   shookAt = -1e9
   static SHAKE = { swing: 120, turns: 3, within: 1.2 }
+  /** how far the hand can take the globe from its place: sideways and up/down (scene units) */
+  static REACH = { side: 0.9, up: 0.9 }
   private sw = { dir: 0, from: 0, peak: 0, axis: 0 as 0 | 1, at: [] as number[] }
   private countSwings(x: number, y: number) {
     const S = ShakeInput.SHAKE, w = this.sw

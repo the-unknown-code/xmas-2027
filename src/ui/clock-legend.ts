@@ -1,49 +1,99 @@
-/** While the clock is open and some of its markers are gold: a small key at the foot of the picture, centred, on the line
- *  of the bottom icons — a gold marker and what gold means (the secrets and films still to be found from this scene). */
+/** The gold key at the foot of the picture, centred on the line of the bottom icons: a few words in gold.
+ *  While the clock is open with gold on it: what the gold means. Now and then while it is not, if something can still be
+ *  found from this scene: the riddle of one of them, at random — the clock's gold riddle — centred, on two lines at most.
+ *  Never over the film-exit line; and while it is up,
+ *  the captions above it are kept clear of it (`--cap-min`, read by sparkle-caption.ts). */
 import { HOUR_MENU } from './hour-menu'
 
-export const CLOCK_LEGEND = { on: true, text: 'Hidden in this scene', after: 0.6, fade: 0.6, opacity: 0.95 }
+export const CLOCK_LEGEND = {
+  on: true, text: 'Hidden in this scene/Click a gold hand to know more', after: 0.6, fade: 0.6, opacity: 0.95,
+  /** now and then, outside the clock, the riddle of something still hidden here: first after (s, from a scene's coming), then every (s), up for (s) */
+  hint: true, hintFirst: 3, hintEvery: 5, hintStay: 3,
+  /** the ting it comes with (0 = none) */
+  ting: 0.6,
+}
+
+/** a riddle for the foot of the picture: its words, and the secret it is for (none: a film's) */
+export type Riddle = { text: string; egg?: string }
 
 export class ClockLegend {
   private el = document.createElement('div')
   private label = document.createElement('span')
   private t = -1
+  private scene = ''
+  private since = 0
+  private nextAt = 0
+  private hintT = -1
+  private words = ''
+  private riddle = ''
+  private source = ''
 
   constructor() {
     const s = document.createElement('style'); s.textContent = CSS; document.head.append(s)
     this.el.className = 'clock-legend'
     this.el.setAttribute('aria-live', 'polite')
-    const mark = document.createElement('i')
-    this.el.append(mark, this.label)
+    this.el.append(this.label)
     document.body.append(this.el)
   }
 
-  /** `shown`: the clock open with something gold on it */
-  update(dt: number, shown: boolean) {
+  /** `menu`: the clock open with gold on it · `quiet`: nothing else going on, and something still to be found from
+   *  `scene` (the reminder may come) */
+  /** a riddle has just come up: what it is for (the experience rings the ribbon to it, and the ting) */
+  onRiddle: ((r: Riddle) => void) | null = null
+  update(dt: number, menu: boolean, quiet: boolean, scene: string, riddles: readonly Riddle[]) {
     const L = CLOCK_LEGEND
-    if (!L.on || !shown) { this.t = -1; return this.show(false) }
-    if (this.t < 0) this.t = 0
-    this.t += dt
-    this.show(this.t > L.after)
+    if (scene !== this.scene) { this.scene = scene; this.since = 0; this.nextAt = L.hintFirst; this.hintT = -1 }
+    this.since += dt
+    if (!L.on) return this.show(false)
+    if (menu) { this.hintT = -1; this.t = this.t < 0 ? 0 : this.t + dt; return this.show(this.t > L.after, L.text) }
+    this.t = -1
+    // (the riddle: never with the clock open (it has its own key), nor over another line there — the film-exit line, a
+    //  caption, Santa's words — nor while the scene is busy (the waiting cursor); and gone as soon as what it hints at is found)
+    const others = !!document.querySelector('.film-exit.is-on, .wonka-cue.is-on:not(.is-out)') || document.body.dataset.cursor === 'wait'
+    const free = quiet && L.hint && !others && (this.hintT < 0 || riddles.some((r) => r.text === this.source))
+    if (this.hintT >= 0) {
+      this.hintT += dt
+      if (!free || this.hintT > L.hintStay) { this.hintT = -1; this.nextAt = this.since + L.hintEvery }
+    } else if (free && this.since >= this.nextAt) {
+      const riddle = riddles.length ? riddles[Math.floor(Math.random() * riddles.length)] : null
+      if (riddle) { this.source = riddle.text; this.riddle = twoLines(riddle.text); this.hintT = 0; this.onRiddle?.(riddle) } else this.nextAt = this.since + L.hintEvery
+    }
+    this.show(this.hintT >= 0, this.riddle)
   }
 
-  private show(on: boolean) {
-    if (on === this.el.classList.contains('is-on')) return
+  private show(on: boolean, text = '') {
+    const was = this.el.classList.contains('is-on')
+    if (on && text !== this.words) {
+      this.words = text
+      this.label.replaceChildren(...text.split(/[/|]/).map((t) => Object.assign(document.createElement('span'), { textContent: t.trim() }))) // (| or / = new line)
+    }
+    if (on === was) return
     if (on) {
       const L = CLOCK_LEGEND
-      this.label.textContent = L.text
       this.el.style.setProperty('--f', `${L.fade}s`); this.el.style.setProperty('--o', String(L.opacity))
       this.el.style.color = '#' + HOUR_MENU.gold.value.getHexString()
-    }
+      // (the captions kept above it while it is up)
+      const r = this.el.getBoundingClientRect()
+      document.documentElement.style.setProperty('--cap-min', `${Math.ceil(innerHeight - r.top + 14)}px`)
+    } else document.documentElement.style.removeProperty('--cap-min')
     this.el.classList.toggle('is-on', on)
   }
 }
 
+/** a riddle on two lines at most: its own breaks undone, then broken once, at the space nearest its middle (one line if short) */
+function twoLines(t: string) {
+  const s = t.replace(/[|/]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (s.length <= 38) return s
+  let at = -1
+  for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (at < 0 || Math.abs(i - s.length / 2) < Math.abs(at - s.length / 2))) at = i
+  return at < 0 ? s : `${s.slice(0, at)}/${s.slice(at + 1)}`
+}
+
 const CSS = `
-.clock-legend { position: fixed; left: 50%; bottom: var(--ic-bottom, 14px); height: 34px; display: flex; align-items: center; gap: 10px; transform: translate(-50%, 4px); z-index: 9100; pointer-events: none;
+.clock-legend { position: fixed; left: 50%; bottom: var(--ic-bottom, 14px); min-height: 34px; display: flex; align-items: center; justify-content: center; text-align: center; transform: translate(-50%, 4px); z-index: 9100; pointer-events: none;
   white-space: nowrap; font: 400 var(--sf-text-xs, 11px)/1 var(--sf-font-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase;
   text-shadow: 0 1px 3px rgba(0,0,0,.6); opacity: 0; filter: blur(3px); transition: opacity var(--f, .6s) ease, filter var(--f, .6s) ease, transform var(--f, .6s) cubic-bezier(.16,1,.3,1); }
-.clock-legend i { display: block; width: 2px; height: 14px; background: currentColor; box-shadow: 0 0 6px currentColor; }
+.clock-legend > span { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; } /* (centred, line under line) */
 .clock-legend.is-on { opacity: var(--o, .95); filter: blur(0); transform: translate(-50%, 0); }
 @media (max-width: 560px) { .clock-legend { bottom: calc(var(--ic-bottom, 14px) + 40px); } }
 `

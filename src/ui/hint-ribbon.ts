@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu'
  *  on · every / everyTo (s between) · first (s after a scene comes before the first) · size (× the target) · loops
  *  (times round) · squash (how flat the curl, 1 = round) · strands · delay (s between strands) · duration (s each
  *  runs) · length (of each strand lit at once) · thick (px, round the thing) · glow */
-export const HINT_RIBBON = { on: true, every: 3, everyTo: 5, first: 0.4, size: 1.6, loops: 1, squash: 0.62, strands: 2, delay: 0.12, duration: 2.8, length: 0.3, thick: 2, glow: 0.8, reach: 9, approach: 0.32, swoop: 0.6, fade: 0.9, taper: 0.15 }
+export const HINT_RIBBON = { colour: '#e3b04b', random: false, on: true, every: 3, everyTo: 5, first: 0.4, size: 1.6, loops: 1, squash: 0.62, strands: 2, delay: 0.12, duration: 2.8, length: 0.3, thick: 2, glow: 0.8, reach: 9, approach: 0.32, swoop: 0.6, fade: 0.9, taper: 0.15 }
 /** (its flight: it comes in from far off on one side (reach, × size), bowing (swoop), winds round the thing `loops`
  *  times and leaves to the far side; approach — the share of each strand spent coming in, and the same going out;
  *  fade — how much of the way in it fades in over (and of the way out, out over), 0 … 1; taper — how thin it is at its
@@ -21,7 +21,7 @@ export type RibbonTarget = { key: string; /** its secret: once found, it is neve
 
 const CSS = `
 .hr-cv { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
-.hr-g { position: fixed; z-index: 59; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,calc(.2 * var(--g, 1))), transparent); animation: hr-g 1.8s ease-out forwards; }
+.hr-g { position: fixed; z-index: 59; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, rgb(var(--gc, 255,255,255) / calc(.2 * var(--g, 1))), transparent); animation: hr-g 1.8s ease-out forwards; }
 @keyframes hr-g { 0% { opacity: 0; transform: scale(.6) } 25% { opacity: 1 } 100% { opacity: 0; transform: scale(1.3) } }
 `
 /** a flight on its way: each strand's points (x, y) and where it starts (s, by the clock below) */
@@ -47,7 +47,8 @@ export class HintRibbon {
   /** each frame: `scene` (a new one starts the wait again), the targets it offers, and whether a hint may show now */
   update(dt: number, scene: string, targets: RibbonTarget[], allowed: boolean, camera: THREE.Camera) {
     if (scene !== this.scene) { this.scene = scene; this.wait = HINT_RIBBON.first; this.last = ''; this.done.clear() } // (a new visit: all of them again)
-    if (!HINT_RIBBON.on || !allowed || !targets.length) return
+    // (now rung with the riddle at the foot of the picture — ringTarget — not on its own, unless asked: `random`)
+    if (!HINT_RIBBON.on || !HINT_RIBBON.random || !allowed || !targets.length) return
     if ((this.wait -= dt) > 0) return
     this.wait = HINT_RIBBON.every + Math.random() * Math.max(0, HINT_RIBBON.everyTo - HINT_RIBBON.every)
     // one of them at random — not the same one twice running, when there is a choice
@@ -61,6 +62,15 @@ export class HintRibbon {
     const target = targets.find((t) => t.key === pick.key)!, t = pick.t!
     if (t.screen) { this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow); return }
     this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
+  }
+
+  /** ring this one now, if it can be seen (the riddle for it written at the foot of the picture): true if it was rung */
+  ringTarget(target: RibbonTarget, camera: THREE.Camera) {
+    const t = target.get()
+    if (!HINT_RIBBON.on || !t || !this.inFrame(t, camera)) return false
+    if (t.screen) this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow)
+    else this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
+    return true
   }
 
   /** gone at once, mid-flight or not (a film's black coming up) */
@@ -137,7 +147,7 @@ export class HintRibbon {
     // the soft glow round the thing, as the ribbon reaches it
     const g = document.createElement('div'); g.className = 'hr-g'
     const gw = rad * 2.6, gh = rad * 2.6 * R.squash
-    g.style.cssText = `left:${cx0 - gw / 2}px;top:${cy0 - gh / 2}px;width:${gw}px;height:${gh}px;--g:${R.glow};animation-duration:${R.duration * 0.6}s;animation-delay:${R.duration * A * 0.8}s;opacity:0`
+    g.style.cssText = `left:${cx0 - gw / 2}px;top:${cy0 - gh / 2}px;width:${gw}px;height:${gh}px;--g:${R.glow};--gc:${(() => { const n = parseInt(R.colour.replace('#', ''), 16) || 0xffffff; return `${n >> 16 & 255} ${n >> 8 & 255} ${n & 255}` })()};animation-duration:${R.duration * 0.6}s;animation-delay:${R.duration * A * 0.8}s;opacity:0`
     document.body.append(g); setTimeout(() => g.remove(), (R.duration * (0.6 + A) + 0.5) * 1000)
     this.flights[this.flights.length - 1].glowEl = g; this.flights[this.flights.length - 1].gw = gw; this.flights[this.flights.length - 1].gh = gh
     if (!this.raf) this.raf = requestAnimationFrame(this.draw)
@@ -152,7 +162,7 @@ export class HintRibbon {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
     const c = cv.getContext('2d')!
     c.clearRect(0, 0, W, H)
-    c.lineCap = 'round'; c.strokeStyle = '#fff'
+    c.lineCap = 'round'; c.strokeStyle = HINT_RIBBON.colour // (gold: what the clock marks gold too — something hidden in this scene)
     const sm = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t) }
     // (cheap: the pieces gathered into a few batches of like brightness and width, each stroked as one path — and the
     // glow a wider, faint stroke of the same path under it, not a blur, which stopped the picture)

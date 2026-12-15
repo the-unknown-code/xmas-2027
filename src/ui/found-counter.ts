@@ -146,8 +146,13 @@ const CSS = `
 @keyframes fc-strand { 0% { stroke-dashoffset: calc(var(--seg) * 1px); opacity: 0 } 12% { opacity: 1 } 75% { opacity: .9 } 100% { stroke-dashoffset: calc(var(--len) * -1px); opacity: 0 } }
 .fc-glow { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,calc(.22 * var(--g, 1))), transparent); animation: fc-glow 1.8s ease-out forwards; }
 @keyframes fc-glow { 0% { opacity: 0; transform: scale(.6) } 25% { opacity: 1 } 100% { opacity: 0; transform: scale(1.3) } }
-.fc.is-up { animation: fc-up .9s cubic-bezier(.3,1.6,.5,1); }
+.fc.is-up { animation: fc-up .9s cubic-bezier(.3,1.6,.5,1), fc-blink 2.2s ease-in-out; }
 .fc.is-up svg { animation: fc-spin .9s ease-out; }
+.fc.is-up .fc__line { animation: fc-blink-line 2.2s ease-in-out; }
+/* (something new found: the count blinks gold, twice, and settles back to its own colour) */
+.fc { --fc-c: #ececec; } .found.is-gold .fc { --fc-c: var(--gold); } /* (its own colour: what the blink eases back to — a colour, not 'inherit', which cannot be eased and snapped) */
+@keyframes fc-blink { 0% { color: var(--fc-c) } 14% { color: var(--gold) } 32% { color: var(--fc-c) } 50% { color: var(--gold) } 100% { color: var(--fc-c) } }
+@keyframes fc-blink-line { 0% { stroke: var(--fc-c) } 14% { stroke: var(--gold) } 32% { stroke: var(--fc-c) } 50% { stroke: var(--gold) } 100% { stroke: var(--fc-c) } }
 @keyframes fc-up { 0% { transform: scale(1) } 30% { transform: scale(1.25); opacity: 1 } 100% { transform: scale(1) } }
 @keyframes fc-spin { from { transform: rotate(-60deg) } to { transform: rotate(0) } }
 `

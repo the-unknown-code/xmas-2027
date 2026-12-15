@@ -817,6 +817,11 @@ export class Sound {
       s.onended = () => { this.voices--; s.disconnect(); f.disconnect(); g.disconnect() }
     }
   }
+  /** a small bright ting: a riddle written in gold at the foot of the picture (level 0 … 1) */
+  ting(level: number) {
+    if (level < 0.01 || !this.spaced('ting', 0.3)) return
+    this.strike([[3150, 1.6, 0.7], [5240, 1.0, 0.38], [7900, 0.5, 0.2]], level * 0.55, 0, 0.05, 6400)
+  }
   /** a tiny gold bell striking the floor and ringing (level 0 … 1) */
   tinyBell(level: number) {
     if (level < 0.03 || !this.spaced('tinyBell', 0.06)) return
