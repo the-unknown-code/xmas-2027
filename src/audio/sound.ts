@@ -366,6 +366,15 @@ export class Sound {
     const toStrong = (Math.ceil(pos / strong) * strong - pos) * beat, toBeat = (Math.ceil(pos) - pos) * beat
     return toStrong < 0.75 ? toStrong : toBeat
   }
+  /** how long to wait so that something `lead` s away lands on the music's beat (s); −1 = no music with a beat */
+  delayToBeat(lead: number) {
+    const mu = this.music, ctx = this.ctx
+    if (!mu || !ctx || mu.g.gain.value < 0.02) return -1
+    const tr = TRACKS[mu.track]
+    if (!tr.bpm) return -1
+    const beat = 60 / tr.bpm, pos = (ctx.currentTime + lead - mu.at) / beat
+    return (Math.ceil(pos) - pos) * beat
+  }
   /** the films' music lifted for a while (× its level): under a film's title, the first time it is found */
   musicBoost = 1
   private updateMusic(twister: number, squall: number) {

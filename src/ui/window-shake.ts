@@ -15,6 +15,9 @@ export class WindowShake {
   constructor(private axis: 'x' | 'y' = 'x', private C: typeof WINDOW_SHAKE = WINDOW_SHAKE) { this.from = this.peak = this.pos() }
   private pos() { return this.axis === 'x' ? screenX + frameOffset.x : screenY + frameOffset.y } // (+ the frame dragged about, where the window's place is hidden: frame-shake.ts)
   onShake?: () => void
+  /** a shake that stopped short — swung, but not quite enough times: how close it came (0 … 1) */
+  onAlmost?: (k: number) => void
+  private most = 0
   /** the way it is going (−1, 0, 1), where this swing began, and the farthest it has got */
   private dir = 0
   private from = 0
@@ -38,6 +41,11 @@ export class WindowShake {
   private counted = false
   private step(t: number) {
     const C = this.C, x = this.pos()
+    // (the shaking has died away short of a shake: an almost, if it got at least half way)
+    if (this.most > 0 && t - (this.turnsAt[this.turnsAt.length - 1] ?? -1e9) > C.within * 0.6) {
+      if (this.most >= Math.max(1, C.turns - 1) && t > this.quietUntil) this.onAlmost?.(this.most / C.turns)
+      this.most = 0
+    }
     if (x === this.peak) return
     const d = Math.sign(x - this.peak)
     if (this.dir !== 0 && d !== this.dir) { this.from = this.peak; this.counted = false } // (it has turned: a new swing)
@@ -49,8 +57,9 @@ export class WindowShake {
     this.counted = true
     this.turnsAt = this.turnsAt.filter((s) => t - s < C.within)
     this.turnsAt.push(t)
+    this.most = Math.max(this.most, this.turnsAt.length)
     if (this.turnsAt.length >= C.turns && t > this.quietUntil) {
-      this.turnsAt = []
+      this.turnsAt = []; this.most = 0
       this.quietUntil = t + C.rest
       this.onShake?.()
     }

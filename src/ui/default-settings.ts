@@ -1,4 +1,4 @@
-// The panel's values as exported on 16 December 2026 (17:09): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 16 December 2026 (18:38): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -365,7 +365,7 @@ export const DEFAULT_SETTINGS: any = {
                     "Fingerprints (where the globe is taken hold of)": {
                         "controllers": {
                             "on": true,
-                            "how much they show": 0.1,
+                            "how much they show": 0.09,
                             "size (of the radius)": 0.17,
                             "ridges: finer →": 2.35,
                             "gone after (s)": 5
@@ -379,7 +379,7 @@ export const DEFAULT_SETTINGS: any = {
                 "folders": {
                     "Layout and mist": {
                         "controllers": {
-                            "backdrop seed": 22.892165106555108,
+                            "backdrop seed": 85.64347028117969,
                             "backdrop swap: takes (s)": 3.2,
                             "front sequoias: darkness (share of their usual tone)": 0.55,
                             "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -517,15 +517,15 @@ export const DEFAULT_SETTINGS: any = {
                     "Everyday snowfall": {
                         "controllers": {
                             "wind speed": 1.25,
-                            "gusts": 0.34,
-                            "fall speed": 0.86,
+                            "gusts": 0,
+                            "fall speed": 0.85,
                             "weave": 1.33,
-                            "streaks (drawn out along the wind)": 0.52,
+                            "streaks (drawn out along the wind)": 0.57,
                             "middle layer brightness": 0.38,
                             "far layer brightness": 0.5,
                             "snow outside: never darker than": 0.57,
                             "snow outside: motion blur at speed": 0.66,
-                            "snow veils": 0.59,
+                            "snow veils": 0.58,
                             "snow veils: size": 2.25,
                             "snow veils: clear air between (higher = fewer)": -0.21
                         },
@@ -912,7 +912,9 @@ export const DEFAULT_SETTINGS: any = {
                                     "colour: dial marks and numbers": "#ffffff",
                                     "colour: number in the middle": "#828282",
                                     "colour: light when it opens": "#ffffff",
-                                    "dial: rest on a number to take it (s)": 0.75
+                                    "dial: rest on a number to take it (s)": 0.75,
+                                    "sweets: kept afloat, going round (0 = they settle)": 1,
+                                    "sweets: how fast they go round": 0.22
                                 },
                                 "folders": {}
                             },
@@ -1744,6 +1746,71 @@ export const DEFAULT_SETTINGS: any = {
                             "plasma: a filament reaches out on its own": true
                         },
                         "folders": {}
+                    },
+                    "🎥 Each film its own camera": {
+                        "controllers": {
+                            "on": true,
+                            "how much, all of it (×)": 1,
+                            "eases in / out over (s)": 1.5,
+                            "Nightmare: the world tilted (rad)": 0.04,
+                            "Wonka, NeverEnding: floating drift (rad)": 0.006,
+                            "Polar: push in toward the train (0.12 = 12%)": 0.03,
+                            "Polar: …over (s)": 10,
+                            "Oz: looking up at the city (rad)": 0.014,
+                            "Oz: crane shot, starts this much lower and closer": 0.004,
+                            "Oz: …rises to its view over (s)": 2.5,
+                            "Méliès: still frame, edges closing in like an iris": 0.71
+                        },
+                        "folders": {}
+                    },
+                    "Lens breathing (the picture grows a little as the focus racks)": {
+                        "controllers": {
+                            "on": true,
+                            "at the most (0.035 = 3.5%)": 0.018
+                        },
+                        "folders": {}
+                    },
+                    "Startle (the scene inside jumps when the globe is set down hard)": {
+                        "controllers": {
+                            "on": true,
+                            "how high": 0.035,
+                            "how quick": 15,
+                            "how soon it settles": 0.32
+                        },
+                        "folders": {}
+                    },
+                    "Near misses (almost right: the world shows it noticed)": {
+                        "controllers": {
+                            "…from this speed (mph)": 60,
+                            "on": true,
+                            "Polar knocks short: the ground trembles (× the landing shake)": 0.5,
+                            "one knock short: the train whistle far off (volume)": 0.3,
+                            "Oz spin let go short: a gust of the tornado outside": 0.8,
+                            "…dies away over (s)": 2.2,
+                            "…and whirls the snow inside the globe (×)": 0.6,
+                            "Wonka chimes: each right note lit and kept lit (how bright)": 1.2,
+                            "scratching the glass: a hairline crack at this share of the way": 0.5,
+                            "…and another at": 0.75,
+                            "…its little tink (volume)": 0.15,
+                            "88: spun close, sparks crackle over the glass (how much)": 1,
+                            "window shaken not quite enough: the picture jolts (×)": 0.6,
+                            "…and the dark frame almost tips (degrees)": 1.2
+                        },
+                        "folders": {}
+                    },
+                    "Méliès shot as old film (frames a second, flicker)": {
+                        "controllers": {
+                            "frames a second (0 = smooth)": 16,
+                            "the projector's light flickers": 0.18
+                        },
+                        "folders": {}
+                    },
+                    "Cuts on the beat (scene changes land on the music)": {
+                        "controllers": {
+                            "on": true,
+                            "waits at most (s)": 0.3
+                        },
+                        "folders": {}
                     }
                 }
             },
@@ -1851,7 +1918,7 @@ export const DEFAULT_SETTINGS: any = {
             },
             "⚡ 88 (speed readout)": {
                 "controllers": {
-                    "Readout: per turn a second": 64,
+                    "Readout: per turn a second": 140,
                     "mph readout: shows only from (mph)": 25,
                     "Readout: climbs (lower = slower)": 0.3,
                     "Readout: size": 0.31,

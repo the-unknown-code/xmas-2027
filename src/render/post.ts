@@ -98,6 +98,10 @@ export class Post {
   /** which film frame it is (counted at the film's 18 frames a second) */
   readonly dirtFrame = uniform(0)
   readonly vignette = uniform(0.4)
+  /** an old cinema iris closing round the picture (0 none … 1 full): a soft round window, the corners quite black */
+  readonly iris = uniform(0)
+  /** the whole picture's light, × (1 = as it is): an old projector's flicker */
+  readonly gain = uniform(1)
   /** the globe on screen (set every frame): its middle (0…1 of the picture) and radius (fraction of the height) */
   readonly focusAt = uniform(new THREE.Vector3(0.5, 0.5, 0.25))
   /** Méliès' hand-coloured print (E35): the globe washed in watercolour for a while */
@@ -539,7 +543,9 @@ export class Post {
       const fdc = fd.div(this.focusCue.y.add(1).max(0.2))
       const pool = float(1).add(this.focusLook.x.add(this.focusCue.x).mul(smoothstep(1, 0, fdc)))
         .mul(mix(float(1), float(1).sub(this.focusLook.z.add(this.focusCue.z).clamp(0, 1)), smoothstep(0.6, 1.9, fdc)))
-      const vignette = mix(float(1), smoothstep(0.85, 0.2, v), this.vignette).mul(pool)
+      const irisD = screenUV.sub(0.5).mul(vec2(aspect, 1)).length() // (round on any screen, measured in screen heights)
+      const irisMask = mix(float(1), smoothstep(0.62, 0.4, irisD), this.iris.clamp(0, 1))
+      const vignette = mix(float(1), smoothstep(0.85, 0.2, v), this.vignette).max(0).mul(pool).mul(irisMask).mul(this.gain)
 
       // Fine grain that lives in the lit areas only — silhouettes stay pure black.
       // Integer maths on purpose: with floats the frame counter grows until the pixel's x position is

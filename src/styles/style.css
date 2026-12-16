@@ -106,6 +106,7 @@ body.intro-show .ui { animation: intro-show 1.4s ease both; }
 body::after {
   content: ''; position: fixed; inset: var(--frame, 16px); border-radius: var(--frame-round, 12px); pointer-events: none; z-index: 40;
   box-shadow: 0 0 0 48px #000; /* (pure black: the same as the cinema bands drawn in the picture) */
+  transform: rotate(var(--frame-tip, 0deg)); /* (a window shaken not quite enough: the frame almost tips over, and springs back) */
 }
 body.pre-open::after, body[data-lesson]::after { box-shadow: 0 0 0 48px #0a0a0a; } /* (the preloader, the title and the lesson: the frame the same #0a0a0a as their black) */
 
