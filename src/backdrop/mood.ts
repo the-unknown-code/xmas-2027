@@ -502,7 +502,8 @@ export class MoodController {
     if (i < 0 || this.ballsAt[i].x >= 50) return null
     if (this.hiddenOrn[i]) {
       const l = this.loopAt[i]
-      return { x: (l.x / this.aspect.value + 0.5) * innerWidth, y: (1 - (PIVOT - (l.y + this.loopPull[i]))) * innerHeight, r: Math.max(22, l.z * innerHeight * 1.3) }
+      const p = this.toScreen((l.x / this.aspect.value + 0.5) * innerWidth, (1 - (PIVOT - (l.y + this.loopPull[i]))) * innerHeight)
+      return { x: p.x, y: p.y, r: Math.max(22, l.z * innerHeight * 1.3) }
     }
     const o = this.ornamentOnScreen(i)
     return { x: o.x, y: o.y + o.r, r: o.r * 1.3 }
@@ -513,7 +514,28 @@ export class MoodController {
     const tie = b.y + b.z + CAP
     const m = (this.ropeAt[o + ROPE] - this.ropeAt[o + ROPE - 1]) / ((PIVOT - tie) / ROPE)
     const n = Math.hypot(m, 1), reach = b.z + CAP, kx = cx - (m / n) * reach, ky = cy + reach / n // (where the thread ties on)
-    return { x: (kx / this.aspect.value + 0.5) * innerWidth, y: (1 - ky) * innerHeight, r: b.z * innerHeight, lean: Math.atan2(m, 1) }
+    return this.swayed(kx / this.aspect.value + 0.5, 1 - ky, b.z * innerHeight, Math.atan2(m, 1))
+  }
+  /** a point of the backdrop (0 … 1 across and down) where it shows on screen (px), as the backdrop is swayed or tilted
+   *  (the pirates' swell, the bell's tilt, a film camera's roll): the inverse of the turn the picture draws it with */
+  private swayed(u: number, v: number, r: number, lean: number) {
+    const p = this.toScreen(u * innerWidth, v * innerHeight)
+    return { x: p.x, y: p.y, r, lean: lean - this.sway.value.z }
+  }
+  private scr = { x: 0, y: 0 }
+  /** a point painted on the backdrop (px, as if not swayed) → where it shows on screen now (px) */
+  toScreen(px: number, py: number) {
+    const s = this.sway.value, A = this.aspect.value, o = this.scr
+    if (s.x === 0 && s.y === 0 && s.z === 0) { o.x = px; o.y = py; return o }
+    const bx = (px / innerWidth - 0.5 + s.x) * A, by = py / innerHeight - 0.5 + s.y, c = Math.cos(s.z), n = Math.sin(s.z)
+    o.x = ((bx * c + by * n) / A + 0.5) * innerWidth; o.y = (-bx * n + by * c + 0.5) * innerHeight; return o
+  }
+  /** a point on screen (px) → the point of the backdrop under it (px, as if not swayed): for the pointer */
+  fromScreen(px: number, py: number) {
+    const s = this.sway.value, A = this.aspect.value, o = this.scr
+    if (s.x === 0 && s.y === 0 && s.z === 0) { o.x = px; o.y = py; return o }
+    const sx = (px / innerWidth - 0.5) * A, sy = py / innerHeight - 0.5, c = Math.cos(s.z), n = Math.sin(s.z)
+    o.x = ((sx * c - sy * n) / A + 0.5 - s.x) * innerWidth; o.y = (sx * n + sy * c + 0.5 - s.y) * innerHeight; return o
   }
 
   /** debug: each hanging ornament — where it is on screen (pixels) and what it does */
@@ -521,15 +543,17 @@ export class MoodController {
     return this.ballsAt.map((b, i) => {
       const [cx, cy] = this.ballCentre(i)
       const role = i === this.secret ? 'balls' : i === this.moonCord ? 'moon' : this.chimes[i] >= 0 ? 'chime' : 'none'
-      return { x: (cx / this.aspect.value + 0.5) * innerWidth, y: (1 - cy) * innerHeight, r: b.z * innerHeight, role, note: this.chimes[i], shown: b.x < 50 }
+      const p = this.toScreen((cx / this.aspect.value + 0.5) * innerWidth, (1 - cy) * innerHeight)
+      return { x: p.x, y: p.y, r: b.z * innerHeight, role, note: this.chimes[i], shown: b.x < 50 }
     })
   }
 
   /** which hanging ornament is at this point of the window (in pixels), or −1 */
   ballAt(clientX: number, clientY: number, slack = 0.012) {
     if (LITE) return -1 // (none to pull on a phone)
-    const x = (clientX / innerWidth - 0.5) * this.aspect.value
-    const up = 1 - clientY / innerHeight
+    const q = this.fromScreen(clientX, clientY)
+    const x = (q.x / innerWidth - 0.5) * this.aspect.value
+    const up = 1 - q.y / innerHeight
     return this.ballsAt.findIndex((b, i) => {
       const [cx, cy] = this.ballCentre(i)
       return b.x < 50 && Math.hypot(x - cx, up - cy) < b.z + slack
@@ -567,7 +591,7 @@ export class MoodController {
     return [0, 1, 2].map((n) => {
       const i = this.chimes.findIndex((c) => c === n)
       if (i < 0) return null
-      if (this.hiddenOrn[i]) { const l = this.loopAt[i]; return { x: (l.x / this.aspect.value + 0.5) * innerWidth, y: Math.max(14, (1 - (PIVOT - l.y - this.loopPull[i])) * innerHeight), r: 10, hidden: true } }
+      if (this.hiddenOrn[i]) { const l = this.loopAt[i], p = this.toScreen((l.x / this.aspect.value + 0.5) * innerWidth, (1 - (PIVOT - l.y - this.loopPull[i])) * innerHeight); return { x: p.x, y: Math.max(14, p.y), r: 10, hidden: true } }
       const o = info[i]
       return o.shown ? { x: o.x, y: o.y, r: o.r, hidden: false } : null
     })
@@ -577,7 +601,8 @@ export class MoodController {
   private loops = uniformArray(this.loopAt, 'vec4')
   /** a hidden ornament's rope loop under this point of the window (pixels), or −1: it can be pulled, but it will not come down */
   loopHit(clientX: number, clientY: number, slack = 0.018) {
-    const x = (clientX / innerWidth - 0.5) * this.aspect.value, up = 1 - clientY / innerHeight
+    const q = this.fromScreen(clientX, clientY)
+    const x = (q.x / innerWidth - 0.5) * this.aspect.value, up = 1 - q.y / innerHeight
     return this.loopAt.findIndex((l, i) => {
       if (!this.hiddenOrn[i] || l.w < 0.5) return false
       const lx = (x - l.x) / l.z
@@ -625,9 +650,9 @@ export class MoodController {
    */
   brushBalls(fromX: number, toX: number, clientY: number) {
     const a = this.aspect.value
-    const x0 = (fromX / innerWidth - 0.5) * a
-    const x1 = (toX / innerWidth - 0.5) * a
-    const up = 1 - clientY / innerHeight
+    const q0 = this.fromScreen(fromX, clientY), x0 = (q0.x / innerWidth - 0.5) * a, y0 = q0.y
+    const q1 = this.fromScreen(toX, clientY), x1 = (q1.x / innerWidth - 0.5) * a
+    const up = 1 - (y0 + q1.y) / 2 / innerHeight
     this.ballsAt.forEach((b, i) => {
       if (i === this.held || b.x > 50) return
       const [cx, cy] = this.ballCentre(i)
@@ -839,6 +864,7 @@ export class MoodController {
     const rt = this.baked?.renderTarget as THREE.RenderTarget | undefined
     if (!rt) return false
     const w = rt.width, h = rt.height, R = 3
+    { const q = this.fromScreen(x, y); x = q.x; y = q.y } // (the backdrop may be tilted: the point of it under the pointer)
     const c = Math.round((x / innerWidth) * w), r = Math.round((y / innerHeight) * h)
     for (const row of [r, h - 1 - r]) {
       const c0 = Math.max(0, c - R), r0 = Math.max(0, row - R), cw = Math.min(w - c0, 2 * R + 1), rh = Math.min(h - r0, 2 * R + 1)

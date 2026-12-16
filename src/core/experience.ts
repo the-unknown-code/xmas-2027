@@ -533,7 +533,8 @@ export class Experience {
   private owlTarget: RibbonTarget = { key: 'owl', egg: 'E09', get: () => {
     const o = this.sky.owlSpot
     if (!o || this.owlSeen.at < 0 || this.sky.beasts.owlFlying || this.owlGoneIn === this.cfg.scene) return null
-    return { screen: { x: o.x, y: o.y, r: o.r } }
+    const p = this.sky.toScreen(o.x, o.y) // (painted on the backdrop: where it shows as the backdrop is tilted)
+    return { screen: { x: p.x, y: p.y, r: o.r } }
   } }
   /** where a film's riddle points the ribbon, if anywhere: Oz's ("some houses travel… a push") — the globe's base, left to right, the way it is spun */
   private filmTarget(film: string): RibbonTarget | undefined {
