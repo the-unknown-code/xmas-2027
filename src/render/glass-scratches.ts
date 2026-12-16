@@ -103,6 +103,30 @@ export class GlassScratches {
     this.count++; this.lastAt.copy(to)
   }
 
+  /** a hairline crack, ticking onto the glass at `at` (its own coordinates): a few short jagged lines from one point —
+   *  a promise that it will give. big: 0 the first, 1 the second (longer) */
+  crack(at: THREE.Vector3, big: number) {
+    const r = at.length()
+    const cx = (Math.atan2(at.z, at.x) / (Math.PI * 2) + 0.5) * W, cy = (Math.acos(THREE.MathUtils.clamp(at.y / r, -1, 1)) / Math.PI) * H
+    const g = this.g, arms = 4 + big, reach = (0.07 + 0.05 * big) * (H / Math.PI)
+    g.save(); g.globalCompositeOperation = 'lighten'; g.lineCap = 'round'
+    for (const wrap of [0, -W, W]) {
+      for (let i = 0; i < arms; i++) {
+        let a = (i / arms) * Math.PI * 2 + Math.random() * 0.8, x = cx + wrap, y = cy
+        const segs = 3 + Math.floor(Math.random() * 2), len = reach * (0.6 + Math.random() * 0.6)
+        for (let k = 0; k < segs; k++) {
+          a += (Math.random() - 0.5) * 0.9 // (jagged, as glass breaks)
+          const nx = x + Math.cos(a) * len / segs, ny = y + Math.sin(a) * len / segs
+          g.strokeStyle = `rgba(255,255,255,${(1 - k * 0.15).toFixed(2)})`; g.lineWidth = 2.6 - k * 0.5
+          g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke()
+          x = nx; y = ny
+        }
+      }
+    }
+    g.restore()
+    this.dirty = this.any = true
+  }
+
   /** each frame: hand the new scratches to the graphics card, no more than five times a second */
   update() {
     this.bright.value = SCRATCH.bright

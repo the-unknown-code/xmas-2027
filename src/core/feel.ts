@@ -6,6 +6,13 @@ export const LENS_BREATH = { on: true, amount: 0.035 }
  *  and drops back with a wobble. amount: how high (× the knock) · spring: how quick · damp: how soon it settles */
 export const STARTLE = { on: true, amount: 0.035, spring: 15, damp: 0.32 }
 
+/** Méliès, shot as the old film was: the picture moves `fps` times a second, its light flickering as a hand-cranked
+ *  projector's does (how much: `flicker`, the frame's edges darker and lighter from frame to frame) */
+export const MELIES_FILM = { fps: 16, flicker: 0.18 }
+
+/** Scene changes cut on the music: the change waits up to `wait` s, so the new scene lands on a beat (0 = never waits) */
+export const BEAT_CUT = { on: true, wait: 0.3 }
+
 export class Startle {
   private y = 0
   private v = 0

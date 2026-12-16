@@ -11,8 +11,9 @@ import { StripeSnakes } from '../scenes/films/stripe-snakes'
 import { RainRipples } from '../scenes/films/rain-ripples'
 import { SwirlIn } from '../render/swirl-in'
 import { Shockwave } from '../render/shockwave'
+import { NearMiss, NEAR_MISS } from './near-miss'
 import { FilmCamera } from '../render/film-camera'
-import { LENS_BREATH, Startle } from './feel'
+import { LENS_BREATH, Startle, MELIES_FILM, BEAT_CUT } from './feel'
 import { IDLE_BUSINESS } from '../scenes/idle-business'
 import { TrainDust } from '../scenes/films/train-dust'
 import { PoolDust } from '../backdrop/pool-dust'
@@ -480,6 +481,8 @@ export class Experience {
   twistSpeed = 0.6
   /** how long it has been turning fast without a break (s), and how long it has been slow (a moment's grace, s) */
   private spinFastFor = 0
+  /** spins let go just short of the tornado, this visit (the first is shown only; Santa speaks from the second) */
+  private spinNearMisses = 0
   private spinSlowFor = 0
   private spinDir = 0
   /** how fast the globe turns now (turns a second), for the debug readout */
@@ -845,7 +848,12 @@ export class Experience {
       if (Math.abs(rate) >= this.twistSpeed) { this.spinFastFor += dt; this.spinSlowFor = 0; this.spinDir = Math.sign(rate) }
       else if ((this.spinSlowFor += dt) > 0.2) {
         // spun fast a good while, but let go before the tornado came: a hint, until Oz has been found
-        if (this.spinFastFor > this.spinHintAfter && !this.ozFound && this.cfg.scene !== 'emerald') this.hint.show(this.spinHintText, true, 'spin')
+        if (this.spinFastFor > this.spinHintAfter && this.cfg.scene !== 'emerald' && !this.tutorial.active) {
+          // (so close: a gust of the tornado, dying away — the first time on its own; Santa's hint only from the second
+          //  near miss on, while Oz is still to be found)
+          this.nearMiss.spinShort(this.spinFastFor / Math.max(0.1, this.twistAfter))
+          if (!this.ozFound && (this.spinNearMisses++ > 0 || !NEAR_MISS.on)) this.hint.show(this.spinHintText, true, 'spin')
+        }
         this.spinFastFor = 0
       }
       // after a second of it, the wind is heard starting to whirl, building until the tornado breaks
@@ -934,18 +942,28 @@ export class Experience {
       }
       if (t > Math.max(7, END + this.twistSettle * 1.6 + 0.2)) { this.world.twistMix.value = 1; this.world.twistUp.value = 1; this.world.twistLinger = 0; this.world.resetTwist(); this.twistT = -1; this.post.blind.value = 0; this.world.twistHold = this.world.twistDrop = 0; this.world.still.value = 0; this.baubles.heavy = 1; this.twistQuiet = false; this.gFall.on = false }
     }
-    this.world.twister.value = tw
-    this.baubles.twister = this.twistQuiet ? 0 : tw
+    this.nearMiss.update(dt)
+    if (this.nearMiss.tip !== this.tipWas) { this.tipWas = this.nearMiss.tip; document.body.style.setProperty('--frame-tip', `${this.tipWas.toFixed(3)}deg`) } // (the frame almost tipping over)
+    { // the note ornaments: lit as their notes are played right (quickly on, out at once if broken), all out a moment
+      //  after the tune is played through
+      const T = this.noteLitT, N = this.noteLitNow, k = 1 - Math.exp(-dt * 8)
+      if (T.z >= 1 && N.z > 0.95) T.set(0, 0, 0) // (played through: the three glow together a moment, then go out)
+      N.x += (T.x - N.x) * k; N.y += (T.y - N.y) * k; N.z += (T.z - N.z) * k
+      if (this.sky) this.sky.noteLit.value.copy(N).multiplyScalar(NEAR_MISS.on ? NEAR_MISS.chimeGlow : 0)
+    }
+    const twg = this.twistT >= 0 ? tw : Math.max(tw, this.nearMiss.gust) // (and a near-tornado's gust, when a spin was let go just short)
+    this.world.twister.value = twg
+    this.baubles.twister = this.twistQuiet ? 0 : twg
     this.gifts.twister = this.emeralds.twister = this.feathers.twister = this.baubles.twister
     this.nutcracker.twister = this.baubles.twister; this.nutcracker.twistDir = this.twistDir // (its pieces too, once it has burst)
     this.feathers.twistDir = this.twistDir
     this.gifts.heavy = this.emeralds.heavy = this.baubles.heavy
     // the hanging ornaments in the backdrop shake on their ropes as it blows
-    if (tw > 0.01) this.sky.jolt(this.twistPush.set(Math.sin(this.elapsed * 13) * 9 * tw, Math.sin(this.elapsed * 17 + 1) * 7 * tw), dt)
+    if (twg > 0.01) this.sky.jolt(this.twistPush.set(Math.sin(this.elapsed * 13) * 9 * twg, Math.sin(this.elapsed * 17 + 1) * 7 * twg), dt)
     this.baubles.twistDir = this.twistDir
     this.gifts.twistDir = this.emeralds.twistDir = this.twistDir
     this.world.twistDir.value = this.twistDir
-    this.snow.twister.value = 0 // (the snow inside the globe is left as it is)
+    this.snow.twister.value = this.twistT >= 0 ? 0 : this.nearMiss.gust * NEAR_MISS.inside // (the tornado leaves the snow inside as it is; a near miss whirls it a moment)
     this.twistNow = tw
     // in Wonka's scene the Oompa-Loompas are whirled round the globe by it too
     OOMPA_TWIST.k += ((this.cfg.scene === 'wonka' ? Math.min(1, tw * 1.5) : 0) - OOMPA_TWIST.k) * Math.min(1, dt * 4)
@@ -1176,7 +1194,12 @@ export class Experience {
     if (!this.electricAdded) { this.electricAdded = true; this.scene.add(this.electric.object) }
     if (this.cfg.scene !== 'clocktower' || !this.currentIsScene) { this.jumped = false; if (this.jumpT >= 0) { this.jumpT = -1; this.post.blind.value = 0 } }
     const J = this.timeJump, t = this.jumpT >= 0 ? (this.jumpT += dt) : -1
-    const charge = t >= 0 && t < J.charge ? Math.min(1, 0.25 + (t / J.charge) ** 1.5) : t >= J.charge && t < J.charge + 0.25 ? 1 - (t - J.charge) / 0.25 : 0
+    let charge = t >= 0 && t < J.charge ? Math.min(1, 0.25 + (t / J.charge) ** 1.5) : t >= J.charge && t < J.charge + 0.25 ? 1 - (t - J.charge) / 0.25 : 0
+    // (spun close to 88, but not there yet: sparks crackle over the glass now and then — more, and more often, the closer)
+    if (t < 0 && !this.jumped && NEAR_MISS.on && this.cfg.scene === 'clocktower' && this.currentIsScene) {
+      const near = Math.max(0, Math.min(1, (this.speed.value - NEAR_MISS.sparksFrom) / Math.max(1, 88 - NEAR_MISS.sparksFrom)))
+      if (near > 0 && Math.random() < (0.06 + 0.3 * near) * NEAR_MISS.sparks) charge = (0.12 + 0.3 * near) * NEAR_MISS.sparks
+    }
     // the last moment before the flash: the great bolt from the sky onto the globe
     const strike = t >= J.charge - 0.18 && t < J.charge + 0.12 ? 1 : 0
     this.electric.update(dt, charge, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x, this.camera, strike)
@@ -1802,6 +1825,14 @@ export class Experience {
     // the glass rings as it is knocked down: the hint waits — said only if no second knock comes in time
     if (!this.polarFound && this.polarTimes.length === 1) this.knockHintAt = now + this.polarWindow
     else if (this.polarTimes.length >= 2) this.knockHintAt = -1
+    { // a knock short of the train: the ground trembles, more for each; one short, its whistle far off (and the northern lights)
+      const n = this.polarTimes.length
+      if (NEAR_MISS.on && n < this.polarHits && this.cfg.scene !== 'polar' && this.phase === 'idle' && this.polarT < 0 && !this.tutorial.active) {
+        const k = (n / this.polarHits) * NEAR_MISS.knockShake
+        if (this.landShakeT < 0 || this.landShakeK < k) { this.landShakeT = 0; this.landShakeK = k }
+        if (n === this.polarHits - 1 && NEAR_MISS.knockWhistle > 0) this.sound.farWhistle(NEAR_MISS.knockWhistle, 1.6)
+      }
+    }
     if (this.polarTimes.length >= this.polarHits && this.cfg.scene !== 'polar' && this.phase === 'idle' && this.twistT < 0 && this.polarT < 0 && this.wonkaT < 0) {
       this.polarTimes = []
       this.flashFree = true; this.noFlashFor = 0; this.polarT = 0
@@ -1900,6 +1931,19 @@ export class Experience {
   readonly shockwave = new Shockwave()
   /** the scene inside jumps when the globe is set down hard (core/feel.ts) */
   readonly startle = new Startle()
+  /** doing almost the right thing: the world shows it noticed (core/near-miss.ts) */
+  readonly nearMiss = new NearMiss()
+  /** the window shaken, but not quite enough (k: how close, 0 … 1): the picture jolts and the frame almost tips over */
+  windowAlmost(k: number) {
+    if (!NEAR_MISS.on || this.tutorial.active || this.phase !== 'idle' || LITE) return
+    const j = k * NEAR_MISS.windowJolt
+    if (this.landShakeT < 0 || this.landShakeK < j) { this.landShakeT = 0; this.landShakeK = j }
+    this.nearMiss.frameKick(k)
+  }
+  private tipWas = 0
+  /** the note ornaments' glow: wanted, and as it is now (low · middle · high) */
+  private noteLitT = new THREE.Vector3()
+  private noteLitNow = new THREE.Vector3()
   /** each film's own way of looking: Nightmare askew, Wonka floating, Polar pushing in… (render/film-camera.ts) */
   readonly filmCam = new FilmCamera()
   private startleY = 0
@@ -1945,7 +1989,10 @@ export class Experience {
     if (this.tutorial.active) return // (the lesson: nothing but it)
     // (no hurry: only the order counts, however long between the notes)
     if (c === this.wonkaSeq) this.wonkaSeq++
-    else { this.wonkaDone = 0; this.wonkaSeq = c === 0 ? 1 : 0 } // (a wrong note: start again — from it, if it is the first)
+    else { this.wonkaDone = 0; this.wonkaSeq = c === 0 ? 1 : 0; this.noteLitT.set(0, 0, 0); this.noteLitNow.set(0, 0, 0) } // (a wrong note: start again — from it, if it is the first; every glow out at once)
+    // (each right note's ornament lit, and kept lit, until the tune breaks or is played through)
+    // (only once all three note ornaments have come down: while one still hangs hidden up high, none of them lights)
+    if (NEAR_MISS.on && this.sky.allRevealed) { const s = this.wonkaSeq; this.noteLitT.set(s >= 1 ? 1 : 0, s >= 2 ? 1 : 0, s >= 3 ? 1 : 0) }
     const stamp = ++this.noteStamp
     // the right note: a ribbon at once round the next one in the tune (its ball, or its rope while it still hangs hidden),
     // until Wonka has been found
@@ -3028,7 +3075,7 @@ export class Experience {
       this.wipe = sx > 0 ? 1 : sx < 0 ? -1 : Math.random() < 0.5 ? -1 : 1
       this.world.windSign.value = this.wipe
     }
-    if (this.phase === 'idle') { this.phase = 'rising'; this.hint.hide(); const clear = this.sound.cutForScene(); this.sound.sceneSwish(this.wipe, clear) } // (the old scene's sounds cut; then a breath of air sweeping up)
+    if (this.phase === 'idle') { const d = BEAT_CUT.on ? this.sound.delayToBeat(0.45) : -1; this.cutWait = d >= 0 && d <= BEAT_CUT.wait ? d : 0; this.phase = 'rising'; this.hint.hide(); const clear = this.sound.cutForScene(); this.sound.sceneSwish(this.wipe, clear) } // (the old scene's sounds cut; then a breath of air sweeping up)
     navigator.vibrate?.(30)
   }
 
@@ -3345,7 +3392,8 @@ export class Experience {
 
     // blizzard state machine
     if (this.phase === 'rising') {
-      this.storm = Math.min(1, this.storm + dt / 0.45)
+      if (this.cutWait > 0) this.cutWait = Math.max(0, this.cutWait - dt) // (held a moment, so the change lands on the music's beat)
+      else this.storm = Math.min(1, this.storm + dt / 0.45)
       if (this.storm >= 1 && this.pending) {
         this.sky.swapBackdrop(this.renderer) // (a new world in the globe, and a new backdrop behind it, soaking in like ink)
         this.shake.release() // (the new scene comes free of the hand: the globe is let go, held or not)
@@ -4115,10 +4163,15 @@ export class Experience {
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
     // frame). Everything still runs every frame — only the drawing waits — so it costs less, not more.
     // (…and, only if NIGHTMARE.smoothSwarm, not while the spider swarm runs: then the whole picture is drawn every frame)
-    if (NIGHTMARE.fps > 0 && this.cfg.scene === 'nightmare' && this.phase === 'idle' && !this.logoMode && !this.titleMode && !(NIGHTMARE.smoothSwarm && this.hangSpider.swarming)) {
+    // (and Méliès likewise, at the old film's 16 a second, its light flickering from frame to frame)
+    const stepFps = this.phase !== 'idle' || this.logoMode || this.titleMode ? 0
+      : this.cfg.scene === 'nightmare' && !(NIGHTMARE.smoothSwarm && this.hangSpider.swarming) ? NIGHTMARE.fps
+      : this.cfg.scene === 'rocket' ? MELIES_FILM.fps : 0
+    if (stepFps > 0) {
       this.stepAcc += dt
-      if (this.stepAcc < 1 / NIGHTMARE.fps) return
-      this.stepAcc %= 1 / NIGHTMARE.fps
+      if (this.stepAcc < 1 / stepFps) return
+      this.stepAcc %= 1 / stepFps
+      if (this.cfg.scene === 'rocket' && MELIES_FILM.flicker > 0) this.post.vignette.value += (Math.random() - 0.35) * MELIES_FILM.flicker * 2 // (the projector's light, never quite the same twice)
     } else this.stepAcc = 0
     this.post.render()
     // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
@@ -4135,6 +4188,8 @@ export class Experience {
   /** GPU ms per frame, only with ?gputime (for tests/performance). */
   gpuMs = 0
   private stepAcc = 0
+  /** a scene change held back this long, to land on the music's beat (s) */
+  private cutWait = 0
   private gpuFrames = 0
   private gpuReading = false
 

@@ -1778,6 +1778,12 @@ export const DEFAULT_SETTINGS: any = {
                             "how soon it settles": 0.32
                         },
                         "folders": {}
+                    },
+                    "Near misses (almost right: the world shows it noticed)": {
+                        "controllers": {
+                            "…from this speed (mph)": 60
+                        },
+                        "folders": {}
                     }
                 }
             },
@@ -1887,7 +1893,7 @@ export const DEFAULT_SETTINGS: any = {
                 "controllers": {
                     "Readout: per turn a second": 64,
                     "mph readout: shows only from (mph)": 25,
-                    "Readout: climbs (lower = slower)": 0.3,
+                    "Readout: climbs (lower = slower)": 0.39,
                     "Readout: size": 0.31,
                     "Readout: brightness": 2.9,
                     "Readout: up / down (− is up)": -0.55,

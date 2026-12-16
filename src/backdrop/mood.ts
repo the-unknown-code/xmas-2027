@@ -167,6 +167,8 @@ export class MoodController {
   noteOrnSize = 1.4
   readonly noteGlow = uniform(0.5)
   readonly noteHalo = uniform(0.9)
+  /** the three note ornaments lit (0 … 1 each, low · middle · high): a right note in Wonka's tune keeps its ornament glowing */
+  readonly noteLit = uniform(new THREE.Vector3())
   readonly moonOrnCraters = uniform(2.6)
   /** …how much bigger than the others (on the next hanging), and its moonlight while the moon is still up in it: how much brighter, how wide its halo */
   moonOrnSize = 1.45
@@ -1554,6 +1556,10 @@ export class MoodController {
           paint(smoothstep(rr.mul(3.2), rr.mul(0.9), here.sub(centre).length()).pow(1.6).mul(shown).mul(kept).mul(isMoon).mul(this.moonOrnGlow).mul(this.moonOrnHalo), 1.0, 0.6)
           const isNoteOrn = step(6.5, packed.div(10).floor()) // (a note ornament: a soft halo round it too, so it reads)
           paint(smoothstep(rr.mul(2.8), rr.mul(0.9), here.sub(centre).length()).pow(1.6).mul(shown).mul(kept).mul(isNoteOrn).mul(this.noteHalo), 1.0, 0.6)
+          // (and lit, once its note has been played in the right order: a wider, brighter glow, kept until the tune breaks)
+          const nc = packed.div(10).floor().sub(7)
+          const lit = this.noteLit.x.mul(step(nc.abs(), 0.5)).add(this.noteLit.y.mul(step(nc.sub(1).abs(), 0.5))).add(this.noteLit.z.mul(step(nc.sub(2).abs(), 0.5)))
+          paint(smoothstep(rr.mul(4.2), rr.mul(0.7), here.sub(centre).length()).pow(1.3).mul(shown).mul(kept).mul(isNoteOrn).mul(lit), 1.0, 0.9)
         }
         // Its surface, in tones of its own grey: worked out on the ball as if round (u across it, −1 … 1, wrapping round
         // its curve; v down it), each ornament its own kind — stripes, a band of tiny dots, frosted below, mirror-bright
@@ -1610,7 +1616,10 @@ export class MoodController {
         const flag = smoothstep(0.035, 0.018, nq.y.add(0.36).sub(nq.x.sub(firstX).mul(1.4)).abs()).mul(step(firstX, nq.x)).mul(step(nq.x, firstX.add(0.14))).mul(step(noteN, 1.5)) // (a lone note: its little flag)
         const noteMark = max(notes, max(beam, flag)).mul(this.noteInk).add(noteSoft.mul(this.noteGlow).mul(0.5)).mul(isNote) // (the notes lit, glowing softly round their lines)
         const surface = noteMark.add(moonOrPalette.mul(is(6)).add(stripes.mul(is(1)).add(dots.mul(is(2))).add(frost.mul(is(3))).add(mirror.mul(is(4))).add(glitter.mul(is(5))).add(sheen)))
-        const ornTone = mix(float(0.12), float(0.36), far).add(surface.mul(disc).mul(far.mul(-0.4).add(1)))
+        // (a note ornament lit by its note played right: the whole ball glows from within, its notes brightest)
+        const ncB = pat.sub(7)
+        const litB = this.noteLit.x.mul(step(ncB.abs(), 0.5)).add(this.noteLit.y.mul(step(ncB.sub(1).abs(), 0.5))).add(this.noteLit.z.mul(step(ncB.sub(2).abs(), 0.5))).mul(isNote)
+        const ornTone = mix(float(0.12), float(0.36), far).add(surface.mul(disc).mul(far.mul(-0.4).add(1))).add(litB.mul(disc).mul(max(notes, beam).mul(0.7).add(0.6)))
         paint(max(disc, max(cap, thread)).mul(smoothstep(this.ballFade.x, this.ballFade.y, p.x.abs())), ornTone as any, 1) // (solid: nothing shows through an ornament)
       }
 

@@ -22,7 +22,8 @@ import { STUCK_BUBBLES } from '../render/stuck-bubbles'
 import { IDLE_BUSINESS } from '../scenes/idle-business'
 import { POOL_DUST } from '../backdrop/pool-dust'
 import { PRINTS } from '../render/glass-prints'
-import { LENS_BREATH, STARTLE } from '../core/feel'
+import { LENS_BREATH, STARTLE, MELIES_FILM, BEAT_CUT } from '../core/feel'
+import { NEAR_MISS } from '../core/near-miss'
 import { FILM_CAM } from '../render/film-camera'
 import { TRAIN_DUST } from '../scenes/films/train-dust'
 import { TRAIN_WIN } from '../backdrop/mood'
@@ -833,6 +834,23 @@ export function initDebug(xp: Experience, visible = true) {
     fmh.add(xp, 'beetleWindow', 1, 6, 0.1).name('knocks: most seconds between them')
     fmh.add({ go: () => xp.beetleSummon() }, 'go').name('▶ the third knock (his sequence)')
     fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
+  { const fn = fev.addFolder('Near misses (almost right: the world shows it noticed)'); fn.close()
+    fn.add(NEAR_MISS, 'on').name('on')
+    fn.add(NEAR_MISS, 'knockShake', 0, 2, 0.05).name('Polar knocks short: the ground trembles (× the landing shake)')
+    fn.add(NEAR_MISS, 'knockWhistle', 0, 1, 0.01).name('one knock short: the train whistle far off (volume)')
+    fn.add(NEAR_MISS, 'spinGust', 0, 1, 0.01).name('Oz spin let go short: a gust of the tornado outside')
+    fn.add(NEAR_MISS, 'gustOver', 0.3, 5, 0.1).name('…dies away over (s)')
+    fn.add(NEAR_MISS, 'inside', 0, 2, 0.05).name('…and whirls the snow inside the globe (×)')
+    fn.add(NEAR_MISS, 'chimeGlow', 0, 3, 0.05).name('Wonka chimes: each right note lit and kept lit (how bright)')
+    fn.add(NEAR_MISS, 'crack1', 0.1, 0.95, 0.01).name('scratching the glass: a hairline crack at this share of the way')
+    fn.add(NEAR_MISS, 'crack2', 0.1, 0.98, 0.01).name('…and another at')
+    fn.add(NEAR_MISS, 'tink', 0, 1, 0.01).name('…its little tink (volume)')
+    fn.add(NEAR_MISS, 'sparks', 0, 3, 0.05).name('88: spun close, sparks crackle over the glass (how much)')
+    fn.add(NEAR_MISS, 'sparksFrom', 30, 87, 1).name('…from this speed (mph)')
+    fn.add(NEAR_MISS, 'windowJolt', 0, 2, 0.05).name('window shaken not quite enough: the picture jolts (×)')
+    fn.add(NEAR_MISS, 'frameTip', 0, 5, 0.1).name('…and the dark frame almost tips (degrees)')
+    fn.add({ go: () => xp.windowAlmost(0.67) }, 'go').name('▶ try the window almost')
+    fn.add({ go: () => xp.nearMiss.spinShort(0.85) }, 'go').name('▶ try the gust') }
   { const fc = fev.addFolder('🎥 Each film its own camera'); fc.close()
     fc.add(FILM_CAM, 'on').name('on')
     fc.add(FILM_CAM, 'amount', 0, 3, 0.05).name('how much, all of it (×)')
@@ -845,6 +863,12 @@ export function initDebug(xp: Experience, visible = true) {
     fc.add(FILM_CAM, 'rise', 0, 0.2, 0.002).name('Oz: crane shot, starts this much lower and closer')
     fc.add(FILM_CAM, 'riseOver', 1, 15, 0.5).name('Oz: …rises to its view over (s)')
     fc.add(FILM_CAM, 'iris', 0, 2, 0.02).name('Méliès: still frame, edges closing in like an iris') }
+  { const fm2 = fev.addFolder('Méliès shot as old film (frames a second, flicker)'); fm2.close()
+    fm2.add(MELIES_FILM, 'fps', 0, 30, 1).name('frames a second (0 = smooth)')
+    fm2.add(MELIES_FILM, 'flicker', 0, 1, 0.01).name('the projector\'s light flickers') }
+  { const fb2 = fev.addFolder('Cuts on the beat (scene changes land on the music)'); fb2.close()
+    fb2.add(BEAT_CUT, 'on').name('on')
+    fb2.add(BEAT_CUT, 'wait', 0, 0.6, 0.01).name('waits at most (s)') }
   { const fl = fev.addFolder('Lens breathing (the picture grows a little as the focus racks)'); fl.close()
     fl.add(LENS_BREATH, 'on').name('on')
     fl.add(LENS_BREATH, 'amount', 0, 0.12, 0.001).name('at the most (0.035 = 3.5%)') }
@@ -2320,6 +2344,7 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216b', ['ribbon: first after the step comes (s)', 'starts once the ribbon touches it, + this (s)']],
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
+      ['snowreel-migrate-1216k', ['Readout: climbs (lower = slower)', '…from this speed (mph)']], // (88: reached 30% sooner; sparks from 60 mph)
       ['snowreel-migrate-1216f', ['riddle 4 (written in the glass)']],
       ['snowreel-migrate-1216j', ['how visible']], // (only the ghost title's slider is called this)
       ['snowreel-migrate-1216i', ['reminder: first after a scene comes (s)']],

@@ -135,8 +135,7 @@ export class UI {
     }
     // (Brave hides the window's place: there, dragging the dark around the globe shakes the frame instead — frame-shake.ts)
     new FrameShake((x, y) => { const c = this.xp.globeCircle(); return !!c && Math.hypot(x - c.x, y - c.y) < c.r * 1.05 }, this.xp.renderer.domElement).start()
-    new WindowShake('x').start().onShake = windowShaken
-    new WindowShake('y').start().onShake = windowShaken
+    for (const ax of ['x', 'y'] as const) { const w = new WindowShake(ax).start(); w.onShake = windowShaken; w.onAlmost = (k) => this.xp.windowAlmost(k) } // (and a shake short of it: the picture jolts, the frame almost tips)
     // in Home Alone a small shake of the window, either way, lets the paint cans go
     new WindowShake('x', CAN_SHAKE).start().onShake = () => this.xp.dropCans()
     new WindowShake('y', CAN_SHAKE).start().onShake = () => this.xp.dropCans()

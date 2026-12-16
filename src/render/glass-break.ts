@@ -4,6 +4,7 @@ import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { GLOBE } from '../core/dims'
 import { FLOOR } from '../physics/baubles'
 import { GlassScratches } from './glass-scratches'
+import { NEAR_MISS } from '../core/near-miss'
 
 /** scratch the glass long enough and it gives: cracks run out from the last scratch through the glass, it holds a breath,
  *  then the top bursts — thick shards flung out (for a beat in slow motion), falling and settling on the floor — and
@@ -66,6 +67,9 @@ export class GlassBreak {
   private tmp = new THREE.Vector3()
   /** the cracks spreading (0 … 1 each crackle), and the burst */
   onCrack: ((k: number) => void) | null = null
+  /** the hairline cracks ticked on so far on the way to the break, and the scratch count last seen */
+  private ticks = 0
+  private ticksAt = 0
   onBurst: (() => void) | null = null
   /** the jolt of the picture, in pixels (read each frame) */
   jolt = 0
@@ -123,6 +127,12 @@ export class GlassBreak {
     const S = this.globe.scratches
     if (this.state === 'whole') {
       if (BREAK.on && this.enabled && S.count >= BREAK.after) this.startCracks(S.lastAt)
+      else if (BREAK.on && this.enabled) { // (on the way there: a hairline crack ticks on at half way, and again further on)
+        if (S.count < this.ticksAt) this.ticks = 0 // (clean glass again: start over)
+        this.ticksAt = S.count
+        const f = S.count / Math.max(1, BREAK.after), marks = [NEAR_MISS.crack1, NEAR_MISS.crack2]
+        if (NEAR_MISS.on && this.ticks < 2 && f >= marks[this.ticks]) { S.crack(S.lastAt, this.ticks); this.ticks++; if (NEAR_MISS.tink > 0) this.onCrack?.(NEAR_MISS.tink) }
+      }
       return
     }
     this.t += dt
