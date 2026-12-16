@@ -1,3 +1,4 @@
+import { LITE } from '../core/lite'
 /** Under the loading globe, one short line at a time on how to handle it — in mono, in a loop, each fading in,
  *  held, fading out. A fresh random order every visit (and every time round), never the same line twice in a row. */
 export const PRELOADER_TIPS = {
@@ -49,7 +50,7 @@ export class PreloaderTips {
 
   /** the globe is on screen: the first line after a beat */
   begin() {
-    if (this.started || !PRELOADER_TIPS.on || !PRELOADER_TIPS.lines.length) return
+    if (LITE || this.started || !PRELOADER_TIPS.on || !PRELOADER_TIPS.lines.length) return // (a phone: no tips while it loads)
     this.started = true
     this.timer = window.setTimeout(this.next, PRELOADER_TIPS.delay * 1000)
   }

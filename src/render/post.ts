@@ -296,7 +296,7 @@ export class Post {
       // (all of it — seven reads of the noise and three of the picture — only while the brush is down)
       let lit: any = Fn(() => {
         const out = vec3(0).toVar()
-        If(this.brush.greaterThan(0.001), () => {
+        If(this.brush.greaterThan(LITE ? 2 : 0.001), () => { // (a phone: never the brush — the picture as it is)
           // (the brush's own field — which way each stroke goes, its ragged edges, the fray of its
           // bristles, its streaks and its load — never changes, so it is read from `brushField`)
           const fa = this.brushA.sample(screenUV), fb = this.brushB.sample(screenUV)

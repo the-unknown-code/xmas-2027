@@ -9,6 +9,7 @@ import { LIGHT } from './materials'
 import { GRAVITY, MODE_COUNT, type GlobePhysics } from '../physics/physics'
 import { QUALITY } from '../core/quality'
 import { paperScrap } from './world'
+import { LITE } from '../core/lite'
 
 /** drawn size of the largest pieces per snow type (world units) */
 const SNOW_SIZE: Record<SnowId, number> = { paper: 0.028 }
@@ -386,7 +387,7 @@ export class Snow {
     }
     { // (only the flakes in use — the first `amount` of them, scattered at random like the rest — are moved and drawn:
       //  the others cost nothing; at the usual amount, a tenth, that is nine flakes in ten never touched)
-      const live = Math.min(this.count, Math.ceil(this.density.value * this.count) + 64)
+      const live = Math.min(this.count, Math.ceil(this.density.value * (LITE ? 0.55 : 1) * this.count) + 64) // (a phone: a little over half of them)
       this.object.count = live; (this.updateCompute as any).count = live
     }
     // fast swirls are integrated in substeps where the device can afford it

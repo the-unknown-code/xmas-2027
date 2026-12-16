@@ -1,3 +1,4 @@
+import { LITE } from '../core/lite'
 import { SparkleCaption } from './sparkle-caption'
 
 /**
@@ -22,6 +23,7 @@ export class Hint {
   /** (set by the experience: true while nothing but the lesson may speak) */
   static blocked: () => boolean = () => false
   show(text: string, always = false, key?: string) {
+    if (LITE) return // (a phone: no hints, written or spoken)
     if (SparkleCaption.isBlocked || Hint.blocked()) return // (a film coming or going: no caption, and no voice for it)
     const now = performance.now() / 1000
     if (!always && now - (this.shownAt.get(text) ?? -1e9) < HINT.again) return

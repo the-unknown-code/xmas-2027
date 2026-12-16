@@ -1,4 +1,5 @@
 import { FLEE } from '../backdrop/beasts'
+import { LITE, LITE_VIEW } from '../core/lite'
 import { FILM_FONT } from './film-fonts'
 import { TITLE_DUST } from './title-dust'
 import { HINT_DOCK, fitHint } from './icon-bar'
@@ -262,6 +263,7 @@ export function initDebug(xp: Experience, visible = true) {
     fmt.close()
   }
   {
+    if (LITE) { const fph = gui.addFolder('📱 Phone (lite)'); fph.add(LITE_VIEW, 'zoomOut', 0.8, 1.8, 0.01).name('camera farther back (× the computer\'s)').onChange(() => dispatchEvent(new Event('resize'))) }
     const fsn = gui.addFolder('🔊 Sound')
     { const fnp = fsn.addFolder('Note chimes come first (the tune)'); fnp.close()
       fnp.add(xp.sound.notePriority, 'dip', 0, 1, 0.01).name('everything else dips to (× its level) as a note rings')

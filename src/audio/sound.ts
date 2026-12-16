@@ -2,6 +2,7 @@ import CLOCK_TICK from '../assets/audio/clock-tick.mp3?url'
 import MENU_OPEN from '../assets/audio/menu-open.mp3?url'
 import { clamp } from '../core/util'
 import { IS_SAFARI } from '../core/util'
+import { LITE } from '../core/lite'
 // Sound, all of it made here as it plays (Web Audio): no recordings. Everything is heard as if
 // from a little way off — through a soft low-pass and a small dark room — to sit with the picture.
 //
@@ -131,7 +132,7 @@ export class Sound {
       try { this.build() } catch { return }
     }
     if (this.ctx!.state === 'suspended' && !document.hidden) void this.ctx!.resume()
-    this.elasticBufs() // (the rubber band's recordings load now, ready for the first pull)
+    if (!LITE) this.elasticBufs() // (the rubber band's recordings load now, ready for the first pull; a phone has no ornaments to pull)
     // Safari only: its audio decoding is slow and partly holds the page up, so every film's music is decoded now,
     // one piece after another while the first scene plays — not at the moment its film comes
     if (IS_SAFARI && !this.safariDecoded) {
@@ -299,7 +300,7 @@ export class Sound {
         return { buf: b, peak }
       })
     } catch { /* (then the made glass plays on) */ }
-    void this.loadMusic(this.musicTrack)
+    if (!LITE) void this.loadMusic(this.musicTrack) // (a phone: the wind and the glass only)
   }
 
   /** only the piece in use is downloaded (the others only if chosen in the debug panel) */
@@ -307,9 +308,11 @@ export class Sound {
   /** the films' music, fetched (low priority, after the pictures) while the page loads: decoded once sound can start */
   private musicBytes = new Map<MusicTrack, Promise<ArrayBuffer | null>>()
   prefetchMusic(ks: MusicTrack[]) {
+    if (LITE) return // (a phone: no music)
     for (const k of ks) if (!this.musicBytes.has(k)) this.musicBytes.set(k, fetch(TRACKS[k].url, { priority: 'low' } as RequestInit).then((r) => r.arrayBuffer()).catch(() => null))
   }
   private async loadMusic(k: MusicTrack) {
+    if (LITE) return
     if (this.musicBufs[k] || this.loading.has(k) || !this.ctx) return
     this.loading.add(k)
     try {
@@ -731,7 +734,7 @@ export class Sound {
     this.openSrc = null
     o.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); try { o.s.stop(ctx.currentTime + fade) } catch { /* gone */ }
   }
-  warmOpen() { if (this.ctx && !this.openBuf) { this.openBuf = 'loading'; const ctx = this.ctx; void fetch(MENU_OPEN).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { this.openBuf = b }).catch(() => { this.openBuf = null }) } }
+  warmOpen() { if (!LITE && this.ctx && !this.openBuf) { this.openBuf = 'loading'; const ctx = this.ctx; void fetch(MENU_OPEN).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { this.openBuf = b }).catch(() => { this.openBuf = null }) } }
   private openBuf: AudioBuffer | 'loading' | null = null
   private openSrc: { s: AudioBufferSourceNode; g: GainNode } | null = null
   /** how long the hold is (s), so the bell can be timed to the opening */
@@ -1992,6 +1995,7 @@ export class Sound {
   /** Santa's recorded lines, fetched while the loader is up (bytes only: decoded when first said), so none waits on the network */
   private voiceBytes = new Map<string, Promise<ArrayBuffer | null>>()
   prefetchVoices(urls: string[]) {
+    if (LITE) return // (a phone: no voices)
     for (const u of urls) if (!this.voiceBytes.has(u)) this.voiceBytes.set(u, fetch(u, { priority: 'low' } as RequestInit).then((r) => r.arrayBuffer()).catch(() => null))
     return Promise.all(this.voiceBytes.values())
   }
@@ -2028,6 +2032,7 @@ export class Sound {
   /** (set by the experience: true while only the lesson's own lines may be said) */
   voiceBlocked: () => boolean = () => false
   async hintSay(url: string, force = false): Promise<number | undefined> {
+    if (LITE) return undefined // (a phone: Santa says nothing)
     if (!this.ctx || !this.on) return
     if (!force && this.voiceBlocked()) return
     if (!this.voiceOn) return // (Santa's voice switched off: the caption still shows)
@@ -2046,6 +2051,7 @@ export class Sound {
     return b.duration
   }
   async voice(url: string | undefined, delay = 0) {
+    if (LITE) return
     if (!url || !this.ctx) return
     const ctx = this.ctx
     let b = this.voiceBufs.get(url)

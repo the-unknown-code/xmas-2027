@@ -96,7 +96,7 @@ import { World } from '../render/world'
 import { Snow } from '../render/snow'
 import { ease } from './util'
 import { IS_SAFARI } from './util'
-import { LITE } from './lite'
+import { LITE, LITE_VIEW } from './lite'
 /** Safari: the scenes rehearsed with a real scene change while loading (their first coming still held the picture up) */
 const REHEARSE_REAL: SceneId[] = ['cabin', 'polar', 'nightmare']
 
@@ -1025,7 +1025,7 @@ export class Experience {
   readonly spectre!: Spectre
   /** seconds without any input before it comes (it then stays until something is pressed) */
   /** (debug) keep the moon out whatever the window is doing */
-  moonAlways = false
+  moonAlways = LITE // (a phone: the moon is down from the start — there is no ornament there to pull it)
   /** taking aim at the moon: the pointer is held on it; how far the hold has gone (0 … 1); and how long a full hold is (seconds) */
   private aiming = false
   private aim = 0
@@ -1653,7 +1653,7 @@ export class Experience {
   /** the rack focus as a film's scene comes in: its clock (s; < 0 none) */
   private rackT = -1
   readonly filmsFound = new SavedSet('films')
-  foundSecret(id: string) { if (!this.tutorial.active) { this.secretsFound.add(id); this.legendCheck = 0 } } // (and the riddles at the foot looked at again at once: one up for it goes)
+  foundSecret(id: string) { if (!this.tutorial.active && !LITE) { this.secretsFound.add(id); this.legendCheck = 0 } } // (and the riddles at the foot looked at again at once: one up for it goes)
   /** debug: every film and every secret found at once (the most points there are) — and, turned off, back to what was
    *  found before (on the ?debug page nothing of it is kept for the next visit) */
   get revealAll() { return !!this.revealWas }
@@ -2413,7 +2413,9 @@ export class Experience {
     {
       let lastX = -1, id = -1
       addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || this._menu?.isOpen || this._reel?.isOpen || !this.overBase(e.clientX, e.clientY) || this.thingAt(e.clientX, e.clientY)) return // (a ball, a gift, an emerald in front of the base: that is taken, not the base)
+        // (a phone: dragged anywhere but on the glass it turns — the base is small there; the glass itself is taken and shaken)
+        const noSpin = LITE ? (this.overGlobe(e.clientX, e.clientY) && !this.lastOnBase) || !!(e.target as HTMLElement | null)?.closest?.('button') : !this.overBase(e.clientX, e.clientY)
+        if (e.button !== 0 || this._menu?.isOpen || this._reel?.isOpen || noSpin || this.thingAt(e.clientX, e.clientY)) return // (a ball, a gift, an emerald in front of the base: that is taken, not the base)
         e.stopImmediatePropagation(); lastX = e.clientX; id = e.pointerId; this.cursors.set('spin')
       }, { capture: true })
       let hover = false
@@ -3864,7 +3866,7 @@ export class Experience {
             if (all !== this.allFound) { this.allFound = all; document.body.classList.toggle('all-found', all) }
             if (all) this.legendRiddles = []
           }
-          this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet && !this.allFound, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
+          if (!LITE) this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet && !this.allFound, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
         }
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()
@@ -4327,7 +4329,7 @@ export class Experience {
     const portrait = aspect < 0.9
     // frame the whole object: glass and base — and, on a screen that is not a phone's, room enough each side for the
     // things the films set beside the globe (the sword, the fan, the cans, the nutcracker), whatever the window's width
-    const dist = Math.max(1.66 / t, (portrait ? 1.14 : 1.3) / (t * aspect), portrait ? 0 : this.sideRoom / (t * aspect))
+    const dist = Math.max(1.66 / t, (portrait ? 1.14 : 1.3) / (t * aspect), portrait ? 0 : this.sideRoom / (t * aspect)) * (LITE ? LITE_VIEW.zoomOut : 1) // (a phone: a little farther back)
     this.camHome.set(0, -0.36, dist)
     this.camLook.set(0, portrait ? 0.2 : -0.07, 0)
     this.camera.position.copy(this.camHome)
