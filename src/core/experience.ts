@@ -2,6 +2,7 @@ import { NEVER_COLOUR } from '../scenes/films/hourglass'
 import { ClockLegend, CLOCK_LEGEND, type Riddle } from '../ui/clock-legend'
 import { WONKA_COLOUR } from '../scenes/films/wonka'
 import { NIGHT_COLOUR } from '../scenes/films/coffin-gift'
+import { MotionRibbons } from '../ui/motion-ribbons'
 import { HintRibbon, HINT_RIBBON, type RibbonTarget, RIBBON_MOVE, SWEEP_RIBBON, ribbonContact, ribbonHopAt } from '../ui/hint-ribbon'
 import { SavedSet, savedFlag } from './progress'
 import { EGG_ICONS } from '../ui/egg-icons'
@@ -525,6 +526,8 @@ export class Experience {
   readonly twistCam = new TwistCam()
   /** a ribbon of light round what can be touched in a scene, now and then (ui/hint-ribbon.ts) */
   readonly hintRibbon = new HintRibbon()
+  /** ribbons going with the globe's moves: round its base as it spins, up the glass as it rises, trailing a shake (ui/motion-ribbons.ts) */
+  readonly motionRibbons = new MotionRibbons()
   private ribbonAt = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
   private ribbonSize = new THREE.Vector3()
   private ribbonBox = new THREE.Box3()
@@ -4161,6 +4164,11 @@ export class Experience {
     this.post.reveal.value = this.inkIn
     if (this.noFlashFor > 0) this.noFlashFor -= dt
     if ((this.filmTitle.revealingNow || this.noFlashFor > 0) && !this.flashFree) this.post.blind.value = 0 // (a new change begun since — its own flash is shown) // (a film's own arrival flash, still running under its title: the ink opens onto the scene, not onto white)
+    if (!LITE && this.globe) { // (ribbons with the globe's moves, round the glass as it is about to be drawn)
+      const gc = this.globeCircle(), ph = this.physics
+      if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
+        allowed: this.phase === 'idle' && !this.changing && !this.logoMode && !this._menu?.isOpen && !this.filmTitle.showing && this.twistT < 0 })
+    }
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
     // frame). Everything still runs every frame — only the drawing waits — so it costs less, not more.
     // (…and, only if NIGHTMARE.smoothSwarm, not while the spider swarm runs: then the whole picture is drawn every frame)
