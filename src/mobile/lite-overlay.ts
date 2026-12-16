@@ -4,8 +4,8 @@ import { CLOCK_LEGEND } from '../ui/clock-legend'
 /** the words over the phone's globe */
 export const LITE_TEXT = {
   title: 'SNOWREEL',
-  line: 'An unknown Christmas experience,|made for a computer.',
-  more: 'Open it on your desktop for the full film.|Meanwhile — shake the globe.',
+  line: 'An unknown Christmas experiment', // (the desktop's own subtitle)
+  more: 'Enjoy the desktop version,|full of easter eggs and fun.|Meanwhile, shake the globe.',
 }
 
 /** the phone's page over the real globe: the scene opens and the words say where the rest is */
@@ -20,6 +20,7 @@ export function startLite(xp: Experience) {
     .lite-line{font-family:var(--sf-font-mono,'Fragment Mono'),ui-monospace,monospace;letter-spacing:.38em;font-size:10px} /* (as its subtitle) */
     .lite-more{color:#9a9a9a;margin-top:12px;font-size:11px}
     .wait-cursor{display:none!important} #webgl{cursor:auto!important} /* (no pointer icons on a phone) */
+    *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent} /* (nothing selected or called up by a long press) */
   `
   document.head.append(css)
   const lines = (s: string) => s.split('|').map((l) => `<div>${l}</div>`).join('')

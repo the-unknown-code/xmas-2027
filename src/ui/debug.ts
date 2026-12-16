@@ -263,7 +263,8 @@ export function initDebug(xp: Experience, visible = true) {
     fmt.close()
   }
   {
-    if (LITE) { const fph = gui.addFolder('📱 Phone (lite)'); fph.add(LITE_VIEW, 'zoomOut', 0.8, 1.8, 0.01).name('camera farther back (× the computer\'s)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'up', -0.5, 1, 0.01).name('globe raised in the picture').onChange(() => dispatchEvent(new Event('resize'))) }
+    if (LITE) { const fph = gui.addFolder('📱 Phone (lite)'); fph.add(LITE_VIEW, 'zoomOut', 0.8, 1.8, 0.01).name('camera farther back (× the computer\'s)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'up', -0.5, 1, 0.01).name('globe raised in the picture').onChange(() => dispatchEvent(new Event('resize')))
+      fph.add(LITE_VIEW, 'moonX', -0.4, 0.4, 0.01).name('moon: across (screen heights)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'moonY', 0.5, 1.1, 0.01).name('moon: height (0 … 1)').onChange(() => dispatchEvent(new Event('resize'))) }
     const fsn = gui.addFolder('🔊 Sound')
     { const fnp = fsn.addFolder('Note chimes come first (the tune)'); fnp.close()
       fnp.add(xp.sound.notePriority, 'dip', 0, 1, 0.01).name('everything else dips to (× its level) as a note rings')

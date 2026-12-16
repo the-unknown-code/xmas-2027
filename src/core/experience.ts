@@ -1885,6 +1885,9 @@ export class Experience {
   private swirlSceneWas = ''
   private saySceneWas = ''
   /** a phone: when the last frame was drawn (it draws 30 a second) */
+  private moonHome: { x: number; y: number } | undefined
+  /** the real time since the last frame drawn (s) */
+  private lastRaw = 0
   private liteLast = 0
   /** the Nightmare's extras compiled ahead (once, from the crooked clock) */
   private nightmareWarm = false
@@ -3079,8 +3082,15 @@ export class Experience {
     if (this.slowMs > 0) { const end = performance.now() + this.slowMs; while (performance.now() < end) { /* (busy: a slow machine) */ } }
     this.clock.update()
     const raw = this.clock.getDelta()
+    this.lastRaw = raw
     const dt = Math.min(raw, 1 / 30)
     if (this.paused) return
+    if (LITE && this.sky) { // (a phone held upright: the moon brought in from the left, over the globe, where it can be seen — set each
+      // frame, after the settings have put it where a computer has it; turned sideways it goes back)
+      const M = this.sky.moonAt.value
+      if (this.camera.aspect < 0.9) { this.moonHome ??= { x: M.x, y: M.y }; M.set(LITE_VIEW.moonX, LITE_VIEW.moonY, M.z) }
+      else if (this.moonHome) { M.set(this.moonHome.x, this.moonHome.y, M.z); this.moonHome = undefined }
+    }
     this.adapt(raw)
     // a film found for the first time: from the moment it is put in under the black until the ink begins to open, its
     // scene waits — nothing in it moves, nothing starts — so all of its arrival (Oz's fall, Wonka's lollipops, the book
@@ -3610,7 +3620,8 @@ export class Experience {
       // Santa, pleased: the carol played forwards at a good pace (beats a second, smoothed) for `musicGood.for` seconds on end —
       // once a visit to the music box
       {
-        const G = this.musicGood, bps = dt > 0 ? (Math.sign(turned) * deg) / MUSIC_BOX.degPerBeat / dt : 0
+        const pdt = LITE ? Math.min(0.25, this.lastRaw) : dt // (a phone: the real time between its frames — at 30 a second, or fewer, the capped step would read the turning too fast)
+        const G = this.musicGood, bps = pdt > 0 ? (Math.sign(turned) * deg) / MUSIC_BOX.degPerBeat / pdt : 0
         this.boxPace += (bps - this.boxPace) * (1 - Math.exp(-dt * 4))
         this.boxGoodFor = box && this.boxPace >= G.from && this.boxPace <= G.to ? this.boxGoodFor + dt : 0
         if (!box) this.boxPraised = false
