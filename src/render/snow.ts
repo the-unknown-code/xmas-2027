@@ -301,7 +301,7 @@ export class Snow {
     const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false })
     const h = hash(instanceIndex.add(101))
     const s = hash(instanceIndex.add(313))
-    const alive = step(hash(instanceIndex.add(77)), this.density)
+    const alive = step(instanceIndex.toFloat(), this.density.mul(N).sub(0.5)) // (the first `amount` of them: only those are moved and drawn — see update)
     mat.positionNode = pos.toAttribute()
     // Paper scraps (same shapes as outside): each turns and flips at its own steady rate, up to the
     // two maximums below. (The rate used to follow the piece's speed, but angle = time × rate, so
@@ -383,6 +383,11 @@ export class Snow {
     for (let i = 0; i < MODE_COUNT; i++) {
       ;(this.modesK.array[i] as THREE.Vector4).copy(ph.modesK[i])
       ;(this.modesA.array[i] as THREE.Vector4).copy(ph.modesA[i])
+    }
+    { // (only the flakes in use — the first `amount` of them, scattered at random like the rest — are moved and drawn:
+      //  the others cost nothing; at the usual amount, a tenth, that is nine flakes in ten never touched)
+      const live = Math.min(this.count, Math.ceil(this.density.value * this.count) + 64)
+      this.object.count = live; (this.updateCompute as any).count = live
     }
     // fast swirls are integrated in substeps where the device can afford it
     const n = QUALITY.snowSubsteps
