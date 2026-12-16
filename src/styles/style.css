@@ -155,6 +155,9 @@ body.pre-open::after, body[data-lesson]::after { box-shadow: 0 0 0 48px #0a0a0a;
 .tu-shut { animation: tu-shut 2.4s steps(1, end) infinite; } .tu-open { animation: tu-open 2.4s steps(1, end) infinite; }
 @keyframes tu-shut { 0% { opacity: 0 } 8% { opacity: 1 } 88% { opacity: 0 } }
 @keyframes tu-open { 0% { opacity: 1 } 8% { opacity: 0 } 88% { opacity: 1 } }
+/* the ribbon step's picture: two gold strands chasing round the little globe */
+.tu-rib { animation: tu-rib 2.2s linear infinite; } .tu-rib--b { animation-duration: 2.2s; animation-delay: -.35s; }
+@keyframes tu-rib { from { stroke-dashoffset: 164 } to { stroke-dashoffset: 0 } }
 @keyframes tu-hold { 0%,12% { stroke-dashoffset: 176; opacity: 1 } 80% { stroke-dashoffset: 0; opacity: 1 } 100% { stroke-dashoffset: 0; opacity: 0 } }
 
 /* the icons along the bottom: hidden through the opening and the lesson; then, once it is over (finished or skipped),

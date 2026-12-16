@@ -142,6 +142,14 @@ export class Experience {
     ribbon: (what) => {
       // (the turning step: round the base, left to right — as Oz's — and the globe turns once round with it, only drawn)
       // (the last step, lift and drop: round the globe from its foot to its top, and it hops as the ribbon gets there)
+      // (the ribbon step: round one of this scene's secrets in sight — or, if none, round the globe)
+      if (what === 'ribbon') {
+        // (the ribbon step: one round the globe, and one round each hanging ornament in sight, a beat after each other)
+        this.hintRibbon.ringTarget({ key: 'tut-ribbon', get: () => { const g = this.globe.group; return { at: this.ribbonAt[0].copy(g.position), size: GLOBE.radius * g.scale.x * 0.75 } } }, this.camera)
+        this.sky.ornamentInfo().forEach((o, i) => { if (!o.shown) return
+          setTimeout(() => this.hintRibbon.ringTarget({ key: `tut-orn-${i}`, get: () => { const p = this.sky.ornamentInfo()[i]; return p?.shown ? { screen: { x: p.x, y: p.y, r: p.r * 1.2 } } : null } }, this.camera), (i + 1) * TUTORIAL_RIBBON.stagger * 1000) })
+        return
+      }
       if (what === 'knock') { const t = this.filmTarget('polar'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'tut-knock' }, this.camera) && RIBBON_MOVE.on) this.ribbonHopT = -ribbonHopAt(); return }
       if (what === 'spin') { const t = this.filmTarget('emerald'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'tut-spin' }, this.camera) && RIBBON_MOVE.on) this.ribbonSpinT = -ribbonContact() }
       else this.hintRibbon.ringTarget({ key: 'tut-hint', get: () => { const b = document.querySelector('.hint-dock')?.getBoundingClientRect(); return b ? { screen: { x: b.left + b.width / 2, y: b.top + b.height / 2, r: Math.max(b.width, b.height) * 0.9 } } : null } }, this.camera)

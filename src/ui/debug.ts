@@ -1784,10 +1784,12 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL, 'spin', 0.05, 3, 0.05).name('step II: how fast a spin counts (turns/s)')
     ft.add(TUTORIAL, 'spinSound', 0, 5, 0.1).name('step II done: swirl and bells, louder by (× the scene-change sound; 0 = none)')
     ft.add(TUTORIAL, 'done', 0, 4, 0.1).name('tick held before the next step (s)')
-    ft.add(TUTORIAL_RIBBON, 'on').name('gold ribbon at steps II (round the base), IV (round the hint button) and V (up round the globe)')
+    ft.add(TUTORIAL_RIBBON, 'on').name('gold ribbon at steps II (round a secret), III (round the base), V (round the hint button) and VI (up round the globe)')
     ft.add(TUTORIAL_RIBBON, 'ribbonAt', 0, 4, 0.1).name('ribbon: first after the step comes (s)')
     ft.add(TUTORIAL_RIBBON, 'ribbonEvery', 1, 15, 0.5).name('ribbon: then again every (s), until done')
-    ft.add(TUTORIAL_RIBBON, 'hintRead', 0.5, 6, 0.25).name('step IV: after the press, the riddle read for (s) before step V')
+    ft.add(TUTORIAL_RIBBON, 'learn', 1, 10, 0.25).name('step II (the gold ribbon): shown for (s), then on')
+    ft.add(TUTORIAL_RIBBON, 'stagger', 0, 1, 0.02).name('step II: one ribbon to each ornament, each this much after the last (s)')
+    ft.add(TUTORIAL_RIBBON, 'hintRead', 0.5, 6, 0.25).name('step V: after the press, the riddle read for (s) before step VI')
     { const fi = ft.addFolder('Title'); fi.close()
       fi.add(INK_TITLE, 'soak', 0.2, 8, 0.1).name('title fades in, middle to ends (s)')
       fi.add(INK_TITLE, 'subAfter', 0, 6, 0.1).name('subtitle starts after (s)')
@@ -1796,7 +1798,7 @@ export function initDebug(xp: Experience, visible = true) {
       fi.add(INK_TITLE, 'size', 0.05, 0.8, 0.01).name('height (× screen)')
       fi.add(INK_TITLE, 'drift', 0, 0.1, 0.001).name('creeps toward us (a second)')
       fi.add(INK_TITLE, 'bright', 0, 1.5, 0.01).name('brightness') }
-    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III', 'IV: the hint button', 'V: drop it three times'][i] ?? i + 1}`)) } // (IV renamed with its new task, so an old saved send-off line no longer applies)
+    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I: shake', 'II: the gold ribbon', 'III: turn', 'IV: hold', 'V: the hint button', 'VI: drop it three times'][i] ?? i + 1}`)) } // (named by their task: a step put in between does not take another's words)
     ft.add({ go: () => xp.tutorial.play(true) }, 'go').name('▶ play it now')
     ft.add({ go: () => xp.tutorial.stop() }, 'go').name('■ stop it now')
     ft.add({ go: () => xp.tutorial.reset() }, 'go').name('forget it was seen') }

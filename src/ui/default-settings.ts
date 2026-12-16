@@ -2272,11 +2272,12 @@ export const DEFAULT_SETTINGS: any = {
                     },
                     "Step words (| breaks the line)": {
                         "controllers": {
-                            "step I": "Take hold of the globe,|and shake it",
-                            "step II": "Drag or scroll sideways|to turn it round",
-                            "step III": "Hold it still, and the clock|tells its secrets",
-                            "step IV: the hint button": "Lost? The glass below|whispers a hint for this scene",
-                            "step V: drop it three times": "Lift the globe, and drop it|three times in a row"
+                            "step I: shake": "Take hold of the globe,|and shake it",
+                            "step II: the gold ribbon": "Where a gold ribbon curls,|something is hidden",
+                            "step III: turn": "Drag or scroll sideways|to turn it round",
+                            "step IV: hold": "Hold it still, and the clock|tells its secrets",
+                            "step V: the hint button": "Lost? The glass below|whispers a hint for this scene",
+                            "step VI: drop it three times": "Lift the globe, and drop it|three times in a row"
                         },
                         "folders": {}
                     }

@@ -13,10 +13,10 @@ import { cursorUrl } from './cursor-urls'
  */
 /** (the gold ribbon in the lesson: round the globe left to right at the turning step, round the hint button at its step —
  *  first after `ribbonAt` s, then every `ribbonEvery` s until it is done) */
-export const TUTORIAL_RIBBON = { on: true, ribbonAt: 0, ribbonEvery: 5, hintRead: 2.5 }
+export const TUTORIAL_RIBBON = { on: true, ribbonAt: 0, ribbonEvery: 5, hintRead: 2.5, learn: 4.5, stagger: 0.18 }
 export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3, spinSound: 2.5 }
 
-export type TutorialProbe = { ribbon: (what: 'spin' | 'hint' | 'knock') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
+export type TutorialProbe = { ribbon: (what: 'spin' | 'hint' | 'knock' | 'ribbon') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
 
 const KEY = 'snowreel-lesson-seen'
 /** the lesson played to its end at least once in this browser: only then can it be skipped */
@@ -31,6 +31,8 @@ const ART: Record<string, string> = {
   spin: `${globe}<ellipse class="tu-spin" cx="40" cy="36" rx="21" ry="21" fill="none" stroke="${RIM}" stroke-width="0.9" opacity="0.55"/><path d="M12 72 q28 9 56 0" fill="none" stroke="${RIM}" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/><path d="M68 72 l-6 -2 l2 5" fill="none" stroke="${RIM}" stroke-width="1" opacity="0.7"/><g class="tu-sweep">${CUR('grabbing', 10, 52, 24)}</g>`,
   // the hint: no picture of its own — the button itself, below, is the picture (two magnifying glasses would be one too many)
   hint: '',
+  // the ribbon: a little globe, a gold ribbon curling round it, a twinkle where it ends
+  ribbon: `${globe}${flakes}<ellipse class="tu-rib" cx="40" cy="38" rx="31" ry="10" fill="none" stroke="#e3b04b" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="44 120" transform="rotate(-12 40 38)"/><ellipse class="tu-rib tu-rib--b" cx="40" cy="38" rx="31" ry="10" fill="none" stroke="#e3b04b" stroke-width="0.9" stroke-linecap="round" stroke-dasharray="26 138" opacity=".6" transform="rotate(-12 40 38)"/>`,
   // (the hand closes on the globe and lifts it a hair — held — while the ring fills; then lets go)
   menu: `<g class="tu-held">${globe}${flakes}<circle class="tu-hold" cx="40" cy="36" r="28" fill="none" stroke="${RIM}" stroke-width="1.2" stroke-dasharray="176" stroke-dashoffset="176" transform="rotate(-90 40 36)"/><g class="tu-open">${CUR('grab', 28.5, 24, 24)}</g><g class="tu-shut">${CUR('grabbing', 28.5, 24, 24)}</g></g>`,
   knock: `<g class="tu-knock">${globe}${flakes}${CUR('grabbing', 27, 21)}</g><g class="tu-thud" fill="none" stroke="${RIM}" stroke-width="1.1" stroke-linecap="round"><path d="M18 70 l-6 3"/><path d="M62 70 l6 3"/><path d="M40 72 v5"/></g><g class="tu-count" fill="${RIM}"><circle cx="31" cy="78" r="2.2" opacity="0.25"/><circle cx="40" cy="78" r="2.2" opacity="0.25"/><circle cx="49" cy="78" r="2.2" opacity="0.25"/></g>`,
@@ -38,13 +40,15 @@ const ART: Record<string, string> = {
 /** the lesson's steps (their words editable in the debug panel; | breaks the line) */
 export const STEPS = [
   { art: 'shake', num: 'I', text: 'Take hold of the globe,|and shake it', key: 'tut-shake' },
-  { art: 'spin', num: 'II', text: 'Drag or scroll sideways|to turn it round', key: 'tut-spin' },
-  { art: 'menu', num: 'III', text: 'Hold it still, and the clock|tells its secrets', key: 'tut-menu' },
+  // (II: the gold ribbon — where it curls, something is hidden: it rings one of this scene's secrets, or the globe)
+  { art: 'ribbon', num: 'II', text: 'Where a gold ribbon curls,|something is hidden', key: 'tut-ribbon' },
+  { art: 'spin', num: 'III', text: 'Drag or scroll sideways|to turn it round', key: 'tut-spin' },
+  { art: 'menu', num: 'IV', text: 'Hold it still, and the clock|tells its secrets', key: 'tut-menu' },
   // (IV: a film opened for real — three knocks bring the Polar Express, its title card shows what a film is, and the
   // other six become the hunt; the lesson ends as the train comes)
   // (IV: the hint button at the foot — pressed once, it gives this scene's riddle)
-  { art: 'hint', num: 'IV', text: 'Lost? The glass below|whispers a hint for this scene', key: 'tut-hint' },
-  { art: 'knock', num: 'V', text: 'Lift the globe, and drop it|three times in a row', key: 'tut-knock' },
+  { art: 'hint', num: 'V', text: 'Lost? The glass below|whispers a hint for this scene', key: 'tut-hint' },
+  { art: 'knock', num: 'VI', text: 'Lift the globe, and drop it|three times in a row', key: 'tut-knock' },
 ]
 
 export class Tutorial {
@@ -58,10 +62,10 @@ export class Tutorial {
   private stepping = false
   private stepKey = ''
   private get steps() { return STEPS }
-  /** step IV is up: knocks on the floor count (toward the train) */
+  /** the knock step (VI) is up: knocks on the floor count (toward the train) */
   get knockOk() { return this.alive && this.stepKey === 'knock' }
   /** the menu may be opened: not during the lesson, but for its step III */
-  /** step IV is up: the hint button may be pressed */
+  /** the hint step (V) is up: the hint button may be pressed */
   get hintOk() { return this.alive && this.stepKey === 'hint' }
   get menuOk() { return !this.alive || this.stepKey === 'menu' }
   /** skip it (Esc) */
@@ -70,7 +74,7 @@ export class Tutorial {
   skip() { if (!this.canSkip) return; this.remember(); this.probe.shake(); this.stop() } // (skipped: the globe is shaken — and if still empty, the woods come in with it)
 
   constructor(private probe: TutorialProbe) {}
-  /** step IV: its three dots light as the knocks land (always true: it only updates the card) */
+  /** the knock step: its three dots light as the knocks land (always true: it only updates the card) */
   private knocked(card: HTMLElement) {
     const n = this.probe.train() ? 3 : this.probe.knocks()
     card.querySelectorAll<SVGCircleElement>('.tu-count circle').forEach((c, k) => c.setAttribute('opacity', k < n ? '1' : '0.25'))
@@ -189,12 +193,13 @@ export class Tutorial {
       const tick = () => {
         if (!this.alive) return done()
         // (the turning step and the hint step: the gold ribbon shows where — round the globe, round the button)
-        if ((s.art === 'spin' || s.art === 'hint' || s.art === 'knock') && TUTORIAL_RIBBON.on && (performance.now() - t0) / 1000 > ringAt) { ringAt += Math.max(1, TUTORIAL_RIBBON.ribbonEvery); this.probe.ribbon(s.art as 'spin' | 'hint' | 'knock') }
+        if ((s.art === 'spin' || s.art === 'hint' || s.art === 'knock' || s.art === 'ribbon') && TUTORIAL_RIBBON.on && (performance.now() - t0) / 1000 > ringAt) { ringAt += Math.max(1, TUTORIAL_RIBBON.ribbonEvery); this.probe.ribbon(s.art as 'spin' | 'hint' | 'knock' | 'ribbon') }
         const ok = (performance.now() - t0) / 1000 > TUTORIAL.min && (
           s.art === 'knock' ? this.knocked(card) && this.probe.train()
           : s.art === 'shake' ? this.probe.shook()
             : s.art === 'spin' ? Math.abs(this.probe.spinRate()) / (Math.PI * 2) > TUTORIAL.spin
               : s.art === 'hint' ? this.probe.hints() > hints0
+              : s.art === 'ribbon' ? (performance.now() - t0) / 1000 > TUTORIAL_RIBBON.learn // (nothing to do: watched, then on)
                 : this.probe.menuOpen() && !wasOpen)
         if (!ok) { this.raf = requestAnimationFrame(tick); return }
         if (s.art === 'menu') {
