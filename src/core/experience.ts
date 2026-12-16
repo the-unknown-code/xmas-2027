@@ -11,6 +11,7 @@ import { StripeSnakes } from '../scenes/films/stripe-snakes'
 import { RainRipples } from '../scenes/films/rain-ripples'
 import { SwirlIn } from '../render/swirl-in'
 import { Shockwave } from '../render/shockwave'
+import { FilmCamera } from '../render/film-camera'
 import { LENS_BREATH, Startle } from './feel'
 import { IDLE_BUSINESS } from '../scenes/idle-business'
 import { TrainDust } from '../scenes/films/train-dust'
@@ -1899,6 +1900,8 @@ export class Experience {
   readonly shockwave = new Shockwave()
   /** the scene inside jumps when the globe is set down hard (core/feel.ts) */
   readonly startle = new Startle()
+  /** each film's own way of looking: Nightmare askew, Wonka floating, Polar pushing in… (render/film-camera.ts) */
+  readonly filmCam = new FilmCamera()
   private startleY = 0
   private menuOpenedAt = -1e9
   private menuSmokeK = 0
@@ -4259,6 +4262,9 @@ export class Experience {
     }
     // the tornado: the camera pushes in on the globe and shakes, the picture smearing with it (render/twist-cam.ts)
     { const c = this.twistT >= 0 ? this.globeCircle() : null; this.twistCam.apply(this.camera, this.twistT, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
+    this.filmCam.apply(this.camera, FOUND_FILMS.includes(this.cfg.scene) && !this.titleMode && !this.logoMode ? this.cfg.scene : '', dt) // (and a film's own camera, on top)
+    this.post.vignette.value += this.filmCam.vig // (Méliès: the frame closing round it, as an old iris)
+    if (this.sky && this.filmCam.roll) this.sky.sway.value.z += this.filmCam.roll // (the backdrop tilted with the camera, as the bell's)
     this.filmExit.update(dt, FOUND_FILMS.includes(this.cfg.scene) && !this.titleMode && !this.logoMode ? this.cfg.scene : '',
       this.phase === 'idle' && !this.filmTitle.showing && !this._menu?.isOpen && !this.tutorial.active && !this.changing)
     // a film's scene comes in: the picture starts a little close and eases back; and set down by the tornado, it shakes

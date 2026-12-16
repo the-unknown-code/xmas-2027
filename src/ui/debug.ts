@@ -23,6 +23,7 @@ import { IDLE_BUSINESS } from '../scenes/idle-business'
 import { POOL_DUST } from '../backdrop/pool-dust'
 import { PRINTS } from '../render/glass-prints'
 import { LENS_BREATH, STARTLE } from '../core/feel'
+import { FILM_CAM } from '../render/film-camera'
 import { TRAIN_DUST } from '../scenes/films/train-dust'
 import { TRAIN_WIN } from '../backdrop/mood'
 import { TWIST_CAM } from '../render/twist-cam'
@@ -747,6 +748,8 @@ export function initDebug(xp: Experience, visible = true) {
   fWonka.add(xp, 'wonkaTornadoSayAfter', 0, 5, 0.1).name('tornado: Santa speaks after (s) — hints/wonka-tornado')
   fSafe.add(xp.snow.candySize, 'value', 0.5, 10, 0.05).name('sweets: size (× a snow scrap)')
   fSafe.add(xp.snow.candyShare, 'value', 0.01, 1, 0.01).name('sweets: how many (share of the snow)')
+  fSafe.add(xp.snow.candyFloat, 'value', 0, 1, 0.01).name('sweets: kept afloat, going round (0 = they settle)')
+  fSafe.add(xp.snow.candySwirl, 'value', 0, 1, 0.01).name('sweets: how fast they go round')
   fSafe.add(SAFE_FIGURE.size, 'value', 0.2, 1, 0.005).name('silhouette: height (doorway = 0.86)')
   fSafe.add(SAFE_FIGURE.x, 'value', -0.2, 0.2, 0.002).name('silhouette: across')
   fSafe.add(SAFE_FIGURE.y, 'value', -0.1, 0.3, 0.002).name('silhouette: up')
@@ -830,6 +833,18 @@ export function initDebug(xp: Experience, visible = true) {
     fmh.add(xp, 'beetleWindow', 1, 6, 0.1).name('knocks: most seconds between them')
     fmh.add({ go: () => xp.beetleSummon() }, 'go').name('▶ the third knock (his sequence)')
     fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
+  { const fc = fev.addFolder('🎥 Each film its own camera'); fc.close()
+    fc.add(FILM_CAM, 'on').name('on')
+    fc.add(FILM_CAM, 'amount', 0, 3, 0.05).name('how much, all of it (×)')
+    fc.add(FILM_CAM, 'ease', 0.2, 5, 0.1).name('eases in / out over (s)')
+    fc.add(FILM_CAM, 'dutch', 0, 0.15, 0.002).name('Nightmare: the world tilted (rad)')
+    fc.add(FILM_CAM, 'float', 0, 0.1, 0.001).name('Wonka, NeverEnding: floating drift (rad)')
+    fc.add(FILM_CAM, 'push', 0, 0.3, 0.005).name('Polar: push in toward the train (0.12 = 12%)')
+    fc.add(FILM_CAM, 'pushOver', 3, 60, 1).name('Polar: …over (s)')
+    fc.add(FILM_CAM, 'low', -0.08, 0.08, 0.002).name('Oz: looking up at the city (rad)')
+    fc.add(FILM_CAM, 'rise', 0, 0.2, 0.002).name('Oz: crane shot, starts this much lower and closer')
+    fc.add(FILM_CAM, 'riseOver', 1, 15, 0.5).name('Oz: …rises to its view over (s)')
+    fc.add(FILM_CAM, 'iris', 0, 2, 0.02).name('Méliès: still frame, edges closing in like an iris') }
   { const fl = fev.addFolder('Lens breathing (the picture grows a little as the focus racks)'); fl.close()
     fl.add(LENS_BREATH, 'on').name('on')
     fl.add(LENS_BREATH, 'amount', 0, 0.12, 0.001).name('at the most (0.035 = 3.5%)') }

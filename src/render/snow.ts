@@ -57,6 +57,11 @@ export class Snow {
   readonly candyHopUp = uniform(0.22)
   /** of the snow's pieces, the share that are sweets (fewer and bigger, so each reads as one) */
   readonly candyShare = uniform(0.07)
+  /** Wonka's sweets kept afloat: instead of settling, each circles round the globe at a height and distance of its own,
+   *  drifting up and down, so the glass is always full of them turning (0 = they fall as snow does … 1 = always afloat);
+   *  and how fast they go round (units a second) */
+  readonly candyFloat = uniform(1)
+  readonly candySwirl = uniform(0.22)
   readonly beamAt = uniform(new THREE.Vector3())
   readonly beamDir = uniform(new THREE.Vector3(1, 0, 0))
   readonly beamCos = uniform(0.98)
@@ -245,7 +250,17 @@ export class Snow {
       const sigma = this.turbRaw.mul(this.jitterAmt)
       jitter.assign(jitter.mul(keepW).add(xi.mul(sigma).mul(float(1).sub(keepW.mul(keepW)).sqrt())))
 
-      const target = u.add(g.mul(tb)).add(flutter).add(jitter)
+      let target: any = u.add(g.mul(tb)).add(flutter).add(jitter)
+      { // Wonka's sweets, kept afloat and going round: each on an orbit of its own (how far out, how high), bobbing
+        const sw = this.candy.mul(step(hash(id.add(907)), this.candyShare)).mul(this.candyFloat)
+        const rxz = max(vec2(p.x, p.z).length(), 0.05)
+        const ring = hash(id.add(77)).mul(0.5).add(0.3).mul(R)
+        const lvl = hash(id.add(78)).mul(1.15).sub(0.3).mul(R)
+        const tang = vec3(p.z.negate(), 0, p.x).div(rxz).mul(this.candySwirl.mul(hash(id.add(79)).mul(0.6).add(0.7)))
+        const radial = vec3(p.x, 0, p.z).div(rxz).mul(ring.sub(rxz).mul(0.8))
+        const vert = lvl.sub(p.y).mul(0.6).add(sin(time.mul(0.7).add(id)).mul(0.04))
+        target = mix(target, tang.add(radial).add(vec3(0, vert, 0)).add(jitter.mul(0.3)), sw)
+      }
       const k = exp(this.dt.negate().div(tau))
       v.assign(target.add(v.sub(target).mul(k)))
       // a few flat flakes cling to the glass until the flow pulls them off
