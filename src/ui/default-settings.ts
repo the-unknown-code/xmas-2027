@@ -2275,7 +2275,8 @@ export const DEFAULT_SETTINGS: any = {
                             "step I": "Take hold of the globe,|and shake it",
                             "step II": "Drag or scroll sideways|to turn it round",
                             "step III": "Hold it still, and the clock|tells its secrets",
-                            "step IV: drop it three times": "Lift the globe, and drop it|three times in a row"
+                            "step IV: the hint button": "Lost? The glass below|whispers a hint for this scene",
+                            "step V: drop it three times": "Lift the globe, and drop it|three times in a row"
                         },
                         "folders": {}
                     }

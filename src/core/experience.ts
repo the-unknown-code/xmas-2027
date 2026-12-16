@@ -139,6 +139,7 @@ export class Experience {
   readonly physics = new GlobePhysics()
   /** the opening title card and the lesson (after the preloader) */
   readonly tutorial = new Tutorial({
+    hints: () => this.hintsAsked,
     // a real shake (swung back and forth — as the scene change counts it), not the snow stirred by turning the globe
     knocks: () => this.polarTimes.length,
     train: () => this.polarT >= 0,
@@ -320,11 +321,22 @@ export class Experience {
     return [...[...g.eggs].map((id) => ({ text: EGG_ICONS.find((e) => e.id === id)?.hint ?? '', egg: id })), ...[...g.films].map((f) => ({ text: HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === f)] ?? '', film: f }))].filter((r) => !!r.text)
   }
 
+  /** times the hint button has given a riddle (the lesson's step IV waits for one) */
+  private hintsAsked = 0
   /** the hint button: a riddle of something still hidden here, now (or that nothing is left) — not with the clock open */
   askHint() {
-    if (this._menu?.isOpen || this.tutorial.active) return
+    if (this.tutorial.active) {
+      // (the lesson's hint step: the riddle of the film the lesson is about to open — the Polar Express — its ribbon
+      //  rising round the globe from below; then the lesson's last step)
+      if (!this.tutorial.hintOk) return
+      const polar = HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === 'polar')]
+      if (polar) this.clockLegend.ask([{ text: polar, film: 'polar' }], true)
+      this.hintsAsked++
+      return
+    }
+    if (this._menu?.isOpen) return
     this.legendRiddles = this.sceneRiddles(); this.legendCheck = 1
-    this.clockLegend.ask(this.legendRiddles)
+    if (this.clockLegend.ask(this.legendRiddles)) this.hintsAsked++
   }
 
   private menuGold() {
@@ -468,6 +480,7 @@ export class Experience {
   } }
   /** where a film's riddle points the ribbon, if anywhere: Oz's ("some houses travel… a push") — the globe's base, left to right, the way it is spun */
   private filmTarget(film: string): RibbonTarget | undefined {
+    if (film === 'polar') return { key: 'film-polar', flow: 'up', get: () => { const g = this.globe.group; return { at: this.ribbonAt[0].copy(g.position), size: GLOBE.radius * g.scale.x * 0.75 } } } // (lift it, drop it: in from below, round the globe, away upward)
     if (film === 'emerald') return { key: 'film-oz', flow: 'lr', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } }
     return undefined
   }

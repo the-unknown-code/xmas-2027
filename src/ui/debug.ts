@@ -1779,7 +1779,7 @@ export function initDebug(xp: Experience, visible = true) {
       fi.add(INK_TITLE, 'size', 0.05, 0.8, 0.01).name('height (× screen)')
       fi.add(INK_TITLE, 'drift', 0, 0.1, 0.001).name('creeps toward us (a second)')
       fi.add(INK_TITLE, 'bright', 0, 1.5, 0.01).name('brightness') }
-    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III', 'IV: drop it three times'][i] ?? i + 1}`)) } // (IV renamed with its new task, so an old saved send-off line no longer applies)
+    { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I', 'II', 'III', 'IV: the hint button', 'V: drop it three times'][i] ?? i + 1}`)) } // (IV renamed with its new task, so an old saved send-off line no longer applies)
     ft.add({ go: () => xp.tutorial.play(true) }, 'go').name('▶ play it now')
     ft.add({ go: () => xp.tutorial.stop() }, 'go').name('■ stop it now')
     ft.add({ go: () => xp.tutorial.reset() }, 'go').name('forget it was seen') }

@@ -1,3 +1,4 @@
+import { CLOCK_LEGEND } from './clock-legend'
 import { cursorUrl } from './cursor-urls'
 /**
  * The opening and the lesson: after the preloader, the title card — SNOWREEL, "A Christmas Experiment" — then a short
@@ -13,7 +14,7 @@ import { cursorUrl } from './cursor-urls'
  */
 export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3, spinSound: 2.5 }
 
-export type TutorialProbe = { shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
+export type TutorialProbe = { hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
 
 const KEY = 'snowreel-lesson-seen'
 const INK = '#050505', RIM = '#e8e8e8'
@@ -24,6 +25,8 @@ const flakes = `<g fill="${RIM}"><circle cx="33" cy="31" r="1.2"/><circle cx="46
 const ART: Record<string, string> = {
   shake: `<g class="tu-shake">${globe}${flakes}${CUR('grabbing', 27, 21)}</g>`,
   spin: `${globe}<ellipse class="tu-spin" cx="40" cy="36" rx="21" ry="21" fill="none" stroke="${RIM}" stroke-width="0.9" opacity="0.55"/><path d="M12 72 q28 9 56 0" fill="none" stroke="${RIM}" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/><path d="M68 72 l-6 -2 l2 5" fill="none" stroke="${RIM}" stroke-width="1" opacity="0.7"/><g class="tu-sweep">${CUR('grabbing', 10, 52, 24)}</g>`,
+  // the hint: no picture of its own — the button itself, below, is the picture (two magnifying glasses would be one too many)
+  hint: '',
   menu: `${globe}${flakes}<circle class="tu-hold" cx="40" cy="36" r="28" fill="none" stroke="${RIM}" stroke-width="1.2" stroke-dasharray="176" stroke-dashoffset="176" transform="rotate(-90 40 36)"/>${CUR('grab', 28.5, 24, 24)}`,
   knock: `<g class="tu-knock">${globe}${flakes}${CUR('grabbing', 27, 21)}</g><g class="tu-thud" fill="none" stroke="${RIM}" stroke-width="1.1" stroke-linecap="round"><path d="M18 70 l-6 3"/><path d="M62 70 l6 3"/><path d="M40 72 v5"/></g><g class="tu-count" fill="${RIM}"><circle cx="31" cy="78" r="2.2" opacity="0.25"/><circle cx="40" cy="78" r="2.2" opacity="0.25"/><circle cx="49" cy="78" r="2.2" opacity="0.25"/></g>`,
 }
@@ -34,7 +37,9 @@ export const STEPS = [
   { art: 'menu', num: 'III', text: 'Hold it still, and the clock|tells its secrets', key: 'tut-menu' },
   // (IV: a film opened for real — three knocks bring the Polar Express, its title card shows what a film is, and the
   // other six become the hunt; the lesson ends as the train comes)
-  { art: 'knock', num: 'IV', text: 'Lift the globe, and drop it|three times in a row', key: 'tut-knock' },
+  // (IV: the hint button at the foot — pressed once, it gives this scene's riddle)
+  { art: 'hint', num: 'IV', text: 'Lost? The glass below|whispers a hint for this scene', key: 'tut-hint' },
+  { art: 'knock', num: 'V', text: 'Lift the globe, and drop it|three times in a row', key: 'tut-knock' },
 ]
 
 export class Tutorial {
@@ -51,6 +56,8 @@ export class Tutorial {
   /** step IV is up: knocks on the floor count (toward the train) */
   get knockOk() { return this.alive && this.stepKey === 'knock' }
   /** the menu may be opened: not during the lesson, but for its step III */
+  /** step IV is up: the hint button may be pressed */
+  get hintOk() { return this.alive && this.stepKey === 'hint' }
   get menuOk() { return !this.alive || this.stepKey === 'menu' }
   /** skip it (Esc) */
   skip() { this.remember(); this.probe.shake(); this.stop() } // (skipped: the globe is shaken — and if still empty, the woods come in with it)
@@ -153,6 +160,7 @@ export class Tutorial {
   private step(el: HTMLElement, i: number) {
     const s = this.steps[i], card = el.querySelector<HTMLElement>('.tu-card')!
     card.querySelector('.tu-art')!.innerHTML = ART[s.art]
+    card.querySelector<SVGElement>('.tu-art')!.style.visibility = ART[s.art] ? '' : 'hidden' // (no picture: its room kept, so the card stays put)
     const span = card.querySelector('.tu-text span')!
     // always two lines: where | says, else at the space nearest the middle (or after a comma or stop near it)
     let parts = s.text.split('|').map((t) => t.trim())
@@ -167,15 +175,17 @@ export class Tutorial {
     card.classList.add('tu-snap'); card.classList.remove('is-done', 'is-out'); void card.offsetWidth; card.classList.remove('tu-snap'); card.classList.add('is-on', 'is-shown') // (back to its start at once — not wiped back — then the wipe in)
     this.probe.say(s.key)
     this.stepKey = s.art
+    document.body.dataset.lesson = s.art === 'hint' ? 'hint' : '1' // (the hint step: its button shows, and works: style.css)
     return new Promise<void>((done) => {
-      const t0 = performance.now(), wasOpen = this.probe.menuOpen()
+      const t0 = performance.now(), wasOpen = this.probe.menuOpen(), hints0 = this.probe.hints()
       const tick = () => {
         if (!this.alive) return done()
         const ok = (performance.now() - t0) / 1000 > TUTORIAL.min && (
           s.art === 'knock' ? this.knocked(card) && this.probe.train()
           : s.art === 'shake' ? this.probe.shook()
             : s.art === 'spin' ? Math.abs(this.probe.spinRate()) / (Math.PI * 2) > TUTORIAL.spin
-              : this.probe.menuOpen() && !wasOpen)
+              : s.art === 'hint' ? this.probe.hints() > hints0
+                : this.probe.menuOpen() && !wasOpen)
         if (!ok) { this.raf = requestAnimationFrame(tick); return }
         if (s.art === 'menu') {
           // the clock is open: the card steps aside; the next step only once the clock is closed again
@@ -184,6 +194,15 @@ export class Tutorial {
           card.classList.remove('is-on'); card.classList.add('is-out', 'is-away')
           const closed = () => { if (!this.alive) return done(); if (this.probe.menuOpen()) { this.raf = requestAnimationFrame(closed); return } card.classList.remove('is-away'); setTimeout(done, 500) }
           this.raf = requestAnimationFrame(closed)
+          return
+        }
+        if (s.art === 'hint') {
+          // pressed: the button goes back out of reach; the card gets out of the riddle's way at once, and the last step
+          // waits while it is read
+          document.body.dataset.lesson = '1'
+          card.querySelectorAll('.tu-strip i')[i]?.classList.add('is-done')
+          card.style.transition = 'opacity .25s ease'; card.style.opacity = '0'
+          setTimeout(() => { card.classList.remove('is-on'); card.classList.add('is-out', 'tu-snap'); card.style.transition = card.style.opacity = ''; done() }, CLOCK_LEGEND.askStay * 1000)
           return
         }
         card.classList.add('is-done')
