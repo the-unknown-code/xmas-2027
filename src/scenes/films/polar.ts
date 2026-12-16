@@ -154,10 +154,10 @@ export function foilMaterial(tex: THREE.Texture, half: number, holes?: Holes) {
     const shown = smoothstep(ord, ord.add(0.03), k).mul(inside)
     const hole = smoothstep(0.45, 0.6, p.r).mul(shown)
     m.opacityNode = c.a.mul(float(1).sub(hole))
-    // (each hole's rim, pressed bright round its edge, and a flash as it opens — in the ticket itself, so it bends with it)
+    // (each hole's rim, pressed dark round its edge, and a flash as it opens — in the ticket itself, so it bends with it)
     const fresh = smoothstep(ord.add(0.16), ord.add(0.02), k).mul(shown)
     const rim = p.g.mul(float(1).sub(smoothstep(0.4, 0.6, p.r))).mul(shown)
-    m.colorNode = mix(m.colorNode as any, vec3(float(1.25).add(fresh.mul(3))), rim)
+    m.colorNode = mix(m.colorNode as any, vec3(TICKET.rimTone.mul(1.25).add(fresh.mul(3))), rim)
   }
   m.alphaTest = 0.5
   m.fog = false
@@ -170,8 +170,10 @@ export function foilMaterial(tex: THREE.Texture, half: number, holes?: Holes) {
  */
 /** the ticket: how wide (next time the scene is built), how far it turns to and fro (rad), how bright its print */
 /** (lag: how slowly the ticket catches up when the globe is turned or shaken — it floats in glycerine; s, 0 = none) */
+/** (room: how far into the glass the ticket may reach as it is shaken — 1 = to the glass itself) */
+/** (rimTone: the BELIEVE holes' pressed rims — 0 = black, 1 = white) */
 /** (bend: how much it bows, held back at its ends by the water, as the globe is spun — 0 = stays flat) */
-export const TICKET = { bend: 0.5, lag: 0.6, width: 1.5, swing: 0.32, bright: uniform(1.4), believe: uniform(0), believeAt: 0, believeSize: 1.3, believeDot: 1, believeTilt: -7 }
+export const TICKET = { bend: 0.5, lag: 0.6, width: 1.5, swing: 0.32, bright: uniform(1.4), believe: uniform(0), believeAt: 0, believeSize: 1.3, believeDot: 1, believeTilt: -7, rimTone: uniform(0), room: 0.9 }
 
 const BELIEVE = 'BELIEVE'
 /** the word punched into the ticket, letter by letter (TICKET.believe 0 … 1 brings them in): each letter a hole
@@ -266,9 +268,16 @@ export function polar(_r: Rand) {
     }
     ticket.rotation.z = Math.sin(t * 0.31) * 0.06
     ticket.rotation.x = Math.sin(t * 0.37 + 1) * 0.12
-    off.copy(lagP).sub(wp).clampLength(0, 0.35).applyQuaternion(q.invert()) // (and as it is shaken: left behind, never through the glass — in the globe's own frame)
-    const sc = g.getWorldScale(wp).x || 1
-    ticket.position.set(off.x / sc, 0.05 + Math.sin(t * 0.6) * 0.05 + off.y / sc, off.z / sc)
+    const sc = g.getWorldScale(off).x || 1
+    off.copy(lagP).sub(wp).applyQuaternion(q.invert()).divideScalar(sc) // (and as it is shaken: left behind — in the globe's own frame and units)
+    { // (never through the glass: whichever way it is turned its ends reach half its width (and its bow) from where it is)
+      const hw = Wt / 2 + Math.abs(bow) * Wt, R = TICKET.room
+      const side = Math.max(0, R - hw), h = Math.hypot(off.x, off.z)
+      if (h > side) { off.x *= side / h; off.z *= side / h }
+      const up = Math.max(0, Math.sqrt(Math.max(0, R * R - hw * hw)) - Ht / 2 - 0.1)
+      off.y = THREE.MathUtils.clamp(off.y, -up, up)
+    }
+    ticket.position.set(off.x, 0.05 + Math.sin(t * 0.6) * 0.05 + off.y, off.z)
   }
   g.add(festoons())
   return g

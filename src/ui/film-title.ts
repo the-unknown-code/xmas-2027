@@ -1,4 +1,5 @@
 import { TitleDust } from './title-dust'
+import { FILM_FONT, FilmFonts } from './film-fonts'
 import * as THREE from 'three/webgpu'
 import { Fn, If, float, hash, length, log2, max, min, mix, screenSize, screenUV, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
@@ -33,7 +34,7 @@ export const REVEAL = { titleOut: 0.6, flare: 1.4, flareSize: 1, flareAt: 1.1, f
 const REVEAL_U = { flare: uniform(1), size: uniform(1) }
 
 export const FILM_YEARS: Record<string, string> = {
-  polar: '2004', wonka: '1971', neverending: '1984', rocket: '1902', emerald: '1939', homealone: '1990', scrooge: '1951', nightmare: '1993',
+  polar: '2004', wonka: '1971', neverending: '1984', rocket: '1902', emerald: '1939', homealone: '1990', nightmare: '1993',
 }
 
 /** the title of each film scene ('/' breaks it onto a second, smaller line) */
@@ -44,7 +45,6 @@ export const FILM_TITLES: Record<string, string> = {
   rocket: 'Le Voyage/dans la Lune',
   emerald: 'The Wizard of Oz',
   homealone: 'Home Alone',
-  scrooge: 'Scrooge',
   nightmare: 'The Nightmare/Before Christmas',
 }
 
@@ -337,7 +337,7 @@ export class FilmTitle {
 
   /** titles painted ahead, by their text and the look they were painted with */
   private painted = new Map<string, HTMLCanvasElement>()
-  private key(text: string) { return text + (this.fixedPx ?? '') + (this.extra ? '|' + this.extra.year + JSON.stringify(REVEAL) : '') + JSON.stringify(FILM_TITLE) }
+  private key(text: string) { return text + (this.fixedPx ?? '') + (this.extra ? '|' + this.extra.year + JSON.stringify(REVEAL) : '') + JSON.stringify(FILM_TITLE) + (FilmFonts.loaded && FILM_FONT.on ? '|F' + FILM_FONT.caps : '') }
   /** paint every film's title ahead, one at a time while the browser is idle, so none costs a frame when it comes */
   warm() {
     const todo = Object.keys(FILM_TITLES)
@@ -351,16 +351,17 @@ export class FilmTitle {
       const idle = (window as any).requestIdleCallback as ((f: () => void, o?: object) => void) | undefined
       idle ? idle(next, { timeout: 2000 }) : setTimeout(next, 200)
     }
-    next()
+    void FilmFonts.load().then(next) // (each film's own face first: only its title's letters, a few KB each)
   }
 
   private paint(text: string) {
     const cv = document.createElement('canvas')
     cv.width = CW; cv.height = CH
     this.painted.set(this.key(text), cv)
-    const lines = text.toUpperCase().split(/[/|]/).map((l) => l.trim()) // ('/' or '|': a new line)
+    const face = FilmFonts.face(Object.keys(FILM_TITLES).find((s) => FILM_TITLES[s] === text)) // (the film's own face, if it has come)
+    const lines = (face && !FILM_FONT.caps ? text : text.toUpperCase()).split(/[/|]/).map((l) => l.trim()) // ('/' or '|': a new line)
     const C = FILM_TITLE, W = CW, H = CH, SP = C.spacing, k = C.rough, r = Math.random
-    const font = (px: number) => `500 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
+    const font = (px: number) => `${face ? 400 : 500} ${px}px ${face}Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
     const m = cv.getContext('2d')!
     // one size for every line: the largest at which the longest line fits and the lines fit the height
     let px = this.fixedPx ?? (lines.length > 1 ? 190 : 250)

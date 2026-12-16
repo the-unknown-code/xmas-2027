@@ -184,3 +184,5 @@ body.pre-open { background: #0a0a0a; } body.pre-open #webgl { opacity: 0; } #web
 body.intro-hold .top-mark i, body[data-lesson] .top-mark i { opacity: 0 !important; }
 .is-rising.top-mark i { animation: tm-letter .6s ease calc(.1s + var(--l) * .045s) backwards; } /* (top left, small: the name — letter by letter, in place) */
 @keyframes tm-letter { from { opacity: 0; } }
+
+body.all-found .hint-dock { display: none; } /* (every film and every secret found: no more hints) */

@@ -341,6 +341,7 @@ export class Experience {
   private hintsAsked = 0
   /** the hint button: a riddle of something still hidden here, now (or that nothing is left) — not with the clock open */
   askHint() {
+    if (this.allFound) return
     if (this.tutorial.active) {
       // (the lesson's hint step: the riddle of the film the lesson is about to open — the Polar Express — its ribbon
       //  rising round the globe from below; then the lesson's last step)
@@ -411,6 +412,7 @@ export class Experience {
       //  foot of its rope)
       if (r.film === 'wonka') { const n = this.sky.noteSpots(); if (n.every(Boolean)) { this.hintRibbon.hop(n as { x: number; y: number; r: number }[], true); return } }
       // (counting to ten in green: the ribbon hops from emerald to emerald, three of them lying in sight, left to right)
+      if (r.egg === 'E25') { const t = this.filmTarget('emerald'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'hint-wind' }, this.camera)) { if (RIBBON_MOVE.on) this.ribbonSpinT = -ribbonContact(); return } } // (spin up a wind: round the base, and the globe spun)
       if (r.egg === 'E31' && this.cfg.scene === 'emerald') { const st = this.emeralds.onScreen(this.camera).sort((a, b) => a.x - b.x); if (st.length >= 3) { this.hintRibbon.hop([0.2, 0.5, 0.8].map((q) => st[Math.round(q * (st.length - 1))])); return } }
       const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
       if (t && this.hintRibbon.ringTarget(t, this.camera) && RIBBON_MOVE.on) { if (t.flow === 'up' && t.key !== 'film-nightmare') this.ribbonHopT = -ribbonHopAt(); else if (t.flow === 'lr') this.ribbonSpinT = -ribbonContact() } // (and the globe answers it: a hop, or a turn)
@@ -418,6 +420,8 @@ export class Experience {
     return l
   })()
   private legendCheck = 0
+  /** every film and every secret found: the hints are done with */
+  private allFound = false
   private legendRiddles: Riddle[] = []
 
   private cfg: GlobeConfig
@@ -3414,6 +3418,7 @@ export class Experience {
       if (u >= 1) this.ribbonHopT = NaN
       else if (u > 0) g.position.y += RIBBON_MOVE.hop * g.scale.y * (u < 0.62 ? Math.sin(Math.PI * u / 0.62) : 0.28 * Math.sin(Math.PI * (u - 0.62) / 0.38))
     }
+    this.sky.beasts.scare(this.trainShakeK > 0.02) // (the animals out run off or hide while it goes by, the owl flies)
     if (this.trainShakeK > 0.001) {
       // the train going by: a low rattle of the globe on the floor, and the balls there hop now and then
       const t = this.elapsed, a = this.trainShakeK * 0.007
@@ -3741,7 +3746,7 @@ export class Experience {
         this.post.keepTint.value.set(0.95, 0.7, 0.22); this.post.keepAnyHue.value = 1; this.post.keepChroma.value = 0.06
         const o = TICKET_GOLD.obj, b = this.post.keepBox.value // (the ticket's own patch of screen: the stars' warm glints stay grey)
         if (o) {
-          this.goldBox.setFromObject(o); b.set(1, 1, 0, 0)
+          this.goldBox.setFromObject(o, true); b.set(1, 1, 0, 0) // (precise: from its bent vertices, not the flat plane's stale box)
           for (let i = 0; i < 8; i++) {
             const v = this.goldV.set(i & 1 ? this.goldBox.max.x : this.goldBox.min.x, i & 2 ? this.goldBox.max.y : this.goldBox.min.y, i & 4 ? this.goldBox.max.z : this.goldBox.min.z).project(this.camera)
             const u = v.x * 0.5 + 0.5, w = 0.5 - v.y * 0.5
@@ -3830,8 +3835,12 @@ export class Experience {
           if ((this.legendCheck -= dt) <= 0) {
             this.legendCheck = 1
             this.legendRiddles = this.sceneRiddles()
+            // (everything found — every film, every secret: no more hints, and the hint button goes)
+            const all = REEL_FILMS.every((f) => this.filmsFound.has(f.scene)) && EGG_ICONS.every((e) => this.secretsFound.has(e.id))
+            if (all !== this.allFound) { this.allFound = all; document.body.classList.toggle('all-found', all) }
+            if (all) this.legendRiddles = []
           }
-          this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
+          this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet && !this.allFound, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
         }
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()

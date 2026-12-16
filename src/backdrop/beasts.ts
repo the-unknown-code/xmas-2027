@@ -30,6 +30,9 @@ const GOERS = {
  * The animals: where each is, what it is doing, and — worked out here every frame from its
  * skeleton (beast-rigs.ts) — the limbs the backdrop draws it with.
  */
+/** the animals frightened by the train going by: on, how much faster they go (×), and whether the owl flies off too */
+export const FLEE = { on: true, speed: 2.6, owl: true }
+
 export class Beasts {
   // (two arrays, not four: a shader stage may read only a dozen of them, and the backdrop is near that)
   private segAt = Array.from({ length: BEAST_SEGS * BEAST_SLOTS * 2 }, (_, i) => i % 2 ? new THREE.Vector4() : new THREE.Vector4(9, 9, 9, 9))
@@ -72,6 +75,7 @@ export class Beasts {
     const r = this.run, o = this.oAt[RUNNER]
     if (!r.kind) {
       o.w = 0
+      if (this.scared) return // (none come out while the train goes by)
       if ((r.wait -= dt * this.rate) > 0 && !this.forcedRun) return
       r.kind = this.forcedRun || (['deer', 'fox', 'hare'] as const)[Math.floor(Math.random() * 3)]
       this.forcedRun = ''
@@ -95,8 +99,10 @@ export class Beasts {
         if (r.sit > 1.85) { r.sit = -1; r.bounds = Math.floor(rand(3, 6)) }
       } else {
         const before = r.phase
-        r.phase += dt / T
-        r.x += r.dir * HARE_BOUND * SIZE.hare * dt / T
+        const fl = this.scared ? FLEE.speed : 1 // (frightened: bounding away, fast, no stopping to listen)
+        if (this.scared) r.bounds = 99
+        r.phase += dt * fl / T
+        r.x += r.dir * HARE_BOUND * SIZE.hare * dt * fl / T
         if (Math.floor(r.phase) > Math.floor(before) && --r.bounds <= 0 && Math.abs(r.x) < edge - 0.15) { r.sit = 0; r.phase = Math.floor(r.phase) + 0.04 }
       }
       this.put(RUNNER, hare({ phase: r.phase, sit, ears, time: this.time }), SIZE.hare)
@@ -104,10 +110,11 @@ export class Beasts {
       const g = GOERS[r.kind]
       // it stops once on the way: the deer to listen, the fox to nose at the snow
       const long = r.kind === 'deer' ? 2.8 : 3.2
-      if (r.stop < 0 && (r.x - r.stopAt) * r.dir > 0) r.stop = 0
+      if (r.stop < 0 && (r.x - r.stopAt) * r.dir > 0 && !this.scared) r.stop = 0
+      if (this.scared) r.stop = -1 // (frightened: no stopping — away at a run)
       const stopping = r.stop >= 0 && r.stop < long
       if (r.stop >= 0) r.stop += dt
-      r.speed += ((stopping ? 0 : g.v * g.k) - r.speed) * (1 - Math.exp(-dt * (stopping ? 6 : 3.5)))
+      r.speed += ((stopping ? 0 : g.v * g.k * (this.scared ? FLEE.speed : 1)) - r.speed) * (1 - Math.exp(-dt * (stopping ? 6 : this.scared ? 6 : 3.5)))
       r.x += r.dir * r.speed * dt
       r.phase += r.speed * dt / (g.stride * g.k) // (so a planted foot stays where it is on the ground)
       const stand = ease(1 - r.speed / (g.v * g.k * 0.5))
@@ -127,13 +134,17 @@ export class Beasts {
     const n = this.near, o = this.oAt[NEAR]
     if (!n.kind) {
       o.w = 0
+      if (this.scared) return
       if ((n.wait -= dt * this.rate) > 0) return
       n.kind = Math.random() < 0.5 ? 'fox' : 'hare'
       n.t = 0
       n.out = n.kind === 'fox' ? -0.115 * SIZE.fox : -0.12 * SIZE.hare
       n.phase = 0
     }
-    n.t += dt
+    // (frightened: straight on to its startle and back behind the trunk, quick)
+    if (this.scared && n.kind === 'fox' && n.t < 3.8) n.t = 3.8
+    if (this.scared && n.kind === 'hare' && n.t < 3.6) n.t = 3.6
+    n.t += dt * (this.scared ? FLEE.speed : 1)
     const t = n.t
     let face = 1, done = false
     if (n.kind === 'fox') {
@@ -174,6 +185,7 @@ export class Beasts {
     const m = this.mid, o = this.oAt[MID]
     if (!m.kind) {
       o.w = 0
+      if (this.scared) return
       if ((m.wait -= dt * this.rate) > 0 && !this.forcedMid) return
       m.kind = this.forcedMid || (Math.random() < 0.55 ? 'wolf' : 'stag')
       this.forcedMid = ''
@@ -182,8 +194,12 @@ export class Beasts {
       m.phase = 0
       m.at = 0
     }
-    m.t += dt
     const g = GOERS[m.kind]
+    { // (frightened: what it came to do left undone — it turns and goes back in, quick)
+      const outBy0 = 0.26 / g.v, acts0 = m.kind === 'wolf' ? 7.6 : 6.4
+      if (this.scared && m.t < outBy0 + 0.5 + acts0) m.t = outBy0 + 0.5 + acts0
+    }
+    m.t += dt * (this.scared ? FLEE.speed : 1)
     // (the wolf lifts its head and howls, twice — silently: the sound was taken out)
     // it walks out till it stands clear, does what it came to do, turns, and walks back in
     const outBy = 0.26 / g.v, acts = m.kind === 'wolf' ? 7.6 : 6.4
@@ -206,6 +222,9 @@ export class Beasts {
   private owl = { turn: 0, turnTo: 0, turnIn: 2, ruffle: -1, ruffleIn: rand(8, 20), fly: -1 }
   /** off it goes (clicked): crouches, beats up and away, fading */
   owlFly() { if (this.owl.fly < 0) this.owl.fly = 0 }
+  /** the train going by: every animal out runs off or hides, the owl flies, and none comes out until it has gone */
+  private scared = false
+  scare(on: boolean) { if (on && !this.scared && FLEE.owl) this.owlFly(); this.scared = on && FLEE.on }
   /** back on its limb (a new scene) */
   owlBack() { this.owl.fly = -1 }
   get owlFlying() { return this.owl.fly >= 0 }

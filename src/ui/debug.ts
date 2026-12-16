@@ -1,3 +1,5 @@
+import { FLEE } from '../backdrop/beasts'
+import { FILM_FONT } from './film-fonts'
 import { TITLE_DUST } from './title-dust'
 import { HINT_DOCK, fitHint } from './icon-bar'
 import { FLOAT } from '../physics/baubles'
@@ -504,6 +506,9 @@ export function initDebug(xp: Experience, visible = true) {
   const fan = fwo.addFolder('Animals')
   for (const who of ['deer', 'fox', 'hare', 'peek', 'wolf', 'stag']) fan.add({ go: () => xp.sky.beasts.send(who) }, 'go').name(`▶ send the ${who === 'peek' ? 'fox / hare to look out' : who} now`)
   fan.add(xp.sky.beasts, 'rate', 0, 3, 0.05).name('animals: how often (0 = never)')
+  fan.add(FLEE, 'on').name('train going by: the animals out run off or hide')
+  fan.add(FLEE, 'speed', 1, 6, 0.1).name('train going by: they go this much faster (×)')
+  fan.add(FLEE, 'owl').name('train going by: the owl flies off too')
   fan.add(OWL_FLY, 'crouch', 0, 1, 0.01).name('owl clicked: crouch before it goes (s)')
   fan.add(OWL_FLY, 'beats', 1, 10, 0.1).name('owl clicked: wingbeats a second')
   fan.add(OWL_FLY, 'rise', 0, 1, 0.01).name('owl clicked: how high it flies')
@@ -1202,6 +1207,8 @@ export function initDebug(xp: Experience, visible = true) {
   fBox.add(RIBBON, 'stay', 0, 20, 0.5).name('Ribbon: stays (s)')
   fBox.add(RIBBON, 'unwind', 0.3, 6, 0.1).name('Ribbon: unwinds over (s)')
   fBox.add(RIBBON, 'spin', 0, 0.5, 0.01).name('Ribbon: turns a second')
+  fTitle.add(FILM_FONT, 'on').name("Each film's own font (off = the house serif)")
+  fTitle.add(FILM_FONT, 'caps').name('Its own font in capitals')
   fTitle.add(FILM_TITLE, 'always').name('Every time a scene comes (not only the first)')
   fTitle.add(FILM_TITLE, 'drift', 0, 0.8, 0.01).name('Shrinks from start to end (of its size)')
   fTitle.add(FILM_TITLE, 'rough', 0, 3, 0.05).name('Letters imperfect (0 clean … 3 rough)').onFinishChange(() => xp.filmTitleNow())
@@ -1585,6 +1592,8 @@ export function initDebug(xp: Experience, visible = true) {
   fRead.add(TICKET, 'width', 0.8, 1.8, 0.01).name('Polar: ticket width (next visit)')
   fRead.add(TICKET, 'swing', 0, 1, 0.01).name('Polar: ticket turns to and fro (rad)')
   fRead.add(TICKET, 'lag', 0, 3, 0.05).name('Polar: ticket lags in the glycerine (s, 0 = none)')
+  fRead.add(TICKET.rimTone, 'value', 0, 1, 0.05).name('Polar: BELIEVE hole rims (0 = black, 1 = white)')
+  fRead.add(TICKET, 'room', 0.75, 1, 0.01).name('Polar: how far the shaken ticket may reach (1 = the glass)')
   fRead.add(TICKET, 'bend', 0, 2, 0.05).name('Polar: ticket bends as the globe is spun (0 = flat)')
   fRead.add(TICKET.bright, 'value', 0.6, 2.5, 0.01).name('Polar: ticket brightness')
   fRead.add(TICKET, 'believeAt', -0.5, 0.5, 0.01).name('Polar: BELIEVE on the ticket, down from the middle (next visit)')

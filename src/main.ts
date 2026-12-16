@@ -1,6 +1,7 @@
 // (debug aid: the last errors and warnings, readable from the console as window.__logs)
 { const logs: string[] = ((window as any).__logs = []); for (const k of ['error', 'warn'] as const) { const f = console[k].bind(console); console[k] = (...a: unknown[]) => { logs.push(k + ': ' + a.map(String).join(' ').slice(0, 600)); if (logs.length > 40) logs.shift(); f(...a) } } }
 import '@fontsource/fragment-mono/latin-400.css' // (Fragment Mono, OFL: the small top-left line)
+import { FilmFonts } from './ui/film-fonts'
 import './styles/style.css'
 // dev only (?report): every error, then what this browser can do and whether it got going, sent to the dev server
 if (import.meta.hot && new URLSearchParams(location.search).has('report')) {
@@ -124,7 +125,7 @@ try {
   // (every scene built and compiled while the preloader holds the screen, and Santa's lines fetched — in production the
   // loader waits for all of it, so nothing compiles or loads mid-play; in dev it gives up after 5 s)
   await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), audioReady])
-  if (IS_SAFARI) xp.filmTitle.preload(xp.renderer) // (Safari only: every film's title uploaded now, not when it comes)
+  if (IS_SAFARI) void FilmFonts.load().then(() => xp.filmTitle.preload(xp.renderer)) // (once each film's font is in) // (Safari only: every film's title uploaded now, not when it comes)
   if (IS_SAFARI) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
   await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
   probe.stop() // (not finished by now — the tab hidden while it loaded, say: no reload once the experience is on screen)
