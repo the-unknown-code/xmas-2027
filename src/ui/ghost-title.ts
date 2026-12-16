@@ -5,7 +5,7 @@ import { If, float, screenUV, texture, uniform, vec2 } from 'three/tsl'
  *  as it grows. size: its letters' height at first (of the screen's: 1 = top to bottom) · blur: how soft (of the screen's
  *  height) · alpha: how much it shows · grow: how much bigger it gets a second (0.06 = 6%) · fade: how much of it is gone
  *  by the time it is twice its size (1 = all) · fadeIn: how long it takes to come up (s) */
-export const GHOST_TITLE = { on: true, size: 1, blur: 0.009, alpha: 0.04, grow: 0.06, fade: 1.6, fadeIn: 1.2 }
+export const GHOST_TITLE = { on: true, size: 1, blur: 0.009, alpha: 0.055, grow: 0.06, fade: 1.6, fadeIn: 1.2 }
 
 const PX = 320
 

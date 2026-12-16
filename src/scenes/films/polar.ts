@@ -151,7 +151,9 @@ export function foilMaterial(tex: THREE.Texture, half: number) {
  * front ("Round trip") one side, its back (the engine) the other — in black and white foil.
  */
 /** the ticket: how wide (next time the scene is built), how far it turns to and fro (rad), how bright its print */
-export const TICKET = { width: 1.5, swing: 0.32, bright: uniform(1.4), believe: uniform(0), believeAt: 0, believeSize: 1.3, believeDot: 1, believeTilt: -7 }
+/** (lag: how slowly the ticket catches up when the globe is turned or shaken — it floats in glycerine; s, 0 = none) */
+/** (bend: how much it bows, held back at its ends by the water, as the globe is spun — 0 = stays flat) */
+export const TICKET = { bend: 0.5, lag: 0.6, width: 1.5, swing: 0.32, bright: uniform(1.4), believe: uniform(0), believeAt: 0, believeSize: 1.3, believeDot: 1, believeTilt: -7 }
 
 const BELIEVE = 'BELIEVE'
 /** the word punched into the ticket, letter by letter (TICKET.believe 0 … 1 brings them in): each letter a hole
@@ -218,8 +220,8 @@ export function polar(_r: Rand) {
   const tex = ktx('polar-ticket')
   const Wt = TICKET.width, Ht = Wt * (353 / 958)
   const ticket = new THREE.Group()
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht), foilMaterial(tex, 1))
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht), foilMaterial(tex, 0))
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 1)) // (strips across: it can bend as it is turned)
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 0))
   back.rotation.y = Math.PI
   ticket.add(front, back, believeWord(Wt, Ht))
   // floating in the water, in the middle of the globe
@@ -228,12 +230,36 @@ export function polar(_r: Rand) {
   g.add(ticket)
   // it drifts: turning slowly to and fro so the foil catches the light, bobbing and tipping a little
   const t0 = performance.now()
+  // (in the glycerine it does not turn or move with the glass at once: it is left behind, and catches up slowly — the
+  //  globe's own turn and travel, as seen in the world, followed through a lag)
+  const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), wp = new THREE.Vector3(), lagP = new THREE.Vector3(), off = new THREE.Vector3()
+  let lagYaw = NaN, lastYaw = 0, last = t0, bow = 0
+  // (bowing: each plane's own x across it, kept, and its z moved by how far it is from the middle)
+  const flat = [front, back].map((m) => Float32Array.from((m.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array))
+  const bend = (b: number) => [front, back].forEach((m, i) => {
+    const pos = m.geometry.attributes.position as THREE.BufferAttribute, a = pos.array as Float32Array, f = flat[i], hw = Wt / 2
+    for (let v = 0; v < pos.count; v++) { const x = f[v * 3] / hw; a[v * 3 + 2] = (i ? -1 : 1) * b * Wt * x * x }
+    pos.needsUpdate = true
+  })
   front.onBeforeRender = () => {
-    const t = (performance.now() - t0) / 1000
-    ticket.rotation.y = Math.sin(t * 0.45) * TICKET.swing
+    const now = performance.now(), t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now
+    g.getWorldQuaternion(q); e.setFromQuaternion(q)
+    let yaw = e.y; while (yaw - lastYaw > Math.PI) yaw -= Math.PI * 2; while (yaw - lastYaw < -Math.PI) yaw += Math.PI * 2; lastYaw = yaw // (unwound: whole turns kept)
+    g.getWorldPosition(wp)
+    if (Number.isNaN(lagYaw)) { lagYaw = yaw; lagP.copy(wp) }
+    const k = TICKET.lag > 0 ? 1 - Math.exp(-dt / TICKET.lag) : 1
+    lagYaw += (yaw - lagYaw) * k; lagP.lerp(wp, k)
+    ticket.rotation.y = Math.sin(t * 0.45) * TICKET.swing + (lagYaw - yaw) // (held back by the water as the glass turns)
+    { // (and bowed by it, its ends dragging behind as it is spun — easing back flat)
+      const want = THREE.MathUtils.clamp((yaw - lagYaw) * TICKET.bend, -0.25, 0.25)
+      const nb = bow + (want - bow) * (1 - Math.exp(-dt * 6))
+      if (Math.abs(nb - bow) > 1e-4 || (nb !== 0 && Math.abs(nb) < 1e-4)) { bow = Math.abs(nb) < 1e-4 ? 0 : nb; bend(bow) }
+    }
     ticket.rotation.z = Math.sin(t * 0.31) * 0.06
     ticket.rotation.x = Math.sin(t * 0.37 + 1) * 0.12
-    ticket.position.y = 0.05 + Math.sin(t * 0.6) * 0.05
+    off.copy(lagP).sub(wp).clampLength(0, 0.35).applyQuaternion(q.invert()) // (and as it is shaken: left behind, never through the glass — in the globe's own frame)
+    const sc = g.getWorldScale(wp).x || 1
+    ticket.position.set(off.x / sc, 0.05 + Math.sin(t * 0.6) * 0.05 + off.y / sc, off.z / sc)
   }
   g.add(festoons())
   return g

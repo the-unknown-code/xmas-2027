@@ -3,7 +3,7 @@
  * (trail-worker.ts), or on the page when the browser can't hand the canvas over.
  * It holds no input logic: the page sends it the pointer, the ink points and the settings.
  */
-export type TrailCfg = { on: boolean; points: number; width: number; follow: number; spring: number; opacity: number; colour: string; sparks: number; sparkLife: number; sparkSize: number; taper: number; ink: boolean; inkHold: number; inkFade: number }
+export type TrailCfg = { on: boolean; points: number; width: number; follow: number; spring: number; opacity: number; colour: string; taper: number; ink: boolean; inkHold: number; inkFade: number }
 export type Circle = { x: number; y: number; r: number } | null
 export type TrailMsg =
   | { k: 'init'; canvas: OffscreenCanvas; w: number; h: number; cfg: TrailCfg }
@@ -33,9 +33,6 @@ export class TrailPainter {
   private h = 0
   private circle: Circle = null
   private ink: ({ x: number; y: number; t: number } | null)[] = []
-  /** the gold specks left behind (x, y, drift, age, life); at most SPARKS_MAX */
-  private sparks: { x: number; y: number; vx: number; vy: number; age: number; life: number; s: number }[] = []
-  private moved = 0
   private ctx: Ctx
 
   constructor(private canvas: HTMLCanvasElement | OffscreenCanvas, private cfg: TrailCfg, w: number, h: number) {
@@ -65,14 +62,6 @@ export class TrailPainter {
 
   private move(x: number, y: number) {
     if (!this.cfg.on) return
-    // (a few gold specks left behind as it moves: by the distance travelled, never more than a handful alive)
-    if (this.seen && this.cfg.sparks > 0) {
-      this.moved += Math.hypot(x - this.target.x, y - this.target.y) * this.cfg.sparks / 100
-      while (this.moved >= 1) {
-        this.moved -= 1
-        if (this.sparks.length < 60) this.sparks.push({ x: x + (Math.random() - 0.5) * 6, y: y + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 14, vy: 6 + Math.random() * 18, age: 0, life: this.cfg.sparkLife * (0.6 + Math.random() * 0.6), s: this.cfg.sparkSize * (0.5 + Math.random() * 0.7) })
-      }
-    }
     this.target.x = x; this.target.y = y
     if (!this.seen) { this.seen = true; this.reset(x, y) }
     this.wake()
@@ -110,8 +99,7 @@ export class TrailPainter {
     c.clearRect(0, 0, this.w, this.h)
     const inking = this.drawInk(performance.now() / 1000)
     if (T.on) this.drawTrail()
-    const sparking = this.drawSparks(dt)
-    if (spread < 0.5 && !inking && !sparking) { c.clearRect(0, 0, this.w, this.h); this.raf = 0; return }
+    if (spread < 0.5 && !inking) { c.clearRect(0, 0, this.w, this.h); this.raf = 0; return }
     this.raf = raf(this.tick)
   }
 
@@ -147,22 +135,7 @@ export class TrailPainter {
     this.ctx.fillStyle = this.cfg.colour
   }
 
-  /** the specks: drifting down a little, fading — squares, cheap; false once none are left */
-  private drawSparks(dt: number) {
-    if (!this.sparks.length) return false
-    const c = this.ctx
-    c.fillStyle = this.cfg.colour
-    this.sparks = this.sparks.filter((p) => (p.age += dt) < p.life)
-    for (const p of this.sparks) {
-      p.x += p.vx * dt; p.y += p.vy * dt
-      const k = 1 - p.age / p.life
-      c.globalAlpha = k * k * this.cfg.opacity
-      const s = p.s * (0.4 + 0.6 * k)
-      c.fillRect(p.x - s / 2, p.y - s / 2, s, s)
-    }
-    c.globalAlpha = 1
-    return this.sparks.length > 0
-  }
+
 
   private drawTrail() {
     const P = this.pts, n = P.length

@@ -69,6 +69,10 @@ export class SparkleCaption {
     SparkleCaption.blocked = on
   }
   static get isBlocked() { return SparkleCaption.blocked }
+  /** when the last caption began to go (ms), so nothing else comes up at the foot while it is still fading */
+  private static outAt = -1e9
+  /** a caption is up, or still fading away (nothing else at the foot meanwhile: the gold riddles wait) */
+  static get showing() { return !!SparkleCaption.live || performance.now() - SparkleCaption.outAt < 900 }
   /** `rounds`: [done, of] — a row of small boxes over it, so many filled (Willy Wonka's rounds, as the lesson's strip) */
   show(text: string, rounds: [number, number] | null = null) {
     if (SparkleCaption.blocked) return
@@ -88,12 +92,16 @@ export class SparkleCaption {
       L.append(s)
     })
     L.style.setProperty('--size', String(this.look.size))
-    L.style.bottom = `max(${CAPTION_PLACE.bottom}vh, var(--cap-min, 0px), calc(var(--ic-bottom, 14px) + var(--hint-h, 0px)))` // (and always above the hint button at the foot) // (kept above the gold key at the foot while it is up: clock-legend.ts)
+    { // (where it sits is settled now, once: kept above the gold words and the hint button at the foot, and not moved
+      //  while it is up — nothing at the foot may push it about)
+      const cs = getComputedStyle(document.documentElement), px = (v: string) => parseFloat(cs.getPropertyValue(v)) || 0
+      L.style.bottom = `${Math.ceil(Math.max(innerHeight * CAPTION_PLACE.bottom / 100, px('--cap-min'), (px('--ic-bottom') || 14) + px('--hint-h')))}px`
+    } // (kept above the gold key at the foot while it is up: clock-legend.ts)
     L.style.left = `${CAPTION_PLACE.across}vw`; L.style.right = `${-CAPTION_PLACE.across}vw`
     this.root.classList.remove('is-out')
     this.root.classList.add('is-on')
     clearTimeout(this.hideAt)
-    this.hideAt = window.setTimeout(() => this.root.classList.add('is-out'), (lead + this.look.hold + (text.length * 0.045) / (this.look.speed ?? 1)) * 1000)
+    this.hideAt = window.setTimeout(() => { this.root.classList.add('is-out'); SparkleCaption.outAt = performance.now(); if (SparkleCaption.live === this) SparkleCaption.live = null }, (lead + this.look.hold + (text.length * 0.045) / (this.look.speed ?? 1)) * 1000)
     this.burst()
     this.flourish()
     this.onShow?.()
@@ -213,6 +221,7 @@ export class SparkleCaption {
     cancelAnimationFrame(this.lineRaf)
     this.path.setAttribute('d', '')
     this.root.classList.add('is-out')
+    SparkleCaption.outAt = performance.now()
   }
 
   dispose() { cancelAnimationFrame(this.raf); clearTimeout(this.hideAt); this.root.remove() }

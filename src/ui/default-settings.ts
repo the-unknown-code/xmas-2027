@@ -602,7 +602,7 @@ export const DEFAULT_SETTINGS: any = {
                                             "on": true,
                                             "letters' height (of the screen: 1 = top to bottom)": 1,
                                             "blur (of the screen height)": 0.009,
-                                            "how visible": 0.02,
+                                            "how visible": 0.055,
                                             "fades in over (s)": 0.9
                                         },
                                         "folders": {}

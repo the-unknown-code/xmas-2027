@@ -1,3 +1,4 @@
+import { SparkleCaption } from './sparkle-caption'
 /** The gold key at the foot of the picture, centred on the line of the bottom icons: a few words in gold.
  *  While the clock is open with gold on it: what the gold means. Now and then while it is not, if something can still be
  *  found from this scene: the riddle of one of them, at random — the clock's gold riddle — centred, on two lines at most.
@@ -154,7 +155,7 @@ export class ClockLegend {
  *  cursor, the opening (preloader, title card, lesson) */
 function busy() {
   const b = document.body
-  return !!document.querySelector('.film-exit.is-on, .wonka-cue.is-on:not(.is-out)') || b.dataset.cursor === 'wait'
+  return SparkleCaption.showing || !!document.querySelector('.film-exit.is-on') || b.dataset.cursor === 'wait' // (a caption up — Santa's, Willy Wonka's — or still fading: never under it)
     || 'lesson' in b.dataset || b.classList.contains('intro-hold') || b.classList.contains('pre-open')
 }
 

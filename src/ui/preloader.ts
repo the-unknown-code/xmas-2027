@@ -19,7 +19,14 @@ export class Preloader {
   private tips: PreloaderTips
   /** the loading globe stirred by a click while it loads (a secret: E01) */
   stirred = false
-  private stir = () => { this.stirred = true; this.worker?.postMessage({ stir: true }); this.drawer?.stir() }
+  /** (only a click on the glass itself, and only the first: one burst, one secret) */
+  private stir = (e: PointerEvent) => {
+    if (this.stirred) return
+    const W = innerWidth, H = innerHeight, R = Math.min(W, H) * 0.085, cx = W / 2, cy = H / 2 - R * 0.35 // (as preloader-draw.ts places it)
+    if (Math.hypot(e.clientX - cx, e.clientY - cy) > R) return
+    this.stirred = true; removeEventListener('pointerdown', this.stir)
+    this.worker?.postMessage({ stir: true }); this.drawer?.stir()
+  }
 
   constructor() {
     const style = document.createElement('style')

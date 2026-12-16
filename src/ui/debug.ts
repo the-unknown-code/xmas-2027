@@ -1,3 +1,4 @@
+import { TITLE_DUST } from './title-dust'
 import { HINT_DOCK, fitHint } from './icon-bar'
 import { FLOAT } from '../physics/baubles'
 import { CLOCK_LEGEND } from './clock-legend'
@@ -253,9 +254,6 @@ export function initDebug(xp: Experience, visible = true) {
     fmt.add(MOUSE_TRAIL, 'taper', 0.2, 4, 0.05).name('taper to the tail')
     fmt.add(MOUSE_TRAIL, 'opacity', 0, 1, 0.01).name('opacity')
     fmt.addColor(MOUSE_TRAIL, 'colour').name('colour (gold, as the ribbons)')
-    fmt.add(MOUSE_TRAIL, 'sparks', 0, 15, 0.5).name('gold specks left behind (per 100 px moved, 0 = none)')
-    fmt.add(MOUSE_TRAIL, 'sparkLife', 0.2, 3, 0.05).name('specks: last (s)')
-    fmt.add(MOUSE_TRAIL, 'sparkSize', 0.5, 6, 0.1).name('specks: size (px)')
     fmt.add(MOUSE_TRAIL, 'ink').name('draw a line on the globe')
     fmt.add(MOUSE_TRAIL, 'inkHold', 0, 5, 0.05).name('globe line: lasts (s, part 1)')
     fmt.add(MOUSE_TRAIL, 'inkFade', 0.05, 5, 0.05).name('globe line: lasts (s, part 2)')
@@ -263,6 +261,10 @@ export function initDebug(xp: Experience, visible = true) {
   }
   {
     const fsn = gui.addFolder('🔊 Sound')
+    { const fnp = fsn.addFolder('Note chimes come first (the tune)'); fnp.close()
+      fnp.add(xp.sound.notePriority, 'dip', 0, 1, 0.01).name('everything else dips to (× its level) as a note rings')
+      fnp.add(xp.sound.notePriority, 'hold', 0, 2, 0.05).name('…for (s)')
+      fnp.add(xp.sound.notePriority, 'back', 0.05, 2, 0.05).name('…and comes back over (s)') }
     fsn.add(xp.sound, 'musicFade', 0.05, 5, 0.05).name('Scene music: fades in / out over (s)')
     const snd = xp.sound, m = snd.mix, apply = () => snd.applyMix()
     fsn.add({ get on() { return snd.enabled }, set on(v: boolean) { snd.setEnabled(v) } }, 'on').name('sound on')
@@ -913,6 +915,13 @@ export function initDebug(xp: Experience, visible = true) {
       fg.add(GHOST_TITLE, 'grow', 0, 0.3, 0.005).name('grows (bigger by this much a second: 0.06 = 6%)')
       fg.add(GHOST_TITLE, 'fade', 0, 5, 0.05).name('fades as it grows (1 = gone once twice its size)')
       fg.add(GHOST_TITLE, 'fadeIn', 0.05, 4, 0.05).name('fades in over (s)') }
+    { const fdu = fTitle.addFolder('Gold dust behind the title (on the black)'); fdu.close()
+      fdu.add(TITLE_DUST, 'on').name('on')
+      fdu.add(TITLE_DUST, 'count', 0, 150, 1).name('how many motes')
+      fdu.add(TITLE_DUST, 'size', 0.5, 5, 0.1).name('size (px)')
+      fdu.add(TITLE_DUST, 'drift', 0, 60, 1).name('drift (px a second)')
+      fdu.add(TITLE_DUST, 'opacity', 0, 1, 0.01).name('how much it shows')
+      fdu.addColor(TITLE_DUST, 'colour').name('colour') }
     fr.add(REVEAL, 'icon', 0, 0.35, 0.01).name('film icon: height (of the block)')
     fr.add(REVEAL, 'year', 0, 0.25, 0.005).name('year: height (of the block)')
     fr.add(REVEAL, 'iconGap', 0, 0.3, 0.005).name('gap: icon to title (of the block)')
@@ -1575,6 +1584,8 @@ export function initDebug(xp: Experience, visible = true) {
   fRead.add(OZ_GORES, 'haloTone', 0, 1, 0.01).name('Oz: its brightness')
   fRead.add(TICKET, 'width', 0.8, 1.8, 0.01).name('Polar: ticket width (next visit)')
   fRead.add(TICKET, 'swing', 0, 1, 0.01).name('Polar: ticket turns to and fro (rad)')
+  fRead.add(TICKET, 'lag', 0, 3, 0.05).name('Polar: ticket lags in the glycerine (s, 0 = none)')
+  fRead.add(TICKET, 'bend', 0, 2, 0.05).name('Polar: ticket bends as the globe is spun (0 = flat)')
   fRead.add(TICKET.bright, 'value', 0.6, 2.5, 0.01).name('Polar: ticket brightness')
   fRead.add(TICKET, 'believeAt', -0.5, 0.5, 0.01).name('Polar: BELIEVE on the ticket, down from the middle (next visit)')
   fRead.add(TICKET, 'believeSize', 0.3, 1.5, 0.01).name('Polar: BELIEVE size (next visit)')
@@ -2209,6 +2220,7 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
       ['snowreel-migrate-1216f', ['riddle 4 (written in the glass)']],
+      ['snowreel-migrate-1216j', ['how visible']], // (only the ghost title's slider is called this)
       ['snowreel-migrate-1216i', ['reminder: first after a scene comes (s)']],
       ['snowreel-migrate-1216h', ['Ribbon: width (the big one)']],
       ['snowreel-migrate-1216g', ['hint button: when nothing is left here, it says']],

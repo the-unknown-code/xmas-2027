@@ -1,3 +1,4 @@
+import { TitleDust } from './title-dust'
 import * as THREE from 'three/webgpu'
 import { Fn, If, float, hash, length, log2, max, min, mix, screenSize, screenUV, smoothstep, step, texture, time, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { texNoise } from '../render/noise'
@@ -131,6 +132,7 @@ export class FilmTitle {
   /** a film found (kept for the next visit by the experience) */
   onFound?: (scene: string) => void
   private sparks: SparkLayer
+  private dust = new TitleDust()
   /** the title again, huge and faint on the black, drifting left */
   readonly ghost = new GhostTitle()
 
@@ -461,6 +463,8 @@ export class FilmTitle {
       if (this.inkOpen.value <= 0) this.black.value = k * k * (3 - 2 * k)
       if (k >= 1) this.blackIn = -1
     }
+    // (gold dust drifting in the black behind a film's title, gone as the ink opens onto the scene)
+    this.dust.update(dt, this.revealing ? this.black.value * (1 - this.inkOpen.value) : 0)
     if (this.t < 0) { this.sparks.update(dt, null); return }
     const C = FILM_TITLE
     this.t += dt

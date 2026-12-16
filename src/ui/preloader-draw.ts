@@ -102,7 +102,6 @@ export class GlobeDrawer {
     c.setLineDash([]); c.globalAlpha = seg(0.9, 1)
     c.fillStyle = 'rgba(255,236,196,.95)'; c.beginPath(); c.arc(0, ty - R * 0.66, Math.max(1.4, R / 60), 0, Math.PI * 2); c.fill()
     // the snow: drifting down slowly, swaying, settling into the drift (and new flakes coming from above)
-    c.fillStyle = 'rgba(250,247,240,1)'
     const swirl = (st >= 0 ? Math.exp(-st * 1.2) : 0) + (sr >= 0 ? 0.6 * Math.exp(-sr * 1.5) : 0)
     for (let fi = this.flakes.length - 1; fi >= 0; fi--) {
       const f = this.flakes[fi]
@@ -112,6 +111,7 @@ export class GlobeDrawer {
       const d = f.x * f.x + f.y * f.y
       if (d > 0.9) { const k = Math.sqrt(0.9 / d); f.x *= k; f.y *= k; f.vx *= -0.3 }
       if (st < 0 && f.y > level && f.vy > 0) { if (f.burst) { this.flakes.splice(fi, 1); continue } Object.assign(f, this.newFlake()) } // (a burst flake settles back into the drift: gone)
+      c.fillStyle = f.burst ? '#e3b04b' : 'rgba(250,247,240,1)' // (the burst a click throws up: gold, as the secrets are)
       c.globalAlpha = (0.45 + 0.55 * Math.sin(t * 2 + f.ph) ** 2) * inA
       c.beginPath(); c.arc(f.x * R, f.y * R, f.r * (R / 90), 0, Math.PI * 2); c.fill()
     }

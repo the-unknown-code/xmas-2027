@@ -70,6 +70,12 @@ export class Sound {
   private bus!: Record<keyof Sound['groups'], GainNode>
   private muffle!: BiquadFilterNode
   private duck!: GainNode
+  /** the notes' way out (past the ducking under Santa), and the dip of everything else as one rings — the notes come first */
+  private notesOut!: GainNode
+  private noteDip!: GainNode
+  private musicNoteDip!: GainNode
+  /** a note ringing: everything else dips to `dip` (× its level) for `hold` s, and comes back over `back` s */
+  readonly notePriority = { dip: 0.45, hold: 0.35, back: 0.3 }
   private musicDuck!: GainNode
   private farLP!: BiquadFilterNode
   private farSend!: GainNode
@@ -184,10 +190,12 @@ export class Sound {
     this.bus.ambience.connect(this.farLP).connect(this.master) // far → (its own darkening) → the world's path
     this.farLP.connect(this.farSend).connect(room) //  …and more of it into the room's echo
     for (const k of ['globe', 'objects', 'events'] as const) this.bus[k].connect(this.master)
-    this.master.connect(this.duck).connect(this.muffle)
+    this.noteDip = ctx.createGain(); this.musicNoteDip = ctx.createGain()
+    this.master.connect(this.noteDip).connect(this.duck).connect(this.muffle)
+    this.notesOut = ctx.createGain(); this.notesOut.connect(this.muffle) // (the notes: the room's tone, but never ducked)
     this.muffle.connect(limit)
     const musicRoom = ctx.createGain(); musicRoom.gain.value = 0.25
-    this.bus.music.connect(this.musicDuck).connect(limit) // music: past the muffle
+    this.bus.music.connect(this.musicNoteDip).connect(this.musicDuck).connect(limit) // music: past the muffle
     this.musicDuck.connect(musicRoom).connect(room)
     this.voiceOut = ctx.createGain()
     this.bus.cues.connect(this.voiceOut).connect(limit) // the voice: dry, past everything
@@ -1868,13 +1876,16 @@ export class Sound {
   private arriveN = 0
   chime(note: number, pan: number, loud = 1) {
     this.interruptVoice()
-    if (!this.room(40) || !this.spaced('chime' + note, 0.05)) return
-    const ctx = this.ctx!, now = ctx.currentTime, k = this.mix.clink
+    // (a note is never dropped for want of room, nor lost under anything else: it has its own way out, and the rest dips)
+    if (!this.ctx || this.ctx.state !== 'running' || !this.spaced('chime' + note, 0.05)) return
+    const ctx = this.ctx!, now = ctx.currentTime, k = this.mix.clink * this.bus.objects.gain.value
+    { const P = this.notePriority
+      for (const d of [this.noteDip, this.musicNoteDip]) { d.gain.cancelScheduledValues(now); d.gain.setValueAtTime(d.gain.value, now); d.gain.linearRampToValueAtTime(P.dip, now + 0.03); d.gain.setTargetAtTime(1, now + P.hold, P.back / 3) } }
     const f0 = [1881, 879, 938][note] ?? 938
     const out = ctx.createGain(), p = ctx.createStereoPanner()
     out.gain.value = 0.55 * k * loud
     p.pan.value = clamp(pan * 0.8, -1, 1)
-    out.connect(p).connect(this.bus.objects)
+    out.connect(p).connect(this.notesOut)
     // the bell: the fundamental, a partial just over the octave and one at about two octaves, as measured, the high ones dying first
     const parts: [number, number, number][] = [[1, 0.6, 1.5], [2.03, 0.3, 0.7], [4.1, 0.12, 0.3]]
     for (const [ratio, amp, dec] of parts) {

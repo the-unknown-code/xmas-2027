@@ -18,8 +18,6 @@ export const MOUSE_TRAIL = {
   opacity: 0.85,
   /** its colour: gold, as the clock's and the ribbons' */
   colour: '#e3b04b',
-  /** a few gold specks left behind it as it moves: how many per 100 px moved (0 = none), how long each lasts (s), how big (px) */
-  sparks: 3, sparkLife: 0.9, sparkSize: 2.2,
   /** how the width runs to the tail: 1 = evenly, higher = thin sooner, lower = thick longer */
   taper: 1,
   /** drawing on the globe: the trail left on the glass where the pointer passes */
@@ -84,7 +82,7 @@ export class MouseTrail {
   private cfg(): TrailCfg { return { ...MOUSE_TRAIL } }
   /** the settings to the painter, only when a slider changed them */
   private syncCfg() {
-    const T = MOUSE_TRAIL, key = `${T.on}${T.points}${T.width}${T.follow}${T.spring}${T.opacity}${T.colour}${T.sparks}${T.sparkLife}${T.sparkSize}${T.taper}${T.ink}${T.inkHold}${T.inkFade}`
+    const T = MOUSE_TRAIL, key = `${T.on}${T.points}${T.width}${T.follow}${T.spring}${T.opacity}${T.colour}${T.taper}${T.ink}${T.inkHold}${T.inkFade}`
     if (key !== this.cfgKey) { this.cfgKey = key; this.send({ k: 'cfg', cfg: this.cfg() }) }
   }
 
