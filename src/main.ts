@@ -85,6 +85,7 @@ import { Preloader } from './ui/preloader'
 import { MouseTrail } from './ui/mouse-trail'
 import { LivingFavicon } from './ui/living-favicon'
 import { consoleLogo } from './ui/console-logo'
+import { LITE } from './core/lite'
 
 prefetchTextures() // (the pictures start downloading now, while the graphics engine starts)
 
@@ -101,7 +102,7 @@ consoleLogo() // (Santa's face in the console, for whoever looks there)
 const trail = new MouseTrail()
 const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (the tuning panel shown: never in production)
 const xp = new Experience(canvas, cfg)
-const audioReady = xp.prefetchAudio() // (voices and music too, behind the pictures)
+const audioReady = LITE ? Promise.resolve() : xp.prefetchAudio() // (voices and music too, behind the pictures)
 trail.overGlobe = (x, y) => !xp.tutorial.active && xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
 trail.globeCircle = () => xp.globeCircle()
 trail.onStroke = (s) => xp.drawnOnGlass(s) // (an ∞ drawn on the glass: The NeverEnding Story)
@@ -124,23 +125,26 @@ try {
   })
   // (every scene built and compiled while the preloader holds the screen, and Santa's lines fetched — in production the
   // loader waits for all of it, so nothing compiles or loads mid-play; in dev it gives up after 5 s)
-  await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), audioReady])
-  if (IS_SAFARI) void FilmFonts.load().then(() => xp.filmTitle.preload(xp.renderer)) // (once each film's font is in) // (Safari only: every film's title uploaded now, not when it comes)
-  if (IS_SAFARI) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
-  await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
+  // (lite, on a phone: only the scene in view is built; the others come when shaken to)
+  if (!LITE) await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), audioReady])
+  if (IS_SAFARI && !LITE) void FilmFonts.load().then(() => xp.filmTitle.preload(xp.renderer)) // (once each film's font is in) // (Safari only: every film's title uploaded now, not when it comes)
+  if (IS_SAFARI && !LITE) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
+  if (!LITE) await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
   probe.stop() // (not finished by now — the tab hidden while it loaded, say: no reload once the experience is on screen)
   await preloader.done()
   if (preloader.stirred) xp.secretsFound.add('E01') // (a secret: the loading globe stirred before the world was built)
-  xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
+  if (!LITE) xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
 } catch (err) {
   console.error(err)
   ;(window as any).__initError = String((err as Error)?.stack || err) // (readable when debugging)
   void preloader.done()
+  if (LITE) { void import('./mobile/mobile-globe').then((m) => m.startMobile()); throw err } // (a phone that can draw neither: the plain 2D globe)
   document.body.insertAdjacentHTML('beforeend',
     '<div class="fallback"><p>This experience needs WebGPU or WebGL2.<br/>Try a recent Chrome, Safari or Firefox.</p></div>')
   throw err
 }
-new UI(xp).start(isGift)
+if (LITE) void import('./mobile/lite-overlay').then((m) => m.startLite(xp)) // (a phone: the globe and its words, no chrome)
+else new UI(xp).start(isGift)
 
 // The tuning panel opens with ?debug. Its defaults, and settings saved with its Save button in this browser,
 // are applied on every visit, panel or not (the panel is then built hidden).

@@ -96,6 +96,7 @@ import { World } from '../render/world'
 import { Snow } from '../render/snow'
 import { ease } from './util'
 import { IS_SAFARI } from './util'
+import { LITE } from './lite'
 /** Safari: the scenes rehearsed with a real scene change while loading (their first coming still held the picture up) */
 const REHEARSE_REAL: SceneId[] = ['cabin', 'polar', 'nightmare']
 
@@ -226,7 +227,7 @@ export class Experience {
   /** the menu may be called up only in a scene at rest: not while one film or scene gives way to another — the blizzard,
    *  a tornado, a flash, a film's title card — until the new one is fully there */
   get menuAllowed() {
-    return this.phase === 'idle' && !this.changing && !this.titleMode && !this.logoMode && this.filmTitle.settled && !this.filmOwed // (`changing` covers every crossing between scenes — a scene's own life after it has come, its train going by, say, does not hold the menu back)
+    return !LITE && this.phase === 'idle' && !this.changing && !this.titleMode && !this.logoMode && this.filmTitle.settled && !this.filmOwed // (`changing` covers every crossing between scenes — a scene's own life after it has come, its train going by, say, does not hold the menu back)
   }
   get menu() {
     if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.secrets = this.secretsFound; this._menu.onText = (text, kind, px, gold) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px, gold ? HOUR_MENU.gold.value : null) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.filmTitle.found.add(scene) /* (played from the clock: straight in, no title sequence) */; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onEgg = (id) => (id ? this.eggShot.show(id) : this.eggShot.hide()); this._menu.onClose = () => { this.eggShot.hide(); this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
@@ -2009,6 +2010,7 @@ export class Experience {
   private flashTo: SceneId | null = null
   private flashToStep(dt: number) {
     if (this.flashToT < 0) return
+    if (LITE) { this.flashToT = -1; this.flashTo = null; return } // (lite: no film comes in under a flash)
     const t0 = this.flashToT, t = (this.flashToT += dt), IN = Math.max(0.01, this.filmExitIn), OUT = Math.max(0.05, this.filmExitOut)
     this.post.blind.value = t < IN ? Math.max(t / IN, this.midnightBlack) : Math.max(0, 1 - (t - IN) / OUT) // (out of midnight's black: it does not lift before the Nightmare is there)
     // (after the swap flashTo is still set until it ends: into the Nightmare, a black flash, not a white one)
@@ -2322,6 +2324,7 @@ export class Experience {
   private sceneWas: SceneId | null = null
   private swapNow(scene: SceneId) {
     if (this.tutorial.active) return // (the lesson: no scene changes)
+    if (LITE && (SECRET_SCENES.includes(scene) || scene === 'rocket')) return // (lite, on a phone: never a film)
     // a film found for the first time: the old scene fades to black first, and only then is the film put in, under the
     // black (OLD SCENE → TITLE → NEW SCENE); see revealStep
     if (!this.rehearsing && !this.revealSwapping && scene !== 'rocket' && this.filmTitle.willReveal(scene) && this.cfg.scene !== scene) { // (Méliès' is found when the moon is struck, not when it comes)

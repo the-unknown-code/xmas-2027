@@ -41,6 +41,7 @@ import { softCutout } from '../render/soft-cutout'
 import { time as rTime, sin as rSin, texture as rTex, vec2 as rVec2, step as rStep } from 'three/tsl'
 import { texNoise, texNoiseXYZ, noiseAny } from '../render/noise'
 import { QUALITY } from '../core/quality'
+import { LITE } from '../core/lite'
 
 /** a new backdrop spreading in like the ink the page opens with (on a shake's new scene): how long it takes (s) — its
  *  edge, fingers and wash are the opening's own */
@@ -335,6 +336,7 @@ export class MoodController {
     // always five: one rains the Christmas balls down, three chime (Willy Wonka's), one brings the moon down
     const n = BALLS
     this.ballFade.value.set(wide ? 0.3 : -2, wide ? 0.45 : -1)
+    if (LITE) this.ballFade.value.set(98, 99) // (lite, on a phone: no ornaments hang at all)
     // which one is the pull-cord that works: the others only swing and stretch
     this.secret = Math.floor(r() * n)
     // …and three of the others are chimes, each its own note (low, middle, high), in no order along the row
@@ -523,6 +525,7 @@ export class MoodController {
 
   /** which hanging ornament is at this point of the window (in pixels), or −1 */
   ballAt(clientX: number, clientY: number, slack = 0.012) {
+    if (LITE) return -1 // (none to pull on a phone)
     const x = (clientX / innerWidth - 0.5) * this.aspect.value
     const up = 1 - clientY / innerHeight
     return this.ballsAt.findIndex((b, i) => {

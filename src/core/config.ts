@@ -1,3 +1,4 @@
+import { LITE } from './lite'
 // Single source of truth: drives the scene, the share URL and the UI.
 
 /** the scenes: the first four come by shaking the globe; the rest only by their own triggers (SECRET_SCENES) */
@@ -72,7 +73,7 @@ let bag: SceneId[] = []
 let moonPulled = false
 export function markMoonPulled() { moonPulled = true }
 function nextFromBag(current: SceneId, r: () => number): SceneId {
-  const regular = SCENES.filter((s) => !SECRET_SCENES.includes(s) && (s !== 'rocket' || moonPulled)) as SceneId[] // (shaking: the ordinary scenes only — the rocket once the moon has been pulled; the secret ones come by their own triggers)
+  const regular = SCENES.filter((s) => !SECRET_SCENES.includes(s) && (s !== 'rocket' || (moonPulled && !LITE))) as SceneId[] // (shaking: the ordinary scenes only — the rocket once the moon has been pulled; the secret ones come by their own triggers)
   if (!moonPulled) bag = bag.filter((s) => s !== 'rocket')
   if (!bag.length) {
     bag = [...regular] // (every round holds every scene there is — the one you started in too; only never twice in a row)
