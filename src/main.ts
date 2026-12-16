@@ -99,14 +99,16 @@ if (location.hash) history.replaceState(null, '', location.pathname + location.s
 
 const preloader = new Preloader()
 consoleLogo() // (Santa's face in the console, for whoever looks there)
-const trail = new MouseTrail()
+const trail = LITE ? null : new MouseTrail() // (a phone: no trail)
 const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (the tuning panel shown: never in production)
 const xp = new Experience(canvas, cfg)
 const audioReady = LITE ? Promise.resolve() : xp.prefetchAudio() // (voices and music too, behind the pictures)
-trail.overGlobe = (x, y) => !xp.tutorial.active && xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
-trail.globeCircle = () => xp.globeCircle()
-trail.onStroke = (s) => xp.drawnOnGlass(s) // (an ∞ drawn on the glass: The NeverEnding Story)
-trail.onSmear = (v, pan) => xp.sound.smear(v, pan) // (and the finger squeaks on it)
+if (trail) {
+  trail.overGlobe = (x, y) => !xp.tutorial.active && xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
+  trail.globeCircle = () => xp.globeCircle()
+  trail.onStroke = (s) => xp.drawnOnGlass(s) // (an ∞ drawn on the glass: The NeverEnding Story)
+  trail.onSmear = (v, pan) => xp.sound.smear(v, pan) // (and the finger squeaks on it)
+}
 new LivingFavicon().start() // (the Snowreel mark in the tab, its reel turning)
 xp.onProgress = (k, what) => preloader.set(k, what)
 try {

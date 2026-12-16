@@ -1488,7 +1488,7 @@ export class Experience {
       const watching = !this.idleInFilms && (SECRET_SCENES.includes(this.cfg.scene) || this.titleMode)
       this.idle = watching || this._menu?.isOpen ? 0 : this.idle + dt // (the menu up: the scene is held, nothing comes)
       if (this.tutorial.active) this.idle = 0 // (no idle scene during the lesson)
-      if (this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
+      if (!LITE && this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
     } else {
       this.seanceT += dt
       // Scrooge: on its third visit, once the smoke has filled the glass, the scene behind it changes
@@ -2012,7 +2012,7 @@ export class Experience {
   private flashTo: SceneId | null = null
   private flashToStep(dt: number) {
     if (this.flashToT < 0) return
-    if (LITE) { this.flashToT = -1; this.flashTo = null; return } // (lite: no film comes in under a flash)
+    if (LITE && this.flashTo && (SECRET_SCENES.includes(this.flashTo) || this.flashTo === 'rocket')) { this.flashToT = -1; this.flashTo = null; return } // (lite: no film comes in under a flash)
     const t0 = this.flashToT, t = (this.flashToT += dt), IN = Math.max(0.01, this.filmExitIn), OUT = Math.max(0.05, this.filmExitOut)
     this.post.blind.value = t < IN ? Math.max(t / IN, this.midnightBlack) : Math.max(0, 1 - (t - IN) / OUT) // (out of midnight's black: it does not lift before the Nightmare is there)
     // (after the swap flashTo is still set until it ends: into the Nightmare, a black flash, not a white one)
@@ -2300,7 +2300,7 @@ export class Experience {
       const k = Math.min(1, this.midnightT / Math.max(0.05, CROOKED.midnight)); this.midnightDark = CROOKED.dark * k * k * (3 - 2 * k)
       // …and all the way out to black — nothing left — held black into the Nightmare's (black) flash
       this.midnightBlack = Math.pow(k, 1.5); this.post.blindTone.value = 0; this.post.blind.value = this.midnightBlack
-      if (this.midnightT >= CROOKED.midnight + CROOKED.hold && !this.changing) { this.midnightT = -1; this.prepare('nightmare'); this.flashFree = true; this.noFlashFor = 0; this.flashToT = 0; this.flashTo = 'nightmare' }
+      if (this.midnightT >= CROOKED.midnight + CROOKED.hold && !this.changing) { const to: SceneId = LITE ? peekRandom(this.cfg).scene : 'nightmare'; this.midnightT = -1; this.prepare(to); this.flashFree = true; this.noFlashFor = 0; this.flashToT = 0; this.flashTo = to } // (a phone: out of the black into the next ordinary scene, not the Nightmare)
       return
     }
     // turning the globe turns a hand, one step for each few degrees: spun to the right, the hours go on one by one;
@@ -4331,7 +4331,7 @@ export class Experience {
     // things the films set beside the globe (the sword, the fan, the cans, the nutcracker), whatever the window's width
     const dist = Math.max(1.66 / t, (portrait ? 1.14 : 1.3) / (t * aspect), portrait ? 0 : this.sideRoom / (t * aspect)) * (LITE ? LITE_VIEW.zoomOut : 1) // (a phone: a little farther back)
     this.camHome.set(0, -0.36, dist)
-    this.camLook.set(0, portrait ? 0.2 : -0.07, 0)
+    this.camLook.set(0, (portrait ? 0.2 : -0.07) - (LITE && portrait ? LITE_VIEW.up : 0), 0) // (a phone: raised toward the top, the words below)
     this.camera.position.copy(this.camHome)
     this.camera.lookAt(this.camLook)
     this.camera.updateProjectionMatrix()
