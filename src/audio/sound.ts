@@ -1745,38 +1745,60 @@ export class Sound {
       d.connect(b).connect(dg).connect(out); this.release(d, t + 0.06, now)
     }
   }
-  /** a film found: a short sting of our own — a rising run of bell tones, a warm chord swelling under it, and a
-   *  shimmer of tiny bells on top, ringing away. level: how loud; bells / pad / shimmer: each part's share */
-  readonly jingleMix = { level: 0.7, bells: 1, pad: 0.6, shimmer: 0.5 }
+  /** a film found: a short sting of our own — a quick harp-like sweep of glassy bells up into a held chord, a breath
+   *  of air rising with it, a warm chord swelling under it, and a cloud of fairy dust: dozens of tiny glints scattered
+   *  across left and right, thickening then drifting away. level: how loud; bells / pad / shimmer / dust / whoosh:
+   *  each part's share; grains: how many glints of dust */
+  readonly jingleMix = { level: 0.7, bells: 1, pad: 0.6, shimmer: 0.5, dust: 0.7, grains: 70, whoosh: 0.35 }
   filmJingle() {
     if (!this.ctx) return
     const ctx = this.ctx, now = ctx.currentTime + 0.05, M = this.jingleMix
     const out = ctx.createGain(); out.gain.value = M.level; out.connect(this.bus.events)
     const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12)
-    // a bell: a sine and a bright inharmonic partial, struck and ringing away
-    const bell = (m: number, at: number, k: number, ring = 1.8) => {
-      for (const [mul, g] of [[1, 1], [2.76, 0.28], [5.4, 0.08]] as const) {
+    // a glassy bell (celesta-like: the fundamental, its octave and a faint bright partial), struck, ringing away, placed
+    const bell = (m: number, at: number, k: number, ring = 1.8, pan = 0) => {
+      const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(out)
+      for (const [mul, g] of [[1, 1], [2, 0.35], [4.07, 0.12], [6.3, 0.04]] as const) {
         const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = hz(m) * mul
-        og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(k * g * 0.22 * M.bells, at + 0.006); og.gain.exponentialRampToValueAtTime(0.0001, at + ring / mul ** 0.4)
-        o.connect(og).connect(out); this.release(o, at + ring + 0.1, at)
+        og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(k * g * 0.2 * M.bells, at + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, at + ring / mul ** 0.5)
+        o.connect(og).connect(p); this.release(o, at + ring + 0.1, at)
       }
     }
-    // the run: up through a bright chord, the last note held longer
-    const run = [62, 66, 69, 73, 76, 81]
-    run.forEach((m, i) => bell(m, now + i * 0.085, 0.75 + i * 0.05, i === run.length - 1 ? 3.2 : 1.6))
-    bell(78, now + 0.62, 0.55, 3); bell(85, now + 0.7, 0.35, 2.6) // (a last answer above it)
-    // the chord under it: soft detuned saws through a slowly opening filter, swelling and dying away
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6
-    lp.frequency.setValueAtTime(300, now); lp.frequency.exponentialRampToValueAtTime(2200, now + 1.2); lp.frequency.exponentialRampToValueAtTime(600, now + 3.4)
-    const pg = ctx.createGain(); pg.gain.setValueAtTime(0.0001, now); pg.gain.exponentialRampToValueAtTime(0.09 * M.pad, now + 0.5); pg.gain.exponentialRampToValueAtTime(0.0001, now + 3.6)
-    lp.connect(pg).connect(out)
-    for (const m of [50, 57, 62, 66, 69]) for (const det of [-6, 6]) {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = det; o.connect(lp); this.release(o, now + 3.7, now)
+    // the sweep: up two octaves of a bright chord, quick as a hand across harp strings, moving left to right
+    const sweep = [62, 66, 69, 73, 74, 78, 81, 85, 86, 90]
+    sweep.forEach((m, i) => bell(m, now + i * 0.045, 0.6 + i * 0.03, 1.4, -0.6 + i * 0.13))
+    // …and the chord it lands on, held
+    const land = now + sweep.length * 0.045 + 0.05
+    for (const [m, k] of [[74, 0.7], [78, 0.5], [81, 0.55], [86, 0.35]] as const) bell(m, land, k, 3.4, (Math.random() - 0.5) * 0.4)
+    // the air: soft hiss through a band that rises with the sweep, then settles
+    if (M.whoosh > 0) {
+      const n = this.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2
+      bp.frequency.setValueAtTime(900, now); bp.frequency.exponentialRampToValueAtTime(7000, land); bp.frequency.exponentialRampToValueAtTime(3500, land + 1.6)
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.12 * M.whoosh, land); g.gain.exponentialRampToValueAtTime(0.0001, land + 1.8)
+      n.connect(bp).connect(g).connect(out); this.release(n, land + 1.9, now)
     }
-    // the shimmer: tiny high bells, scattered, thinning away
-    for (let i = 0; i < 16; i++) {
-      const at = now + 0.4 + Math.pow(Math.random(), 1.3) * 2.2
-      bell(run[Math.floor(Math.random() * run.length)] + 24, at, 0.18 * M.shimmer * (1 - (at - now) / 3), 0.6)
+    // the chord under it: soft detuned triangles through a slowly opening filter, swelling and dying away
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.6
+    lp.frequency.setValueAtTime(400, now); lp.frequency.exponentialRampToValueAtTime(2600, land + 0.4); lp.frequency.exponentialRampToValueAtTime(700, now + 3.8)
+    const pg = ctx.createGain(); pg.gain.setValueAtTime(0.0001, now); pg.gain.exponentialRampToValueAtTime(0.14 * M.pad, land + 0.2); pg.gain.exponentialRampToValueAtTime(0.0001, now + 4)
+    lp.connect(pg).connect(out)
+    for (const m of [50, 57, 62, 66, 69]) for (const det of [-7, 7]) {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m); o.detune.value = det; o.connect(lp); this.release(o, now + 4.1, now)
+    }
+    // the shimmer: small high bells from the chord, scattered wide, thinning away
+    for (let i = 0; i < 14; i++) {
+      const at = land + Math.pow(Math.random(), 1.4) * 2.2
+      bell(sweep[Math.floor(Math.random() * sweep.length)] + 12, at, 0.2 * M.shimmer * (1 - (at - land) / 2.6), 0.7, Math.random() * 1.6 - 0.8)
+    }
+    // the dust: tiny bright glints, one short sine each, high and everywhere — gathering with the sweep, then drifting off
+    const grains = Math.round(M.grains)
+    for (let i = 0; i < grains && M.dust > 0; i++) {
+      const at = now + 0.15 + Math.pow(Math.random(), 1.8) * 2.8, fade = 1 - Math.min(1, (at - now) / 3.2)
+      const o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner()
+      o.frequency.value = 3000 + Math.random() * 6500; p.pan.value = Math.random() * 2 - 1
+      const len = 0.03 + Math.random() * 0.09
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.035 * M.dust * (0.4 + Math.random() * 0.6) * fade + 0.0002, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + len)
+      o.connect(g).connect(p).connect(out); this.release(o, at + len + 0.02, at)
     }
   }
   readonly snakeMix = { rattle: 0.35, drone: 0.5, scrape: 0.7, hush: 1.4 }
