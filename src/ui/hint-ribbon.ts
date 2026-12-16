@@ -25,6 +25,13 @@ export const SPHERE_RING = { squash: 0.22, size: 1.4, turns: 3 }
 /** hopping from stone to stone ('hop': the emeralds' riddle): in from the left, a little curl round each of the three,
  *  a leap from one to the next, out to the right — height (of each leap, px), curl (× the stone), duration (s) */
 export const HOP_RIBBON = { height: 90, curl: 2.2, duration: 3.4 }
+/** round the window's own edges (the riddles that ask for the window to be shaken): inset (px from the edge), corner
+ *  (rounding, px), laps (times round), duration (s) */
+export const FRAME_RIBBON = { inset: 14, corner: 18, laps: 1.15, duration: 3.6, shake: 7, shakeTime: 1.4, shakeAt: 0.4 }
+/** (and the picture shakes with it, as a shaken window: shake — how far (px), shakeTime — how long (s), shakeAt — after (s)) */
+/** a zig-zag across the whole globe (the riddles that ask for the glass to be broken — scratched until it gives):
+ *  zigs (strokes across), tilt (how much each slants: 0 level … 1 steep), size (× the glass), duration (s) */
+export const ZIGZAG_RIBBON = { zigs: 12, tilt: 0.45, size: 1.03, duration: 4 }
 export const HINT_RIBBON = { colour: '#e3b04b', random: false, on: true, every: 3, everyTo: 5, first: 0.4, size: 1.6, loops: 1, squash: 0.62, strands: 2, delay: 0.12, duration: 2.8, length: 0.3, thick: 2, glow: 0.8, reach: 9, approach: 0.32, swoop: 0.6, fade: 0.9, taper: 0.15 }
 /** (its flight: it comes in from far off on one side (reach, × size), bowing (swoop), winds round the thing `loops`
  *  times and leaves to the far side; approach — the share of each strand spent coming in, and the same going out;
@@ -80,6 +87,67 @@ export class HintRibbon {
     const target = targets.find((t) => t.key === pick.key)!, t = pick.t!
     if (t.screen) { this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow); return }
     this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
+  }
+
+  /** zig-zag across a circle on screen (the globe: x, y, r in px), top left to bottom right, stroke after stroke from
+   *  rim to rim, slanting — like scratches all over the glass */
+  zigzag(c: { x: number; y: number; r: number }) {
+    if (!HINT_RIBBON.on) return false
+    const R = HINT_RIBBON, Z = ZIGZAG_RIBBON, r = c.r * Z.size, n = Math.max(2, Math.round(Z.zigs))
+    const corners: [number, number][] = []
+    const far = Math.max(innerWidth, innerHeight) * 0.25
+    corners.push([c.x - r - far, c.y - r - far * 0.6])
+    for (let i = 0; i <= n; i++) {
+      const y0 = c.y - r * 0.82 + (i / n) * r * 1.64, side = i % 2 ? 1 : -1
+      const y = y0 + side * r * Z.tilt * 0.35, half = Math.sqrt(Math.max(0.05, 1 - ((y - c.y) / r) ** 2)) * r * 0.95
+      corners.push([c.x + side * half, y])
+    }
+    corners.push([c.x + r + far, c.y + r + far * 0.6])
+    const strand = (k: number) => {
+      const out: number[] = [], off = k * 3
+      for (let i = 1; i < corners.length; i++) { const [x0, y0] = corners[i - 1], [x1, y1] = corners[i]; for (let s = i === 1 ? 0 : 1; s <= 24; s++) { const u = s / 24; out.push(x0 + (x1 - x0) * u + off, y0 + (y1 - y0) * u + off) } }
+      return Float32Array.from(out)
+    }
+    this.flights.push({ vis: [null, null], cx: 0, cy: 0, follow: null, glowEl: null as unknown as HTMLDivElement, gw: 0, gh: 0,
+      strands: [strand(0), strand(1)].slice(0, Math.max(1, Math.min(2, R.strands))), t0: performance.now() / 1000, delays: [0, R.delay], dur: Z.duration, len: R.length * 0.6, thick: R.thick, A: 0.1, fade: R.fade, taper: R.taper, glow: R.glow })
+    this.onRing?.(Z.duration, 0)
+    if (!this.raf) this.raf = requestAnimationFrame(this.draw)
+    return true
+  }
+
+  /** run round the window's edges, just inside them: in at the left middle, round by the top, the right, the foot,
+   *  and on a little past where it came in — the frame itself is the thing to shake */
+  /** what shakes with the window-edge ribbon (the picture; set by the experience) */
+  shakeEl: HTMLElement | null = null
+  frame() {
+    if (!HINT_RIBBON.on) return false
+    { // the picture shaken side to side, dying away, as the window would be — the UI stays put
+      const el = this.shakeEl, F0 = FRAME_RIBBON
+      if (el && F0.shake > 0) setTimeout(() => {
+        const t0 = performance.now()
+        const step = (now: number) => {
+          const t = (now - t0) / 1000, k = 1 - t / Math.max(0.1, F0.shakeTime)
+          if (k <= 0) { el.style.translate = ''; return }
+          el.style.translate = `${(Math.sin(t * 38) * F0.shake * k).toFixed(1)}px ${(Math.sin(t * 27 + 1) * F0.shake * 0.35 * k).toFixed(1)}px`
+          requestAnimationFrame(step)
+        }
+        requestAnimationFrame(step)
+      }, F0.shakeAt * 1000)
+    }
+    const R = HINT_RIBBON, F = FRAME_RIBBON, W = innerWidth, H = innerHeight, m = F.inset, c = Math.min(F.corner, (W - 2 * m) / 2, (H - 2 * m) / 2)
+    // the rounded rectangle as a closed outline, sampled evenly by length, starting at the left edge's middle, going up
+    const segs: [number, number][] = []
+    const arc = (cx: number, cy: number, a0: number, a1: number) => { for (let i = 1; i <= 8; i++) { const a = a0 + (a1 - a0) * i / 8; segs.push([cx + Math.cos(a) * c, cy + Math.sin(a) * c]) } }
+    segs.push([m, H / 2]); segs.push([m, m + c]); arc(m + c, m + c, Math.PI, Math.PI * 1.5); segs.push([W - m - c, m]); arc(W - m - c, m + c, -Math.PI / 2, 0)
+    segs.push([W - m, H - m - c]); arc(W - m - c, H - m - c, 0, Math.PI / 2); segs.push([m + c, H - m]); arc(m + c, H - m - c, Math.PI / 2, Math.PI); segs.push([m, H / 2])
+    const len = [0]; for (let i = 1; i < segs.length; i++) len.push(len[i - 1] + Math.hypot(segs[i][0] - segs[i - 1][0], segs[i][1] - segs[i - 1][1]))
+    const L = len[len.length - 1], at = (d: number) => { d = ((d % L) + L) % L; let i = 1; while (i < len.length - 1 && len[i] < d) i++; const u = (d - len[i - 1]) / Math.max(1e-6, len[i] - len[i - 1]); return [segs[i - 1][0] + (segs[i][0] - segs[i - 1][0]) * u, segs[i - 1][1] + (segs[i][1] - segs[i - 1][1]) * u] }
+    const strand = (k: number) => { const N = 360, pts = new Float32Array((N + 1) * 2); for (let i = 0; i <= N; i++) { const [x, y] = at((i / N) * L * F.laps - k * 14); pts[i * 2] = x + (k ? 2 : 0); pts[i * 2 + 1] = y + (k ? 2 : 0) } return pts }
+    this.flights.push({ vis: [null, null], cx: 0, cy: 0, follow: null, glowEl: null as unknown as HTMLDivElement, gw: 0, gh: 0,
+      strands: [strand(0), strand(1)].slice(0, Math.max(1, Math.min(2, R.strands))), t0: performance.now() / 1000, delays: [0, R.delay], dur: F.duration, len: R.length * 0.6, thick: R.thick, A: 0.06, fade: R.fade, taper: R.taper, glow: R.glow })
+    this.onRing?.(F.duration, 0)
+    if (!this.raf) this.raf = requestAnimationFrame(this.draw)
+    return true
   }
 
   /** hop along these points on screen, left to right (px): in from the left, a curl round each, a leap to the next,

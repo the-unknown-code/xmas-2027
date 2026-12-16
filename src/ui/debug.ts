@@ -5,7 +5,7 @@ import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
-import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON } from './hint-ribbon'
+import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON, FRAME_RIBBON, ZIGZAG_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
 import { HOUSE_JUMP, HOUSE_SCARE, MODEL_HOUSE } from '../scenes/model-house'
 import { SNAKE_HOLES, SNAKE_SHADOWS, STRIPE_SNAKES } from '../scenes/films/stripe-snakes'
@@ -793,6 +793,17 @@ export function initDebug(xp: Experience, visible = true) {
     fh.add(SPHERE_RING, 'squash', 0.05, 0.6, 0.01).name('rising round the globe (lift hints): each turn flat … round')
     fh.add(SPHERE_RING, 'size', 0.6, 2, 0.01).name('rising round the globe: size (× the globe)')
     fh.add(SPHERE_RING, 'turns', 0.5, 5, 0.25).name('rising round the globe: times round on the way up')
+    fh.add(FRAME_RIBBON, 'inset', 0, 60, 1).name('shake the window (E02, E03, E18, E28): round the window edges — in from the edge (px)')
+    fh.add(FRAME_RIBBON, 'corner', 0, 80, 1).name('window edges: corner rounding (px)')
+    fh.add(FRAME_RIBBON, 'laps', 0.5, 3, 0.05).name('window edges: times round')
+    fh.add(FRAME_RIBBON, 'duration', 1, 10, 0.1).name('window edges: takes (s)')
+    fh.add(FRAME_RIBBON, 'shake', 0, 30, 0.5).name('window edges: the picture shakes with it (px, 0 = still)')
+    fh.add(FRAME_RIBBON, 'shakeTime', 0.2, 4, 0.1).name('window edges: shakes for (s)')
+    fh.add(FRAME_RIBBON, 'shakeAt', 0, 3, 0.05).name('window edges: shake starts after (s)')
+    fh.add(ZIGZAG_RIBBON, 'zigs', 2, 16, 1).name('break the glass (E05, E06, E30): zig-zag over the globe — strokes')
+    fh.add(ZIGZAG_RIBBON, 'tilt', 0, 1.5, 0.05).name('zig-zag: slant of each stroke')
+    fh.add(ZIGZAG_RIBBON, 'size', 0.4, 1.4, 0.01).name('zig-zag: size (× the glass)')
+    fh.add(ZIGZAG_RIBBON, 'duration', 1, 8, 0.1).name('zig-zag: takes (s)')
     fh.add(HOP_RIBBON, 'height', 20, 300, 5).name('emeralds (Oz): hop from stone to stone — leap height (px)')
     fh.add(HOP_RIBBON, 'curl', 0.5, 5, 0.1).name('emeralds: curl round each stone (× the stone)')
     fh.add(HOP_RIBBON, 'duration', 1, 8, 0.1).name('emeralds: whole hop takes (s)')
@@ -1163,6 +1174,9 @@ export function initDebug(xp: Experience, visible = true) {
   fBox.add({ go: () => xp.ribbon.show() }, 'go').name('▶ ribbon round the globe: show')
   fBox.add(RIBBON, 'turns', 1, 8, 0.1).name('Ribbon: times round')
   fBox.add(RIBBON, 'width', 0.01, 0.4, 0.005).name('Ribbon: width (the big one)')
+  fBox.add(RIBBON, 'stripes', 0, 200, 1).name('Ribbon: diagonal stripes along it (0 = plain)')
+  fBox.add(RIBBON.stripeDark, 'value', 0, 1, 0.01).name('Ribbon: stripes dark (0 black … 1 none)')
+  fBox.add(RIBBON, 'stripeTilt', -3, 3, 0.05).name('Ribbon: stripes lean (1 ≈ 45°, 0 straight across)')
   fBox.add(RIBBON, 'small', 0, 1, 0.01).name('Ribbon: second one — width (× the big one, 0 = none)')
   fBox.add(RIBBON, 'smallOut', 0, 0.3, 0.005).name('Ribbon: second one — further out from the glass')
   fBox.add(RIBBON, 'smallShift', 0, 1, 0.01).name('Ribbon: second one — set round from the big one (of a turn)')
@@ -2187,6 +2201,8 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
       ['snowreel-migrate-1216f', ['riddle 4 (written in the glass)']],
+      ['snowreel-migrate-1216h', ['Ribbon: width (the big one)']],
+      ['snowreel-migrate-1216g', ['hint button: when nothing is left here, it says']],
       ['snowreel-migrate-1216e', ["E01 · Preloader shake (| = new line)", "E02 · Window shake (| = new line)", "E03 · Pulling the moon (| = new line)", "E04 · Pulling the baubles (| = new line)", "E05 · Breaking the glass (| = new line)", "E06 · Oz witch dissolve (| = new line)", "E07 · The frog goes to Oz (| = new line)", "E08 · Lighthouse pirates (| = new line)", "E09 · Owl (| = new line)", "E11 · Back to the future (| = new line)", "E13 · Snowman sleep (| = new line)", "E15 · Polar Express: believe (| = new line)", "E16 · Polar Express: walnut (| = new line)", "E18 · Home Alone: paint (| = new line)", "E19 · Willy Wonka tornado (| = new line)", "E21 · NeverEnding: books fall (| = new line)", "E22 · NeverEnding: the hourglass ends (| = new line)", "E25 · Nightmare: the man flies away (| = new line)", "E26 · Nightmare: the lantern goes out (| = new line)", "E27 · Text by keyboard (| = new line)", "E28 · 3D (| = new line)", "E30 · Electrical blackout (| = new line)", "E31 · I wanna be rich (| = new line)", "E32 · Beetlejuice: three knocks (| = new line)", "E33 · The paper frog croaks (| = new line)", "E34 · Lighthouse: the baubles float (| = new line)", "E35 · Méliès: the print coloured by hand (| = new line)", "riddle 1 (written in the glass)", "riddle 2 (written in the glass)", "riddle 3 (written in the glass)", "riddle 4 (written in the glass)", "riddle 5 (written in the glass)", "riddle 6 (written in the glass)", "riddle 7 (written in the glass)"]]]
     if (saved && visible) { const s = JSON.parse(saved); keepWords(s); for (const [key, names] of MIGRATE) if (!localStorage.getItem(key)) { takeOnce(s, names); localStorage.setItem(key, '1') } if (!localStorage.getItem('snowreel-reveal-v1')) { toReveal(s); localStorage.setItem('snowreel-reveal-v1', '1') } if (!localStorage.getItem('snowreel-points-200')) { toPoints(s); localStorage.setItem('snowreel-points-200', '1') } // (the reveal-everything test switch is never kept; the Wonka greeting and the clock's opening words take the new defaults, once)
       const drop = (o: any, keys: string[]) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (keys.includes(k)) delete o[k]; else drop(o[k], keys) } }

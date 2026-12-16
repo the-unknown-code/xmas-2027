@@ -1003,6 +1003,10 @@ export const DEFAULT_SETTINGS: any = {
                     },
                     "🎀 Hint ribbon (round what can be touched)": {
                         "controllers": {
+                            "break the glass (E05, E06, E30): zig-zag over the globe — strokes": 12,
+                            "zig-zag: slant of each stroke": 0.45,
+                            "zig-zag: size (× the glass)": 1.03,
+                            "zig-zag: takes (s)": 4,
                             "on": true,
                             "every (s) — from": 5.4,
                             "every (s) — to": 8.5,
@@ -1863,16 +1867,19 @@ export const DEFAULT_SETTINGS: any = {
                     "Santa pleased: at least … beats a second": 1.5,
                     "Santa pleased: at most … beats a second": 4,
                     "Santa pleased: played well for (s)": 5,
-                    "Ribbon: times round": 3.2,
-                    "Ribbon: width (the big one)": 0.1,
-                    "Ribbon: second one — width (× the big one, 0 = none)": 0.45,
-                    "Ribbon: second one — further out from the glass": 0.05,
+                    "Ribbon: times round": 3.3,
+                    "Ribbon: width (the big one)": 0.14,
+                    "Ribbon: diagonal stripes along it (0 = plain)": 90,
+                    "Ribbon: stripes dark (0 black … 1 none)": 1,
+                    "Ribbon: stripes lean (1 ≈ 45°, 0 straight across)": 0,
+                    "Ribbon: second one — width (× the big one, 0 = none)": 0.9,
+                    "Ribbon: second one — further out from the glass": 0.035,
                     "Ribbon: second one — set round from the big one (of a turn)": 0.5,
                     "Ribbon: out from the glass": 0.06,
-                    "Ribbon: winds on over (s)": 2.6,
+                    "Ribbon: winds on over (s)": 2.4,
                     "Ribbon: stays (s)": 6,
                     "Ribbon: unwinds over (s)": 2,
-                    "Ribbon: turns a second": 0.06
+                    "Ribbon: turns a second": 0.08
                 },
                 "folders": {}
             },

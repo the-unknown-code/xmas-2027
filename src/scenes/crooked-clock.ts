@@ -377,6 +377,8 @@ export function crookedClock(r: Rand) {
   { const a = target(); shownH = a.h; shownM = a.m }
   /** turn the hands: hours (+1 forward, −1 back), minutes likewise; returns the time it now shows */
   g.userData.clock = {
+    /** the clock face: where it is in the world, and how big round (world units) — for the ribbon round it */
+    faceAt(v: THREE.Vector3) { face.getWorldPosition(v); const s = new THREE.Vector3(); face.getWorldScale(s); return DR * s.x },
     get hour() { return time.hour }, get minute() { return time.minute },
     step(hours: number, minutes: number) {
       time.minute += minutes

@@ -393,10 +393,16 @@ export class Experience {
     // (a riddle up at the foot: its ting, and the ribbon flies to the thing it is about, if it has one in sight)
     l.onRiddle = (r) => {
       this.sound.goldSparkle(CLOCK_LEGEND.sparkle)
+      // (the riddles that ask for the window to be shaken: the ribbon runs round the window's own edges — the moon's only
+      //  while its ornaments are still hidden above; the paint's only in Home Alone)
+      if (r.egg === 'E02' || r.egg === 'E28' || (r.egg === 'E03' && !this.sky.allRevealed) || (r.egg === 'E18' && this.cfg.scene === 'homealone')) { this.hintRibbon.shakeEl = this.renderer.domElement; this.hintRibbon.frame(); return }
+      // (the riddles that ask for the glass to be broken — scratched, in any scene; the witch's in Oz; the lightning's in
+      //  the plasma globe): a zig-zag of scratches all over the globe
+      if (r.egg === 'E05' || (r.egg === 'E06' && this.cfg.scene === 'emerald') || (r.egg === 'E30' && this.cfg.scene === 'plasma')) { const c = this.globeCircle(); if (c) { this.hintRibbon.zigzag(c); return } }
       // (counting to ten in green: the ribbon hops from emerald to emerald, three of them lying in sight, left to right)
       if (r.egg === 'E31' && this.cfg.scene === 'emerald') { const st = this.emeralds.onScreen(this.camera).sort((a, b) => a.x - b.x); if (st.length >= 3) { this.hintRibbon.hop([0.2, 0.5, 0.8].map((q) => st[Math.round(q * (st.length - 1))])); return } }
       const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
-      if (t && this.hintRibbon.ringTarget(t, this.camera) && RIBBON_MOVE.on) { if (t.flow === 'up') this.ribbonHopT = -ribbonHopAt(); else if (t.flow === 'lr') this.ribbonSpinT = -ribbonContact() } // (and the globe answers it: a hop, or a turn)
+      if (t && this.hintRibbon.ringTarget(t, this.camera) && RIBBON_MOVE.on) { if (t.flow === 'up' && t.key !== 'film-nightmare') this.ribbonHopT = -ribbonHopAt(); else if (t.flow === 'lr') this.ribbonSpinT = -ribbonContact() } // (and the globe answers it: a hop, or a turn)
     }
     return l
   })()
@@ -500,6 +506,8 @@ export class Experience {
   } }
   /** where a film's riddle points the ribbon, if anywhere: Oz's ("some houses travel… a push") — the globe's base, left to right, the way it is spun */
   private filmTarget(film: string): RibbonTarget | undefined {
+    // (the Nightmare, from the crooked clock: up round the clock face itself, from below to above — wind it on)
+    if (film === 'nightmare' && this.cfg.scene === 'crooked') return { key: 'film-nightmare', flow: 'up', get: () => { const clk = this.current?.userData.clock as { faceAt?: (v: THREE.Vector3) => number } | undefined; if (!clk?.faceAt) return null; const r = clk.faceAt(this.ribbonAt[0]); return { at: this.ribbonAt[0], size: r * 1.3 } } }
     if (film === 'polar') return { key: 'film-polar', flow: 'up', get: () => { const g = this.globe.group; return { at: this.ribbonAt[0].copy(g.position), size: GLOBE.radius * g.scale.x * 0.75 } } } // (lift it, drop it: in from below, round the globe, away upward)
     if (film === 'emerald') return { key: 'film-oz', flow: 'lr', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } }
     return undefined
@@ -550,7 +558,7 @@ export class Experience {
     }
     if (this.cfg.scene === 'musicbox') return [
       // the globe's base (turned steadily, the tune plays and she dances)
-      { key: 'base', egg: 'E10', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } },
+      { key: 'base', egg: 'E10', flow: 'lr', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } },
     ]
     if (this.cfg.scene === 'snowman') return [
       // his hat (shaken off hard enough, there is a rabbit under it)

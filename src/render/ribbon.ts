@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu'
-import { normalView, sin, smoothstep, step, uniform, uv, vec3 } from 'three/tsl'
+import { float, fract, mix, normalView, sin, smoothstep, step, uniform, uv, vec3 } from 'three/tsl'
 import { GLOBE } from '../core/dims'
 
 /** the ribbon that spirals round the globe (the music box played well): how many times round, how wide, how far out
  *  from the glass, how long it takes to wind on (s), how long it stays (s), how long to unwind (s), and how fast it
  *  turns while it is there (turns a second) */
-export const RIBBON = { turns: 3.2, width: 0.1, out: 0.06, wind: 2.6, stay: 6, unwind: 2, spin: 0.06, small: 0.45, smallOut: 0.05, smallShift: 0.5 }
+export const RIBBON = { stripes: 90, stripeDark: uniform(1), stripeTilt: 0, turns: 3.3, width: 0.14, out: 0.06, wind: 2.4, stay: 6, unwind: 2, spin: 0.08, small: 0.9, smallOut: 0.035, smallShift: 0.5 }
+/** (stripes: how many dark diagonal stripes along it, end to end; stripeDark: how dark they are (0 black … 1 none);
+ *  stripeTilt: how far a stripe leans across it (1 = about 45°, 0 = straight across)) */
 /** (and a second, narrower ribbon winding with it: how wide (× the big one), how much further out, and how far round it
  *  is set from the big one (0 … 1 of a turn)) */
 
@@ -16,6 +18,9 @@ export const RIBBON = { turns: 3.2, width: 0.1, out: 0.06, wind: 2.6, stay: 6, u
 export class Ribbon {
   readonly object: THREE.Mesh
   private head = uniform(0)
+  /** the stripes: how many along, how far they lean (set from RIBBON as it is built) */
+  private stripes = uniform(RIBBON.stripes)
+  private tilt = uniform(RIBBON.stripeTilt)
   private tail = uniform(0)
   private t = -1
   private built = ''
@@ -26,7 +31,11 @@ export class Ribbon {
     const u = uv().x
     const facing = normalView.z.abs()
     const sheen = smoothstep(0.75, 1, facing).mul(0.35)
-    mat.colorNode = vec3(0.78, 0.76, 0.73).mul(facing.mul(0.45).add(0.6)).add(sheen).mul(sin(u.mul(140)).mul(0.05).add(0.97))
+    // candy stripes, leaning diagonally across it (soft-edged, so they stay smooth as it turns)
+    const st = fract(u.mul(this.stripes).add(uv().y.mul(this.tilt)))
+    const band = smoothstep(0.44, 0.5, st).mul(float(1).sub(smoothstep(0.94, 1, st))) // (edges in order: reversed ones are undefined on some GPUs)
+    const stripe = mix(float(1), RIBBON.stripeDark, band)
+    mat.colorNode = vec3(0.78, 0.76, 0.73).mul(facing.mul(0.45).add(0.6)).add(sheen).mul(sin(u.mul(140)).mul(0.05).add(0.97)).mul(stripe)
     // (only the part between its tail and its head is there)
     mat.opacityNode = step(this.tail, u).mul(step(u, this.head))
     mat.alphaTest = 0.5
@@ -39,6 +48,7 @@ export class Ribbon {
   /** a flat strip along a spiral over the sphere (radius `R`), u from the foot (0) to the crown (1), twisting a little */
   private build() {
     const C = RIBBON, key = JSON.stringify(C)
+    this.stripes.value = C.stripes; this.tilt.value = C.stripeTilt
     if (key === this.built) return
     this.built = key
     const N = 600, pos: number[] = [], uvs: number[] = [], idx: number[] = []
