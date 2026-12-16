@@ -22,6 +22,9 @@ export const BASE_RING = { baseSquash: 0.2, baseSize: 1.95, behind: 0.08 }
  *  hugging the glass (narrow low and high, widest at the middle), its far side behind it — squash (how flat each turn),
  *  size (× the globe), turns (times round on the way up) */
 export const SPHERE_RING = { squash: 0.22, size: 1.4, turns: 3 }
+/** hopping from stone to stone ('hop': the emeralds' riddle): in from the left, a little curl round each of the three,
+ *  a leap from one to the next, out to the right — height (of each leap, px), curl (× the stone), duration (s) */
+export const HOP_RIBBON = { height: 90, curl: 2.2, duration: 3.4 }
 export const HINT_RIBBON = { colour: '#e3b04b', random: false, on: true, every: 3, everyTo: 5, first: 0.4, size: 1.6, loops: 1, squash: 0.62, strands: 2, delay: 0.12, duration: 2.8, length: 0.3, thick: 2, glow: 0.8, reach: 9, approach: 0.32, swoop: 0.6, fade: 0.9, taper: 0.15 }
 /** (its flight: it comes in from far off on one side (reach, × size), bowing (swoop), winds round the thing `loops`
  *  times and leaves to the far side; approach — the share of each strand spent coming in, and the same going out;
@@ -77,6 +80,37 @@ export class HintRibbon {
     const target = targets.find((t) => t.key === pick.key)!, t = pick.t!
     if (t.screen) { this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow); return }
     this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
+  }
+
+  /** hop along these points on screen, left to right (px): in from the left, a curl round each, a leap to the next,
+   *  away to the right. One strand and a thinner one a beat behind. */
+  hop(pts: { x: number; y: number; r: number }[]) {
+    if (!HINT_RIBBON.on || pts.length < 2) return false
+    const R = HINT_RIBBON, H = HOP_RIBBON, P = [...pts].sort((a, b) => a.x - b.x)
+    const lead = Math.max(160, innerWidth * 0.18)
+    const strand = (k: number) => {
+      const out: number[] = []
+      const arc = (x0: number, y0: number, x1: number, y1: number, h: number, n: number) => { for (let i = 1; i <= n; i++) { const u = i / n; out.push(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - 4 * h * u * (1 - u)) } }
+      const curl = (p: { x: number; y: number; r: number }, n: number) => { // (once round the stone, a flat loop, from its left back to its left)
+        const rr = p.r * H.curl * (1 + k * 0.12)
+        for (let i = 1; i <= n; i++) { const a = Math.PI + (i / n) * Math.PI * 2; out.push(p.x + Math.cos(a) * rr, p.y + Math.sin(-a) * rr * 0.45) }
+      }
+      const first = P[0], rr0 = first.r * H.curl
+      out.push(first.x - lead, first.y - H.height * 1.4)
+      arc(first.x - lead, first.y - H.height * 1.4, first.x - rr0, first.y, H.height * 0.3, 40)
+      P.forEach((p, i) => {
+        curl(p, 48)
+        const next = P[i + 1]
+        if (next) arc(p.x - p.r * H.curl, p.y, next.x - next.r * H.curl, next.y, H.height, 50)
+        else arc(p.x - p.r * H.curl, p.y, p.x + lead, p.y - H.height * 1.4, H.height * 0.3, 40)
+      })
+      return Float32Array.from(out)
+    }
+    this.flights.push({ vis: [null, null], cx: 0, cy: 0, follow: null, glowEl: null as unknown as HTMLDivElement, gw: 0, gh: 0,
+      strands: [strand(0), strand(1)].slice(0, Math.max(1, Math.min(2, R.strands))), t0: performance.now() / 1000, delays: [0, R.delay], dur: H.duration, len: R.length * 0.7, thick: R.thick, A: 0.12, fade: R.fade, taper: R.taper, glow: R.glow })
+    this.onRing?.(H.duration, 0)
+    if (!this.raf) this.raf = requestAnimationFrame(this.draw)
+    return true
   }
 
   /** ring this one now, if it can be seen (the riddle for it written at the foot of the picture): true if it was rung */

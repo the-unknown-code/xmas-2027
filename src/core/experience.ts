@@ -28,7 +28,7 @@ import { RABBIT, TREES_DRAUGHT, HOUSE_COLOUR } from '../scenes/classic'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
-import { Tutorial, TUTORIAL, TUTORIAL_RIBBON } from '../ui/tutorial'
+import { Tutorial, TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE } from '../ui/tutorial'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
 import { FilmReel, REEL_FILMS } from '../ui/film-reel'
@@ -393,6 +393,8 @@ export class Experience {
     // (a riddle up at the foot: its ting, and the ribbon flies to the thing it is about, if it has one in sight)
     l.onRiddle = (r) => {
       this.sound.goldSparkle(CLOCK_LEGEND.sparkle)
+      // (counting to ten in green: the ribbon hops from emerald to emerald, three of them lying in sight, left to right)
+      if (r.egg === 'E31' && this.cfg.scene === 'emerald') { const st = this.emeralds.onScreen(this.camera).sort((a, b) => a.x - b.x); if (st.length >= 3) { this.hintRibbon.hop([0.2, 0.5, 0.8].map((q) => st[Math.round(q * (st.length - 1))])); return } }
       const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
       if (t && this.hintRibbon.ringTarget(t, this.camera) && RIBBON_MOVE.on) { if (t.flow === 'up') this.ribbonHopT = -ribbonHopAt(); else if (t.flow === 'lr') this.ribbonSpinT = -ribbonContact() } // (and the globe answers it: a hop, or a turn)
     }
@@ -1021,6 +1023,12 @@ export class Experience {
   /** the about sign: black smoke in the globe with the words written in it */
   private infoOpen = false
   private infoK = 0
+  /** the lesson's smoke in the glass (0 … TUTORIAL_PLACE.smoke), and whether its card is placed in the globe */
+  private lessonSmokeK = 0
+  private lessonInGlobe = false
+  /** the lesson's smoke thinning away (0 … 1; −1 not), and the smoke's own coverage to give back after */
+  private lessonClear = -1
+  private lessonAmount = 0.75
   /** how dark the room round the globe goes while the about sign is open (0 = not at all … 1 = as dark as when the eyes are caught) */
   infoDark = 1
   private smokeWords = new SmokeWords(() => this.globeCircle())
@@ -1498,7 +1506,22 @@ export class Experience {
     // the about sign: black smoke swells to fill the glass (no eyes in it), the words written in it; it clears when closed
     const infoWant = this.infoOpen ? 1 : 0
     this.infoK += (infoWant - this.infoK) * (1 - Math.exp(-dt * (infoWant ? 1.1 : 2.2)))
-    const darkK = Math.max(this.infoK, this._reel?.k ?? 0, this._menu?.k ?? 0) // (the about sign, or the reel of films: the glass fills with black smoke)
+    { // the lesson: its card in the globe's lower part, black smoke in the glass behind it while the steps are up
+      const on = this.tutorial.active && 'lesson' in document.body.dataset
+      if (on) { this.lessonSmokeK += (TUTORIAL_PLACE.smoke - this.lessonSmokeK) * (1 - Math.exp(-dt * 1.1)); this.lessonClear = -1 }
+      else if (this.lessonSmokeK > 0.002) {
+        // (the lesson over: the smoke does not shrink away — it thins, breaking into wisps with the scene showing
+        //  between them, until none is left; then its coverage is given back)
+        if (this.lessonClear < 0) { this.lessonClear = 0; this.lessonAmount = sp.amount.value }
+        this.lessonClear = Math.min(1, this.lessonClear + dt / Math.max(0.2, TUTORIAL_PLACE.clear))
+        sp.amount.value = this.lessonAmount * (1 - this.lessonClear) ** 1.4
+        if (this.lessonClear >= 1) { this.lessonSmokeK = 0; sp.amount.value = this.lessonAmount; this.lessonClear = -1 }
+      }
+      const inGlobe = on && TUTORIAL_PLACE.inGlobe
+      if (inGlobe !== this.lessonInGlobe) { this.lessonInGlobe = inGlobe; document.body.classList.toggle('tu-in-globe', inGlobe) }
+      if (inGlobe) { const c = this.globeCircle(); if (c) { const r = document.documentElement.style; r.setProperty('--tu-x', `${c.x.toFixed(1)}px`); r.setProperty('--tu-y', `${(c.y + c.r * TUTORIAL_PLACE.down - TUTORIAL_PLACE.lift).toFixed(1)}px`); r.setProperty('--tu-w', `${(c.r * 1.5).toFixed(0)}px`) } }
+    }
+    const darkK = Math.max(this.infoK, this.lessonSmokeK, this._reel?.k ?? 0, this._menu?.k ?? 0) // (the about sign, or the reel of films: the glass fills with black smoke)
     if (darkK > 0.002) {
       const e = darkK * darkK * (3 - 2 * darkK)
       sp.smoke.value = Math.max(sp.smoke.value, e)

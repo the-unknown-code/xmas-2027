@@ -44,13 +44,13 @@ for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mo
 /** what each film's marker writes in the glass: not its name — a riddle of how it is found (in the films' order round the
  *  dial: Oz, the Polar Express, Home Alone, Willy Wonka, the NeverEnding Story, the Nightmare, the Moon) */
 export const HOUR_HINTS = [
-  'Ho… some houses travel, you know. They only need a little push.',
-  'Three times, my friend… and listen. The silence starts to hum.',
-  'Between you and me… an empty house is an invitation.',
-  'I\'ll tell you a secret: a melody is a key with no teeth.',
-  'Close your eyes, little one… before the story does.',
-  '…',
-  'Up there, the night keeps one eye open. Make it blink… ho ho.',
+  "Some houses travel. Spin them fast enough.",
+  "Lift and drop it three times, and the silence starts to hum.",
+  "Leave the cabin alone for a moment. Absence is an invitation.",
+  "A melody is a key. Play the hanging chimes in order, three times over.",
+  "Leave it be until it dreams. Close your eyes before the story does.",
+  "Wind the crooked clock forward to its last hour.",
+  "The night has one eye. Send the rocket into it.",
 ]
 
 /** the marks at the tips of markers not yet found: a padlock on a film's, a question mark on an easter egg's */

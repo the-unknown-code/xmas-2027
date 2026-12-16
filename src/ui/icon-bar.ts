@@ -22,6 +22,7 @@ export function fitHint() {
   applyIcons()
   const h = document.querySelector('.hint-dock')?.getBoundingClientRect().height ?? 0
   document.documentElement.style.setProperty('--hint-h', `${Math.ceil(h + HINT_DOCK.gap)}px`)
+  document.documentElement.style.setProperty('--hint-dock-h', `${Math.ceil(h)}px`) // (the lesson's skip, level with it)
 }
 
 const NS = 'http://www.w3.org/2000/svg'

@@ -13,7 +13,11 @@ import { cursorUrl } from './cursor-urls'
  */
 /** (the gold ribbon in the lesson: round the globe left to right at the turning step, round the hint button at its step —
  *  first after `ribbonAt` s, then every `ribbonEvery` s until it is done) */
-export const TUTORIAL_RIBBON = { on: true, ribbonAt: 0, ribbonEvery: 5, hintRead: 2.5, learn: 4.5, stagger: 0.18 }
+/** where the lesson's card sits and what is behind it: inGlobe — in the globe, in its lower part (off: at the foot of
+ *  the picture) · down (how far below the glass's middle, × its radius) · smoke (black smoke in the glass behind it while
+ *  the steps are up: 0 none … 1 full — at full the scene inside is hidden) */
+export const TUTORIAL_PLACE = { inGlobe: true, down: 0.38, lift: 15, smoke: 0.8, clear: 2.2 } // (clear: s the smoke takes to thin away at the end) // (lift: px higher still)
+export const TUTORIAL_RIBBON = { on: true, ribbonAt: 0, ribbonEvery: 5, hintRead: 4, learn: 4.5, stagger: 0.18 }
 export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3, spinSound: 2.5 }
 
 export type TutorialProbe = { ribbon: (what: 'spin' | 'hint' | 'knock' | 'ribbon') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }

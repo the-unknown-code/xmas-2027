@@ -5,7 +5,7 @@ import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
-import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING } from './hint-ribbon'
+import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
 import { HOUSE_JUMP, HOUSE_SCARE, MODEL_HOUSE } from '../scenes/model-house'
 import { SNAKE_HOLES, SNAKE_SHADOWS, STRIPE_SNAKES } from '../scenes/films/stripe-snakes'
@@ -98,7 +98,7 @@ import { SCENE_LABEL } from '../scenes/scenes'
 import { SCRATCH } from '../render/glass-scratches'
 import { FRAME } from './film-title'
 import { LAMPLIGHTER } from '../scenes/films/lamplighter'
-import { TUTORIAL, TUTORIAL_RIBBON, STEPS } from './tutorial'
+import { TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE, STEPS } from './tutorial'
 import { FOUND, SCORE, FOUND_RIBBON, foundCounter, SANTA_GOLD } from './found-counter'
 import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
@@ -793,6 +793,9 @@ export function initDebug(xp: Experience, visible = true) {
     fh.add(SPHERE_RING, 'squash', 0.05, 0.6, 0.01).name('rising round the globe (lift hints): each turn flat … round')
     fh.add(SPHERE_RING, 'size', 0.6, 2, 0.01).name('rising round the globe: size (× the globe)')
     fh.add(SPHERE_RING, 'turns', 0.5, 5, 0.25).name('rising round the globe: times round on the way up')
+    fh.add(HOP_RIBBON, 'height', 20, 300, 5).name('emeralds (Oz): hop from stone to stone — leap height (px)')
+    fh.add(HOP_RIBBON, 'curl', 0.5, 5, 0.1).name('emeralds: curl round each stone (× the stone)')
+    fh.add(HOP_RIBBON, 'duration', 1, 8, 0.1).name('emeralds: whole hop takes (s)')
     fh.add(HINT_RIBBON, 'reach', 1, 20, 0.1).name('flight: comes from / goes to this far off (× size)')
     fh.add(HINT_RIBBON, 'approach', 0.05, 0.85, 0.01).name('flight: share spent coming in (and going out)')
     fh.add(HINT_RIBBON, 'swoop', 0, 2, 0.01).name('flight: how wide it bows')
@@ -1784,6 +1787,11 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL, 'spin', 0.05, 3, 0.05).name('step II: how fast a spin counts (turns/s)')
     ft.add(TUTORIAL, 'spinSound', 0, 5, 0.1).name('step II done: swirl and bells, louder by (× the scene-change sound; 0 = none)')
     ft.add(TUTORIAL, 'done', 0, 4, 0.1).name('tick held before the next step (s)')
+    ft.add(TUTORIAL_PLACE, 'inGlobe').name('lesson card: in the globe, its lower part (off: at the foot)')
+    ft.add(TUTORIAL_PLACE, 'down', -0.6, 0.9, 0.01).name('lesson card: below the glass middle (× its radius)')
+    ft.add(TUTORIAL_PLACE, 'lift', -60, 60, 1).name('lesson card: up by (px)')
+    ft.add(TUTORIAL_PLACE, 'clear', 0.3, 6, 0.1).name('lesson over: its smoke thins away in (s)')
+    ft.add(TUTORIAL_PLACE, 'smoke', 0, 1, 0.01).name('lesson: black smoke in the glass behind it (0 none … 1 full)')
     ft.add(TUTORIAL_RIBBON, 'on').name('gold ribbon at steps II (round a secret), III (round the base), V (round the hint button) and VI (up round the globe)')
     ft.add(TUTORIAL_RIBBON, 'ribbonAt', 0, 4, 0.1).name('ribbon: first after the step comes (s)')
     ft.add(TUTORIAL_RIBBON, 'ribbonEvery', 1, 15, 0.5).name('ribbon: then again every (s), until done')
@@ -2175,7 +2183,11 @@ export function initDebug(xp: Experience, visible = true) {
       'hint button (bottom middle): size (× the other icons)', 'hint button: room above it for the gold words (px)', 'hint button: its riddle stays up for (s)', 'hint button: when nothing is left here, it says',
       "clock's words: clean letters (0 rusty edge … 1 clean)", "clock's words: brightness (×)", "clock's words: edge softness (smooth, not stepped)", "clock's words: keep their size (no slow shrink)",
       'words drawn small (low resolution): keep thin strokes', 'grows (bigger by this much a second: 0.06 = 6%)', 'fades as it grows (1 = gone once twice its size)', 'band: black and white swap (times a second, 0 = off)']],
-      ['snowreel-migrate-1216b', ['ribbon: first after the step comes (s)', 'starts once the ribbon touches it, + this (s)']]]
+      ['snowreel-migrate-1216b', ['ribbon: first after the step comes (s)', 'starts once the ribbon touches it, + this (s)']],
+      ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
+      ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
+      ['snowreel-migrate-1216f', ['riddle 4 (written in the glass)']],
+      ['snowreel-migrate-1216e', ["E01 · Preloader shake (| = new line)", "E02 · Window shake (| = new line)", "E03 · Pulling the moon (| = new line)", "E04 · Pulling the baubles (| = new line)", "E05 · Breaking the glass (| = new line)", "E06 · Oz witch dissolve (| = new line)", "E07 · The frog goes to Oz (| = new line)", "E08 · Lighthouse pirates (| = new line)", "E09 · Owl (| = new line)", "E11 · Back to the future (| = new line)", "E13 · Snowman sleep (| = new line)", "E15 · Polar Express: believe (| = new line)", "E16 · Polar Express: walnut (| = new line)", "E18 · Home Alone: paint (| = new line)", "E19 · Willy Wonka tornado (| = new line)", "E21 · NeverEnding: books fall (| = new line)", "E22 · NeverEnding: the hourglass ends (| = new line)", "E25 · Nightmare: the man flies away (| = new line)", "E26 · Nightmare: the lantern goes out (| = new line)", "E27 · Text by keyboard (| = new line)", "E28 · 3D (| = new line)", "E30 · Electrical blackout (| = new line)", "E31 · I wanna be rich (| = new line)", "E32 · Beetlejuice: three knocks (| = new line)", "E33 · The paper frog croaks (| = new line)", "E34 · Lighthouse: the baubles float (| = new line)", "E35 · Méliès: the print coloured by hand (| = new line)", "riddle 1 (written in the glass)", "riddle 2 (written in the glass)", "riddle 3 (written in the glass)", "riddle 4 (written in the glass)", "riddle 5 (written in the glass)", "riddle 6 (written in the glass)", "riddle 7 (written in the glass)"]]]
     if (saved && visible) { const s = JSON.parse(saved); keepWords(s); for (const [key, names] of MIGRATE) if (!localStorage.getItem(key)) { takeOnce(s, names); localStorage.setItem(key, '1') } if (!localStorage.getItem('snowreel-reveal-v1')) { toReveal(s); localStorage.setItem('snowreel-reveal-v1', '1') } if (!localStorage.getItem('snowreel-points-200')) { toPoints(s); localStorage.setItem('snowreel-points-200', '1') } // (the reveal-everything test switch is never kept; the Wonka greeting and the clock's opening words take the new defaults, once)
       const drop = (o: any, keys: string[]) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (keys.includes(k)) delete o[k]; else drop(o[k], keys) } }
       drop(s, ['🏆 reveal everything: all films, all secrets, max points'])

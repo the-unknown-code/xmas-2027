@@ -118,6 +118,7 @@ body.pre-open::after, body[data-lesson]::after { box-shadow: 0 0 0 48px #0a0a0a;
 @keyframes tu-flicker { 0%,100% { opacity: 1 } 7% { opacity: .82 } 9% { opacity: 1 } 41% { opacity: .93 } 43% { opacity: 1 } 77% { opacity: .86 } 78% { opacity: 1 } }
 @keyframes tu-weave { 0%,100% { translate: 0 0 } 25% { translate: .6px -.4px } 50% { translate: -.4px .5px } 75% { translate: .3px .3px } }
 .tu-card { position: absolute; left: 50%; bottom: calc(var(--frame-rest, 16px) + 44px); /* (the frame at rest, not as it widens with a film's bands: the card stays put through all four steps) */ transform: translate(-50%, 0); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px 40px 26px; box-sizing: border-box; width: max-content; max-width: 94vw; /* (one width for every step: the drawing and the words always in the same place) */ background: radial-gradient(closest-side, rgba(0,0,0,.92), rgba(0,0,0,.6) 60%, transparent); opacity: 0; transition: opacity .7s ease; }
+body.tu-in-globe .tu-card { left: var(--tu-x, 50%); top: var(--tu-y, 70%); bottom: auto; transform: translate(-50%, -50%); } body.tu-in-globe .tu-words { max-width: min(80vw, var(--tu-w, 420px)); } /* (in the globe, in its lower part: TUTORIAL_PLACE) */
 .tu-card.is-shown { opacity: 1; animation: tu-weave 1.3s infinite; } /* (the card itself stays put between steps: only its drawing and words change) */
 .tu-card.is-shown > * { animation: tu-flicker 2.7s infinite; }
 /* each step, in place: a soft-edged wipe passes left to right — in, it uncovers the drawing and then the words, as
@@ -139,7 +140,7 @@ body.pre-open::after, body[data-lesson]::after { box-shadow: 0 0 0 48px #0a0a0a;
 .tu-words { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: min(80vw, 420px); text-align: center; } /* (strip, then the words, all centred in the scene) */ /* (one fixed column: the strip above, the words under it, wrapping to two lines when they must) */
 .tu-strip { order: -1; } /* (above the words) */
 .tu-text { position: relative; font-size: clamp(18px, 2vw, 24px); line-height: 1.25; margin: 0; text-shadow: 0 0 10px #000; text-wrap: balance; }
-.tu-skip { position: absolute; right: calc(var(--frame, 16px) + 26px); bottom: calc(var(--frame, 16px) + 30px); pointer-events: auto; background: none; border: 0; color: #e8e8e8; font: italic 22px Didot, 'Bodoni 72', 'Playfair Display', Georgia, serif; letter-spacing: .12em; }
+.tu-skip { position: absolute; right: calc(var(--frame, 16px) + 26px); bottom: var(--ic-bottom, 14px); height: var(--hint-dock-h, 32px); display: flex; align-items: center; padding-top: 0; padding-bottom: 0; /* (its middle level with the hint button's, at the foot) */ pointer-events: auto; background: none; border: 0; color: #e8e8e8; font: italic 22px Didot, 'Bodoni 72', 'Playfair Display', Georgia, serif; letter-spacing: .12em; }
 .tu-skip:hover { opacity: 1; }
 .tu-skip { opacity: 0 !important; pointer-events: none; transition: opacity .8s ease; } .tu-skip.is-on { opacity: .55 !important; pointer-events: auto; cursor: url('../assets/cursors/point.svg') 17 4, pointer !important; } .tu-skip.is-on:hover { opacity: 1 !important; }
 .tu-shake { animation: tu-shake .8s ease-in-out infinite; transform-origin: 40px 64px; }

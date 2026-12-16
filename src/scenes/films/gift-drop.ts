@@ -102,6 +102,21 @@ export class GiftDrop {
     this.held.body.wakeUp()
     return true
   }
+  /** the ones lying in sight, on screen: where (px) and how big round (px) — for the ribbon to hop from one to the next */
+  onScreen(camera: THREE.PerspectiveCamera) {
+    if (!this.group.visible) return []
+    const out: { x: number; y: number; r: number }[] = [], v = new THREE.Vector3()
+    const k = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    for (const g of this.gifts) {
+      if (!g.on) continue
+      g.mesh.getWorldPosition(v)
+      const d = v.distanceTo(camera.position)
+      v.project(camera)
+      if (v.z > 1 || Math.abs(v.x) > 0.92 || Math.abs(v.y) > 0.92) continue
+      out.push({ x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, r: Math.max(6, g.size * k / Math.max(0.1, d)) })
+    }
+    return out
+  }
   /** is one under the pointer? (without taking hold) */
   over(clientX: number, clientY: number, camera: THREE.Camera) {
     if (!this.group.visible) return false
