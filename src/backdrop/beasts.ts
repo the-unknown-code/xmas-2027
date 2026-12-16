@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { uniformArray } from 'three/tsl'
 import { DEER, STAG, FOX, WOLF, WALK, TROT, HARE_BOUND, quadruped, hare, owlSitting, owlFlying, ease, type Seg, type Quad, type Gait } from './beast-rigs'
+import { LITE } from '../core/lite'
 
 /** limbs in one animal, and how many animals can be in the picture at once: one crossing, the owl, two behind near trunks */
 export const BEAST_SEGS = 30, BEAST_SLOTS = 4
@@ -256,12 +257,14 @@ export class Beasts {
 
   /** send one now (from the debug panel): 'deer' | 'fox' | 'hare' | 'peek' | 'wolf' | 'stag' */
   send(which: string) {
+    if (LITE) return
     if (which === 'peek') { this.near.kind = ''; this.near.wait = 0 }
     else if (which === 'wolf' || which === 'stag') { this.mid.kind = ''; this.forcedMid = which }
     else if (which === 'deer' || which === 'fox' || which === 'hare') { this.run.kind = ''; this.forcedRun = which }
   }
 
   update(dt: number, aspect: number) {
+    if (LITE) return // (a phone: no animals at all — none ever comes)
     this.time += dt
     const edge = aspect / 2
     this.moveRunner(dt, edge)
