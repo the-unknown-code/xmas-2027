@@ -363,7 +363,8 @@ export function crookedClock(r: Rand) {
   const bats = [...Array(Math.max(0, Math.round(C.circling)))].map(() => { const b = new THREE.Mesh(batGeo, batM); g.add(b); return b })
   // midnight: a swarm of them bursts out of the clock face and whirls up round the inside of the glass
   const SWARM = 200 // (room for as many as CROOKED.bats asks)
-  const swarm = new THREE.InstancedMesh(batGeo, batM, SWARM); swarm.frustumCulled = false; swarm.visible = false; g.add(swarm)
+  const swarm = new THREE.InstancedMesh(batGeo, batM, SWARM); swarm.frustumCulled = false; swarm.count = 0; // (none until midnight, but not hidden: so its shader is made with the scene, not at midnight)
+  g.add(swarm)
   const swarmBats = [...Array(SWARM)].map(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), wing: 11 + Math.random() * 8, delay: 0, s: 0, spin: 1 }))
   let swarmT = -1
   const sm = new THREE.Matrix4(), sq = new THREE.Quaternion(), se = new THREE.Euler(), sp = new THREE.Vector3(), ss = new THREE.Vector3()

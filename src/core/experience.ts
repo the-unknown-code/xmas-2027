@@ -1883,6 +1883,8 @@ export class Experience {
   readonly swirlIn = new SwirlIn()
   private swirlSceneWas = ''
   private saySceneWas = ''
+  /** the Nightmare's extras compiled ahead (once, from the crooked clock) */
+  private nightmareWarm = false
   /** the NeverEnding Story: Santa's "is this a dream?" this long after the scene comes (s) */
   neverendingSayAfter = 1.5
   private safeDragY: number | null = null
@@ -3774,6 +3776,20 @@ export class Experience {
     this.sky.paletteOrn.value += ((this.meliesStruck ? 1 : 0) - this.sky.paletteOrn.value) * (1 - Math.exp(-dt * 3)) // (only once the rocket has struck the moon — Méliès' picture: the moon's ornament turns palette)
     // the NeverEnding Story's world come, however it came: Santa wonders if he is dreaming (hints/neverending), a moment in
     if (this.cfg.scene !== this.saySceneWas) {
+      { // (the film a scene leads to: its backdrop sheet — 4096 × 2048 — sent to the graphics card now, while nothing is
+        //  happening, not the moment the film comes behind its title, which held the picture up)
+        const ahead = ({ crooked: 'nightmare', clocktower: 'western' } as Record<string, SpriteSetName>)[this.cfg.scene]
+        if (ahead) { const idle = (window as any).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300)); idle(() => { try { this.renderer.initTexture(ktx(SPRITE_SETS[ahead].texture)) } catch { /* (not loaded: it goes up when used) */ } }, { timeout: 3000 }) }
+        // (and the Nightmare's things outside the glass — the gate, the dead tree, the pumpkin, the hanging spider — their
+        //  shaders made now, from copies never put in the scene: hidden till then, they were made as the Nightmare came)
+        if (this.cfg.scene === 'crooked' && !this.nightmareWarm) {
+          this.nightmareWarm = true
+          for (const o of [this.gate.group, this.deadTree.group, this.outsidePumpkin.group, this.hangSpider.group]) {
+            const c = o.clone(); c.traverse((x) => (x.visible = true))
+            void this.renderer.compileAsync(c, this.camera, this.scene).catch(() => {})
+          }
+        }
+      }
       if (this.cfg.scene === 'neverending' && !this.rehearsing && !this.preloading && !this.tutorial.active && HINT_VOICES.neverending)
         setTimeout(() => { if (this.cfg.scene === 'neverending') { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.neverending) } }, this.neverendingSayAfter * 1000)
       this.saySceneWas = this.cfg.scene

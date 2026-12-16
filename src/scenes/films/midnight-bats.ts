@@ -37,7 +37,7 @@ export class MidnightBats {
     this.mesh.geometry.setAttribute('frameIdx', this.frame)
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 15
     this.group.add(this.mesh)
-    this.group.visible = false
+    this.mesh.count = 0 // (none drawn until midnight — but never hidden: hidden, its shader was first made at midnight itself, a stall)
   }
 
   get active() { return this.t >= 0 }
@@ -89,8 +89,8 @@ export class MidnightBats {
       this.frame.setX(i, [0, 1, 2, 1][Math.floor((this.t + d.ph) * B.flap) % 4])
     }
     this.mesh.instanceMatrix.needsUpdate = true; this.frame.needsUpdate = true
-    if (!alive) { this.t = -1; this.group.visible = false }
+    if (!alive) { this.t = -1; this.mesh.count = 0 }
   }
 
-  stop() { this.t = -1; this.group.visible = false }
+  stop() { this.t = -1; this.mesh.count = 0 }
 }
