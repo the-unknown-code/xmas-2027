@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { LITE } from '../core/lite'
 
 /**
  * Every picture the page uses is a KTX2 file (Basis UASTC, zstd): it stays compressed on the GPU
@@ -31,19 +32,28 @@ const URLS: Record<string, string> = {
 /** the pictures that are colour (sRGB): the rest are greys read as they are */
 const SRGB = new Set(['moon-struck', 'polar-ticket-colour', 'wonka-bar-colour', 'battle-plan'])
 const loaded = new Map<string, THREE.Texture>()
+/** a smartphone (lite): only the pictures its globe and backdrop use — the films' are never asked for there — and none
+ *  sent to the graphics card bigger than 1024 (their largest steps dropped: a quarter or a sixteenth of the memory) */
+const LITE_KEEP = new Set(['sf-logo', 'moon-craters', 'moon-struck']), LITE_MAX = 1024
+const wanted = () => Object.entries(URLS).filter(([name]) => !LITE || LITE_KEEP.has(name))
+let blank: THREE.CanvasTexture | null = null
 /** the pictures' bytes, fetched from the moment the page opens — while the graphics engine is still starting */
 const bytes = new Map<string, Promise<ArrayBuffer>>()
 export function prefetchTextures() {
-  for (const [name, url] of Object.entries(URLS)) if (!bytes.has(name)) bytes.set(name, fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.arrayBuffer() }))
+  for (const [name, url] of wanted()) if (!bytes.has(name)) bytes.set(name, fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.arrayBuffer() }))
 }
 
 export async function preloadTextures(renderer: THREE.WebGPURenderer, onEach?: (done: number, total: number) => void) {
   const loader = new KTX2Loader().setTranscoderPath(`${import.meta.env.BASE_URL}basis/`).detectSupport(renderer)
-  const total = Object.keys(URLS).length
+  const total = wanted().length
   let done = 0
-  await Promise.all(Object.entries(URLS).map(async ([name, url]) => {
+  await Promise.all(wanted().map(async ([name, url]) => {
     const pre = bytes.get(name)
     const t = (pre ? await new Promise((ok, no) => pre.then((b) => loader.parse(b, ok, no), () => loader.loadAsync(url).then(ok, no))) : await loader.loadAsync(url)) as THREE.Texture
+    if (LITE && t.mipmaps && t.mipmaps.length > 1) { // (the largest steps dropped, down to 1024 at most)
+      let k = 0; while (k < t.mipmaps.length - 1 && Math.max(t.mipmaps[k].width, t.mipmaps[k].height) > LITE_MAX) k++
+      if (k) { t.mipmaps = t.mipmaps.slice(k); (t.image as { width: number; height: number }).width = t.mipmaps[0].width; (t.image as { width: number; height: number }).height = t.mipmaps[0].height }
+    }
     t.colorSpace = SRGB.has(name) ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping
     t.minFilter = t.mipmaps && t.mipmaps.length > 1 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter
@@ -56,6 +66,7 @@ export async function preloadTextures(renderer: THREE.WebGPURenderer, onEach?: (
 
 export function ktx(name: string): THREE.Texture {
   const t = loaded.get(name)
+  if (!t && LITE) { if (!blank) { const c = document.createElement('canvas'); c.width = c.height = 4; blank = new THREE.CanvasTexture(c); blank.colorSpace = THREE.NoColorSpace } return blank } // (lite: a film's picture, never seen — an empty one, sampled like any other)
   if (!t) throw new Error(`texture "${name}" asked for before preloadTextures()`)
   return t
 }

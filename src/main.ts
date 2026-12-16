@@ -119,7 +119,7 @@ try {
   // (too slow a machine for the full picture: found out now, behind the preloader — it is put on the low setting and
   // the page loads again at once, before anything is seen; not remembered: every load is timed again)
   const probe = new PerfProbe()
-  if (QUALITY.tier === 'high' && !new URLSearchParams(location.search).has('quality')) probe.run(() => {
+  if (QUALITY.tier === 'high' && !LITE && !new URLSearchParams(location.search).has('quality')) probe.run(() => {
     try { sessionStorage.setItem(QUALITY_KEY, 'low') } catch { return } // (nowhere to mark it: no reload, or it would loop)
     location.reload()
   })

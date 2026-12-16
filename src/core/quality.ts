@@ -1,3 +1,4 @@
+import { LITE } from './lite'
 /**
  * One place that decides how heavy the rendering is. Phones and tablets get the "low" tier;
  * add ?quality=low or ?quality=high to the address to force one (handy for testing on a desktop).
@@ -42,6 +43,10 @@ const HIGH: Quality = {
   frontVeil: true, backdropSize: [960, 600], backdropEvery: 3, antialias: true, fxaa: false, minScale: 0.7,
 }
 
+/** a smartphone (lite: the globe and the backdrop only) — the high tier's look, a little lighter where it does not show:
+ *  the snow moved once a frame, fewer flakes outside, and the resolution let drop a little less far */
+const PHONE: Quality = { ...HIGH, snowSubsteps: 1, outsideCount: 1600, minScale: 0.75 }
+
 function detect(): Quality {
   const forced = new URLSearchParams(location.search).get('quality')
   if (forced === 'low') return LOW
@@ -50,6 +55,7 @@ function detect(): Quality {
   // (this very load comes from the slow-machine check — core/perf-probe.ts — finding the last one too slow: low, this
   // once; the mark is used up, so the next load is timed again)
   try { if (sessionStorage.getItem('snowreel-quality-once') === 'low') { sessionStorage.removeItem('snowreel-quality-once'); return LOW } } catch { /* */ }
+  if (LITE) return PHONE // (a smartphone: not the low look — see PHONE)
   const coarse = matchMedia('(pointer: coarse)').matches
   const memory = (navigator as { deviceMemory?: number }).deviceMemory
   return coarse || (memory !== undefined && memory <= 4) ? LOW : HIGH
