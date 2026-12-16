@@ -32,6 +32,9 @@ export const FRAME_RIBBON = { inset: 14, corner: 18, laps: 1.15, duration: 3.6, 
 /** a zig-zag across the whole globe (the riddles that ask for the glass to be broken — scratched until it gives):
  *  zigs (strokes across), tilt (how much each slants: 0 level … 1 steep), size (× the glass), duration (s) */
 export const ZIGZAG_RIBBON = { zigs: 12, tilt: 0.45, size: 1.03, duration: 4 }
+/** straight across the globe, left to right, one strand with a gentle wave (the lighthouse pirates: a shake lights the
+ *  lamp) — wave (px), duration (s), shake (how far the globe jolts side to side as it passes, globe units), shakeTime (s) */
+export const SWEEP_RIBBON = { wave: 18, duration: 2.4, shake: 0.03, shakeTime: 0.9 }
 export const HINT_RIBBON = { colour: '#e3b04b', random: false, on: true, every: 3, everyTo: 5, first: 0.4, size: 1.6, loops: 1, squash: 0.62, strands: 2, delay: 0.12, duration: 2.8, length: 0.3, thick: 2, glow: 0.8, reach: 9, approach: 0.32, swoop: 0.6, fade: 0.9, taper: 0.15 }
 /** (its flight: it comes in from far off on one side (reach, × size), bowing (swoop), winds round the thing `loops`
  *  times and leaves to the far side; approach — the share of each strand spent coming in, and the same going out;
@@ -40,7 +43,7 @@ export const HINT_RIBBON = { colour: '#e3b04b', random: false, on: true, every: 
 
 /** something to ring: a name (once used — see used() — it is not rung again this visit to the scene), and where it is
  *  (world) and how big round it is (world units); null while it can't be touched */
-export type RibbonTarget = { key: string; /** its secret: once found, it is never rung again */ egg?: string; /** 'up': it comes in from below and leaves upward (a cue to lift); 'lr': in from the left, out to the right; otherwise from one side to the other */ flow?: 'up' | 'lr'
+export type RibbonTarget = { key: string; /** its secret: once found, it is never rung again */ egg?: string; /** 'up': it comes in from below and leaves upward (a cue to lift); 'lr': in from the left, out to the right; 'down': from the top, as a cord pulled; otherwise from one side to the other */ flow?: 'up' | 'lr' | 'down' | 'down'
   /** where it is: in the world (at, size round in world units) — or, for what is drawn flat on the backdrop, on screen (px) */
   get: () => ({ at: THREE.Vector3; size: number; screen?: undefined } | { screen: { x: number; y: number; r: number }; at?: undefined; size?: undefined }) | null }
 
@@ -115,6 +118,21 @@ export class HintRibbon {
     return true
   }
 
+  /** one strand straight across a circle on screen (the globe), in from the far left, out to the far right, waving a
+   *  little; returns when it crosses the middle (s), for the globe to answer then */
+  sweep(c: { x: number; y: number; r: number }) {
+    if (!HINT_RIBBON.on) return -1
+    const R = HINT_RIBBON, S = SWEEP_RIBBON, x0 = -40, x1 = innerWidth + 40, N = 240, pts = new Float32Array((N + 1) * 2)
+    for (let i = 0; i <= N; i++) { const u = i / N, x = x0 + (x1 - x0) * u; pts[i * 2] = x; pts[i * 2 + 1] = c.y + c.r * 0.15 + Math.sin(u * Math.PI * 5) * S.wave }
+    this.flights.push({ vis: [null], cx: 0, cy: 0, follow: null, glowEl: null as unknown as HTMLDivElement, gw: 0, gh: 0,
+      strands: [pts], t0: performance.now() / 1000, delays: [0], dur: S.duration, len: R.length * 0.8, thick: R.thick * 1.2, A: 0.08, fade: R.fade, taper: R.taper, glow: R.glow })
+    this.onRing?.(S.duration, 0)
+    if (!this.raf) this.raf = requestAnimationFrame(this.draw)
+    // (the head reaches the globe's middle: where (c.x − x0)/(x1 − x0) of the way along, on the eased clock)
+    const f = (c.x - x0) / (x1 - x0) / (1 + R.length * 0.8), e = f < 0.5 ? Math.sqrt(f / 2) : 1 - Math.sqrt((1 - f) / 2)
+    return S.duration * e
+  }
+
   /** run round the window's edges, just inside them: in at the left middle, round by the top, the right, the foot,
    *  and on a little past where it came in — the frame itself is the thing to shake */
   /** what shakes with the window-edge ribbon (the picture; set by the experience) */
@@ -152,9 +170,9 @@ export class HintRibbon {
 
   /** hop along these points on screen, left to right (px): in from the left, a curl round each, a leap to the next,
    *  away to the right. One strand and a thinner one a beat behind. */
-  hop(pts: { x: number; y: number; r: number }[]) {
+  hop(pts: { x: number; y: number; r: number }[], inOrder = false) {
     if (!HINT_RIBBON.on || pts.length < 2) return false
-    const R = HINT_RIBBON, H = HOP_RIBBON, P = [...pts].sort((a, b) => a.x - b.x)
+    const R = HINT_RIBBON, H = HOP_RIBBON, P = inOrder ? [...pts] : [...pts].sort((a, b) => a.x - b.x) // (inOrder: as given — the tune's notes — not left to right)
     const lead = Math.max(160, innerWidth * 0.18)
     const strand = (k: number) => {
       const out: number[] = []
@@ -204,7 +222,7 @@ export class HintRibbon {
   }
 
   /** ring a point in the world, `size` world units round, as seen through `camera` */
-  ringWorld(at: THREE.Vector3, size: number, camera: THREE.Camera, track?: () => THREE.Vector3 | null, flow?: 'up' | 'lr') {
+  ringWorld(at: THREE.Vector3, size: number, camera: THREE.Camera, track?: () => THREE.Vector3 | null, flow?: 'up' | 'lr' | 'down') {
     this.v.copy(at).project(camera)
     if (this.v.z > 1 || Math.abs(this.v.x) > 0.97 || Math.abs(this.v.y) > 0.97) return // (only what is in the picture: the frog hops out of it at times)
     const x = (this.v.x + 1) / 2 * innerWidth, y = (1 - this.v.y) / 2 * innerHeight
@@ -215,7 +233,7 @@ export class HintRibbon {
   }
 
   /** ring a point on screen (px), `r` px round */
-  ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr') {
+  ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr' | 'down') {
     const cx = 0, cy = 0 // (built round its middle; drawn where the thing is, each frame)
     const R = HINT_RIBBON, flat = flow === 'lr' // (round a base: a flat ring lying round it, its far side behind it)
     const helix = flow === 'up' // (rising: round the sphere, from its foot to its top)
@@ -227,8 +245,8 @@ export class HintRibbon {
     const A = Math.min(0.45, Math.max(0.05, R.approach))
     const far = rad * R.reach, side = Math.random() < 0.5 ? -1 : 1
     // come in from one side (left or right of the screen, a little above or below), leave by the other
-    const inA = flow === 'up' ? Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? Math.PI + (Math.random() - 0.5) * 0.6 : (side < 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.9 // ('up': in from below…; 'lr': from the left…)
-    const outA = flow === 'up' ? -Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? (Math.random() - 0.5) * 0.6 : inA + Math.PI + (Math.random() - 0.5) * 0.7 // (…and away out of the top; …out to the right)
+    const inA = flow === 'down' ? -Math.PI / 2 + (Math.random() - 0.5) * 0.3 : flow === 'up' ? Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? Math.PI + (Math.random() - 0.5) * 0.6 : (side < 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.9 // ('up': in from below…; 'lr': from the left…)
+    const outA = flow === 'down' ? Math.PI / 2 + (Math.random() - 0.5) * 0.3 : flow === 'up' ? -Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? (Math.random() - 0.5) * 0.6 : inA + Math.PI + (Math.random() - 0.5) * 0.7 // (…and away out of the top; …out to the right)
     const vises: (Float32Array | null)[] = []
     const strand = (k: number) => {
       // in from far off, bowing, into the curl; round the thing `loops` times; out along the same flow to the far side
@@ -238,7 +256,7 @@ export class HintRibbon {
         if (helix) { const h = -0.9 + 1.8 * tc, rr = rad * Math.sqrt(Math.max(0.05, 1 - h * h)) * (1 + k * 0.06), wob = Math.sin(tc * 9 + k) * 1.5 * R.size; return [cx + Math.cos(a) * (rr + wob), cy - h * rad + Math.sin(a) * (rr * SQ + wob)] } // (climbing: the sphere's width at that height)
         const rr = rad * (1 - 0.18 * tc) * (1 + k * 0.12), wob = Math.sin(tc * 9 + k) * 2.5 * R.size; return [cx + Math.cos(a) * (rr + wob), cy + Math.sin(a) * (rr * SQ + wob)] }
       const heading = (a: number) => [-Math.sin(a) * dir, Math.cos(a) * dir * SQ] // (the curl's way at an angle)
-      const vy = flow === 'up' ? 1 : 0.6 // (rising: the full way down and up, not flattened)
+      const vy = flow === 'up' || flow === 'down' ? 1 : 0.6 // ('down': from the top of the picture, as a cord is pulled, and on down past it) // (rising: the full way down and up, not flattened)
       const sx = cx + Math.cos(inA) * far, sy = cy + Math.sin(inA) * far * vy
       const ox = cx + Math.cos(outA) * far, oy = cy + Math.sin(outA) * far * vy
       const [ex, ey] = ringAt(a0, 0), [qx, qy] = ringAt(a1, 1), [hx, hy] = heading(a0), [gx, gy] = heading(a1)

@@ -51,7 +51,7 @@ export class ClockLegend {
   onRiddle: ((r: Riddle) => void) | null = null
   update(dt: number, menu: boolean, quiet: boolean, scene: string, riddles: readonly Riddle[]) {
     const L = CLOCK_LEGEND
-    if (scene !== this.scene) { this.scene = scene; this.since = 0; this.nextAt = L.hintFirst; this.hintT = -1; this.asked = false; this.last = ''; this.prev = ''; this.once.clear() } // (a new scene: a fresh pool)
+    if (scene !== this.scene) { this.scene = scene; this.since = 0; this.nextAt = L.hintFirst; this.hintT = -1; this.asked = false; this.last = ''; this.prev = ''; this.bag = []; this.once.clear() } // (a new scene: a fresh pool)
     this.since += dt
     if (!L.on) return this.show(false)
     if (menu) { this.hintT = -1; this.asked = false; this.closedFor = 0; this.t = this.t < 0 ? 0 : this.t + dt; return this.show(this.t > L.after, L.text) }
@@ -68,7 +68,7 @@ export class ClockLegend {
       const stay = this.asked ? this.stayFor : L.hintStay
       if (!free || this.hintT > stay) {
         // (cut short — the clock opened, a caption came — before half its time: it goes back to come next, not lost from the round)
-        if (!free && !this.asked && this.hintT < L.hintStay * 0.5 && riddles.some((r) => r.text === this.source)) { this.last = this.prev; this.once.delete(this.source) }
+        if (!free && !this.asked && this.hintT < L.hintStay * 0.5 && riddles.some((r) => r.text === this.source)) { this.bag.unshift(this.last); this.last = this.prev; this.once.delete(this.source) }
         this.hintT = -1; this.asked = false; this.nextAt = this.since + L.hintEvery
       }
     } else if (free && this.since >= this.nextAt) {
@@ -106,22 +106,28 @@ export class ClockLegend {
 
   /** the next riddle: each of the pool once, in a shuffled order, before any comes again — never the same one twice running,
    *  not even across a fresh shuffle; a pool of one shown once only (per scene); what has been found meanwhile left out */
-  private turn = 0
+  private bag: string[] = []
   /** the one shown before the last (a riddle cut short goes back: it comes next again) */
   private prev = ''
   private last = ''
   private once = new Set<string>()
   private next(riddles: readonly Riddle[], asked = false) {
-    // (one by one, in the scene's own order, round and round: after the one shown last comes the one after it — none
-    //  again until all the others have been; what has been found meanwhile drops out of the round)
+    // (every one of them, each round in a fresh random order — none again until the round is done; a new round never
+    //  starts with the one the last ended on; what has been found meanwhile drops out)
     const texts = riddles.map((r) => r.text)
     if (!texts.length) return null
-    if (texts.length === 1 && !asked) { if (this.once.has(texts[0])) return null; this.once.add(texts[0]) }
-    const at = texts.indexOf(this.last)
-    const k = at >= 0 ? (at + 1) % texts.length : this.turn++ % texts.length
-    this.prev = this.last; this.last = texts[k]
-    return riddles[k]
+    if (texts.length === 1) { if (!asked) { if (this.once.has(texts[0])) return null; this.once.add(texts[0]) } this.prev = this.last; this.last = texts[0]; return riddles[0] }
+    this.bag = this.bag.filter((t) => texts.includes(t) && t !== this.last)
+    if (!this.bag.length) {
+      this.bag = [...texts]
+      for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]] }
+      if (this.bag[0] === this.last) { const j = 1 + Math.floor(Math.random() * (this.bag.length - 1)); [this.bag[0], this.bag[j]] = [this.bag[j], this.bag[0]] } // (not the one just shown, first)
+    }
+    const t = this.bag.shift()!
+    this.prev = this.last; this.last = t
+    return riddles.find((r) => r.text === t) ?? null
   }
+
 
 
   private show(on: boolean, text = '') {

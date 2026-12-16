@@ -2,7 +2,7 @@ import { NEVER_COLOUR } from '../scenes/films/hourglass'
 import { ClockLegend, CLOCK_LEGEND, type Riddle } from '../ui/clock-legend'
 import { WONKA_COLOUR } from '../scenes/films/wonka'
 import { NIGHT_COLOUR } from '../scenes/films/coffin-gift'
-import { HintRibbon, type RibbonTarget, RIBBON_MOVE, ribbonContact, ribbonHopAt } from '../ui/hint-ribbon'
+import { HintRibbon, HINT_RIBBON, type RibbonTarget, RIBBON_MOVE, SWEEP_RIBBON, ribbonContact, ribbonHopAt } from '../ui/hint-ribbon'
 import { SavedSet, savedFlag } from './progress'
 import { EGG_ICONS } from '../ui/egg-icons'
 import { EggShot } from '../ui/egg-shot'
@@ -133,6 +133,7 @@ const BASE_HEIGHT = 0.4
  *  hops from the NeverEnding Story's frog settings); only lit a little more, Oz's floor in front being darker */
 export const OZ_FROG = { glow: uniform(0.35) }
 
+const NO_TARGETS: RibbonTarget[] = []
 export class Experience {
   readonly renderer: THREE.WebGPURenderer
   readonly shake: ShakeInput
@@ -379,7 +380,7 @@ export class Experience {
     const can: Record<string, boolean> = {
       polar: s !== 'polar' && (s !== 'modelhouse' || this.beetleDone),
       emerald: s !== 'emerald' && s !== 'musicbox' && s !== 'clocktower' && s !== 'crooked',
-      wonka: s !== 'wonka' && orn && this.sky.allRevealed && !spiderNote,
+      wonka: s !== 'wonka' && orn && !spiderNote, // (its third note may still hang hidden: the riddle's ribbon leads to its rope)
       neverending: !SECRET_SCENES.includes(s),
       homealone: s === 'cabin', nightmare: s === 'crooked', rocket: s === 'rocket',
     }
@@ -399,6 +400,16 @@ export class Experience {
       // (the riddles that ask for the glass to be broken — scratched, in any scene; the witch's in Oz; the lightning's in
       //  the plasma globe): a zig-zag of scratches all over the globe
       if (r.egg === 'E05' || (r.egg === 'E06' && this.cfg.scene === 'emerald') || (r.egg === 'E30' && this.cfg.scene === 'plasma')) { const c = this.globeCircle(); if (c) { this.hintRibbon.zigzag(c); return } }
+      // (the lighthouse pirates — the moon down and the lamp lit: a ribbon round the moon's ornament, pulled or not, and
+      //  at once one straight across the globe, left to right, that jolts it as it passes — a shake lights the lamp)
+      if (r.egg === 'E08' && this.cfg.scene === 'lighthouse') {
+        this.hintRibbon.ringTarget({ key: 'pirates-moon', get: () => { const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } }, this.camera)
+        const c = this.globeCircle(); if (c) { const at = this.hintRibbon.sweep(c); if (at >= 0 && RIBBON_MOVE.on) this.ribbonShakeT = -at }
+        return
+      }
+      // (Wonka's melody: the ribbon leaps from note to note in the tune's order — the third, still hidden up above, to the
+      //  foot of its rope)
+      if (r.film === 'wonka') { const n = this.sky.noteSpots(); if (n.every(Boolean)) { this.hintRibbon.hop(n as { x: number; y: number; r: number }[], true); return } }
       // (counting to ten in green: the ribbon hops from emerald to emerald, three of them lying in sight, left to right)
       if (r.egg === 'E31' && this.cfg.scene === 'emerald') { const st = this.emeralds.onScreen(this.camera).sort((a, b) => a.x - b.x); if (st.length >= 3) { this.hintRibbon.hop([0.2, 0.5, 0.8].map((q) => st[Math.round(q * (st.length - 1))])); return } }
       const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
@@ -432,6 +443,8 @@ export class Experience {
   /** the globe answering a ribbon (RIBBON_MOVE): time into its hop / its turn (s; < 0 waiting; NaN none) — seen only */
   private ribbonHopT = NaN
   private ribbonSpinT = NaN
+  /** the globe jolted side to side by a ribbon sweeping across it (s; < 0 waiting; NaN none) — seen only */
+  private ribbonShakeT = NaN
   private spinTo = 0
   /** the scene the globe was last turned to face front for */
   private spinScene = ''
@@ -473,6 +486,8 @@ export class Experience {
   /** the tornado sets the globe down: how hard the picture shakes (px), and for how long (s) */
   landShake = 9
   beetleHop = 3.2 // (m/s: how hard the balls on the floor leap when the third knock is answered)
+  /** the balls on the floor trembling while the snakes are out (0 = still): how hard, as the train's rumble */
+  snakeRumble = 0.45
   faceFrontBelow = 1.2 // (rad/s: the tornado's spin below which the globe turns on round to face the front)
   landShakeFor = 0.9
   private landShakeT = -1
@@ -516,8 +531,8 @@ export class Experience {
     const own = this.sceneTargets()
     // (and in every scene, the hanging ornaments' own: the moon's cord and the secret bauble — unless the scene has its own for them)
     const orn: RibbonTarget[] = [
-      { key: 'orn-moon', egg: 'E03', get: () => { if (this.sky.moonWanted) return null; const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } },
-      { key: 'orn-balls', egg: 'E04', get: () => { const o = this.sky.ornamentInfo().find((x) => x.role === 'balls' && x.shown && x.y > 0 && x.y < innerHeight); return o ? { screen: { x: o.x, y: o.y, r: o.r * 1.2 } } : null } },
+      { key: 'orn-moon', egg: 'E03', flow: 'down' as const, get: () => { if (this.sky.moonWanted) return null; const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } },
+      { key: 'orn-balls', egg: 'E04', flow: 'down' as const, get: () => { const o = this.sky.ornamentInfo().find((x) => x.role === 'balls' && x.shown && x.y > 0 && x.y < innerHeight); return o ? { screen: { x: o.x, y: o.y, r: o.r * 1.2 } } : null } },
     ].filter((t) => !own.some((x) => x.egg === t.egg))
     return [...own, ...orn, this.owlTarget].filter((t) => !t.egg || !this.secretsFound.has(t.egg))
   } // (a secret found: its thing is never rung again)
@@ -3382,6 +3397,13 @@ export class Experience {
     // pivot at the base: rotate around the bottom of the base, not the glass centre
     const off = TURNED.copy(PIVOT).applyQuaternion(g.quaternion).negate().add(PIVOT)
     g.position.copy(ph.pos).add(off)
+    if (!Number.isNaN(this.ribbonShakeT)) {
+      // (a ribbon sweeping across: the globe jolted side to side, dying away — only drawn)
+      this.ribbonShakeT += dt
+      const u = this.ribbonShakeT / Math.max(0.1, SWEEP_RIBBON.shakeTime)
+      if (u >= 1) this.ribbonShakeT = NaN
+      else if (u > 0) g.position.x += Math.sin(this.ribbonShakeT * 42) * SWEEP_RIBBON.shake * g.scale.x * (1 - u)
+    }
     if (!Number.isNaN(this.ribbonHopT)) {
       // (the globe answering a ribbon from below: a little hop and a smaller one — only drawn, never a landing or a knock)
       this.ribbonHopT += dt
@@ -3675,10 +3697,12 @@ export class Experience {
     { const g = this.globe.group; this.rainRipples.update(dt, this.world.rain.value, g.position, GLOBE.radius * g.scale.x) } // (rain on the table)
     this.hintRibbon.onRing ??= (d, pan) => this.sound.ribbonSweep(d, pan) // (its glittering sweep)
     // the hint ribbon: only while nothing else is going on (not in the lesson, a menu, a change of scene)
-    this.hintRibbon.update(dt, this.cfg.scene, this.ribbonTargets(), !this.tutorial.active && this.phase === 'idle' && this.filmTitle.settled && !this._menu?.isOpen && !this.logoMode && !this.titleMode && !this.polarBusy && this.flashToT < 0, this.camera) // (as soon as the train's arrival is over: not its long fade after)
+    this.hintRibbon.update(dt, this.cfg.scene, HINT_RIBBON.random ? this.ribbonTargets() : NO_TARGETS, // (the targets worked out only if it rings on its own: otherwise not every frame)
+      !this.tutorial.active && this.phase === 'idle' && this.filmTitle.settled && !this._menu?.isOpen && !this.logoMode && !this.titleMode && !this.polarBusy && this.flashToT < 0, this.camera) // (as soon as the train's arrival is over: not its long fade after)
     if (wasOut && !this.stripeSnakes.active) this.sound.snakeEnd() // (the last tail gone: silence)
     // the room goes dark while the snakes are out, and comes back as the last goes (the train's own darkening wins while it runs)
     this.snakeK = Math.min(1, Math.max(0, this.snakeK + (this.stripeSnakes.active ? 1 : -1) * dt / Math.max(0.05, this.snakeFade)))
+    if (this.snakeK > 0.02 && this.snakeRumble > 0) this.baubles.rumble(this.snakeK * this.snakeRumble, dt) // (the balls on the floor tremble while the snakes are out)
     if (this.polarT < 0) this.post.trainDim.value = Math.max(this.snakeDark * this.snakeK * this.snakeK * (3 - 2 * this.snakeK), this.cfg.scene === 'neverending' && this.library ? (1 - Math.pow(1 - LIBRARY.dark, 2.2)) * (this.library.candlesOut ? 1 : 0) : 0) // (and the library, its candles out: darker — at once, as the flames go)
     this.post.handColour.update(dt)
     { // the emeralds green: only in Oz, coming in slowly; gone with the scene

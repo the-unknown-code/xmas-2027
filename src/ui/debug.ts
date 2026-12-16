@@ -5,7 +5,7 @@ import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
-import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON, FRAME_RIBBON, ZIGZAG_RIBBON } from './hint-ribbon'
+import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON, FRAME_RIBBON, ZIGZAG_RIBBON, SWEEP_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
 import { HOUSE_JUMP, HOUSE_SCARE, MODEL_HOUSE } from '../scenes/model-house'
 import { SNAKE_HOLES, SNAKE_SHADOWS, STRIPE_SNAKES } from '../scenes/films/stripe-snakes'
@@ -742,6 +742,7 @@ export function initDebug(xp: Experience, visible = true) {
       fs.add(xp, 'snakeFade', 0.05, 2, 0.05).name('room: darkening in and out (s)')
       fs.add(xp, 'snakeShake', 0, 20, 0.1).name('picture: trembles while they are out (px)')
       fs.add(xp, 'beetleHop', 0, 8, 0.1).name('balls on the floor: leap with fright (m/s)')
+      fs.add(xp, 'snakeRumble', 0, 2, 0.01).name('balls on the floor: tremble while they are out (0 = still)')
       fs.add(STRIPE_SNAKES, 'time', 1, 8, 0.1).name('each one\'s trip (s)')
       fs.add(STRIPE_SNAKES, 'stagger', 0, 1.5, 0.05).name('seconds between them')
       fs.add(STRIPE_SNAKES, 'orbit', 1.05, 2, 0.01).name('how far round the glass')
@@ -804,6 +805,10 @@ export function initDebug(xp: Experience, visible = true) {
     fh.add(ZIGZAG_RIBBON, 'tilt', 0, 1.5, 0.05).name('zig-zag: slant of each stroke')
     fh.add(ZIGZAG_RIBBON, 'size', 0.4, 1.4, 0.01).name('zig-zag: size (× the glass)')
     fh.add(ZIGZAG_RIBBON, 'duration', 1, 8, 0.1).name('zig-zag: takes (s)')
+    fh.add(SWEEP_RIBBON, 'wave', 0, 80, 1).name('lighthouse pirates (E08): across the globe, left to right — its wave (px)')
+    fh.add(SWEEP_RIBBON, 'duration', 0.5, 6, 0.1).name('across the globe: takes (s)')
+    fh.add(SWEEP_RIBBON, 'shake', 0, 0.2, 0.005).name('across the globe: the globe jolts (globe units)')
+    fh.add(SWEEP_RIBBON, 'shakeTime', 0.1, 3, 0.05).name('across the globe: jolt lasts (s)')
     fh.add(HOP_RIBBON, 'height', 20, 300, 5).name('emeralds (Oz): hop from stone to stone — leap height (px)')
     fh.add(HOP_RIBBON, 'curl', 0.5, 5, 0.1).name('emeralds: curl round each stone (× the stone)')
     fh.add(HOP_RIBBON, 'duration', 1, 8, 0.1).name('emeralds: whole hop takes (s)')

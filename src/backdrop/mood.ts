@@ -554,7 +554,19 @@ export class MoodController {
   private fallingOrn = new Array<boolean>(BALLS).fill(false)
   private ornRevealed = false
   /** which note's ornament hides (0 low, 1 middle, 2 high), drawn once when the page loads */
-  private hiddenNote = 1 + Math.floor(Math.random() * 2) // (the second or the third: never the first, so the tune can always be begun)
+  private hiddenNote = 2 // (always the third: the tune can be begun, and its last note is the one to find — the Wonka riddle's ribbon leaps to its rope)
+  /** the three note ornaments, in the tune's order (low, middle, high), on screen (px): where each hangs — or, still
+   *  hidden above the picture, the foot of its rope's loop — and whether it is hidden; null for one not hung */
+  noteSpots() {
+    const info = this.ornamentInfo()
+    return [0, 1, 2].map((n) => {
+      const i = this.chimes.findIndex((c) => c === n)
+      if (i < 0) return null
+      if (this.hiddenOrn[i]) { const l = this.loopAt[i]; return { x: (l.x / this.aspect.value + 0.5) * innerWidth, y: Math.max(14, (1 - (PIVOT - l.y - this.loopPull[i])) * innerHeight), r: 10, hidden: true } }
+      const o = info[i]
+      return o.shown ? { x: o.x, y: o.y, r: o.r, hidden: false } : null
+    })
+  }
   /** each hidden ornament's rope loop: (x of its middle, how far it hangs down, half its width, how much it shows) */
   private loopAt = Array.from({ length: BALLS }, () => new THREE.Vector4(99, 0, 0.03, 0))
   private loops = uniformArray(this.loopAt, 'vec4')
