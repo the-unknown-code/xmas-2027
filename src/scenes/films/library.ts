@@ -14,6 +14,9 @@ import { OrigamiFrog, FROG } from './origami-frog'
 /** the thin smoke each candle gives off as it goes out: how long it lasts (s), how fast it rises (a second, of its
  *  column's height), how much it shows, how much it curls, how thin it is */
 export const CANDLE_SMOKE = { on: true, last: 3.5, rise: 0.55, show: 0.7, curl: 1, thin: 1 }
+/** the room's things hop as the globe is set down from up high: from what lift (shake units), at what lift the most,
+ *  how high then (× globe radius), how long the hop (s), and how far apart they start (s) */
+export const LIB_HOP = { on: true, from: 0.25, full: 1.6, height: 0.06, time: 0.3, stagger: 0.08 }
 export const LIBRARY = { dark: 0.4, back: 1.6, height: 2.6, candleX: -1.3, candleZ: 0.6, candle: 1.6, props: 1, flame: uniform(1), dropLift: 0.35, fall: 0.55, whirl: 18 }
 
 /** the two bookcases (× the globe's radius): where each stands, how it is turned, how tall and how wide it is */
@@ -66,6 +69,8 @@ export class Library {
   private moving = false
   /** a book landing on the floor (how hard, 0 … 1) */
   onBookHit: ((hard: number) => void) | null = null
+  /** the candle has gone out (by a jolt, the wind or the tornado) */
+  onSnuff: (() => void) | null = null
 
   constructor() {
     // (self-lit: near-black, each face a step lighter as it turns, a pale line where faces meet — so the shelves and
@@ -304,7 +309,48 @@ export class Library {
   }
 
   /** the scene has gone: next time it comes, the room is set up afresh where the globe stands then */
-  reset() { this.placed = false; this.litTo = 1; this.lit.value = 1; this.smokeT.value = -1; this.wasLit = true; this.flyers.forEach(f => (f.flying = false)); this.frogFlying = false; this.moving = false; this.swarmOn = false; for (const f of this.swarm) f.g.visible = false; for (const l of this.loose) l.flying = false }
+  reset() { this.hops = []; this.placed = false; this.litTo = 1; this.lit.value = 1; this.smokeT.value = -1; this.wasLit = true; this.flyers.forEach(f => (f.flying = false)); this.frogFlying = false; this.moving = false; this.swarmOn = false; for (const f of this.swarm) f.g.visible = false; for (const l of this.loose) l.flying = false }
+
+  /** the globe set down from up high: the bookcases, the candle on its books, the stacks and the hourglass hop a little —
+   *  the higher it fell from, the higher (lift: how high it was, in the shake's units) */
+  bump(lift: number) {
+    const H = LIB_HOP
+    if (!H.on || !this.placed || lift < H.from) return
+    const k = Math.min(1, (lift - H.from) / Math.max(0.01, H.full - H.from)), A = H.height * k * this.radius
+    const flying = (o: THREE.Object3D) => this.flyers.some((f) => f.flying && f.o === o)
+    const all: THREE.Object3D[] = [...this.cases, this.candleStack, this.props, this.hourglass.group, this.candle]
+    all.forEach((o, i) => {
+      if (flying(o)) return
+      const was = this.hops.find((h) => h.o === o)
+      const h = was ?? { o, t: 0, wait: 0, a: 0, off: 0, isCase: i < this.cases.length }
+      h.t = 0; h.wait = Math.random() * H.stagger; h.a = A * (0.7 + Math.random() * 0.6)
+      if (o === this.candle) h.a *= 1.25 // (light: it jumps the most)
+      if (!was) this.hops.push(h)
+    })
+  }
+  private hops: { o: THREE.Object3D; t: number; wait: number; a: number; off: number; isCase: boolean }[] = []
+  private hopUpdate(dt: number) {
+    if (!this.hops.length) return
+    const T = Math.max(0.05, LIB_HOP.time)
+    let cases = false
+    this.hops = this.hops.filter((h) => {
+      h.t += dt
+      const u = h.t - h.wait
+      const y = u <= 0 ? 0 : u < T ? h.a * Math.sin((Math.PI * u) / T) : u < T * 1.6 ? h.a * 0.22 * Math.sin((Math.PI * (u - T)) / (T * 0.6)) : 0 // (up and down, and a little bounce)
+      h.o.position.y += h.o === this.hourglass.group ? y : y - h.off; h.off = y // (the hourglass is put back in place each frame by its own update: its hop is added afresh)
+      if (h.isCase) { h.o.updateMatrix(); cases = true }
+      return u < T * 1.6
+    })
+    if (cases) { // (the books still on the shelves go up and down with their case)
+      const m = new THREE.Matrix4(), sc = new THREE.Vector3()
+      this.loose.forEach((l, i) => {
+        if (l.falling || l.down) return
+        m.multiplyMatrices(this.cases[l.at].matrix, l.local).decompose(l.p, l.q, sc)
+        this.looseMesh.setMatrixAt(i, m.compose(l.p, l.q, sc.set(l.w * l.s.x, l.h * l.s.y, l.d * l.s.z)))
+      })
+      this.looseMesh.instanceMatrix.needsUpdate = true
+    }
+  }
 
   /** the globe brought down hard: the room shakes, and books fall off the shelves (more, the harder) */
   drop(hard: number) {
@@ -392,11 +438,13 @@ export class Library {
   update(dt: number, globe: THREE.Vector3, radius: number, tw = 0, twistDir = 1) {
     if (!this.placed) { this.place(globe, radius); this.hourglass.onDone = () => this.onDreamEnd?.() }
     this.hourglass.update(Math.min(dt, 1 / 20))
+    this.hopUpdate(Math.min(dt, 1 / 20))
     if (!this.frogFlying) this.frog.update(Math.min(dt, 1 / 20))
     this.lit.value += (this.litTo - this.lit.value) * (1 - Math.exp(-dt * (this.litTo ? 2 : 40))) // (out: at once, as a candle is blown out)
     { // the smoke off the wicks, as they go out (only if they were burning)
       const C = CANDLE_SMOKE, S = this.smokeU
       if (this.litTo === 0 && this.wasLit && C.on) this.smokeT.value = 0
+      if (this.litTo === 0 && this.wasLit) this.onSnuff?.() // (the flame gone: a puff)
       this.wasLit = this.litTo !== 0
       if (this.smokeT.value >= 0) { this.smokeT.value += dt; if (this.smokeT.value > C.last) this.smokeT.value = -1 }
       S.rise.value = C.rise; S.show.value = C.show; S.curl.value = C.curl; S.thin.value = C.thin

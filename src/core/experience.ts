@@ -412,7 +412,7 @@ export class Experience {
       //  foot of its rope)
       if (r.film === 'wonka') { const n = this.sky.noteSpots(); if (n.every(Boolean)) { this.hintRibbon.hop(n as { x: number; y: number; r: number }[], true); return } }
       // (counting to ten in green: the ribbon hops from emerald to emerald, three of them lying in sight, left to right)
-      if (r.egg === 'E25') { const t = this.filmTarget('emerald'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'hint-wind' }, this.camera)) { if (RIBBON_MOVE.on) this.ribbonSpinT = -ribbonContact(); return } } // (spin up a wind: round the base, and the globe spun)
+      if (r.egg === 'E25' || r.egg === 'E07') { const t = this.filmTarget('emerald'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'hint-wind' }, this.camera)) { if (RIBBON_MOVE.on) this.ribbonSpinT = -ribbonContact(); return } } // (spin up a wind / the paper frog's wind to Oz: round the base, and the globe spun)
       if (r.egg === 'E31' && this.cfg.scene === 'emerald') { const st = this.emeralds.onScreen(this.camera).sort((a, b) => a.x - b.x); if (st.length >= 3) { this.hintRibbon.hop([0.2, 0.5, 0.8].map((q) => st[Math.round(q * (st.length - 1))])); return } }
       const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
       if (t && this.hintRibbon.ringTarget(t, this.camera) && RIBBON_MOVE.on) { if (t.flow === 'up' && t.key !== 'film-nightmare') this.ribbonHopT = -ribbonHopAt(); else if (t.flow === 'lr') this.ribbonSpinT = -ribbonContact() } // (and the globe answers it: a hop, or a turn)
@@ -2237,6 +2237,7 @@ export class Experience {
     this.library = new Library()
     this.library.group.visible = false
     this.library.onBookHit = (hard) => this.sound.woodClack(0.3 + hard * 0.7)
+    this.library.onSnuff = () => { if (this.cfg.scene === 'neverending') this.sound.puff(-0.3) } // (the candle out: 'pouff')
     // the hourglass has run out: wake from the dream — a white flash, and back where the dream began
     this.library.onDreamEnd = () => { if (this.cfg.scene === 'neverending') this.foundSecret('E22') /* (a secret: the sand run out) */; if (this.cfg.scene !== 'neverending' || this.flashToT >= 0 || this.changing) return; const to = this.dreamFrom ?? 'woods'; this.prepare(to); this.flashToT = 0; this.flashTo = to }
     this.scene.add(this.library.group)
@@ -3504,6 +3505,7 @@ export class Experience {
       // shelves (no knock is counted toward the train here, and no hint is said for it)
       const lift = ph.peakSinceLand
       ph.peakSinceLand = 0
+      this.library.bump(lift) // (the room's things hop, by how high it fell from)
       if (ph.landed > 0.12 && lift > LIBRARY.dropLift) { this.library.drop(Math.min(1, ph.landed)); if (this.cfg.scene === 'neverending') this.foundSecret('E21') } // (a secret: the books brought down)
       this.thud = Math.max(this.thud, ph.landed)
       this.sound.knock(ph.landed, false)

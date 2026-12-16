@@ -75,6 +75,8 @@ export class EmeraldDrop extends GiftDrop {
   /** the shower has come (for Santa's line and a sound) */
   onShower?: () => void
   protected onReset() { this.touched.clear(); this.rained = false }
+  /** (a click on the pile takes a stone not yet taken, if there is one under it: every click counts towards the ten) */
+  protected prefer(live: Gift[]) { return this.rained ? [] : live.filter((g) => !this.touched.has(g)) }
   grab(clientX: number, clientY: number, camera: THREE.Camera) {
     const ok = super.grab(clientX, clientY, camera)
     const S = EmeraldDrop.SHOWER

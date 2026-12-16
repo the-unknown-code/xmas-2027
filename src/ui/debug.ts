@@ -43,7 +43,7 @@ import { DEFAULT_SETTINGS } from './default-settings'
 import { MOUSE_TRAIL } from './mouse-trail'
 import { INFINITY, FOG_SIGN } from './infinity'
 import { POPUP } from '../scenes/films/popup-book'
-import { LIBRARY, CASES, LADDER, CANDLE_SMOKE } from '../scenes/films/library'
+import { LIBRARY, CASES, LADDER, CANDLE_SMOKE, LIB_HOP } from '../scenes/films/library'
 import { HOURGLASS, NEVER_COLOUR } from '../scenes/films/hourglass'
 import { FROG } from '../scenes/films/origami-frog'
 import { SPIRES } from '../scenes/films/stone-spires'
@@ -105,7 +105,7 @@ import { TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE, STEPS } from './tutorial'
 import { FOUND, SCORE, FOUND_RIBBON, foundCounter, SANTA_GOLD } from './found-counter'
 import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
-import { INK_TITLE, RACK } from '../render/post'
+import { INK_TITLE, RACK, BLUR } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN, NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { SPIDER_WEB } from '../scenes/films/dead-tree'
@@ -267,6 +267,8 @@ export function initDebug(xp: Experience, visible = true) {
       fnp.add(xp.sound.notePriority, 'dip', 0, 1, 0.01).name('everything else dips to (× its level) as a note rings')
       fnp.add(xp.sound.notePriority, 'hold', 0, 2, 0.05).name('…for (s)')
       fnp.add(xp.sound.notePriority, 'back', 0.05, 2, 0.05).name('…and comes back over (s)') }
+    { const P = (xp.sound.constructor as any).PUFF, fpf = fsn.addFolder("NeverEnding: candle 'pouff'"); fpf.close()
+      fpf.add(P, 'loud', 0, 2, 0.05).name('how loud (0 = none)'); fpf.add(P, 'length', 0.1, 1.5, 0.05).name('how long (s)'); fpf.add(P, 'tone', 200, 3000, 50).name('how bright (Hz)') }
     fsn.add(xp.sound, 'musicFade', 0.05, 5, 0.05).name('Scene music: fades in / out over (s)')
     const snd = xp.sound, m = snd.mix, apply = () => snd.applyMix()
     fsn.add({ get on() { return snd.enabled }, set on(v: boolean) { snd.setEnabled(v) } }, 'on').name('sound on')
@@ -783,6 +785,8 @@ export function initDebug(xp: Experience, visible = true) {
     fr.add(xp, 'filmInZoom', 0, 0.6, 0.01).name('the picture starts this much closer')
     fr.add(xp, 'filmInOver', 0.2, 6, 0.1).name('…and eases back over (s)')
     fr.add(RACK.size, 'value', 0, 2, 0.01).name('how soft, at most')
+    fr.add(BLUR, 'taps', 3, 16, 1).name('blur reads (focus; lens rain and tornado: 2 fewer; next visit)')
+    fr.add(BLUR.jitter, 'value', 0, 1, 0.05).name('blur pattern turned pixel to pixel (0 = banded)')
     fr.add(RACK.bg, 'value', 0, 1.5, 0.01).name('room: how soft once the focus is on the globe')
     fr.add(RACK, 'hold', 0, 2, 0.05).name('globe soft before the pull (s)')
     fr.add(RACK, 'pull', 0.2, 4, 0.05).name('the pull (s)')
@@ -1319,6 +1323,9 @@ export function initDebug(xp: Experience, visible = true) {
       fB.add(SPIRES, 'beamWidth', 0.05, 1.5, 0.01).name('width')
       fB.add(SPIRES, 'beamTop', 2, 15, 0.1).name('starts at height')
       fB.add(SPIRES, 'beamFrom', -1, 1.5, 0.01).name('fades out above the globe\'s middle') }
+    { const fh = fLib.addFolder('things hop as the globe is set down'); fh.close()
+      fh.add(LIB_HOP, 'on'); fh.add(LIB_HOP, 'from', 0, 1.5, 0.05).name('from a lift of'); fh.add(LIB_HOP, 'full', 0.3, 2, 0.05).name('highest hop at a lift of')
+      fh.add(LIB_HOP, 'height', 0, 0.3, 0.005).name('how high then (× globe radius)'); fh.add(LIB_HOP, 'time', 0.1, 1, 0.01).name('how long (s)'); fh.add(LIB_HOP, 'stagger', 0, 0.4, 0.01).name('not all at once (s)') }
     fLib.add(LIBRARY, 'dropLift', 0.05, 1.5, 0.01).name('books fall: lift the globe at least this high, then drop it')
     fLib.add(LIBRARY, 'fall', 0, 1, 0.01).name('books fall: how many of the loose ones (at the hardest drop)') }
   fNesSign.add({ go: () => xp.fogReplay() }, 'go').name('↺ NeverEnding sign on the glass: replay (no flash)')

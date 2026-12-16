@@ -192,7 +192,7 @@ export class ShakeInput {
   shookAt = -1e9
   static SHAKE = { swing: 120, turns: 3, within: 1.2 }
   /** how far the hand can take the globe from its place: sideways and up/down (scene units) */
-  static REACH = { side: 0.9, up: 0.9 }
+  static REACH = { side: 0.9, up: 1.8 }
   private sw = { dir: 0, from: 0, peak: 0, axis: 0 as 0 | 1, at: [] as number[] }
   private countSwings(x: number, y: number) {
     const S = ShakeInput.SHAKE, w = this.sw

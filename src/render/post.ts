@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { ktx } from '../assets/ktx'
 import {
   dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
-  min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, rtt,
+  min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, cos, fract, rtt,
 } from 'three/tsl'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
@@ -232,6 +232,11 @@ export class Post {
     // Everything after the scene is drawn is built by this, once for the normal picture and once for
     // the red/cyan 3-D one; `sample` says what the scene looks like at a point of the screen.
     const build = (sample: (uv: any) => any, lens: boolean, viewZ: any) => {
+      // (the blurs: few reads, their pattern turned by a different amount at every pixel — the speckle that leaves
+      //  is lost in the film's grain — so a handful of reads look as smooth as twice as many in a fixed ring)
+      const turnBy = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189)).sub(0.5).mul(BLUR.jitter)
+      const disc = (k: number, n: number) => { const a = turnBy.mul(Math.PI * 2).add(k * 2.39996); return vec2(cos(a), sin(a)).mul(Math.sqrt((k + 0.5) / n)) } // (a sunflower's spread over a disc)
+      const taps = Math.max(3, Math.round(BLUR.taps)), few = Math.max(3, taps - 2)
       // Easter egg: the picture turns into its negative. The change is a circle growing from the
       // middle of the globe (Experience drives it in two beats: the glass first, then the world).
       // Its front has a bright line on it and bends the picture as it passes; outside the globe it
@@ -325,8 +330,8 @@ export class Post {
         //  toward the globe — 8 reads along the way; only while the tornado is up: render/twist-cam.ts)
         If(TU.dir.length().add(TU.rush).greaterThan(0.00005), () => {
           let acc: any = vec3(0)
-          for (let i = 0; i < 8; i++) { const f = i / 7 - 0.5; acc = acc.add(sample(screenUV.add(TU.dir.mul(f)).add(screenUV.sub(TU.at).mul(TU.rush.mul(f))))) }
-          out.assign(acc.mul(1 / 8))
+          for (let i = 0; i < few; i++) { const f = turnBy.add(i + 0.5).div(few).sub(0.5); acc = acc.add(sample(screenUV.add(TU.dir.mul(f)).add(screenUV.sub(TU.at).mul(TU.rush.mul(f))))) }
+          out.assign(acc.mul(1 / few))
         })
         // (Wonka's world coming in: the picture spun round the globe, unwinding to rest; a little closer at first —
         //  render/swirl-in.ts. Only in its first moment)
@@ -366,9 +371,9 @@ export class Post {
           const P = screenUV.mul(vec2(asp, 1)) // (square units: the picture's height = 1)
           // the glass: the picture behind it out of focus
           const b = R.fogBlur.mul(0.006)
-          let blur: any = sample(screenUV).mul(2)
-          for (let n = 0; n < 8; n++) { const a = (n / 8) * Math.PI * 2; blur = blur.add(sample(screenUV.add(vec2(Math.cos(a), Math.sin(a)).mul(vec2(b.div(asp), b))))) }
-          blur = blur.div(10).mul(float(1).sub(R.fogDark.mul(0.25))).add(R.fogLight.mul(0.04))
+          let blur: any = sample(screenUV)
+          for (let n = 0; n < few; n++) blur = blur.add(sample(screenUV.add(disc(n, few).mul(vec2(b.div(asp), b)))))
+          blur = blur.div(few + 1).mul(float(1).sub(R.fogDark.mul(0.25))).add(R.fogLight.mul(0.04))
           out.assign(mix(out, blur, R.fog.mul(this.lensRain).mul(this.lensFill.mul(2.5).min(1)))) // (the mist comes up first, quickly)
           // the slow noise that bends the waves (so the drops are lumpy, each its own shape)
           const nz = vec2(sin(P.x.mul(23).add(P.y.mul(9)).add(sin(P.y.mul(31)).mul(1.5))), sin(P.y.mul(19).sub(P.x.mul(13)).add(sin(P.x.mul(27)).mul(1.5)))).mul(0.5).add(0.5)
@@ -471,12 +476,8 @@ export class Post {
         If(amt.greaterThan(0.001), () => {
           const r = amt.mul(0.014), aspS = vec2(asp, 1)
           let acc: any = o
-          for (let k = 0; k < 8; k++) {
-            const a = (k / 8) * Math.PI * 2
-            acc = acc.add(sample(screenUV.add(vec2(Math.cos(a), Math.sin(a)).mul(r).div(aspS))))
-            acc = acc.add(sample(screenUV.add(vec2(Math.cos(a + 0.39), Math.sin(a + 0.39)).mul(r.mul(0.5)).div(aspS))))
-          }
-          o.assign(mix(o, acc.div(17), amt.mul(3).min(1)))
+          for (let k = 0; k < taps; k++) acc = acc.add(sample(screenUV.add(disc(k, taps).mul(r).div(aspS))))
+          o.assign(mix(o, acc.div(taps + 1), amt.mul(3).min(1)))
         })
         return o
       })()
@@ -735,6 +736,9 @@ export class Post {
 /** the rack focus as a film's scene comes in: the globe soft and the room sharp, then the focus pulls to the globe —
  *  it sharpens as the room goes soft — and the room comes back. on · hold (s, soft before the pull) · pull (s) · stay
  *  (s, the room soft) · back (s, the room sharpening) · size (how soft, at most) · bg (how soft the room goes, × size) */
+/** the blurs' reads: how many for the focus blur (the lens rain's and the tornado's: two fewer; next visit), and how much
+ *  their pattern is turned pixel to pixel (0 = the same everywhere: banded; 1 = smooth, a speckle the grain hides) */
+export const BLUR = { taps: 7, jitter: uniform(1) }
 export const RACK = { on: true, hold: 0.25, pull: 1.3, stay: 1.1, back: 1.4, size: uniform(0.9), bg: uniform(0.55) }
 export const INK_TITLE = { soak: 2.2, subAfter: 1.8, subSoak: 3.4, size: 0.3, drift: 0.012, bright: 1, sub: 'An Unknown Christmas Experiment', subThin: 0 }
 /** the title's letters (red: sharp; green: blurred, for the bleed), white on black, 4:1 */

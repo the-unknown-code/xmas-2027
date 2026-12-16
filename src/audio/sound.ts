@@ -1028,6 +1028,20 @@ export class Sound {
     this.release(s, now + 7)
     s.onended = () => { this.voices--; s.disconnect(); g.disconnect() }
   }
+  /** a candle snuffed: a short soft breath of air, 'pouff' — a burst of low-passed noise falling away, and a faint low thump */
+  static PUFF = { loud: 0.9, length: 0.45, tone: 900 }
+  puff(pan = 0) {
+    if (!this.room(30)) return
+    const P = Sound.PUFF, ctx = this.ctx!, now = ctx.currentTime, k = P.loud * this.mix.blizzard
+    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner()
+    s.buffer = this.white
+    lp.type = 'lowpass'; lp.Q.value = 0.7
+    lp.frequency.setValueAtTime(P.tone * 2.4, now); lp.frequency.exponentialRampToValueAtTime(P.tone * 0.35, now + P.length) // ('pou-ff': bright at the lips, darkening as it goes)
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.9 * k, now + 0.015); g.gain.setTargetAtTime(0, now + 0.05, P.length / 3.5)
+    p.pan.value = Math.max(-1, Math.min(1, pan))
+    s.connect(lp).connect(g).connect(p).connect(this.bus.events)
+    this.release(s, now + P.length + 0.4, now)
+  }
   /** a whistle has blown (the train's or the conductor's): how loud */
   onWhistle: ((level: number) => void) | null = null
   /** a steam whistle far off: a chord of three soft pipes, sliding up into it and down out of it */

@@ -74,7 +74,7 @@ const SIGNS = {
  *  a few sparks of snow rising off it as it comes — not while they are hidden or still coming in */
 let tipEl: HTMLDivElement | null = null
 export function tipShow(b: HTMLElement) {
-  if (b.closest('.is-rising') || document.body.classList.contains('intro-hold') || 'lesson' in document.body.dataset) return
+  if (!b.dataset.tip || b.closest('.is-rising') || document.body.classList.contains('intro-hold') || 'lesson' in document.body.dataset) return
   const tip = (tipEl ??= (() => { const t = document.createElement('div'); t.className = 'ib-tip'; document.body.append(t); return t })())
   const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top - 8
   tip.textContent = b.dataset.tip ?? ''
@@ -95,7 +95,7 @@ export function withTip(el: HTMLElement, text: string) {
   el.addEventListener('pointerenter', () => tipShow(el)); el.addEventListener('pointerleave', () => tipHide())
 }
 
-const TIPS: Record<string, string> = { hint: 'Hint', share: 'Share', voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
+const TIPS: Record<string, string> = { share: 'Share', voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
 
 export class IconBar {
   private root = document.createElement('div')
@@ -152,7 +152,7 @@ export class IconBar {
     const b = document.createElement('button')
     b.className = `ib ib--${id}`
     b.setAttribute('aria-label', label)
-    b.dataset.tip = TIPS[id] // (the tooltip above it; no browser tooltip as well)
+    if (TIPS[id]) b.dataset.tip = TIPS[id] // (the tooltip above it; no browser tooltip as well — none on the hint glass: it would cover the hint)
     const svg = document.createElementNS(NS, 'svg')
     svg.setAttribute('viewBox', '48 40 104 104')
     svg.innerHTML = GLOBE
