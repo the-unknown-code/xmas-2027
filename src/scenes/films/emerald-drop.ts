@@ -68,21 +68,19 @@ export class EmeraldDrop extends GiftDrop {
   private cam = new THREE.Vector3()
   static MAX = 96
   /** the stones that have been taken up so far (this time round), and whether the shower has come */
-  private touched = new Set<Gift>()
+  private touched = 0
   private rained = false
-  /** the second fall: how many different stones taken up bring it, and how many more fall */
+  /** the second fall: how many stones taken up bring it (the same one again counts too), and how many more fall */
   static SHOWER = { after: 10, count: 50, gap: 0.05 }
   /** the shower has come (for Santa's line and a sound) */
   onShower?: () => void
-  protected onReset() { this.touched.clear(); this.rained = false }
-  /** (a click on the pile takes a stone not yet taken, if there is one under it: every click counts towards the ten) */
-  protected prefer(live: Gift[]) { return this.rained ? [] : live.filter((g) => !this.touched.has(g)) }
+  protected onReset() { this.touched = 0; this.rained = false }
   grab(clientX: number, clientY: number, camera: THREE.Camera) {
     const ok = super.grab(clientX, clientY, camera)
     const S = EmeraldDrop.SHOWER
     if (ok && this.held && !this.rained) {
-      this.touched.add(this.held)
-      if (this.touched.size >= S.after) {
+      this.touched++ // (every stone taken up counts, the same one again too)
+      if (this.touched >= S.after) {
         this.rained = true
         this.addGifts(Math.min(S.count, EmeraldDrop.MAX - this.gifts.length), performance.now() / 1000, 0.5, S.gap)
         this.onShower?.()
@@ -235,10 +233,10 @@ export class EmeraldDrop extends GiftDrop {
     for (const c of this.cuts) {
       if (!c.mesh.count) continue
       c.mesh.computeBoundingSphere()
-      const hit = ray.intersectObject(c.mesh, false)[0]
-      if (hit && hit.instanceId !== undefined && hit.distance < near) {
-        const gf = c.order[hit.instanceId]
-        if (gf && live.includes(gf)) { best = gf; near = hit.distance }
+      for (const hit of ray.intersectObject(c.mesh, false)) { // (the nearest of those asked for — not only the front one, which may not be)
+        if (hit.distance >= near) break
+        const gf = hit.instanceId !== undefined ? c.order[hit.instanceId] : undefined
+        if (gf && live.includes(gf)) { best = gf; near = hit.distance; break }
       }
     }
     return best

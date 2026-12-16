@@ -320,11 +320,27 @@ export class Sound {
       let i = 0
       while (i < d.length && d[i] === 0) i++
       this.musicBufs[k] = { buf, from: i / buf.sampleRate }
+      this.keepMusic(k)
     } catch { /* (no music, then) */ }
   }
 
   // ── music: only in Oz ──
   private musicBufs: { [k in MusicTrack]?: { buf: AudioBuffer; from: number } } = {}
+  /** a piece, opened up to be played, takes ~25 MB (its download ~1 MB, which is kept): only the last few used stay
+   *  open, the rest are let go and opened again from their download if they come back (Safari: all kept — its
+   *  opening is slow enough to hold the page up) */
+  static MUSIC_MEM = { keep: 2, safariAll: true }
+  private musicUsed: MusicTrack[] = []
+  private keepMusic(k: MusicTrack) {
+    this.musicUsed = [...this.musicUsed.filter((m) => m !== k), k]
+    const M = Sound.MUSIC_MEM
+    if (IS_SAFARI && M.safariAll) return
+    for (const m of [...this.musicUsed]) {
+      if (this.musicUsed.length <= Math.max(1, M.keep)) break
+      if (m === this.musicTrack || m === this.music?.track) continue
+      delete this.musicBufs[m]; this.musicUsed = this.musicUsed.filter((x) => x !== m)
+    }
+  }
   private music: { src: AudioBufferSourceNode; g: GainNode; track: MusicTrack; at: number } | null = null
   /** which music is playing (set every frame from the scene: Oz's piece in Oz, the piano for the moon) */
   musicTrack: MusicTrack = 'ballad'
@@ -368,6 +384,7 @@ export class Sound {
       src.connect(lp).connect(g).connect(this.bus.music)
       src.start(0, mb.from)
       this.music = { src, g, track: this.musicTrack, at: ctx.currentTime }
+      this.keepMusic(this.musicTrack)
     }
     const mu = this.music
     if (!mu) return

@@ -267,6 +267,8 @@ export function initDebug(xp: Experience, visible = true) {
       fnp.add(xp.sound.notePriority, 'dip', 0, 1, 0.01).name('everything else dips to (× its level) as a note rings')
       fnp.add(xp.sound.notePriority, 'hold', 0, 2, 0.05).name('…for (s)')
       fnp.add(xp.sound.notePriority, 'back', 0.05, 2, 0.05).name('…and comes back over (s)') }
+    { const M = (xp.sound.constructor as any).MUSIC_MEM, fmm = fsn.addFolder('Music memory'); fmm.close()
+      fmm.add(M, 'keep', 1, 10, 1).name('pieces kept opened (≈25 MB each)'); fmm.add(M, 'safariAll').name('Safari: keep them all (its opening is slow)') }
     { const P = (xp.sound.constructor as any).PUFF, fpf = fsn.addFolder("NeverEnding: candle 'pouff'"); fpf.close()
       fpf.add(P, 'loud', 0, 2, 0.05).name('how loud (0 = none)'); fpf.add(P, 'length', 0.1, 1.5, 0.05).name('how long (s)'); fpf.add(P, 'tone', 200, 3000, 50).name('how bright (Hz)') }
     fsn.add(xp.sound, 'musicFade', 0.05, 5, 0.05).name('Scene music: fades in / out over (s)')
@@ -1456,7 +1458,7 @@ export function initDebug(xp: Experience, visible = true) {
   fGem.add({ go: () => xp.emeralds.replay() }, 'go').name('↺ Emeralds: drop again')
   fGem.add(EMERALDS, 'min', 1, 44, 1).name('Fewest')
   fGem.add(EMERALDS, 'max', 1, 44, 1).name('Most')
-  fGem.add(EmeraldDrop.SHOWER, 'after', 2, 30, 1).name('Shower: different stones taken up to bring it')
+  fGem.add(EmeraldDrop.SHOWER, 'after', 2, 30, 1).name('Shower: stones taken up to bring it (the same one again counts)')
   fGem.add(EmeraldDrop.SHOWER, 'count', 0, 52, 1).name('Shower: how many more fall')
   fGem.add(EmeraldDrop.SHOWER, 'gap', 0.02, 0.3, 0.01).name('Shower: seconds between them')
   fGem.add(EMERALDS, 'size', 0.3, 4, 0.05).name('Size (on next drop)')

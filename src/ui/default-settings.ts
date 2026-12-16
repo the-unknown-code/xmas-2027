@@ -1237,7 +1237,7 @@ export const DEFAULT_SETTINGS: any = {
                                 "controllers": {
                                     "Fewest": 39,
                                     "Most": 44,
-                                    "Shower: different stones taken up to bring it": 10,
+                                    "Shower: stones taken up to bring it (the same one again counts)": 10,
                                     "Shower: how many more fall": 50,
                                     "Shower: seconds between them": 0.05,
                                     "Size (on next drop)": 3.35,

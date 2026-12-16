@@ -96,7 +96,7 @@ export class GiftDrop {
     if (!this.group.visible) return false
     this.ray.setFromCamera(new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1), camera)
     const live = this.gifts.filter((g) => g.on)
-    this.held = this.pick(this.ray, this.prefer(live)) ?? this.pick(this.ray, live) // (one it would rather take, if one is under the pointer)
+    this.held = this.pick(this.ray, live)
     if (!this.held) return false
     this.dragPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()), this.pull.copy(this.held.mesh.position))
     this.held.body.wakeUp()
@@ -188,8 +188,6 @@ export class GiftDrop {
     this.onReset()
     this.addGifts(Math.round(this.C.min + Math.random() * (this.C.max - this.C.min)), t, this.C.delay, this.C.gap)
   }
-  /** the ones a click would rather take, when several lie under the pointer (none: the nearest) */
-  protected prefer(_live: Gift[]): Gift[] { return [] }
   /** the drop starts over (the scene has come again) */
   protected onReset() {}
   /** `n` more to fall round the globe, the first `delay` s from `t`, one every `gap` s or so after it */
