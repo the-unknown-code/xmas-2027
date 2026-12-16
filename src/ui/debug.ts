@@ -9,6 +9,7 @@ import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
+import { MOTION_RIBBON } from './motion-ribbons'
 import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON, FRAME_RIBBON, ZIGZAG_RIBBON, SWEEP_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
 import { HOUSE_JUMP, HOUSE_SCARE, MODEL_HOUSE } from '../scenes/model-house'
@@ -834,6 +835,14 @@ export function initDebug(xp: Experience, visible = true) {
     fmh.add(xp, 'beetleWindow', 1, 6, 0.1).name('knocks: most seconds between them')
     fmh.add({ go: () => xp.beetleSummon() }, 'go').name('▶ the third knock (his sequence)')
     fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
+  { const fm = fev.addFolder('🎀 Ribbons with the globe\'s moves (spin, lift, shake)'), M = MOTION_RIBBON; fm.close()
+    fm.add(M, 'on').name('on'); fm.addColor(M, 'colour').name('colour')
+    fm.add(M, 'alpha', 0, 1, 0.01).name('how bright'); fm.add(M, 'thick', 0.3, 6, 0.1).name('thickness (px)'); fm.add(M, 'glow', 0, 2, 0.01).name('glow'); fm.add(M, 'twist', 0, 1, 0.01).name('turns over along its length (a band)')
+    fm.add(M, 'lag', 0, 0.6, 0.01).name('trails behind the globe by (s)'); fm.add(M, 'in', 0.05, 2, 0.05).name('grows in over (s)'); fm.add(M, 'out', 0.1, 3, 0.05).name('dies away over (s)')
+    fm.add(M, 'spinFrom', 0, 2, 0.05).name('spin: shows from (turns/s)'); fm.add(M, 'spinFull', 0.1, 4, 0.05).name('spin: full at (turns/s)'); fm.add(M, 'spinSize', 0.8, 3, 0.05).name('spin: ring size (× the base)'); fm.add(M, 'baseAt', 0.8, 1.6, 0.01).name('spin: the base\'s middle (below the glass, × its radius)'); fm.add(M, 'baseWide', 0.4, 1.2, 0.01).name('spin: the base\'s half-width (× the glass)'); fm.add(M, 'spinLen', 0.1, 1, 0.01).name('spin: length (of a turn)')
+    fm.add(M, 'riseFrom', 0, 2, 0.05).name('lift: shows from (up speed)'); fm.add(M, 'riseFull', 0.1, 4, 0.05).name('lift: full at (up speed)'); fm.add(M, 'riseTurns', 0.5, 5, 0.1).name('lift: turns round the glass'); fm.add(M, 'riseSpeed', 0.1, 2, 0.05).name('lift: climbing speed')
+    fm.add(M, 'shakeFrom', 0, 4, 0.05).name('shake: shows from (speed)'); fm.add(M, 'shakeFull', 0.2, 8, 0.1).name('shake: full at (speed)'); fm.add(M, 'shakeLen', 0.1, 1, 0.01).name('shake: length (of a turn)')
+    fm.add(M, 'size', 0.9, 1.6, 0.01).name('round the glass at (× the glass)') }
   { const fn = fev.addFolder('Near misses (almost right: the world shows it noticed)'); fn.close()
     fn.add(NEAR_MISS, 'on').name('on')
     fn.add(NEAR_MISS, 'knockShake', 0, 2, 0.05).name('Polar knocks short: the ground trembles (× the landing shake)')
