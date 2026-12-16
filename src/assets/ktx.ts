@@ -34,7 +34,7 @@ const SRGB = new Set(['moon-struck', 'polar-ticket-colour', 'wonka-bar-colour', 
 const loaded = new Map<string, THREE.Texture>()
 /** a smartphone (lite): only the pictures its globe and backdrop use — the films' are never asked for there — and none
  *  sent to the graphics card bigger than 1024 (their largest steps dropped: a quarter or a sixteenth of the memory) */
-const LITE_KEEP = new Set(['sf-logo', 'moon-craters', 'moon-struck']), LITE_MAX = 1024
+const LITE_KEEP = new Set(['sf-logo', 'moon-craters', 'moon-struck', 'polar-train']), LITE_MAX = 1024
 const wanted = () => Object.entries(URLS).filter(([name]) => !LITE || LITE_KEEP.has(name))
 let blank: THREE.CanvasTexture | null = null
 /** the pictures' bytes, fetched from the moment the page opens — while the graphics engine is still starting */

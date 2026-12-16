@@ -6,6 +6,7 @@
  * compiling; only where a worker cannot draw on a canvas is it drawn here.
  */
 import { GlobeDrawer } from './preloader-draw'
+import { LITE } from '../core/lite'
 import { TITLE } from './preloader-title'
 import { PreloaderTips } from './preloader-tips'
 
@@ -39,16 +40,19 @@ export class Preloader {
     this.tips = new PreloaderTips(this.root) // (how to handle the globe, a line at a time under it)
     addEventListener('pointerdown', this.stir) // (a click while it loads stirs its snow)
     const W = innerWidth, H = innerHeight
+    // (a phone: the globe drawn sharp — 2 pixels a point)
+    const scale = LITE ? Math.min(2, devicePixelRatio || 1) : 1
     try {
       if (!('transferControlToOffscreen' in this.cv)) throw 0
       const off = this.cv.transferControlToOffscreen(), offT = this.titleCv.transferControlToOffscreen()
       this.worker = new Worker(new URL('./preloader-worker.ts', import.meta.url), { type: 'module' })
-      this.worker.postMessage({ canvas: off, titleCanvas: offT, W, H }, [off, offT])
+      this.worker.postMessage({ canvas: off, titleCanvas: offT, W, H, scale }, [off, offT])
       this.worker.addEventListener('message', (e) => { if (e.data.drawn) this.tips.begin(); if (e.data.gap) ((window as any).__gaps ??= []).push(e.data.gap) }) // TEMP-GAP
       addEventListener('resize', this.resize)
     } catch {
       this.worker = null
       this.drawer = new GlobeDrawer(this.cv.getContext('2d')!)
+      this.drawer.scale = scale
       requestAnimationFrame(() => requestAnimationFrame(() => this.tips.begin())) // (drawn here: on from the next frame)
       const tick = (now: number) => { this.drawer!.W = innerWidth; this.drawer!.H = innerHeight; this.drawer!.frame(now); this.raf = requestAnimationFrame(tick) }
       this.raf = requestAnimationFrame(tick)

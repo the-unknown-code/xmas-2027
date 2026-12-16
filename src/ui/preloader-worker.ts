@@ -13,7 +13,7 @@ self.onmessage = (e: MessageEvent) => {
   const m = e.data
   if (m.canvas) {
     drawer = new GlobeDrawer((m.canvas as OffscreenCanvas).getContext('2d')!)
-    drawer.W = m.W; drawer.H = m.H
+    drawer.W = m.W; drawer.H = m.H; drawer.scale = m.scale ?? 1
     if (m.titleCanvas) { title = new TitleCard(m.titleCanvas); title.onDone = () => self.postMessage({ introDone: true }) }
     const tick = (now: number) => {
       if (last && now - last > 40) self.postMessage({ gap: [Math.round(now), Math.round(now - last)] }) // TEMP-GAP

@@ -11,6 +11,8 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export class GlobeDrawer {
   W = 1
   H = 1
+  /** pixels drawn per screen pixel (1 on a computer; a phone's sharp screen asks for more) */
+  scale = 1
   private shown = 0
   private target = 0
   private t0 = performance.now()
@@ -59,7 +61,9 @@ export class GlobeDrawer {
     this.shown += (goal - this.shown) * Math.min(1, dt * 6)
     if (goal - this.shown < 0.002) this.shown = goal
     const c = this.ctx, W = this.W, H = this.H
-    if (c.canvas.width !== W || c.canvas.height !== H) { c.canvas.width = W; c.canvas.height = H }
+    const S = this.scale
+    if (c.canvas.width !== Math.round(W * S) || c.canvas.height !== Math.round(H * S)) { c.canvas.width = Math.round(W * S); c.canvas.height = Math.round(H * S) }
+    c.setTransform(S, 0, 0, S, 0, 0)
     c.clearRect(0, 0, W, H)
     const R = Math.min(W, H) * 0.085, cx = W / 2, cy = H / 2 - R * 0.35
     // the shake: it rocks on its base, settling

@@ -1794,8 +1794,7 @@ export class Experience {
       if (LITE) this.prepare(peekRandom(this.cfg).scene) // (a phone: the train goes by, and the next ordinary scene comes in its white — built now)
       this.polarFound = true
       { this.hint.hide(); const url = HINT_VOICES.train; if (url) void this.sound.hintSay(url) } // (Santa: the train is coming!)
-      this.prepare('polar') // (built and compiled while the fog rolls in, so the swap costs nothing)
-      this.prepareOz() // (and the hats, the conductor's cap among them)
+      if (!LITE) { this.prepare('polar'); this.prepareOz() } // (built and compiled while the fog rolls in, so the swap costs nothing; and the hats, the conductor's cap among them — a phone never goes there)
     }
     return true
   }
