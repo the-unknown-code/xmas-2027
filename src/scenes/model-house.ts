@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { atan, fract, length, mix, normalWorld, positionLocal, positionWorld, smoothstep, step, uniform, vec2 } from 'three/tsl'
 import { GLOBE, groundHeight } from '../core/dims'
-import { type Rand } from './shared'
+import { type Rand, type SceneFrame } from './shared'
+import { IdleBeat, IDLE_BUSINESS, keys } from './idle-business'
 import { bakeInto, flattenInto, mergeByMaterial } from '../render/merge-by-material'
 
 const col = (hex: string) => uniform(new THREE.Color(hex))
@@ -182,7 +183,17 @@ export function modelHouse(r: Rand) {
   const ease = (u: number) => (1 - Math.cos(Math.min(1, u) * Math.PI)) / 2
   g.userData.jump = () => { jt = 0 }
   g.userData.scare = () => { st = 0 }
-  g.userData.update = (dt: number) => {
+  const idle = new IdleBeat('house', 1.4)
+  let idleWin = -1
+  g.userData.update = (dt: number, f?: SceneFrame) => {
+    { // (idle: somebody inside twitches a curtain — one window's light dips twice, and steadies)
+      const ip = st >= 0 ? -1 : idle.step(dt, f)
+      if (idle.fresh) idleWin = Math.floor(Math.random() * lights.length)
+      if (idleWin >= 0 && lights[idleWin]) {
+        lights[idleWin].value = ip < 0 ? 1 : 1 - 0.8 * Math.min(1, IDLE_BUSINESS.amount) * keys(ip, [[0, 0], [0.12, 1], [0.28, 0.25], [0.42, 0.9], [0.6, 0.6], [0.85, 0.1], [1, 0]])
+        if (ip < 0) idleWin = -1
+      }
+    }
     if (jt < 0 && st < 0 && Math.abs(whip) < 1e-4 && Math.abs(whipV) < 1e-3) return
     // the snakes: lights out one by one, the door creaks open, the house cowers; then lights back, the door slams
     let shiverX = 0, shiverZ = 0, lean = 0

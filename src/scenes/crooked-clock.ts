@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu'
 import { clamp, cross, dFdx, dFdy, float, mix, positionView, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { groundHeight } from '../core/dims'
 import { glow } from '../render/materials'
-import { type Rand } from './shared'
+import { type Rand, type SceneFrame } from './shared'
+import { IdleBeat, IDLE_BUSINESS, keys } from './idle-business'
 import { mergeByMaterial } from '../render/merge-by-material'
 
 /** the crooked clock tower (the home scene): its height, how far it leans, how much it twists, the clock's starting time,
@@ -406,8 +407,15 @@ export function crookedClock(r: Rand) {
       }
     },
   }
-  g.userData.update = (dt: number) => {
+  const idle = new IdleBeat('crooked', 2.2)
+  let idleSwing = 0
+  g.userData.update = (dt: number, f?: SceneFrame) => {
     dt = Math.min(dt, 1 / 30); t += dt
+    { // (idle: the old tower creaks — a lean one way, and it rocks back to rest; the lantern swings after it)
+      const ip = swarmT >= 0 ? -1 : idle.step(dt, f), A = IDLE_BUSINESS.amount
+      const k = ip < 0 ? 0 : keys(ip, [[0, 0], [0.12, -0.2], [0.38, 1], [0.55, 0.85], [0.7, -0.4], [0.83, 0.15], [0.93, -0.04], [1, 0]])
+      tower.rotation.z = 0.03 * A * k; idleSwing = 0.12 * A * (ip < 0 ? 0 : keys(ip, [[0, 0], [0.45, 0], [0.6, 1], [0.75, -0.7], [0.9, 0.3], [1, 0]]))
+    }
     // the hands follow on a stiff spring: each step a quick jump, a small overshoot, settling (old clockwork)
     const a = target()
     // (the shortest way round to the new angle)
@@ -417,7 +425,7 @@ export function crookedClock(r: Rand) {
     hourHand.rotation.z = shownH; minuteHand.rotation.z = shownM
     pend.rotation.z = Math.sin(t * 2.4) * 0.32
     // the lantern sways on its chain; the bats circle the spire, at different heights and speeds
-    lantern.rotation.z = Math.sin(t * 1.1) * 0.06
+    lantern.rotation.z = Math.sin(t * 1.1) * 0.06 + idleSwing
     bats.forEach((b, i) => {
       const j = i % 4, ang = t * (0.55 + j * 0.2 + i * 0.03) + i * 2.4, rr = 0.24 + j * 0.07 + Math.floor(i / 4) * 0.05
       b.position.set(Math.cos(ang) * rr + top[3], tower.position.y + (0.95 + j * 0.08 + Math.floor(i / 4) * 0.05 + Math.sin(t * 1.3 + i) * 0.03) * tower.scale.y, Math.sin(ang) * rr * 0.6 - 0.1)

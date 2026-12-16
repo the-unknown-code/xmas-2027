@@ -4,6 +4,7 @@ import { noiseAny } from '../render/noise'
 import { groundHeight } from '../core/dims'
 import { LIGHT, toon } from '../render/materials'
 import type { SceneFrame } from './shared'
+import { IdleBeat, IDLE_BUSINESS, keys } from './idle-business'
 import { IglooEyes, IGLOO_EYES } from './igloo-eyes'
 import { type Rand, GEO, mesh, ring } from './shared'
 
@@ -204,6 +205,7 @@ export function igloo(r: Rand) {
 
   // a shake stirs them: they flare up quickly and fade back slowly, running faster while they flare
   let k = 0, stir = 0
+  const idle = new IdleBeat('igloo', 1.5)
   g.userData.update = (dt: number, f: SceneFrame) => {
     stir += (f.turbulence - stir) * (1 - Math.exp(-dt * 4)) // (any shake, however soft, quickens them)
     const want = Math.min(1, Math.max(0, (f.turbulence - S.stirAt) * 1.5))
@@ -212,6 +214,10 @@ export function igloo(r: Rand) {
     S.phase.value += dt * Math.min(S.topSpeed, S.ripple * (0.3 + Math.min(1, stir) * S.stirSpeed + k * 2))
     eyes.update(dt)
     lampK.value = 1 - eyes.amount * IGLOO_EYES.dim
+    { // (idle: someone moves past the lamp inside — it dips twice and steadies)
+      const ip = eyes.amount > 0.01 ? -1 : idle.step(dt, f)
+      if (ip >= 0) lampK.value *= 1 - 0.6 * Math.min(1, IDLE_BUSINESS.amount) * keys(ip, [[0, 0], [0.15, 1], [0.3, 0.2], [0.45, 0.8], [0.7, 0.1], [1, 0]])
+    }
   }
   g.userData.backGlow = () => S.backGlow
   g.userData.dispose = () => { glow.value = 0 }
