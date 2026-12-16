@@ -21,6 +21,11 @@ export function startLite(xp: Experience) {
     .lite-more{color:#9a9a9a;margin-top:12px;font-size:11px}
     .wait-cursor{display:none!important} #webgl{cursor:auto!important} /* (no pointer icons on a phone) */
     *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent} /* (nothing selected or called up by a long press) */
+    #webgl{touch-action:none}
+    .lite-sound{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:55;width:44px;height:44px;padding:6px;
+      background:none;border:0;color:#fff;mix-blend-mode:difference;opacity:.8} /* (it takes the opposite of what is behind it: seen on the light sky and the dark) */
+    .lite-sound svg{width:100%;height:100%;overflow:visible} .lite-sound path,.lite-sound circle{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+    .lite-sound .clap{fill:currentColor;stroke:none} .lite-sound .cross{opacity:0;transition:opacity .2s} .lite-sound.is-off .cross{opacity:1} .lite-sound.is-off{opacity:.55}
   `
   document.head.append(css)
   const lines = (s: string) => s.split('|').map((l) => `<div>${l}</div>`).join('')
@@ -29,4 +34,14 @@ export function startLite(xp: Experience) {
   txt.innerHTML = `<div class="lite-title">${LITE_TEXT.title}</div><div class="lite-line">${lines(LITE_TEXT.line)}</div><div class="lite-more">${lines(LITE_TEXT.more)}</div>`
   document.body.append(txt)
   xp.playIntro()
+  // a long press: no magnifier, no selection, no menu — on the canvas, nothing but the globe's own handling
+  const stop = (e: Event) => e.preventDefault()
+  document.addEventListener('selectstart', stop); document.addEventListener('contextmenu', stop)
+  document.getElementById('webgl')?.addEventListener('touchstart', stop, { passive: false })
+  // the sound: off to begin with; the bell top right turns it on (the tap that does so lets the browser start it)
+  xp.sound.setEnabled(false)
+  const bell = document.createElement('button'); bell.className = 'lite-sound is-off'; bell.setAttribute('aria-label', 'Sound')
+  bell.innerHTML = `<svg viewBox="50 40 100 100"><path d="M100 50 V58"/><path d="M72 112 C76 104 76 96 76 86 C76 72 86 60 100 60 C114 60 124 72 124 86 C124 96 124 104 128 112 Z"/><circle class="clap" cx="100" cy="124" r="7"/><path class="cross" d="M58 60 L142 124"/></svg>`
+  bell.addEventListener('click', () => { const on = bell.classList.contains('is-off'); xp.sound.setEnabled(on); bell.classList.toggle('is-off', !on); bell.setAttribute('aria-pressed', String(on)) })
+  document.body.append(bell)
 }
