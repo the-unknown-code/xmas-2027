@@ -3,6 +3,7 @@ import { attribute, mix, positionLocal, smoothstep, time, uniform, uv } from 'th
 import { noiseAny } from '../render/noise'
 import { GLOBE, groundHeight } from '../core/dims'
 import { type Rand, type SceneFrame } from './shared'
+import { IdleBeat, IDLE_BUSINESS } from './idle-business'
 
 /**
  * The plasma globe: how many filaments, how far each wanders and how fast, how much they writhe (kink and speed), how
@@ -105,6 +106,7 @@ export function plasma(_r: Rand) {
     }
   }
 
+  const idle = new IdleBeat('plasma', 1.6), idleAt = new THREE.Vector3()
   g.userData.update = (dt: number, f: SceneFrame) => {
     dt = Math.min(dt, 1 / 30); t += dt
     // the power: when the glass goes, it does not just stop — it sputters, flares a last time or two, and dies
@@ -121,6 +123,11 @@ export function plasma(_r: Rand) {
       inv.copy(g.matrixWorld).invert()
       ray.copy(f.ray).applyMatrix4(inv)
       if (ray.intersectSphere(sph, hit) && hit.y > groundHeight(hit.x, hit.z) + 0.05) { touch.copy(hit).normalize(); touching = 1 }
+    }
+    { // (idle: one filament reaches out to a spot on the glass of its own accord, clings, and lets go)
+      const ip = touching ? -1 : idle.step(dt, f)
+      if (idle.fresh) { const a = Math.random() * Math.PI * 2, y = 0.15 + Math.random() * 0.5, r = Math.sqrt(1 - y * y); idleAt.set(Math.cos(a) * r, y, Math.sin(a) * r) }
+      if (ip > 0.1 && ip < 0.75 && IDLE_BUSINESS.amount > 0.05) { touching = 1; touch.copy(idleAt) }
     }
     touchK += (touching - touchK) * (1 - Math.exp(-dt * 8))
     if (touching) { let best = -2; for (let i = 0; i < n; i++) { const c = fil[i].d.dot(touch); if (c > best) { best = c; nearest = i } } }

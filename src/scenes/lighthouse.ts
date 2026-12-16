@@ -4,6 +4,7 @@ import { GLOBE, groundHeight } from '../core/dims'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { glow, toon } from '../render/materials'
 import type { SceneFrame } from './shared'
+import { IdleBeat, IDLE_BUSINESS } from './idle-business'
 import { type Rand, GEO, mesh } from './shared'
 import { mergeByMaterial } from '../render/merge-by-material'
 
@@ -129,6 +130,7 @@ export function lighthouse(r: Rand) {
   let pirK = 0
   const info: LighthouseBeam = { on: 0, at: beamPivot.position.clone(), dir: new THREE.Vector3(1, 0, 0), cos: Math.cos(L.spread), pirates: 0 }
   g.userData.beam = info
+  const idle = new IdleBeat('lighthouse', 1.8)
   g.userData.update = (dt: number, f: SceneFrame) => {
     t += dt
     // the ship: in from the left behind the rock (in the water, its hull half under), out again when they go
@@ -169,6 +171,11 @@ export function lighthouse(r: Rand) {
     pirK += ((info.pirates ? 1 : 0) - pirK) * (1 - Math.exp(-dt * 1.5))
     const longer = 1 + (L.pirateLong - 1) * pirK
     onU.value = on; brightU.value = L.bright * (1 + (L.pirateBright - 1) * pirK)
+    { // (idle: the keeper walks past the lamp — lit, it dims as he goes by; dark, a candle carried past glows faintly)
+      const ip = info.pirates ? -1 : idle.step(dt, f)
+      if (ip >= 0) { const b = Math.sin(Math.PI * Math.min(1, Math.max(0, (ip - 0.15) / 0.7))) ** 2 * IDLE_BUSINESS.amount
+        onU.value = on > 0.5 ? on * (1 - 0.7 * Math.min(1, b)) : Math.max(on, 0.22 * b * (0.85 + 0.15 * Math.sin(t * 31))) }
+    }
     // the beam goes round and round
     angle += dt * L.sweep * Math.PI * 2
     beamPivot.rotation.y = angle

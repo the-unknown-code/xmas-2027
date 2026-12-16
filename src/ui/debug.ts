@@ -17,6 +17,12 @@ import { QUALITY } from '../core/quality'
 import { EGG_SHOT } from './egg-shot'
 import { MIDNIGHT_BATS } from '../scenes/films/midnight-bats'
 import { SWIRL_IN } from '../render/swirl-in'
+import { SHOCKWAVE } from '../render/shockwave'
+import { STUCK_BUBBLES } from '../render/stuck-bubbles'
+import { IDLE_BUSINESS } from '../scenes/idle-business'
+import { POOL_DUST } from '../backdrop/pool-dust'
+import { PRINTS } from '../render/glass-prints'
+import { LENS_BREATH, STARTLE } from '../core/feel'
 import { TRAIN_DUST } from '../scenes/films/train-dust'
 import { TRAIN_WIN } from '../backdrop/mood'
 import { TWIST_CAM } from '../render/twist-cam'
@@ -342,6 +348,12 @@ export function initDebug(xp: Experience, visible = true) {
 
   // ── the globe ──
   const fg = gui.addFolder('🔮 Globe')
+  { const fp = fg.addFolder('Fingerprints (where the globe is taken hold of)'); fp.close()
+    fp.add(PRINTS, 'on').name('on')
+    fp.add(PRINTS, 'bright', 0, 1, 0.01).name('how much they show')
+    fp.add(PRINTS, 'size', 0.04, 0.4, 0.005).name('size (of the radius)')
+    fp.add(PRINTS, 'ridges', 0.3, 3, 0.05).name('ridges: finer →')
+    fp.add(PRINTS, 'fade', 5, 300, 1).name('gone after (s)') }
   { const fs = fg.addFolder('Glass scratches (mouse over the globe)'); fs.close()
     fs.add(SCRATCH, 'on').name('scratches on')
     fs.add(SCRATCH, 'every', 0.01, 0.3, 0.005).name('a scratch every (travel, × radius)')
@@ -426,6 +438,15 @@ export function initDebug(xp: Experience, visible = true) {
   fwb.add(xp.bubbles, 'sizeMax', 0.005, 0.25, 0.001).name('bubble size: largest')
   fwb.add(xp.bubbles, 'sizeExp', 0.2, 8, 0.05).name('bubble size: spread exponent')
   fwb.add(xp.globe.bubbleSize, 'value', 0, 0.5, 0.005).name('air bubble size (full globe only)')
+  { const fs = fwb.addFolder('Bubbles stuck to the glass (each scene its own)'); fs.close()
+    const again = () => xp.stuckBubbles.place()
+    fs.add(STUCK_BUBBLES, 'on').name('on').onChange(again)
+    fs.add(STUCK_BUBBLES, 'min', 0, 12, 1).name('how many: fewest').onChange(again)
+    fs.add(STUCK_BUBBLES, 'max', 0, 12, 1).name('how many: most').onChange(again)
+    fs.add(STUCK_BUBBLES, 'size', 0.005, 0.08, 0.001).name('size: the biggest (× radius)').onChange(again)
+    fs.add(STUCK_BUBBLES, 'bright', 0, 3, 0.01).name('how bright')
+    fs.add(STUCK_BUBBLES, 'free', 0, 3, 0.01).name('a hard shake tears one free (chance)')
+    fs.add(STUCK_BUBBLES, 'rise', 0.02, 1, 0.01).name('a freed one climbs (radii a second)') }
 
   const fgl = fg.addFolder('Glass')
   const fglr = fgl.addFolder('Refraction')
@@ -462,6 +483,17 @@ export function initDebug(xp: Experience, visible = true) {
 
   // ── the world around the globe ──
   const fwo = gui.addFolder('🌲 Backdrop')
+  { const fd = fwo.addFolder('Dust in the light pool (behind the globe)'); fd.close()
+    fd.add(POOL_DUST, 'on').name('on')
+    fd.add(POOL_DUST, 'count', 0, 48, 1).name('how many motes')
+    fd.add(POOL_DUST, 'size', 0.005, 0.08, 0.001).name('mote size')
+    fd.add(POOL_DUST, 'bright', 0, 2, 0.01).name('how bright')
+    fd.add(POOL_DUST, 'drift', 0, 0.3, 0.005).name('drift (how fast they wander)')
+    fd.add(POOL_DUST, 'swirl', 0, 3, 0.05).name('a shake blows them out from the globe (×)')
+    fd.add(POOL_DUST.at, 'y', -1, 1.5, 0.01).name('pool: height')
+    fd.add(POOL_DUST.at, 'z', -3, -0.6, 0.01).name('pool: how far behind the globe')
+    fd.add(POOL_DUST, 'reach', 0.3, 3, 0.05).name('pool: how far round the light falls')
+    fd.add(POOL_DUST, 'clear', 0, 2, 0.05).name('pool: kept clear round the middle (hidden by the globe)') }
   const fbk = fwo.addFolder('Layout and mist')
   fbk.add({ go: () => (xp.sky.seed.value = Math.random() * 100) }, 'go').name('▶ new random backdrop')
   fbk.add(xp.sky.seed, 'value', 0, 100, 0.01).name('backdrop seed').listen()
@@ -590,6 +622,18 @@ export function initDebug(xp: Experience, visible = true) {
 
   // ── the events: each with its own trigger first, then its settings ──
   const fev = gui.addFolder('✨ Scenes and events')
+  { const fi = fev.addFolder('🫖 Idle habits (left alone, each scene does a small thing now and then)'); fi.close()
+    fi.add(IDLE_BUSINESS, 'on').name('on')
+    fi.add(IDLE_BUSINESS, 'from', 2, 60, 0.5).name('every (s) — from')
+    fi.add(IDLE_BUSINESS, 'to', 2, 60, 0.5).name('every (s) — to')
+    fi.add(IDLE_BUSINESS, 'calm', 0, 10, 0.1).name('only after the globe is left alone for (s)')
+    fi.add(IDLE_BUSINESS, 'amount', 0, 3, 0.01).name('how big (1 = as designed)')
+    fi.add(IDLE_BUSINESS, 'lighthouse').name('lighthouse: the keeper walks past the lamp')
+    fi.add(IDLE_BUSINESS, 'igloo').name('igloo: someone moves past the lamp inside')
+    fi.add(IDLE_BUSINESS, 'musicBox').name('music box: the dancer shifts her pose')
+    fi.add(IDLE_BUSINESS, 'crooked').name('crooked clock: the tower creaks and rocks back')
+    fi.add(IDLE_BUSINESS, 'house').name('model house: a curtain twitches in a window')
+    fi.add(IDLE_BUSINESS, 'plasma').name('plasma: a filament reaches out on its own') }
   fev.add(xp, 'revealAll').name('🏆 reveal everything: all films, all secrets, max points')
   fev.add({ go: () => xp.filmExitNow() }, 'go').name('▶ shake out of the film now')
   { const fh = fev.addFolder('Méliès: the print coloured by hand (E35)'); fh.close()
@@ -786,6 +830,15 @@ export function initDebug(xp: Experience, visible = true) {
     fmh.add(xp, 'beetleWindow', 1, 6, 0.1).name('knocks: most seconds between them')
     fmh.add({ go: () => xp.beetleSummon() }, 'go').name('▶ the third knock (his sequence)')
     fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
+  { const fl = fev.addFolder('Lens breathing (the picture grows a little as the focus racks)'); fl.close()
+    fl.add(LENS_BREATH, 'on').name('on')
+    fl.add(LENS_BREATH, 'amount', 0, 0.12, 0.001).name('at the most (0.035 = 3.5%)') }
+  { const fk = fev.addFolder('Startle (the scene inside jumps when the globe is set down hard)'); fk.close()
+    fk.add(STARTLE, 'on').name('on')
+    fk.add(STARTLE, 'amount', 0, 0.15, 0.001).name('how high')
+    fk.add(STARTLE, 'spring', 4, 40, 0.5).name('how quick')
+    fk.add(STARTLE, 'damp', 0.05, 1, 0.01).name('how soon it settles')
+    fk.add({ go: () => xp.startle.knock(1) }, 'go').name('▶ try it') }
   { const fr = fev.addFolder('🎥 Rack focus (a film\'s scene comes in)'); fr.close()
     fr.add(RACK, 'on').name('on')
     fr.add(xp, 'filmInZoom', 0, 0.6, 0.01).name('the picture starts this much closer')
@@ -1885,6 +1938,15 @@ export function initDebug(xp: Experience, visible = true) {
       fe.add({ go: () => xp.eggShot.hide() }, 'go').name('◼ hide the preview') }
     fm.add(HOUR_MENU, 'enabled').name('on: hold the globe to open the menu')
     fm.add(HOUR_MENU, 'hold', 0.2, 4, 0.05).name('hold for (s, the dark gathers meanwhile) ')
+    { const fw = fm.addFolder('Shockwave as it opens'); fw.close()
+      fw.add(SHOCKWAVE, 'on').name('on')
+      fw.add(SHOCKWAVE, 'push', 0, 0.15, 0.001).name('ring shoves the picture (screen heights)')
+      fw.add(SHOCKWAVE, 'blur', 0, 0.25, 0.001).name('radial blur behind the ring (screen heights)')
+      fw.add(SHOCKWAVE, 'zoom', 0, 0.15, 0.001).name('whole picture blurred toward the globe at first')
+      fw.add(SHOCKWAVE, 'width', 0.02, 0.5, 0.005).name('ring thickness (screen heights)')
+      fw.add(SHOCKWAVE, 'reach', 0.3, 3, 0.05).name('how far it runs (screen heights)')
+      fw.add(SHOCKWAVE, 'over', 0.2, 3, 0.05).name('how long (s)')
+      fw.add({ go: () => xp.shockwave.start((() => { const c = xp.globeCircle(); return c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null })()) }, 'go').name('▶ fire it') }
     fm.add(HOUR_MENU, 'from', 1, 1.6, 0.01).name('markers start (× radius from the middle)')
     fm.add(HOUR_MENU, 'big', 0.05, 0.6, 0.005).name('big marker length (× radius)')
     fm.add(HOUR_MENU, 'small', 0.02, 0.3, 0.005).name('small marker length (× radius)')
@@ -1911,6 +1973,8 @@ export function initDebug(xp: Experience, visible = true) {
     fm.add(TEXT_THIN, 'keep', 0, 0.2, 0.005).name("words drawn small (low resolution): keep thin strokes")
     fm.add(HOUR_MENU, 'eggOpacity', 0, 1, 0.01).name('secrets found: icon opacity')
     fm.add(HOUR_MENU, 'smokeSeen', 0.1, 4, 0.05).name('smoke in the glass: how much it shows through the dark (×)')
+    fm.add(HOUR_MENU, 'smokeDelay', 0, 3, 0.05).name('smoke in the glass: held back after it opens (s, the shockwave first)')
+    fm.add(HOUR_MENU, 'smokeIn', 0.05, 3, 0.05).name('smoke in the glass: then fills in over (s)')
     fm.add(xp.sound.mix, 'menuDuck', 0, 1, 0.01).name('music drops to (× while open)')
     fm.add(xp.sound.mix, 'menuSfx', 0, 2, 0.01).name('sound: opening — breath and bell (volume)')
     fm.add(xp.sound.mix, 'tickBig', 0, 3, 0.01).name('tick: big markers (volume, 0 = silent)')

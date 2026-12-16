@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { groundHeight } from '../core/dims'
 import { toon } from '../render/materials'
-import { type Rand, GEO, mesh, ring } from './shared'
+import { type Rand, type SceneFrame, GEO, mesh, ring } from './shared'
+import { IdleBeat, IDLE_BUSINESS, keys } from './idle-business'
 import { mergeByMaterial } from '../render/merge-by-material'
 
 /** the music box: how many trees stand round the stage, how big the dancer is, and how far the globe must be turned
@@ -53,6 +54,12 @@ export function musicBox(r: Rand) {
   spin.rotation.y = r() * Math.PI * 2
   const control: MusicBoxControl = { crank(rad: number) { turn.rotation.z += rad * 3 } }
   g.userData.musicBox = control
+  const idle = new IdleBeat('musicBox', 2.4)
+  g.userData.update = (dt: number, f: SceneFrame) => {
+    const ip = idle.step(dt, f)
+    const k = ip < 0 ? 0 : keys(ip, [[0, 0], [0.12, -0.25], [0.38, 1], [0.58, 1], [0.8, -0.15], [0.9, 0.05], [1, 0]]) * IDLE_BUSINESS.amount
+    her.position.y = 0.012 * Math.max(0, k) - 0.006 * Math.max(0, -k); her.rotation.y = 0.45 * k; her.rotation.z = 0.035 * k
+  }
   return g
 }
 

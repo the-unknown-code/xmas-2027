@@ -10,7 +10,11 @@ import { MidnightBats } from '../scenes/films/midnight-bats'
 import { StripeSnakes } from '../scenes/films/stripe-snakes'
 import { RainRipples } from '../scenes/films/rain-ripples'
 import { SwirlIn } from '../render/swirl-in'
+import { Shockwave } from '../render/shockwave'
+import { LENS_BREATH, Startle } from './feel'
+import { IDLE_BUSINESS } from '../scenes/idle-business'
 import { TrainDust } from '../scenes/films/train-dust'
+import { PoolDust } from '../backdrop/pool-dust'
 import { TwistCam } from '../render/twist-cam'
 import { DEBUG } from './progress'
 import { SPRITE_SETS, type SpriteSetName } from '../backdrop/sprites'
@@ -65,6 +69,7 @@ import { SECRET_SCENES, markMoonPulled, peekRandom, randomize, type GlobeConfig,
  *  building it at the change stopped the picture for a second; none of them changes with the seed */
 const KEPT: readonly string[] = [...SECRET_SCENES, 'cabin', 'musicbox', 'lighthouse', 'clocktower', 'igloo', ...(IS_SAFARI ? ['nightmare'] : [])] // (Safari: Nightmare kept too — building it at each visit held its first frame ~56 ms)
 import { Bubbles } from '../render/bubbles'
+import { StuckBubbles } from '../render/stuck-bubbles'
 import { GLOBE } from './dims'
 import { Cursors } from '../ui/cursors'
 import { Hint } from '../ui/hint'
@@ -326,6 +331,8 @@ export class Experience {
   world!: World
   snow!: Snow
   readonly bubbles = new Bubbles()
+  /** air clinging inside the glass, a set of its own for every scene (render/stuck-bubbles.ts) */
+  readonly stuckBubbles = new StuckBubbles()
   sky!: MoodController
   private current: THREE.Group | null = null
   /** Safari: the standing lamp (see the constructor) */
@@ -1552,7 +1559,13 @@ export class Experience {
       if (inGlobe !== this.lessonInGlobe) { this.lessonInGlobe = inGlobe; document.body.classList.toggle('tu-in-globe', inGlobe) }
       if (inGlobe) { const c = this.globeCircle(); if (c) { const r = document.documentElement.style; r.setProperty('--tu-x', `${c.x.toFixed(1)}px`); r.setProperty('--tu-y', `${(c.y + c.r * TUTORIAL_PLACE.down - TUTORIAL_PLACE.lift).toFixed(1)}px`); r.setProperty('--tu-w', `${(c.r * 1.5).toFixed(0)}px`) } }
     }
-    const darkK = Math.max(this.infoK, this.lessonSmokeK, this._reel?.k ?? 0, this._menu?.k ?? 0) // (the about sign, or the reel of films: the glass fills with black smoke)
+    { // (the menu: its smoke held back a moment, so the shockwave is seen first — then it fills in over `smokeIn` s)
+      const open = !!this._menu?.isOpen, mk = this._menu?.k ?? 0
+      const held = open && (performance.now() - this.menuOpenedAt) / 1000 < HOUR_MENU.smokeDelay
+      const want = held ? 0 : mk
+      this.menuSmokeK = want < this.menuSmokeK ? want : Math.min(want, this.menuSmokeK + dt / Math.max(0.05, HOUR_MENU.smokeIn))
+    }
+    const darkK = Math.max(this.infoK, this.lessonSmokeK, this._reel?.k ?? 0, this.menuSmokeK) // (the about sign, or the reel of films: the glass fills with black smoke)
     if (darkK > 0.002) {
       const e = darkK * darkK * (3 - 2 * darkK)
       sp.smoke.value = Math.max(sp.smoke.value, e)
@@ -1564,7 +1577,7 @@ export class Experience {
     const clear = sp.smoke.value < 0.85 || sp.amount.value < 0.999 // (unless the smoke leaves gaps: then they are what shows through)
     this.globe.contents.visible = clear
     this.snow.object.visible = clear
-    this.bubbles.object.visible = clear
+    this.bubbles.object.visible = this.stuckBubbles.object.visible = clear
     sp.update(this.camera, dt, this.anaglyph)
   }
   /**
@@ -1882,6 +1895,13 @@ export class Experience {
   readonly lollipops = new Lollipops()
   /** Wonka's world coming in: the swirl */
   readonly swirlIn = new SwirlIn()
+  /** the menu opening: a shockwave out from the globe (render/shockwave.ts) */
+  readonly shockwave = new Shockwave()
+  /** the scene inside jumps when the globe is set down hard (core/feel.ts) */
+  readonly startle = new Startle()
+  private startleY = 0
+  private menuOpenedAt = -1e9
+  private menuSmokeK = 0
   private swirlSceneWas = ''
   private saySceneWas = ''
   private moonHome: { x: number; y: number } | undefined
@@ -2191,6 +2211,8 @@ export class Experience {
   trainDark = 0.6
   /** the dust the passing train throws up, in front of the camera */
   readonly trainDust = new TrainDust()
+  /** dust hanging in the light pool behind the globe, stirred by a shake (backdrop/pool-dust.ts) */
+  readonly poolDust = new PoolDust()
   private trainDustK = 0
   trainDarkFrom = 1.2
   /** seconds from the polar trigger to the scene change (the train comes, runs by and the white takes it in this time) */
@@ -2401,8 +2423,13 @@ export class Experience {
     }
     this.scene.add(this.witchMelt.group)
     this.scene.add(this.midnightBats.group, this.eggShot.mesh, this.stripeSnakes.group, this.rainRipples.mesh, this.rainRipples.lines)
-    this.scene.add(this.trainDust.group)
+    this.scene.add(this.trainDust.group, this.poolDust.group)
     this.witchMelt.onHiss = (s) => this.sound.meltHiss(s)
+    // taking hold of the globe leaves a fingerprint on the glass, where the hand went
+    addEventListener('pointerdown', (e) => {
+      if (this.phase !== 'idle' || this.changing || this.logoMode || this.tutorial.active) return
+      const p = this.glassPointAt(e.clientX, e.clientY); if (p) this.globe.prints.press(p)
+    })
     // the mouse passing over the glass (no button held) leaves fine scratches on it
     addEventListener('pointermove', (e) => {
       const ok = e.pointerType === 'mouse' && e.buttons === 0 && this.phase === 'idle' && !this.changing && !this.logoMode
@@ -2593,7 +2620,7 @@ export class Experience {
     this.snow = new Snow(this.renderer, this.isWebGPU)
     this.snowCount = this.snow.count
     this.globe.group.add(this.snow.object)
-    this.globe.group.add(this.bubbles.object)
+    this.globe.group.add(this.bubbles.object, this.stuckBubbles.object)
     this.scene.add(this.globe.group)
 
     {
@@ -3384,7 +3411,7 @@ export class Experience {
     //  so it can be reached by hand too; eased between, so the needle does not jump as the hand lets go)
     this.dragBoost += ((performance.now() - this.baseDragAt < 350 ? this.dragTo88 : 1) - this.dragBoost) * Math.min(1, dt * 4)
     this.speed.update(dt, (this.physics.spinRate / (Math.PI * 2)) * this.dragBoost, this.cfg.scene === 'clocktower' && this.currentIsScene && !this.jumped && this.jumpT < 0 && this.twistT < 0 && !this.changing && this.phase === 'idle', this.globe.group.position, GLOBE.radius * this.globe.group.scale.x, this.camera)
-    this.polarStep(dt)
+    this.polarStep(Math.min(0.1, this.lastRaw)) // (the train runs on real time: a frame or two dropped while the next scene is built must not slow it down)
     this.believeStep(dt)
     this.wonkaStep(dt)
     this.nesStep(dt)
@@ -3512,7 +3539,7 @@ export class Experience {
     // flexing more than the glass — a cartoon thud without a cartoon look. (Squashed from the bottom, so it stays put.)
     {
       const L = this.landSquash
-      if (ph.landed > 0) this.squashV -= ph.landed * L.amount * 40
+      if (ph.landed > 0) { this.squashV -= ph.landed * L.amount * 40; this.startle.knock(ph.landed) } // (and the scene inside takes a fright)
       this.squashV += (-L.spring * L.spring * this.squash - 2 * L.spring * L.damp * this.squashV) * Math.min(dt, 1 / 30)
       this.squash += this.squashV * Math.min(dt, 1 / 30)
       // (only the base squashes: the glass stays round — its refraction is worked out for a sphere, and a squashed one
@@ -3523,6 +3550,7 @@ export class Experience {
       b.scale.set(bxz, by, bxz)
       b.position.y = BASE_BOTTOM * (1 - by) + drop // (its foot stays on the floor)
     }
+    this.startleY = this.startle.update(dt) // (the fright: the scene inside jumps — added where the scene is placed, below)
     this.globe.center.value.copy(g.position)
     // Contact shadow: the dark patch under the base. It follows the globe, and it shrinks and fades
     // as the globe is lifted — the cue that it has been picked up. Landing squashes it out for a moment.
@@ -3561,6 +3589,7 @@ export class Experience {
     else if (this.globe.fill.value < 1.2) this.globe.fill.value = 1.2
     this.snow.setSurface(ph.surfaceUp, this.globe.fillNow + ph.surfaceBob)
     this.bubbles.update(dt, ph, this.globe.fillNow)
+    this.stuckBubbles.update(dt, ph, this.cfg.scene)
     // let the scene live (the figure reacts to shaking)
     // Moving hold: nothing in the globe is ever quite still — the scene breathes, a slow swell of about 1% up from where
     // it stands, each scene at its own pace (2–4 s)
@@ -3570,7 +3599,7 @@ export class Experience {
       const per = 2 + 2 * ((this.cfg.scene.length * 0.618 + this.cfg.scene.charCodeAt(0) * 0.137) % 1)
       const b = B.on ? Math.sin((this.elapsed / per) * Math.PI * 2) * B.amount : 0
       cur.scale.set(rest.s * (1 - b * 0.4), rest.s * (1 + b), rest.s * (1 - b * 0.4))
-      cur.position.y = rest.y + (GLOBE.groundY - rest.y) * -b // (from the snow bed up: its foot stays put)
+      cur.position.y = rest.y + (GLOBE.groundY - rest.y) * -b + this.startleY // (from the snow bed up: its foot stays put; and the fright's jump)
     }
     this.lightCue(dt)
     // the music box's tune, as wound as it is (nothing anywhere else)
@@ -3666,6 +3695,8 @@ export class Experience {
       this.lookRay.setFromCamera(this.lookNdc.set((this.pointerAt.x / innerWidth) * 2 - 1, 1 - (this.pointerAt.y / innerHeight) * 2), this.camera)
       look = this.lookRay.ray.at(this.camera.position.distanceTo(g.position) * 0.6, this.lookAt) // (out in front of the glass, toward the viewer)
     }
+    this.poolDust.update(dt, ph.turbulence, THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1))
+    IDLE_BUSINESS.hold = this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
       handled: ph.holding || performance.now() / 1000 - this.handledAt < 1 || (this.shake.motionEnabled && TOUCH && ph.turbulence > 0.2),
@@ -3705,6 +3736,7 @@ export class Experience {
       b.vx += w.x * dt * 0.25; b.vz += w.z * dt * 0.25
     }
     this.globe.scratches.update()
+    this.globe.prints.update(dt)
     this.sky.noChimes = this.cfg.scene === 'wonka' // (the note ornaments are not hung in Wonka's world)
     this.snow.candy.value = this.cfg.scene === 'wonka' ? 1 : 0 // (in Wonka's globe it is sweets that fall, not snow)
     this.safeStep(); if (this.safe.group.visible) this.safe.update(dt)
@@ -3823,6 +3855,7 @@ export class Experience {
     // (a film's reveal: the swirl waits until the ink has wholly opened, so it turns the whole picture once — not inside the ink's hole first)
     if (this.cfg.scene !== this.swirlSceneWas && !this.filmTitle.revealingNow) { if (this.cfg.scene === 'wonka' && !this.rehearsing && !this.preloading) this.swirlIn.start(); this.swirlSceneWas = this.cfg.scene }
     { const c = this.globeCircle(); this.swirlIn.update(dt, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
+    this.shockwave.update(dt)
     this.trainDust.update(this.trainDustK, dt, this.camera)
     this.crookedClock(dt)
     if (this.glassBreak.jolt > 0.05) this.canvas.style.transform = `translate(${(Math.random() - 0.5) * this.glassBreak.jolt}px, ${(Math.random() - 0.5) * this.glassBreak.jolt}px)`
@@ -3864,6 +3897,8 @@ export class Experience {
           this.filmTitle.hide() // (the film's title, if it is still held, gives way to the menu)
           { const g = this.menuGold(); this.menu.sceneEggs = g.eggs; this.menu.sceneFilms = g.films } // (what can still be found from here: gold in the clock — the lesson's too; only the gold words at the foot wait for it to end)
           this.menu.open(this.filmsFound)
+          this.menuOpenedAt = performance.now()
+          { const c = this.globeCircle(); this.shockwave.start(c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
         }
         // (while it is held, before it opens, the dark gathers with the hold)
         if (HOUR_MENU.enabled) this.sound.warmOpen() // (fetched once the sound is on, so the first hold already has it)
@@ -4234,6 +4269,7 @@ export class Experience {
         z = 1 + this.filmInZoom * (1 - e)
         if (k >= 1) this.filmInT = -1
       }
+      if (LENS_BREATH.on) z *= 1 + LENS_BREATH.amount * (this.post.rack.value * this.post.rackMix.value + this.post.soft.value * 0.6) // (lens breathing: racked close the picture grows a little; coming into focus it settles)
       if (z !== 1) { this.camera.zoom *= z; this.camera.updateProjectionMatrix() }
       // the picture shaken on screen — globe, room and backdrop together (the backdrop is drawn to the screen, so a turn
       // of the camera never moved it): while the snakes are out it trembles; set down by the tornado, it jolts

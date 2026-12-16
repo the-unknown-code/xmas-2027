@@ -10,6 +10,7 @@ import { QUALITY } from '../core/quality'
 import { texNoise, texNoiseXYZ } from './noise'
 import { drawDirt } from './dirt-draw'
 import { TU } from './twist-cam'
+import { SH } from './shockwave'
 import { SI } from './swirl-in'
 import { HandColour } from './hand-colour'
 import { LITE } from '../core/lite'
@@ -345,6 +346,21 @@ export class Post {
           const a = SI.k.mul(fall).mul(sin(r.div(SI.reach).mul(SI.waves).mul(Math.PI * 2).sub(SI.phase)))
           const p1 = vec2(p0.x.mul(a.cos()).sub(p0.y.mul(a.sin())), p0.x.mul(a.sin()).add(p0.y.mul(a.cos())))
           out.assign(sample(SI.at.add(p1.div(A))))
+        })
+        // (the menu opening: a shockwave out from the globe — the ring shoves the picture outward and smears it along
+        //  the way it runs, the whole picture blurred toward the globe at first — render/shockwave.ts. Only while it runs)
+        If(SH.k.greaterThan(0.001), () => {
+          const A = vec2(asp, 1)
+          const p = screenUV.sub(SH.at).mul(A)
+          const r = max(p.length(), 0.0001)
+          const dir = p.div(r)
+          const d = r.sub(SH.R).div(SH.width)
+          const band = float(1).div(d.mul(d).mul(4).add(1)).mul(smoothstep(0.0, 0.15, SH.R.sub(r).add(SH.width))) // (the ring, soft each side)
+          const shift = dir.mul(band.mul(SH.push)).div(A)
+          const smear = dir.mul(band.mul(SH.blur).add(SH.zoom.mul(r))).div(A)
+          let acc: any = vec3(0)
+          for (let i = 0; i < few; i++) acc = acc.add(sample(screenUV.sub(shift).sub(smear.mul(turnBy.add(i + 0.5).div(few)))))
+          out.assign(acc.mul(1 / few).add(band.mul(SH.k).mul(0.06))) // (and a faint light along its front)
         })
         // (the dream's edge, the NeverEnding Story only: toward the frame the picture melts — it wavers in slow
         //  rings, goes soft, and a pale haze breathes in it, as if remembered rather than seen)

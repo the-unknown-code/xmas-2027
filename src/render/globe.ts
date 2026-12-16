@@ -6,6 +6,7 @@ import {
 } from 'three/tsl'
 import { fineEnough, noise3, texNoise } from './noise'
 import { GlassScratches } from './glass-scratches'
+import { GlassPrints } from './glass-prints'
 import { QUALITY } from '../core/quality'
 import type { BaseId, GlassId } from '../core/config'
 import { GLOBE } from '../core/dims'
@@ -99,6 +100,8 @@ const cutSphere = (r: number, w: number, h: number) =>
 export class Globe {
   /** the fine scratches the pointer leaves on the glass (see glass-scratches.ts) */
   readonly scratches = new GlassScratches()
+  /** the prints a hand leaves on the glass where it takes hold (see glass-prints.ts) */
+  readonly prints = new GlassPrints()
   readonly group = new THREE.Group()
   readonly contents = new THREE.Group()
   readonly storm = uniform(0)
@@ -504,6 +507,7 @@ export class Globe {
       .add(rimGlow)
       .add(vec3(strokes).mul(this.drawn).mul(this.strokeGain))
       .add(vec3(this.scratches.node(positionLocal)).mul(edge.mul(0.6).add(0.4))) // (scratches catch the light, most toward the rim)
+      .add(vec3(this.prints.node(positionLocal)).mul(edge.mul(0.8).add(0.2))) // (and the fingerprints, toward the rim most)
     glassMat.fog = false
     this.cutAbove(glassMat) // (broken: nothing of it above the jagged line the break left)
     const glass = new THREE.Mesh(cutSphere(GLOBE.radius, 96, 48), glassMat)
