@@ -17,6 +17,8 @@ export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 5.
 export type TutorialProbe = { hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
 
 const KEY = 'snowreel-lesson-seen'
+/** the lesson played to its end at least once in this browser: only then can it be skipped */
+const DONE = 'snowreel-lesson-done'
 const INK = '#050505', RIM = '#e8e8e8'
 // the illustrations: a little globe on its base, and the hand — the site's own cut-paper cursors — acting out each step
 const CUR = (k: string, x: number, y: number, size = 30) => `<image href="${cursorUrl(k)}" x="${x}" y="${y}" width="${size}" height="${size}"/>`
@@ -60,7 +62,9 @@ export class Tutorial {
   get hintOk() { return this.alive && this.stepKey === 'hint' }
   get menuOk() { return !this.alive || this.stepKey === 'menu' }
   /** skip it (Esc) */
-  skip() { this.remember(); this.probe.shake(); this.stop() } // (skipped: the globe is shaken — and if still empty, the woods come in with it)
+  /** it may be skipped: played to its end before, in this browser */
+  get canSkip() { try { return localStorage.getItem(DONE) === '1' } catch { return false } }
+  skip() { if (!this.canSkip) return; this.remember(); this.probe.shake(); this.stop() } // (skipped: the globe is shaken — and if still empty, the woods come in with it)
 
   constructor(private probe: TutorialProbe) {}
   /** step IV: its three dots light as the knocks land (always true: it only updates the card) */
@@ -96,7 +100,7 @@ export class Tutorial {
     this.stepping = true
     for (let i = 0; i < this.steps.length && this.alive; i++) await this.step(el, i)
     this.stepping = false
-    if (this.alive) { this.remember(); this.stop() }
+    if (this.alive) { this.remember(); try { localStorage.setItem(DONE, '1') } catch { /* */ } this.stop() }
   }
   private revealed = false
   private lift: HTMLDivElement | null = null
@@ -170,7 +174,7 @@ export class Tutorial {
       parts = at ? [t.slice(0, at), t.slice(at + 1)] : [t]
     }
     span.replaceChildren(...parts.flatMap((t, k) => (k ? [document.createElement('br'), t] : [t])))
-    el.querySelector('.tu-skip')!.classList.add('is-on') // (skip shows once the first step is up)
+    el.querySelector('.tu-skip')!.classList.toggle('is-on', this.canSkip) // (skip: only once the lesson has been played to its end before, and then from the first step)
     card.querySelectorAll('.tu-strip i').forEach((d, k) => d.classList.toggle('is-done', k < i))
     card.classList.add('tu-snap'); card.classList.remove('is-done', 'is-out'); void card.offsetWidth; card.classList.remove('tu-snap'); card.classList.add('is-on', 'is-shown') // (back to its start at once — not wiped back — then the wipe in)
     this.probe.say(s.key)
