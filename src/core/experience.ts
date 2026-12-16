@@ -1791,6 +1791,7 @@ export class Experience {
     if (this.polarTimes.length >= this.polarHits && this.cfg.scene !== 'polar' && this.phase === 'idle' && this.twistT < 0 && this.polarT < 0 && this.wonkaT < 0) {
       this.polarTimes = []
       this.flashFree = true; this.noFlashFor = 0; this.polarT = 0
+      if (LITE) this.prepare(peekRandom(this.cfg).scene) // (a phone: the train goes by, and the next ordinary scene comes in its white — built now)
       this.polarFound = true
       { this.hint.hide(); const url = HINT_VOICES.train; if (url) void this.sound.hintSay(url) } // (Santa: the train is coming!)
       this.prepare('polar') // (built and compiled while the fog rolls in, so the swap costs nothing)
@@ -1884,11 +1885,9 @@ export class Experience {
   readonly swirlIn = new SwirlIn()
   private swirlSceneWas = ''
   private saySceneWas = ''
-  /** a phone: when the last frame was drawn (it draws 30 a second) */
   private moonHome: { x: number; y: number } | undefined
   /** the real time since the last frame drawn (s) */
   private lastRaw = 0
-  private liteLast = 0
   /** the Nightmare's extras compiled ahead (once, from the crooked clock) */
   private nightmareWarm = false
   /** the NeverEnding Story: Santa's "is this a dream?" this long after the scene comes (s) */
@@ -1999,6 +1998,15 @@ export class Experience {
   /** debug: Home Alone now (as if the tab had been left from the House) */
   homeAloneNow() { if (this.cfg.scene !== 'homealone' && !this.changing) { this.homePending = true; this.homeForced = true } }
   private homeForced = false
+  /** a phone: a ribbon showing a gesture — 'spin' round the base (the globe turned as it touches), 'lift' up round the glass
+   *  (the globe hopping) — only while the scene is at rest */
+  liteRibbon(kind: 'spin' | 'lift') {
+    if (this.phase !== 'idle' || this.changing || this.titleMode || this.logoMode || this.physics.holding) return false
+    const t = this.filmTarget(kind === 'spin' ? 'emerald' : 'polar')
+    if (!t || !this.hintRibbon.ringTarget({ ...t, key: 'lite-' + kind }, this.camera)) return false
+    if (RIBBON_MOVE.on) { if (kind === 'spin') this.ribbonSpinT = -ribbonContact(); else this.ribbonHopT = -ribbonHopAt() }
+    return true
+  }
   /** debug: shake out of the film now */
   filmExitNow() {
     if (!(SECRET_SCENES.includes(this.cfg.scene) || this.titleMode) || this.filmExitT >= 0) return
@@ -2214,7 +2222,7 @@ export class Experience {
     const passing = ease((t - this.trainDarkFrom) / 1.2) * (1 - ease((t - 6.5) / 0.5))
     this.post.trainDim.value = this.trainDark * passing
     this.trainDustK = passing // (and the dust it throws up, in the air before us: scenes/films/train-dust.ts)
-    if (at(SWAP) && this.cfg.scene !== 'polar') this.swapNow('polar') // (once, at its moment: a scene that comes after is not pulled back)
+    if (at(SWAP) && this.cfg.scene !== 'polar') this.swapNow(LITE ? peekRandom(this.cfg).scene : 'polar') // (once, at its moment: a scene that comes after is not pulled back; a phone: the next ordinary scene, not the film)
     if (r > 20 || (t > SWAP + 1.5 && this.cfg.scene !== 'polar')) { // (done — or cut short: another scene has taken over)
       this.polarT = -1
       this.post.trainDim.value = 0
@@ -3078,7 +3086,6 @@ export class Experience {
   /** testing a slow machine: this many ms of busy work each frame (?slow=N; 0 = off) */
   slowMs = Math.max(0, Number(QUERY.get('slow')) || 0)
   private tick = () => {
-    if (LITE) { const now = performance.now(); if (now - this.liteLast < 1000 / 30 - 4) return; this.liteLast = now } // (a phone: a steady 30 a second)
     if (this.slowMs > 0) { const end = performance.now() + this.slowMs; while (performance.now() < end) { /* (busy: a slow machine) */ } }
     this.clock.update()
     const raw = this.clock.getDelta()
@@ -4136,8 +4143,8 @@ export class Experience {
     if (!this.adaptive) return
     // (nothing is judged while a scene changes or a film's title is up: those moments are meant to be heavy)
     if (this.phase !== 'idle' || this.changing || this.filmTitle.showing) { this.slowFor = this.fastFor = 0; return }
-    this.slowFor = this.fps < (LITE ? 27 : 48) ? this.slowFor + frameTime : 0 // (a phone runs at 30: judged against that)
-    this.fastFor = this.fps > (LITE ? 29 : 57) && this.elapsed - this.adaptDownAt > this.adaptUpAfter ? this.fastFor + frameTime : 0
+    this.slowFor = this.fps < 48 ? this.slowFor + frameTime : 0
+    this.fastFor = this.fps > 57 && this.elapsed - this.adaptDownAt > this.adaptUpAfter ? this.fastFor + frameTime : 0
     let next = this.scale
     // (past the lowest resolution, the next steps down: the backdrop repainted every other frame, then every third
     // with fewer flakes drawn; on the way back up those come back first, then the resolution)
