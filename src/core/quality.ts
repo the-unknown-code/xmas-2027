@@ -44,8 +44,9 @@ const HIGH: Quality = {
 }
 
 /** a smartphone (lite: the globe and the backdrop only) — the high tier's look, a little lighter where it does not show:
- *  the snow moved once a frame, fewer flakes outside, and the resolution let drop a little less far */
-const PHONE: Quality = { ...HIGH, snowSubsteps: 1, outsideCount: 1600, minScale: 0.75 }
+ *  the snow moved once a frame, fewer flakes outside, the resolution let drop a little less far, the backdrop painted
+ *  smaller and only every 9th frame (it barely moves), and no multisampling */
+const PHONE: Quality = { ...HIGH, snowSubsteps: 1, outsideCount: 1600, minScale: 0.75, backdropSize: [640, 400], backdropEvery: 9, antialias: false }
 
 function detect(): Quality {
   const forced = new URLSearchParams(location.search).get('quality')

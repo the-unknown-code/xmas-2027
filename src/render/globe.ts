@@ -10,6 +10,7 @@ import { QUALITY } from '../core/quality'
 import type { BaseId, GlassId } from '../core/config'
 import { GLOBE } from '../core/dims'
 import { LIGHT, glossy, snowSurface, DRAWN_LOOK } from './materials'
+import { LITE } from '../core/lite'
 
 const GLASS: Record<GlassId, { tint: string; refract: number; env: number; paint: number; frost: number }> = {
   clear: { tint: '#ffffff', refract: 0.035, env: 2.64, paint: 0.25, frost: 0 },
@@ -369,7 +370,7 @@ export class Globe {
     // upside-down and shrinks it. Where nothing solid inside the globe is in the way, swap the
     // straight-through backdrop for that refracted one.
     let seen: any = behind
-    if (backdropAt) {
+    if (backdropAt && !LITE) { // (a phone: the backdrop not bent a second time through the liquid — seen as the rest is)
       // toward the rim the glass is given more bending power than water alone has, so whatever
       // stands near the edge is drawn round with the curve of the ball
       const graze = float(1).sub(N.dot(V.negate()).max(0))
@@ -397,7 +398,7 @@ export class Globe {
     // 4. Reflection of the real HDRI studio; the thick glass wall adds a second, fainter one
     // (the phone tier skips the studio reflections and the dirt: both are at zero in this look, but
     // would still be worked out for every pixel of the glass)
-    const lite = QUALITY.tier === 'low'
+    const lite = QUALITY.tier === 'low' || LITE // (and a phone)
     const env: any = lite ? vec3(0) : pmremTexture(envMap, reflectVector, float(0.0)).rgb
     const inner: any = lite ? vec3(0) : pmremTexture(envMap, reflect(V, N.mul(-1)).mul(-1), float(0.15)).rgb.mul(0.04)
     const rimLine = smoothstep(0.12, 0.0, facing).mul(0.25)

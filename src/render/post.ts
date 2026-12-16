@@ -12,6 +12,7 @@ import { drawDirt } from './dirt-draw'
 import { TU } from './twist-cam'
 import { SI } from './swirl-in'
 import { HandColour } from './hand-colour'
+import { LITE } from '../core/lite'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
 /** the wave's travel: how far out real distance counts, and how much the sky adds per screen height */
@@ -312,7 +313,7 @@ export class Post {
             const c = sample(uv)
             return mix(c, mix(plain, c, notWhite(c)), this.brushDarks)
           }
-          const painted = dabAt(at).mul(0.4).add(dabAt(at.add(dab)).mul(0.3)).add(dabAt(at.sub(dab)).mul(0.3))
+          const painted = LITE ? dabAt(at) : dabAt(at).mul(0.4).add(dabAt(at.add(dab)).mul(0.3)).add(dabAt(at.sub(dab)).mul(0.3)) // (a phone: one dab, not three)
           const where = mix(float(1), smoothstep(0.4, 0.06, lum(plain).min(lum(painted))).mul(notWhite(plain)), this.brushDarks)
           let c: any = mix(plain, painted, where)
           const stroke = where.mul(this.brush)
@@ -544,31 +545,33 @@ export class Post {
         final = mix(final, mix(soft, vec3(0.86), mist.mul(0.7)), this.dream)
       }
       if (QUALITY.fxaa) final = pow(max((fxaa(pow(max(final, 0), vec3(1 / 2.2))) as any).rgb, 0), vec3(2.2))
-      // Dirt. It sits on the picture, not in the scene, the way dust sits on a painted plate: one
-      // read of a small picture drawn once (red = dark marks, green = pale marks) plus two reads of
-      // the noise for the smudging.
-      const dq = screenUV.sub(0.5).mul(vec2(screenSize.x.div(screenSize.y).max(1), screenSize.y.div(screenSize.x).max(1)))
-      // (running film: each frame the marks are read from somewhere else on the picture of them — turned
-      // about too — so they jump frame to frame, as dust on a projected print does)
-      const fr = this.dirtFrame
-      const jump = vec2(hash(fr.add(0.5)), hash(fr.add(7.5))).mul(this.dirtMove)
-      const turn = step(0.5, hash(fr.add(3.5))).mul(2).sub(1).mul(this.dirtMove).add(this.dirtMove.oneMinus())
-      const marks = texture(dirtTexture(), vec2(dq.x.mul(turn), dq.y).div(this.dirtSize).add(0.5).add(jump))
-      const wipe = texNoise(vec3(dq.x.mul(3.1), dq.y.mul(5.3), 4.0)).mul(0.65).add(texNoise(vec3(dq.x.mul(11), dq.y.mul(17), 9.0)).mul(0.35))
-      final = final.mul(wipe.mul(0.45).mul(this.smudge).add(1)).add(wipe.max(0).mul(0.02).mul(this.smudge))
-      final = final.mul(marks.r.mul(this.dirt).min(1).oneMinus()).add(marks.g.mul(this.dirt).mul(0.42))
-      const still = final
-      final = Fn(() => {
-        const f = vec3(still).toVar()
-        If(this.dirtMove.greaterThan(0.001), () => {
-          // the projector's light flickering frame to frame, and a fine scratch down the print now and then, wandering
-          const flick = hash(fr.add(11.5)).sub(0.5).mul(0.07).mul(this.dirtMove)
-          const sx = hash(floor(fr.div(9)).add(21.5)).sub(0.5).mul(0.9).add(sin(fr.mul(0.7)).mul(0.004))
-          const scratch = smoothstep(0.0016, 0, dq.x.sub(sx).abs()).mul(step(0.55, hash(floor(fr.div(9)).add(31.5)))).mul(hash(fr.add(41.5)).mul(0.5).add(0.5))
-          f.assign(f.mul(flick.add(1)).add(scratch.mul(0.18).mul(this.dirtMove).mul(this.dirt)))
-        })
-        return f
-      })()
+      if (!LITE) { // (a phone: no dirt — barely seen at its size, and worked out for every pixel)
+        // Dirt. It sits on the picture, not in the scene, the way dust sits on a painted plate: one
+        // read of a small picture drawn once (red = dark marks, green = pale marks) plus two reads of
+        // the noise for the smudging.
+        const dq = screenUV.sub(0.5).mul(vec2(screenSize.x.div(screenSize.y).max(1), screenSize.y.div(screenSize.x).max(1)))
+        // (running film: each frame the marks are read from somewhere else on the picture of them — turned
+        // about too — so they jump frame to frame, as dust on a projected print does)
+        const fr = this.dirtFrame
+        const jump = vec2(hash(fr.add(0.5)), hash(fr.add(7.5))).mul(this.dirtMove)
+        const turn = step(0.5, hash(fr.add(3.5))).mul(2).sub(1).mul(this.dirtMove).add(this.dirtMove.oneMinus())
+        const marks = texture(dirtTexture(), vec2(dq.x.mul(turn), dq.y).div(this.dirtSize).add(0.5).add(jump))
+        const wipe = texNoise(vec3(dq.x.mul(3.1), dq.y.mul(5.3), 4.0)).mul(0.65).add(texNoise(vec3(dq.x.mul(11), dq.y.mul(17), 9.0)).mul(0.35))
+        final = final.mul(wipe.mul(0.45).mul(this.smudge).add(1)).add(wipe.max(0).mul(0.02).mul(this.smudge))
+        final = final.mul(marks.r.mul(this.dirt).min(1).oneMinus()).add(marks.g.mul(this.dirt).mul(0.42))
+        const still = final
+        final = Fn(() => {
+          const f = vec3(still).toVar()
+          If(this.dirtMove.greaterThan(0.001), () => {
+            // the projector's light flickering frame to frame, and a fine scratch down the print now and then, wandering
+            const flick = hash(fr.add(11.5)).sub(0.5).mul(0.07).mul(this.dirtMove)
+            const sx = hash(floor(fr.div(9)).add(21.5)).sub(0.5).mul(0.9).add(sin(fr.mul(0.7)).mul(0.004))
+            const scratch = smoothstep(0.0016, 0, dq.x.sub(sx).abs()).mul(step(0.55, hash(floor(fr.div(9)).add(31.5)))).mul(hash(fr.add(41.5)).mul(0.5).add(0.5))
+            f.assign(f.mul(flick.add(1)).add(scratch.mul(0.18).mul(this.dirtMove).mul(this.dirt)))
+          })
+          return f
+        })()
+      }
       final = final.add(vec3(grain))
       const plain = vec4(final, float(1))
 

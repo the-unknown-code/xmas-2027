@@ -1884,6 +1884,8 @@ export class Experience {
   readonly swirlIn = new SwirlIn()
   private swirlSceneWas = ''
   private saySceneWas = ''
+  /** a phone: when the last frame was drawn (it draws 30 a second) */
+  private liteLast = 0
   /** the Nightmare's extras compiled ahead (once, from the crooked clock) */
   private nightmareWarm = false
   /** the NeverEnding Story: Santa's "is this a dream?" this long after the scene comes (s) */
@@ -3071,6 +3073,7 @@ export class Experience {
   /** testing a slow machine: this many ms of busy work each frame (?slow=N; 0 = off) */
   slowMs = Math.max(0, Number(QUERY.get('slow')) || 0)
   private tick = () => {
+    if (LITE) { const now = performance.now(); if (now - this.liteLast < 1000 / 30 - 4) return; this.liteLast = now } // (a phone: a steady 30 a second)
     if (this.slowMs > 0) { const end = performance.now() + this.slowMs; while (performance.now() < end) { /* (busy: a slow machine) */ } }
     this.clock.update()
     const raw = this.clock.getDelta()
@@ -4120,8 +4123,8 @@ export class Experience {
     if (!this.adaptive) return
     // (nothing is judged while a scene changes or a film's title is up: those moments are meant to be heavy)
     if (this.phase !== 'idle' || this.changing || this.filmTitle.showing) { this.slowFor = this.fastFor = 0; return }
-    this.slowFor = this.fps < 48 ? this.slowFor + frameTime : 0
-    this.fastFor = this.fps > 57 && this.elapsed - this.adaptDownAt > this.adaptUpAfter ? this.fastFor + frameTime : 0
+    this.slowFor = this.fps < (LITE ? 27 : 48) ? this.slowFor + frameTime : 0 // (a phone runs at 30: judged against that)
+    this.fastFor = this.fps > (LITE ? 29 : 57) && this.elapsed - this.adaptDownAt > this.adaptUpAfter ? this.fastFor + frameTime : 0
     let next = this.scale
     // (past the lowest resolution, the next steps down: the backdrop repainted every other frame, then every third
     // with fewer flakes drawn; on the way back up those come back first, then the resolution)
