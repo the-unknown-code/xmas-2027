@@ -924,6 +924,7 @@ export class Experience {
     this.world.twister.value = tw
     this.baubles.twister = this.twistQuiet ? 0 : tw
     this.gifts.twister = this.emeralds.twister = this.feathers.twister = this.baubles.twister
+    this.nutcracker.twister = this.baubles.twister; this.nutcracker.twistDir = this.twistDir // (its pieces too, once it has burst)
     this.feathers.twistDir = this.twistDir
     this.gifts.heavy = this.emeralds.heavy = this.baubles.heavy
     // the hanging ornaments in the backdrop shake on their ropes as it blows

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
-import { normalize, positionView, reflect, screenUV, float, mix, normalView, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, instanceIndex, sin } from 'three/tsl'
+import { step, normalize, positionView, reflect, screenUV, float, mix, normalView, positionLocal, smoothstep, texture, time, uniform, uv, vec2, vec3, instanceIndex, sin } from 'three/tsl'
 import { noiseAny, texNoise } from '../../render/noise'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ktx } from '../../assets/ktx'
@@ -105,7 +105,10 @@ export const FOIL = { reflect: uniform(0.4), holo: uniform(0.3), shine: uniform(
  * and a faint relief taken from the print itself lets the embossing catch the light. `half`: which
  * face (0 = back, the lower half of the picture; 1 = front, the upper half).
  */
-export function foilMaterial(tex: THREE.Texture, half: number) {
+/** `holes`: the BELIEVE punched right through it — its picture (red: a hole, blue: when it comes), and where it lies on
+ *  the ticket (centre, size, tilt, in the ticket's own measure; `flip` for the back, whose across runs the other way) */
+export type Holes = { tex: THREE.Texture; Wt: number; Ht: number; cx: number; cy: number; w: number; h: number; tilt: number; flip: boolean }
+export function foilMaterial(tex: THREE.Texture, half: number, holes?: Holes) {
   const m = new THREE.MeshBasicNodeMaterial()
   const t = vec2(uv().x, uv().y.mul(0.5).add(half * 0.5)), e = 1 / 1024 // (the picture holds the front in its upper half, the back in its lower)
   const lum = (o: any) => (texture as any)(tex, t.add(o)).r
@@ -141,6 +144,21 @@ export function foilMaterial(tex: THREE.Texture, half: number) {
     m.colorNode = mix(lit, own.mul(float(1).sub(rim)), G.k)
   }
   m.opacityNode = c.a
+  if (holes) { // (punched through: where a hole has come, nothing — the water and what is behind show through)
+    const H = holes, cs = Math.cos(-H.tilt), sn = Math.sin(-H.tilt)
+    const px = uv().x.sub(0.5).mul(H.flip ? -H.Wt : H.Wt).sub(H.cx), py = uv().y.sub(0.5).mul(H.Ht).sub(H.cy)
+    const bu = px.mul(cs).sub(py.mul(sn)).div(H.w).add(0.5), bv = px.mul(sn).add(py.mul(cs)).div(H.h).add(0.5)
+    const inside = step(0, bu).mul(step(bu, 1)).mul(step(0, bv)).mul(step(bv, 1)) // (only where the word lies)
+    const p = (texture as any)(H.tex, vec2(bu.clamp(0, 1), bv.clamp(0, 1)))
+    const ord = p.b, k = TICKET.believe.mul(1.06)
+    const shown = smoothstep(ord, ord.add(0.03), k).mul(inside)
+    const hole = smoothstep(0.45, 0.6, p.r).mul(shown)
+    m.opacityNode = c.a.mul(float(1).sub(hole))
+    // (each hole's rim, pressed bright round its edge, and a flash as it opens — in the ticket itself, so it bends with it)
+    const fresh = smoothstep(ord.add(0.16), ord.add(0.02), k).mul(shown)
+    const rim = p.g.mul(float(1).sub(smoothstep(0.4, 0.6, p.r))).mul(shown)
+    m.colorNode = mix(m.colorNode as any, vec3(float(1.25).add(fresh.mul(3))), rim)
+  }
   m.alphaTest = 0.5
   m.fog = false
   return m
@@ -200,30 +218,21 @@ function believeWord(Wt: number, Ht: number) {
   for (const [px, py] of holes) { x.beginPath(); x.arc(px, py, rad, 0, Math.PI * 2); x.fill() }
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.NoColorSpace
-  const m = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5 })
-  const p = (texture as any)(tex, uv())
-  // each hole appears on its own turn (blue): it flares bright as it opens, the hole lit through, then settles dark
-  const ord = p.b, k = TICKET.believe.mul(1.06)
-  const shown = smoothstep(ord, ord.add(0.03), k)
-  const fresh = smoothstep(ord.add(0.16), ord.add(0.02), k).mul(shown)
-  m.colorNode = mix(vec3(float(1.25).add(fresh.mul(3))), vec3(float(0.03).add(fresh.mul(2.2))), smoothstep(0.4, 0.6, p.r))
-  m.opacityNode = p.g.mul(shown)
-  m.fog = false
+  // (no plane of its own: the ticket's two faces read this picture and are punched through by it — see foilMaterial)
   const w = Wt * 0.62 * TICKET.believeSize
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w * (192 / 1024)), m)
-  mesh.position.set(0, -Ht * TICKET.believeAt, 0.003)
-  mesh.rotation.z = (TICKET.believeTilt * Math.PI) / 180
-  return mesh
+  const punched: Holes = { tex, Wt, Ht, cx: 0, cy: -Ht * TICKET.believeAt, w, h: w * (192 / 1024), tilt: (TICKET.believeTilt * Math.PI) / 180, flip: false }
+  return { holes: punched }
 }
 export function polar(_r: Rand) {
   const g = new THREE.Group()
   const tex = ktx('polar-ticket')
   const Wt = TICKET.width, Ht = Wt * (353 / 958)
   const ticket = new THREE.Group()
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 1)) // (strips across: it can bend as it is turned)
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 0))
+  const word = believeWord(Wt, Ht) // (BELIEVE: punched right through both faces, its rims on the front)
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 1, word.holes)) // (strips across: it can bend as it is turned)
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 0, { ...word.holes, flip: true }))
   back.rotation.y = Math.PI
-  ticket.add(front, back, believeWord(Wt, Ht))
+  ticket.add(front, back) // (the word is in the ticket's own faces: punched through, rims and all — nothing laid over it)
   // floating in the water, in the middle of the globe
   ticket.position.set(0, 0.05, 0)
   TICKET_GOLD.obj = front // (where it is on screen: only there does the gold come through the grey grade)

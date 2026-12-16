@@ -50,6 +50,10 @@ export class Nutcracker {
   onClatter: ((hard: number) => void) | null = null
   /** the moment it bursts apart */
   onBurst: (() => void) | null = null
+  /** the tornado blowing (0 … 1) and which way round (set by the experience): its pieces, once fallen, are taken up with the rest */
+  twister = 0
+  twistDir = 1
+  private gl = new THREE.Vector3()
   /** fallen to pieces */
   get broken() { return this.pieces.length > 0 }
 
@@ -240,7 +244,19 @@ export class Nutcracker {
   private fall(dt: number) {
     if (!this.pieces.length || dt <= 0) return
     const C = NUTCRACKER, s = this.group.scale.x || 1
+    const tw = this.twister
+    if (tw > 0.01) this.group.worldToLocal(this.gl.copy(this.globe)) // (the globe, in the figure's own measure)
     for (const p of this.pieces) {
+      if (tw > 0.01) {
+        // the tornado: up off the floor and swept round the globe, tumbling — and when it drops, they fall and bounce again
+        p.rest = false; p.hits = 0
+        const dx = p.g.position.x - this.gl.x, dz = p.g.position.z - this.gl.z, r = Math.hypot(dx, dz) || 0.001
+        const k = 1 - Math.exp(-dt * 2.5 * tw), R0 = 1.7 / s // (as the balls on the floor are: in globe units, made the figure's)
+        p.v.x += ((dz / r) * this.twistDir * 3.2 * tw / s + (dx / r) * (R0 - r) * 0.8 - p.v.x) * k
+        p.v.z += ((-dx / r) * this.twistDir * 3.2 * tw / s + (dz / r) * (R0 - r) * 0.8 - p.v.z) * k
+        p.v.y += (2.6 * tw + ((this.gl.y + (0.35 + 0.85 * tw) / s) - p.g.position.y) * 7 * tw - p.v.y * 2.5) * dt
+        p.spin.set(this.twistDir * 4, 6 * tw, (Math.random() - 0.5) * 3)
+      }
       if (p.rest) continue
       p.v.y -= 2.6 * dt // (in the figure's own units: it is a unit tall)
       p.g.position.addScaledVector(p.v, dt)
