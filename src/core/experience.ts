@@ -314,6 +314,19 @@ export class Experience {
   private lamp: THREE.PointLight | null = null
   /** What the clock picks out in gold: what can still be found from the scene in the globe now — its own secrets, those of
    *  the hanging ornaments (in every scene), and the films that can be come to from here — none already found. */
+  /** the riddles of what can still be found from this scene (a secret's or a film's), for the gold words at the foot */
+  private sceneRiddles(): Riddle[] {
+    const g = this.menuGold()
+    return [...[...g.eggs].map((id) => ({ text: EGG_ICONS.find((e) => e.id === id)?.hint ?? '', egg: id })), ...[...g.films].map((f) => ({ text: HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === f)] ?? '', film: f }))].filter((r) => !!r.text)
+  }
+
+  /** the hint button: a riddle of something still hidden here, now (or that nothing is left) — not with the clock open */
+  askHint() {
+    if (this._menu?.isOpen || this.tutorial.active) return
+    this.legendRiddles = this.sceneRiddles(); this.legendCheck = 1
+    this.clockLegend.ask(this.legendRiddles)
+  }
+
   private menuGold() {
     const s = this.cfg.scene
     const own: Partial<Record<SceneId, string[]>> = {
@@ -3712,8 +3725,7 @@ export class Experience {
           //  second, not every frame; a riddle up whose thing is found meanwhile is taken down)
           if ((this.legendCheck -= dt) <= 0) {
             this.legendCheck = 1
-            const g = this.menuGold()
-            this.legendRiddles = [...[...g.eggs].map((id) => ({ text: EGG_ICONS.find((e) => e.id === id)?.hint ?? '', egg: id })), ...[...g.films].map((f) => ({ text: HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === f)] ?? '', film: f }))].filter((r) => !!r.text)
+            this.legendRiddles = this.sceneRiddles()
           }
           this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
         }

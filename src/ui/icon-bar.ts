@@ -12,11 +12,29 @@ import { applyIcons, fitIcon, riseWhenShown } from './icon-fit'
  *  · about: a Didot "i" with a twinkling star for its dot; black smoke fills the globe with a few words written in it (a press anywhere, or Esc, clears it)
  */
 export const ICON_BAR = { size: 34 } // (spacing and height: ICONS in ui/icon-fit.ts)
+/** the hint button, on its own at the foot of the picture, in the middle: how much bigger than the other icons (×), and
+ *  the room left between it and the gold words that come above it (px) */
+export const HINT_DOCK = { scale: 2, gap: 10 }
+/** the hint button drawn at its size, the icons fitted, and the gold words kept just above it */
+export function fitHint() {
+  const svg = document.querySelector<SVGSVGElement>('.hint-dock svg')
+  if (svg) svg.dataset.scale = String(HINT_DOCK.scale)
+  applyIcons()
+  const h = document.querySelector('.hint-dock')?.getBoundingClientRect().height ?? 0
+  document.documentElement.style.setProperty('--hint-h', `${Math.ceil(h + HINT_DOCK.gap)}px`)
+}
 
 const NS = 'http://www.w3.org/2000/svg'
 const GLOBE = `<g class="ib__globe"><g class="ib__sign"></g></g>`
 
 const SIGNS = {
+  // hint: a magnifying glass, a gold glint on its lens; on hover it tips over to look, pressed it jumps
+  hint: `
+    <g class="ib__mag">
+      <circle class="ib__line" cx="94" cy="86" r="24"/>
+      <path class="ib__line" d="M111 103 L130 122"/>
+      <path class="ib__glint" d="M82 80 C84 73 89 70 95 69"/>
+    </g>`,
   // share: an envelope, its postcard (a star on it) just peeking out; on hover the card rises out of it, pressed it flies off
   share: `
     <defs><clipPath id="ib-env-slot"><rect x="40" y="0" width="120" height="80"/></clipPath></defs>
@@ -76,22 +94,25 @@ export function withTip(el: HTMLElement, text: string) {
   el.addEventListener('pointerenter', () => tipShow(el)); el.addEventListener('pointerleave', () => tipHide())
 }
 
-const TIPS: Record<string, string> = { share: 'Share', voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
+const TIPS: Record<string, string> = { hint: 'Hint', share: 'Share', voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
 
 export class IconBar {
   private root = document.createElement('div')
   private buttons = new Map<string, HTMLButtonElement>()
 
-  constructor(private on: { share: () => void; voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
+  constructor(private on: { hint: () => void; share: () => void; voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
     if (!document.getElementById('icon-bar-css')) { const s = document.createElement('style'); s.id = 'icon-bar-css'; s.textContent = CSS; document.head.append(s) }
     this.root.className = 'icon-bar'
+    this.add('hint', 'A hint for this scene', () => { this.on.hint(); return false }, false)
     this.add('share', 'Share your card', () => { this.on.share(); return false }, false)
     this.add('voice', "Santa's voice on / off", () => { const v = !this.on.voice(); this.on.setVoice(v); return v }, this.on.voice())
     this.add('sound', 'Sound on / off', () => { const v = !this.on.sound(); this.on.setSound(v); return v }, this.on.sound())
     this.add('deep', 'Red/cyan 3-D on / off — needs red/cyan glasses', () => this.on.toggleDeep(), this.on.deep())
     this.add('info', 'About', () => this.on.info(), false)
     document.body.append(this.root)
-    requestAnimationFrame(() => applyIcons()) // (all one height, and spaced: ICONS)
+    // (the hint button: not in the row, but alone at the foot, in the middle, bigger — the gold words come just above it)
+    { const b = this.buttons.get('hint')!, dock = document.createElement('div'); dock.className = 'hint-dock'; dock.append(b); document.body.append(dock); riseWhenShown(dock, 0) }
+    requestAnimationFrame(() => fitHint()) // (all one height, and spaced: ICONS; the hint button bigger)
     riseWhenShown(this.root, 2) // (after the two on the left)
     // (the sign closes with Esc, or a press anywhere but on these controls)
     addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close() })
@@ -158,6 +179,8 @@ export class IconBar {
 }
 
 const CSS = `
+.hint-dock { position: fixed; left: 50%; bottom: var(--ic-bottom, 14px); transform: translateX(-50%); z-index: 70; display: flex; }
+.hint-dock .ib { height: auto; }
 .icon-bar { position: fixed; right: var(--ic-side, 18px); bottom: var(--ic-bottom, 14px); z-index: 70; display: flex; gap: var(--ic-gap, 12px); } /* (ICONS in ui/icon-fit.ts) */
 .ib { height: ${ICON_BAR.size}px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; cursor: pointer; opacity: .82; transition: opacity .25s ease; -webkit-tap-highlight-color: transparent; }
 .ib:hover { opacity: 1; }
@@ -171,6 +194,11 @@ const CSS = `
 .ib__ink-fill { fill: #ececec; }
 .ib__wave, .ib__stem, .ib__cross, .ib__lens { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; }
 .ib__line { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.ib__mag { transform-box: view-box; transform-origin: 94px 86px; transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
+.ib--hint:hover .ib__mag { transform: rotate(-14deg) scale(1.06); }
+.ib--hint.is-pressed .ib__mag { animation: ib-look .5s cubic-bezier(.3,1.4,.5,1); }
+@keyframes ib-look { 30% { transform: translateY(-8px) rotate(-18deg) scale(1.1); } 100% { transform: none; } }
+.ib__glint { fill: none; stroke: #e3b04b; stroke-width: 6; stroke-linecap: round; }
 .ib__bell { transform-box: view-box; transform-origin: 100px 50px; } .ib__clapper { transform-box: view-box; }
 .ib__talk circle { transform-box: fill-box; transform-origin: center; }
 .ib--voice.is-on .ib__talk circle { animation: ib-talk 1.1s ease-in-out infinite; } .ib--voice.is-on .ib__talk circle:nth-child(2) { animation-delay: .15s } .ib--voice.is-on .ib__talk circle:nth-child(3) { animation-delay: .3s }

@@ -95,6 +95,7 @@ export class UI {
       blocked: () => this.xp.tutorial.active,
     })
     new IconBar({
+      hint: () => this.xp.askHint(),
       share: () => shareCard.open(),
       voice: () => this.xp.sound.voiceOn,
       setVoice: (on) => this.xp.sound.setVoice(on),

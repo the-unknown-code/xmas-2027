@@ -1,3 +1,4 @@
+import { HINT_DOCK, fitHint } from './icon-bar'
 import { FLOAT } from '../physics/baubles'
 import { CLOCK_LEGEND } from './clock-legend'
 import { PERF_PROBE } from '../core/perf-probe'
@@ -1727,6 +1728,8 @@ export function initDebug(xp: Experience, visible = true) {
     ff.add(FOUND, 'burst', 0.2, 3, 0.05).name('found: how far the burst flies')
     ff.add(ICONS, 'h', 8, 30, 1).name('all bottom icons: height (px)').onChange(applyIcons)
     ff.add(ICONS, 'optical', 0, 1.5, 0.05).name('wide icons drawn shorter, to look even (0 = same height)').onChange(applyIcons)
+    ff.add(HINT_DOCK, 'scale', 1, 4, 0.05).name('hint button (bottom middle): size (× the other icons)').onChange(fitHint)
+    ff.add(HINT_DOCK, 'gap', 0, 40, 1).name('hint button: room above it for the gold words (px)').onChange(fitHint)
     ff.add(ICONS, 'gap', 0, 40, 1).name('all bottom icons: gap between (px)').onChange(applyIcons)
     ff.add(ICONS, 'side', 0, 80, 1).name('all bottom icons: distance from the sides (px)').onChange(applyIcons)
     ff.add(ICONS, 'bottom', 0, 80, 1).name('all bottom icons: distance from the bottom (px)').onChange(applyIcons)
@@ -1839,6 +1842,8 @@ export function initDebug(xp: Experience, visible = true) {
       fl.add(CLOCK_LEGEND, 'fade', 0.1, 2, 0.05).name('fade (s)')
       fl.add(CLOCK_LEGEND, 'opacity', 0.1, 1, 0.01).name('opacity')
       fl.add(CLOCK_LEGEND, 'hint').name('now and then outside the clock: a riddle of something hidden here')
+      fl.add(CLOCK_LEGEND, 'askStay', 1, 10, 0.25).name('hint button: its riddle stays up for (s)')
+      fl.add(CLOCK_LEGEND, 'none').name('hint button: when nothing is left here, it says')
       fl.add(CLOCK_LEGEND, 'hintFirst', 0, 120, 1).name('reminder: first after a scene comes (s)')
       fl.add(CLOCK_LEGEND, 'hintEvery', 5, 300, 1).name('reminder: then every (s)')
       fl.add(CLOCK_LEGEND, 'hintStay', 1, 15, 0.5).name('reminder: stays up (s)')
@@ -2145,7 +2150,13 @@ export function initDebug(xp: Experience, visible = true) {
     // (once: the secrets' points and the films' saved before the scoring was set to reach 200 give way to the new ones)
     const toPoints = (o: any) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (/^E\d\d · .*: points$/.test(k) || k === 'score: points a film') delete o[k]; else toPoints(o[k]) } }
     // (only with the panel open — ?debug: a plain visit, dev or production, always runs on the defaults file alone, whatever this browser saved)
-    if (saved && visible) { const s = JSON.parse(saved); keepWords(s); if (!localStorage.getItem('snowreel-reveal-v1')) { toReveal(s); localStorage.setItem('snowreel-reveal-v1', '1') } if (!localStorage.getItem('snowreel-points-200')) { toPoints(s); localStorage.setItem('snowreel-points-200', '1') } // (the reveal-everything test switch is never kept; the Wonka greeting and the clock's opening words take the new defaults, once)
+    // (values changed in the code since this browser saved its own: taken from the code once, then the panel's own again)
+    const takeOnce = (o: any, names: string[]) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (names.includes(k)) delete o[k]; else takeOnce(o[k], names) } }
+    const MIGRATE: [string, string[]][] = [['snowreel-migrate-1216', ['now and then outside the clock: a riddle of something hidden here', 'reminder: then every (s)', 'Readout: per turn a second', 'Readout: climbs (lower = slower)',
+      'hint button (bottom middle): size (× the other icons)', 'hint button: room above it for the gold words (px)', 'hint button: its riddle stays up for (s)', 'hint button: when nothing is left here, it says',
+      "clock's words: clean letters (0 rusty edge … 1 clean)", "clock's words: brightness (×)", "clock's words: edge softness (smooth, not stepped)", "clock's words: keep their size (no slow shrink)",
+      'words drawn small (low resolution): keep thin strokes', 'grows (bigger by this much a second: 0.06 = 6%)', 'fades as it grows (1 = gone once twice its size)', 'band: black and white swap (times a second, 0 = off)']]]
+    if (saved && visible) { const s = JSON.parse(saved); keepWords(s); for (const [key, names] of MIGRATE) if (!localStorage.getItem(key)) { takeOnce(s, names); localStorage.setItem(key, '1') } if (!localStorage.getItem('snowreel-reveal-v1')) { toReveal(s); localStorage.setItem('snowreel-reveal-v1', '1') } if (!localStorage.getItem('snowreel-points-200')) { toPoints(s); localStorage.setItem('snowreel-points-200', '1') } // (the reveal-everything test switch is never kept; the Wonka greeting and the clock's opening words take the new defaults, once)
       const drop = (o: any, keys: string[]) => { if (!o || typeof o !== 'object') return; for (const k of Object.keys(o)) { if (keys.includes(k)) delete o[k]; else drop(o[k], keys) } }
       drop(s, ['🏆 reveal everything: all films, all secrets, max points'])
       if (!localStorage.getItem('snowreel-texts-1534')) { drop(s, ['Santa, as he appears: text', 'lettered in the glass as it opens (| or / = new line)']); localStorage.setItem('snowreel-texts-1534', '1') }

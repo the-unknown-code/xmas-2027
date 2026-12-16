@@ -9,7 +9,7 @@ export const ICONS = { h: 15, gap: 12, side: 18, bottom: 14, markColor: '#ececec
 export function applyIcons() {
   const r = document.documentElement.style
   r.setProperty('--ic-gap', `${ICONS.gap}px`); r.setProperty('--ic-side', `${ICONS.side}px`); r.setProperty('--ic-bottom', `${ICONS.bottom}px`); r.setProperty('--mark-color', ICONS.markColor); r.setProperty('--mark-opacity', String(ICONS.markOpacity))
-  document.querySelectorAll<SVGSVGElement>('.ib svg, .fc svg').forEach((v) => fitIcon(v))
+  document.querySelectorAll<SVGSVGElement>('.ib svg, .fc svg').forEach((v) => fitIcon(v, ICONS.h * Number(v.dataset.scale ?? 1))) // (data-scale: drawn bigger — the hint button)
 }
 
 /** when the page's chrome comes back (the opening over, the lesson finished or skipped), the icons in `box` rise into
