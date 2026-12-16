@@ -13,6 +13,7 @@ export const neverTint = (grey: any, rgb: [number, number, number]) => {
   return mixN(grey, vec3(grey.dot ? grey.dot(vec3(0.2126, 0.7152, 0.0722)) : grey).mul(vec3(rgb[0] / l, rgb[1] / l, rgb[2] / l)), NEVER_COLOUR.k)
 }
 import { LIGHT } from '../../render/materials'
+import { mergeByMaterial } from '../../render/merge-by-material'
 
 /** the hourglass on the library floor: where it stands and how big it is (× the globe's radius), how long its sand
  *  takes to run through (s; it runs once, and stays run out), and its glass's shine and clarity */
@@ -182,6 +183,7 @@ export class Hourglass {
     gm.opacityNode = float(0.95)
     this.grains = new THREE.Sprite(gm); this.grains.count = 24; this.grains.frustumCulled = false
     this.group.add(topSand, botSand, this.topCap, this.pileCap, this.stream, this.grains, glass)
+    mergeByMaterial(this.group, new Set(this.group.children.filter((c) => (c as THREE.Mesh).material !== wood))) // (its two ends and four spindles: one draw)
     this.group.name = 'hourglass'
     this.pose()
   }

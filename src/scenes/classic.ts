@@ -145,7 +145,7 @@ function georgianHouse(r: Rand, glass: THREE.Material = MAT.window) {
   }
   // the lights: one instanced mesh of little warm points
   const keep = lights.filter(() => r() < HOUSE.lights)
-  const bulb = glow('#ffcf7a', 4)
+  const bulb = glow('#ffcf7a', 4, true)
   bulb.colorNode = mix(bulb.colorNode as any, vec3(1, 0.06, 0.05).mul(3.2), HOUSE_COLOUR.k) // (red, coloured by hand: Home Alone only)
   const dot = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0055, 6, 4), bulb, keep.length)
   const m = new THREE.Matrix4()

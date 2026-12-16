@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { smoothstep, texture, uniform, uv, vec3 } from 'three/tsl'
 import { FLOOR } from '../../physics/baubles'
 import { NeverBook } from './never-book'
+import { mergeByMaterial } from '../../render/merge-by-material'
 
 /** the safe-door beside the globe (Wonka): where it stands (× the globe's radius: across, in front), its size, how it
  *  is turned toward us (radians), how far a scroll or a drag goes for one number (px), how long the dial must rest on a
@@ -21,6 +22,9 @@ const TITLE_FONT = (px: number) => `500 ${px}px Didot, "Bodoni 72", "Playfair Di
 function dialFace() {
   const c = document.createElement('canvas'); c.width = c.height = 512
   const g = c.getContext('2d')!, m = 256
+  // (the dial's face lands on its disc turned a quarter clockwise — the cylinder's own mapping — so it is drawn turned a
+  //  quarter back: 0 at the top under the index, the numbers upright, so the mark at the index is the number in the middle)
+  g.translate(m, m); g.rotate(-Math.PI / 2); g.translate(-m, -m)
   g.fillStyle = '#d9d3c4'; g.beginPath(); g.arc(m, m, 250, 0, Math.PI * 2); g.fill()
   g.strokeStyle = '#3a3a3a'; g.lineWidth = 10; g.beginPath(); g.arc(m, m, 244, 0, Math.PI * 2); g.stroke()
   g.fillStyle = '#1e1e1e'; g.strokeStyle = '#1e1e1e'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = TITLE_FONT(38)
@@ -208,6 +212,8 @@ export class WonkaSafe {
     const mm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); (mm as any).fog = false
     mm.colorNode = L.light; mm.opacityNode = smoothstep(0.5, 0.1, uv().sub(0.5).length()).mul(this.light).mul(0.9)
     this.motes = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mm, this.mote.length); this.motes.frustumCulled = false; this.group.add(this.motes)
+    // (fewer draws: the frame, its rivets and curls, and the door's straps, bolts and swirls — one mesh per material; the dial kept)
+    mergeByMaterial(this.group); mergeByMaterial(this.door, new Set<THREE.Object3D>([this.dial]))
     this.drawNumber()
     this.group.name = 'wonka-safe'
     this.group.visible = false

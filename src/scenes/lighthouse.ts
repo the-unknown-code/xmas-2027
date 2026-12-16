@@ -5,6 +5,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { glow, toon } from '../render/materials'
 import type { SceneFrame } from './shared'
 import { type Rand, GEO, mesh } from './shared'
+import { mergeByMaterial } from '../render/merge-by-material'
 
 /** the lighthouse (the beam's `start`: how wide it is where it leaves the lamp, filling the lantern): how big (next time it is built), the pirate ship's size, how fast it sails in, how much it rocks, how hard a shake must be to light it (turbulence), how long it stays lit after the last shake (s),
  *  how fast its beam goes round (turns a second), the beam's reach and spread (half angle, rad) and brightness, how
@@ -30,7 +31,7 @@ export function lighthouse(r: Rand) {
   const seaY = y0 + 0.06, seaR = Math.sqrt(GLOBE.innerRadius ** 2 - seaY ** 2) - 0.03
   // (a solid body of water: its surface in rings, so the waves can move it all over, and below it a wall down the
   // curve of the glass to the bottom — nothing seen through it, no snow bed showing underneath)
-  const seaMat = toon('#26262c', { gloss: 0.9 })
+  const seaMat = toon('#26262c', { gloss: 0.9, own: true })
   seaMat.side = THREE.DoubleSide
   const seaGeo = new THREE.RingGeometry(0.0001, seaR, 72, 14)
   seaGeo.rotateX(-Math.PI / 2)
@@ -58,10 +59,11 @@ export function lighthouse(r: Rand) {
   const rock = new THREE.Mesh(rockGeo, stone)
   rock.position.y = y0 + 0.03
   g.add(rock)
+  const rocks: THREE.Object3D[] = []
   for (let i = 0; i < 5; i++) { // (smaller rocks round it, half under the water)
     const a = r() * Math.PI * 2, d = 0.42 + r() * Math.max(0.02, seaR - 0.55), s = 0.04 + r() * 0.05
     const b = mesh(rockGeo, stone, [s / 0.3, s / 0.3 * 0.7, s / 0.3], [Math.cos(a) * d, y0 + 0.05, Math.sin(a) * d]); b.rotation.y = r() * 6
-    g.add(b)
+    g.add(b); rocks.push(b)
   }
   // the tower: tapering, in white and dark bands, a gallery with its rail, the lantern room, a dome and a vane
   const tower = new THREE.Group()
@@ -80,7 +82,7 @@ export function lighthouse(r: Rand) {
   const rail = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.003, 4, 32), dark); rail.rotation.x = Math.PI / 2; rail.position.y = H + 0.054; tower.add(rail)
   // (how lit the lamp is, 0 … 1, and the beam's brightness: uniforms, so nothing is rebuilt as they change)
   const onU = uniform(0), brightU = uniform(L.bright)
-  const lampMat = glow('#fff4d6', 1)
+  const lampMat = glow('#fff4d6', 1, true)
   lampMat.colorNode = vec3(1, 0.96, 0.84).mul(onU.mul(3.2).add(0.15))
   const lantern = mesh(GEO.cyl, lampMat, [0.05, 0.075, 0.05], [0, H + 0.052, 0])
   tower.add(lantern)
@@ -88,6 +90,8 @@ export function lighthouse(r: Rand) {
   tower.add(mesh(GEO.sphere, dark, [0.058, 0.04, 0.058], [0, H + 0.09, 0])) // (the dome)
   tower.add(mesh(GEO.cone, dark, [0.006, 0.05, 0.006], [0, H + 0.14, 0]))
   g.add(tower)
+  // (fewer draws: the tower's bands, rails and frames, and the rocks round it — one mesh per material; the lamp kept)
+  mergeByMaterial(tower, new Set<THREE.Object3D>([lantern])); mergeByMaterial(g, new Set(g.children.filter((c) => !rocks.includes(c))))
   // the beam: a long soft cone of light from the lamp, fading along its length and at its edges, turning round
   const beamPivot = new THREE.Group()
   beamPivot.position.set(0, tower.position.y + (H + 0.052) * L.size, 0)
@@ -205,7 +209,7 @@ export function lighthouse(r: Rand) {
  */
 function pirateShip() {
   const g = new THREE.Group()
-  const hullMat = toon('#141418', { ao: true }), sailMat = toon('#bdbab2', { ao: true }), rope = toon('#0c0c0e')
+  const hullMat = toon('#141418', { ao: true }), sailMat = toon('#bdbab2', { ao: true, own: true }), rope = toon('#0c0c0e')
   sailMat.side = THREE.DoubleSide
   // the hull: a side profile (a long low bow, a high stern castle) given depth, its bottom under the water
   const prof = new THREE.Shape()
@@ -253,6 +257,7 @@ function pirateShip() {
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.055), flagMat)
   flag.position.set(0.04 - 0.045, 0.08 + 0.5 - 0.03, 0); flag.rotation.y = Math.PI / 2
   g.add(flag)
+  mergeByMaterial(g) // (the ship only moves as a whole: its hull, masts, yards, sails and lines one mesh per material)
   g.userData.textures = [tex]
   return g
 }

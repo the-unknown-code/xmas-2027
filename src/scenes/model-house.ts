@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { atan, fract, length, mix, normalWorld, positionLocal, positionWorld, smoothstep, step, uniform, vec2 } from 'three/tsl'
 import { GLOBE, groundHeight } from '../core/dims'
 import { type Rand } from './shared'
+import { bakeInto, flattenInto, mergeByMaterial } from '../render/merge-by-material'
 
 const col = (hex: string) => uniform(new THREE.Color(hex))
 /** The model house, Burton-ish (German Expressionist: everything crooked, too tall, too thin, tapering, a spire that
@@ -111,12 +112,13 @@ export function modelHouse(r: Rand) {
     for (const [j, bend, len, rz] of [[3, 0.9, 0.2, 0.8], [5, -1, 0.16, -0.9], [7, 1.1, 0.12, 0.7]] as const) {
       const b = new THREE.Group(); b.rotation.z = rz; trunk[j].add(b); curl(b, 0.008, len, 5, bend, bark, 5)
     }
-    g.add(t) }
+    g.add(t); flattenInto(t); mergeByMaterial(t) } // (it never moves: its 24 segments, one draw)
 
   // ── the house (its own units; fitted into the glass after), every piece standing on or in another ──
   const h = new THREE.Group()
   let spire: THREE.Group[] = []
   /** the walls carry on down into the hill, so wherever the curved ground falls away under a lean, there's wall, never a gap */
+  const windows: THREE.Group[] = []
   const sinks: THREE.Mesh[] = [], sink = (w: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d).translate(0, -0.15 + 0.001, 0), wall); sinks.push(m); return m }
   /** a tall narrow window on a tapering face (box bw×bh×bd, narrowing to top, leaning by skew), at u across, y up */
   const windowOn = (grp: THREE.Group, _bw: number, bh: number, bd: number, top: number, skew: number, u: number, y: number, ww = 0.045, wh = 0.13) => {
@@ -125,7 +127,7 @@ export function modelHouse(r: Rand) {
     wg.add(new THREE.Mesh(new THREE.BoxGeometry(ww + 0.018, wh + 0.018, 0.012), trim))
     const glass = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.012), winM()); glass.position.z = 0.003; wg.add(glass)
     const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.03, 0.012, 0.024), trim); sill.position.set(0, -wh / 2 - 0.012, 0.006); wg.add(sill)
-    grp.add(wg)
+    grp.add(wg); windows.push(wg)
   }
   // the main body: too tall, narrowing, its top leaning off
   const W = 0.34, H = 0.64, D = 0.3, T = 0.8, S = 0.035
@@ -159,6 +161,9 @@ export function modelHouse(r: Rand) {
     const sp = new THREE.Group(); sp.position.y = TH + 0.01; tur.add(sp); spire = curl(sp, 0.095, 0.5, 12, -1.25, roof, 8)
     h.add(tur) }
 
+  // (fewer draws: the still parts of each body — walls, roofs, trims, the windows' frames — one mesh per material; the
+  //  door on its hinge, the spire's joints and the walls sunk in the hill (shown and hidden) kept apart)
+  { const keep = new Set<THREE.Object3D>(sinks); windows.forEach(bakeInto); for (const part of h.children) mergeByMaterial(part, keep) }
   h.rotation.set(0, 0.3, -C.lean)
   h.position.set(0, base + hM - 0.004, -0.04) // (on the flat top)
   g.add(h)

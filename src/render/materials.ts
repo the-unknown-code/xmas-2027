@@ -40,6 +40,8 @@ export interface ToonOpts {
   ao?: boolean
   rim?: number
   emissive?: string
+  /** a material of its own, not the shared one (for one that is changed afterwards) */
+  own?: boolean
 }
 
 type N = THREE.Node<'vec3'>
@@ -68,7 +70,17 @@ export function toonShade(albedo: N, opts: ToonOpts = {}) {
   return col
 }
 
+/** (the same look asked for twice is the same material: it is shared, so the parts that wear it can be merged into one
+ *  draw — materials are never disposed here, scene to scene; one that is changed afterwards asks for its own) */
+const toonCache = new Map<string, THREE.MeshBasicNodeMaterial>(), glowCache = new Map<string, THREE.MeshBasicNodeMaterial>()
 export function toon(base: string, opts: ToonOpts = {}) {
+  const key = base + JSON.stringify(opts)
+  if (!opts.own) { const hit = toonCache.get(key); if (hit) return hit }
+  const m = makeToon(base, opts)
+  if (!opts.own) toonCache.set(key, m)
+  return m
+}
+function makeToon(base: string, opts: ToonOpts) {
   const m = new THREE.MeshBasicNodeMaterial({ side: opts.snowMode === 'hem' ? THREE.DoubleSide : THREE.FrontSide })
   let albedo: N = color(base) as unknown as N
   const snow = opts.snow ?? 0
@@ -99,9 +111,12 @@ export function snowSurface(density = 260) {
 }
 
 /** Glowing bulbs, windows, stars — feeds the bloom. */
-export function glow(c: string, intensity = 3) {
+export function glow(c: string, intensity = 3, own = false) {
+  const key = c + '|' + intensity
+  if (!own) { const hit = glowCache.get(key); if (hit) return hit }
   const m = new THREE.MeshBasicNodeMaterial()
   m.colorNode = color(c).mul(intensity)
+  if (!own) glowCache.set(key, m)
   return m
 }
 

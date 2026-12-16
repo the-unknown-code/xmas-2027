@@ -5,6 +5,7 @@ import { GLOBE, groundHeight } from '../core/dims'
 import { LIGHT, glossy, glow, toon } from '../render/materials'
 import { texNoise, noiseAny } from '../render/noise'
 import { pine } from './props'
+import { bakeInto, mergeByMaterial } from '../render/merge-by-material'
 
 export type Rand = () => number
 
@@ -42,13 +43,17 @@ export function spot(r: Rand, maxR = GLOBE.groundRadius * 0.82, minR = 0) {
 }
 
 export function ring(g: THREE.Group, r: Rand, n: number, minR: number, size: [number, number], back = false) {
+  // (the trees never move: all of them, crown and trunk, baked into one mesh per material — two draws, not two a tree)
+  const forest = new THREE.Group(); forest.name = 'trees'
   for (let i = 0; i < n; i++) {
     let p = spot(r, GLOBE.groundRadius * 0.86, minR)
     if (back && p.z > 0.15) p = { ...p, z: -p.z }
     const t = pine(r, size[0] + r() * (size[1] - size[0]))
     t.position.set(p.x, p.y - 0.015, p.z)
-    g.add(t)
+    forest.add(t); bakeInto(t)
   }
+  mergeByMaterial(forest)
+  g.add(forest)
 }
 
 /** what the scene is told every frame, so things in it can react */

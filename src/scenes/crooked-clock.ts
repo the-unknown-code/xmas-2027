@@ -3,6 +3,7 @@ import { clamp, cross, dFdx, dFdy, float, mix, positionView, smoothstep, texture
 import { groundHeight } from '../core/dims'
 import { glow } from '../render/materials'
 import { type Rand } from './shared'
+import { mergeByMaterial } from '../render/merge-by-material'
 
 /** the crooked clock tower (the home scene): its height, how far it leans, how much it twists, the clock's starting time,
  *  how many degrees of spin move a hand one step, how long midnight holds before the Nightmare comes (s), how bright the
@@ -375,6 +376,10 @@ export function crookedClock(r: Rand) {
   // (the two hands kept apart: the hour hand points at its hour, whatever the minutes — it does not creep on with them)
   const target = () => ({ h: -(time.hour % 12) / 12 * Math.PI * 2, m: -(time.minute / 60) * Math.PI * 2 })
   { const a = target(); shownH = a.h; shownM = a.m }
+  // (fewer draws: every part that never moves on its own baked into one mesh per material — the hands, the face (the
+  //  ribbon finds it), the pendulum and the circling bats kept apart)
+  mergeByMaterial(tower); mergeByMaterial(clock, new Set<THREE.Object3D>([face, hourHand, minuteHand])); mergeByMaterial(slot)
+  mergeByMaterial(gable); mergeByMaterial(lantern); mergeByMaterial(g, new Set<THREE.Object3D>(bats))
   /** turn the hands: hours (+1 forward, −1 back), minutes likewise; returns the time it now shows */
   g.userData.clock = {
     /** the clock face: where it is in the world, and how big round (world units) — for the ribbon round it */

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { groundHeight } from '../core/dims'
 import { toon } from '../render/materials'
 import { type Rand, GEO, mesh, ring } from './shared'
+import { mergeByMaterial } from '../render/merge-by-material'
 
 /** the music box: how many trees stand round the stage, how big the dancer is, and how far the globe must be turned
  *  for each beat of the tune (degrees: a note every few degrees, as a hand-cranked box plays) */
@@ -43,6 +44,7 @@ export function musicBox(r: Rand) {
   spin.add(her)
   spin.scale.setScalar(MUSIC_BOX.size)
   ballerina(her, skin, satin, tulle)
+  mergeByMaterial(her); mergeByMaterial(box); mergeByMaterial(turn) // (she turns only as a whole, with the globe: ~45 parts → 3 draws)
   g.add(spin)
   ring(g, r, MUSIC_BOX.trees, 0.66, [0.12, 0.2])
 

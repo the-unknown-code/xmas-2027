@@ -3,6 +3,7 @@ import { attribute, float, mix, normalView, sin, smoothstep, step, texture, time
 import { GLOBE, groundHeight } from '../core/dims'
 import { glow, toon } from '../render/materials'
 import { type Rand, GEO, mesh, ring } from './shared'
+import { mergeByMaterial } from '../render/merge-by-material'
 
 /** the town square: the clock's stopped time (hours, minutes), the hall's size, how much snow lies on its ledges and
  *  roof, how far the cable sags, how many trees stand round the square, and the angle the fire trails run at (degrees
@@ -162,6 +163,8 @@ export function clockTower(r: Rand) {
   // snow heaped against the plinth; trees behind the square
   for (const [px, pz, s] of [[-0.38, 0.06, 0.05], [0.38, 0.06, 0.05], [lx, lz, 0.035]] as const) g.add(mesh(GEO.sphere, toon('#f2f3f7', { ao: true }), [s * 1.8, s * 0.5, s], [px, groundHeight(px, pz) - 0.01, pz]))
   ring(g, r, C.trees, 0.62, [0.12, 0.2], true)
+  // (the hall and the lamppost never move: their parts baked into one mesh per material — about 60 draws become 8)
+  mergeByMaterial(hall); mergeByMaterial(post)
   g.userData.textures = [brickTex, faceTex]
   // the time jump (88): the hall, the lamppost and the wire are gone — and two trails of fire burn across the snow
   // where it stood, straight back, then die down to scorched lines
