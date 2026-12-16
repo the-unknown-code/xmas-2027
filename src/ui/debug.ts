@@ -264,7 +264,7 @@ export function initDebug(xp: Experience, visible = true) {
   }
   {
     if (LITE) { const fph = gui.addFolder('📱 Phone (lite)'); fph.add(LITE_VIEW, 'zoomOut', 0.8, 1.8, 0.01).name('camera farther back (× the computer\'s)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'up', -0.5, 1, 0.01).name('globe raised in the picture').onChange(() => dispatchEvent(new Event('resize')))
-      fph.add(LITE_VIEW, 'moonX', -0.4, 0.4, 0.01).name('moon: across (screen heights)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'moonY', 0.5, 1.1, 0.01).name('moon: height (0 … 1)').onChange(() => dispatchEvent(new Event('resize')))
+      fph.add(LITE_VIEW, 'moonX', -0.4, 0.4, 0.01).name('moon: across (screen heights)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'band', 0, 0.4, 0.01).name('black band at the foot (share of the screen)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'moonY', 0.5, 1.1, 0.01).name('moon: height (0 … 1)').onChange(() => dispatchEvent(new Event('resize')))
       fph.add(LITE_HINTS, 'on').name('ribbons now and then (spin, lift)'); fph.add(LITE_HINTS, 'first', 0, 60, 1).name('…first after (s)'); fph.add(LITE_HINTS, 'every', 4, 120, 1).name('…then every (s)'); fph.add(LITE_HINTS, 'calm', 0, 20, 0.5).name('…not within (s) of a touch') }
     const fsn = gui.addFolder('🔊 Sound')
     { const fnp = fsn.addFolder('Note chimes come first (the tune)'); fnp.close()

@@ -1,6 +1,6 @@
 import type { Experience } from '../core/experience'
 import { CLOCK_LEGEND } from '../ui/clock-legend'
-import { LITE_HINTS } from '../core/lite'
+import { LITE_HINTS, liteBand } from '../core/lite'
 
 /** the words over the phone's globe */
 export const LITE_TEXT = {
@@ -14,7 +14,9 @@ export function startLite(xp: Experience) {
   CLOCK_LEGEND.hint = false // (no hints: there is nothing to find here)
   const css = document.createElement('style')
   css.textContent = `
-    .lite-txt{position:fixed;left:0;right:0;bottom:max(6vh,calc(env(safe-area-inset-bottom) + 24px));z-index:50;text-align:center;color:#d8d8d8;
+    html,body,body.pre-open{background:#000} /* (the band: the same pure black as the frame round the screen's edge) */
+    .hr-cv{height:var(--lite-h,100vh)!important} /* (the ribbons over the picture only, as tall as it) */
+    .lite-txt{position:fixed;left:0;right:0;bottom:0;height:var(--lite-band,auto);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;z-index:50;text-align:center;color:#d8d8d8;
       font:400 12px/1.7 'Fragment Mono',ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;pointer-events:none;padding:0 24px;
       text-shadow:0 1px 8px rgba(0,0,0,.7)}
     .lite-title{color:#f2f2ee;font:400 clamp(34px,11vw,52px)/1 Didot,'Bodoni 72','Playfair Display',Georgia,serif;letter-spacing:.16em;margin:0 0 -2px .16em} /* (as the desktop's opening title) */
@@ -35,6 +37,9 @@ export function startLite(xp: Experience) {
   txt.innerHTML = `<div class="lite-title">${LITE_TEXT.title}</div><div class="lite-line">${lines(LITE_TEXT.line)}</div><div class="lite-more">${lines(LITE_TEXT.more)}</div>`
   document.body.append(txt)
   xp.playIntro()
+  // (the band's size, for the page's own layout: the words in it, the ribbons over the picture only)
+  const fit = () => { const r = document.documentElement.style; r.setProperty('--lite-h', innerHeight + 'px'); r.setProperty('--lite-band', liteBand(document.documentElement.clientHeight) + 'px') }
+  fit(); addEventListener('resize', fit)
   // a long press: no magnifier, no selection, no menu — on the canvas, nothing but the globe's own handling
   const stop = (e: Event) => e.preventDefault()
   document.addEventListener('selectstart', stop); document.addEventListener('contextmenu', stop)
