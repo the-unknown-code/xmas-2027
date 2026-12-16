@@ -252,7 +252,10 @@ export function initDebug(xp: Experience, visible = true) {
     fmt.add(MOUSE_TRAIL, 'spring', 0, 1, 0.01).name('curl / whip (0 = none)')
     fmt.add(MOUSE_TRAIL, 'taper', 0.2, 4, 0.05).name('taper to the tail')
     fmt.add(MOUSE_TRAIL, 'opacity', 0, 1, 0.01).name('opacity')
-    fmt.add(MOUSE_TRAIL, 'tone', 0, 1, 0.01).name('grey (0 black … 1 white)')
+    fmt.addColor(MOUSE_TRAIL, 'colour').name('colour (gold, as the ribbons)')
+    fmt.add(MOUSE_TRAIL, 'sparks', 0, 15, 0.5).name('gold specks left behind (per 100 px moved, 0 = none)')
+    fmt.add(MOUSE_TRAIL, 'sparkLife', 0.2, 3, 0.05).name('specks: last (s)')
+    fmt.add(MOUSE_TRAIL, 'sparkSize', 0.5, 6, 0.1).name('specks: size (px)')
     fmt.add(MOUSE_TRAIL, 'ink').name('draw a line on the globe')
     fmt.add(MOUSE_TRAIL, 'inkHold', 0, 5, 0.05).name('globe line: lasts (s, part 1)')
     fmt.add(MOUSE_TRAIL, 'inkFade', 0.05, 5, 0.05).name('globe line: lasts (s, part 2)')
@@ -2206,6 +2209,7 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
       ['snowreel-migrate-1216f', ['riddle 4 (written in the glass)']],
+      ['snowreel-migrate-1216i', ['reminder: first after a scene comes (s)']],
       ['snowreel-migrate-1216h', ['Ribbon: width (the big one)']],
       ['snowreel-migrate-1216g', ['hint button: when nothing is left here, it says']],
       ['snowreel-migrate-1216e', ["E01 · Preloader shake (| = new line)", "E02 · Window shake (| = new line)", "E03 · Pulling the moon (| = new line)", "E04 · Pulling the baubles (| = new line)", "E05 · Breaking the glass (| = new line)", "E06 · Oz witch dissolve (| = new line)", "E07 · The frog goes to Oz (| = new line)", "E08 · Lighthouse pirates (| = new line)", "E09 · Owl (| = new line)", "E11 · Back to the future (| = new line)", "E13 · Snowman sleep (| = new line)", "E15 · Polar Express: believe (| = new line)", "E16 · Polar Express: walnut (| = new line)", "E18 · Home Alone: paint (| = new line)", "E19 · Willy Wonka tornado (| = new line)", "E21 · NeverEnding: books fall (| = new line)", "E22 · NeverEnding: the hourglass ends (| = new line)", "E25 · Nightmare: the man flies away (| = new line)", "E26 · Nightmare: the lantern goes out (| = new line)", "E27 · Text by keyboard (| = new line)", "E28 · 3D (| = new line)", "E30 · Electrical blackout (| = new line)", "E31 · I wanna be rich (| = new line)", "E32 · Beetlejuice: three knocks (| = new line)", "E33 · The paper frog croaks (| = new line)", "E34 · Lighthouse: the baubles float (| = new line)", "E35 · Méliès: the print coloured by hand (| = new line)", "riddle 1 (written in the glass)", "riddle 2 (written in the glass)", "riddle 3 (written in the glass)", "riddle 4 (written in the glass)", "riddle 5 (written in the glass)", "riddle 6 (written in the glass)", "riddle 7 (written in the glass)"]]]

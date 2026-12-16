@@ -69,13 +69,15 @@ export class SparkleCaption {
     SparkleCaption.blocked = on
   }
   static get isBlocked() { return SparkleCaption.blocked }
-  show(text: string) {
+  /** `rounds`: [done, of] — a row of small boxes over it, so many filled (Willy Wonka's rounds, as the lesson's strip) */
+  show(text: string, rounds: [number, number] | null = null) {
     if (SparkleCaption.blocked) return
     if (SparkleCaption.live && SparkleCaption.live !== this) SparkleCaption.live.hide()
     SparkleCaption.live = this
     const L = this.line
     const lead = (this.look.curve ?? 0) > 0 ? (this.look.lineLead ?? 0) : 0
     L.textContent = ''
+    if (rounds) { const a = document.createElement('span'); a.className = 'wonka-cue__above'; for (let i = 0; i < rounds[1]; i++) { const d = document.createElement('i'); if (i < rounds[0]) d.className = 'is-done'; a.append(d) } L.append(a) }
     ;[...text].forEach((ch, i) => {
       const s = document.createElement('span')
       s.className = 'wonka-cue__ch'
@@ -86,7 +88,7 @@ export class SparkleCaption {
       L.append(s)
     })
     L.style.setProperty('--size', String(this.look.size))
-    L.style.bottom = `max(${CAPTION_PLACE.bottom}vh, var(--cap-min, 0px))` // (kept above the gold key at the foot while it is up: clock-legend.ts)
+    L.style.bottom = `max(${CAPTION_PLACE.bottom}vh, var(--cap-min, 0px), calc(var(--ic-bottom, 14px) + var(--hint-h, 0px)))` // (and always above the hint button at the foot) // (kept above the gold key at the foot while it is up: clock-legend.ts)
     L.style.left = `${CAPTION_PLACE.across}vw`; L.style.right = `${-CAPTION_PLACE.across}vw`
     this.root.classList.remove('is-out')
     this.root.classList.add('is-on')
@@ -231,6 +233,8 @@ const CSS = `
   opacity: 0; transition: opacity .8s ease, transform .8s ease; will-change: opacity, transform;
 }
 .wonka-cue.is-on .wonka-cue__line { opacity: 1; }
+.wonka-cue__above { display: flex; justify-content: center; gap: 5px; margin-bottom: .45em; } /* (the rounds, over the line: as the lesson's strip) */
+.wonka-cue__above i { width: 16px; height: 11px; border: 1px solid rgba(232,232,232,.55); border-radius: 1px; } .wonka-cue__above i.is-done { background: #e8e8e8; }
 .wonka-cue__ch { display: inline-block; opacity: 0; transform: translate3d(0, 0.4em, 0); will-change: opacity, transform; backface-visibility: hidden; }
 .wonka-cue.is-on .wonka-cue__ch { animation: wonka-cue-in 0.6s cubic-bezier(.22,.8,.3,1) forwards; }
 .wonka-cue.is-out .wonka-cue__line { opacity: 0; transform: translate3d(0, -0.3em, 0); }

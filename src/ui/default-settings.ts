@@ -40,7 +40,6 @@ export const DEFAULT_SETTINGS: any = {
                     "curl / whip (0 = none)": 0.08,
                     "taper to the tail": 1.15,
                     "opacity": 0.85,
-                    "grey (0 black … 1 white)": 0.79,
                     "draw a line on the globe": false,
                     "globe line: lasts (s, part 1)": 0.4,
                     "globe line: lasts (s, part 2)": 0.45

@@ -523,6 +523,8 @@ export class Experience {
   private filmTarget(film: string): RibbonTarget | undefined {
     // (the Nightmare, from the crooked clock: up round the clock face itself, from below to above — wind it on)
     if (film === 'nightmare' && this.cfg.scene === 'crooked') return { key: 'film-nightmare', flow: 'up', get: () => { const clk = this.current?.userData.clock as { faceAt?: (v: THREE.Vector3) => number } | undefined; if (!clk?.faceAt) return null; const r = clk.faceAt(this.ribbonAt[0]); return { at: this.ribbonAt[0], size: r * 1.3 } } }
+    // (Méliès: the moon's ornament — pulled down or not yet: it is the moon the rocket is sent into)
+    if (film === 'rocket') return { key: 'film-rocket', flow: 'down', get: () => { const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } }
     if (film === 'polar') return { key: 'film-polar', flow: 'up', get: () => { const g = this.globe.group; return { at: this.ribbonAt[0].copy(g.position), size: GLOBE.radius * g.scale.x * 0.75 } } } // (lift it, drop it: in from below, round the globe, away upward)
     if (film === 'emerald') return { key: 'film-oz', flow: 'lr', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } }
     return undefined
@@ -1927,7 +1929,7 @@ export class Experience {
     if (this.wonkaDone + 1 < this.wonkaRounds && this.cfg.scene !== 'wonka') {
       const line = WONKA_CUE.lines[this.wonkaDone]
       if (line) {
-        ;(this.wonkaCue ??= new WonkaCue()).show(line)
+        ;(this.wonkaCue ??= new WonkaCue()).show(line, [this.wonkaDone + 1, this.wonkaRounds]) // (the rounds, over the line: one box filled, then two, of three)
         this.sound.wonkaChord()
         this.sound.voice(voiceUrl(this.wonkaDone + 1), 0.35)
       }

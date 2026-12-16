@@ -8,7 +8,7 @@ import { HOUR_MENU } from './hour-menu'
 export const CLOCK_LEGEND = {
   on: true, text: 'Hidden in this scene/Click a gold hand to know more', after: 0.6, fade: 0.6, opacity: 0.95,
   /** now and then, outside the clock, the riddle of something still hidden here: first after (s, from a scene's coming), then every (s), up for (s) */
-  hint: true, hintFirst: 3, hintEvery: 15, hintStay: 3, afterClock: 2,
+  hint: true, hintFirst: 10, hintEvery: 15, hintStay: 3, afterClock: 2,
   /** asked for (the hint button, bottom right): how long it stays up (s), and what it says when nothing is left to find here */
   askStay: 4, none: 'Everything in this scene has been discovered',
   /** the soft sparkle sound it comes with (0 = none) */
