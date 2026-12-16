@@ -35,6 +35,7 @@ export class ClockLegend {
   /** the riddle up was asked for (the hint button), not one that came by itself */
   private asked = false
   private forced = false
+  private stayFor = 4
 
   constructor() {
     const s = document.createElement('style'); s.textContent = CSS; document.head.append(s)
@@ -60,11 +61,11 @@ export class ClockLegend {
     //  caption, Santa's words — nor while the scene is busy (the waiting cursor); and gone as soon as what it hints at is found)
     const others = busy()
     // (and not until `afterClock` s after the clock has closed; one asked for comes whenever nothing else is up)
-    const valid = riddles.some((r) => r.text === this.source) || (this.asked && !this.source)
+    const valid = (this.asked && this.forced) || riddles.some((r) => r.text === this.source) || (this.asked && !this.source) // (the lesson's riddle stays, whether or not its film is still to find here)
     const free = (this.asked ? this.forced || !others : quiet && L.hint && !others && this.closedFor >= L.afterClock) && (this.hintT < 0 || valid)
     if (this.hintT >= 0) {
       this.hintT += dt
-      const stay = this.asked ? L.askStay : L.hintStay
+      const stay = this.asked ? this.stayFor : L.hintStay
       if (!free || this.hintT > stay) {
         // (cut short — the clock opened, a caption came — before half its time: it goes back to come next, not lost from the round)
         if (!free && !this.asked && this.hintT < L.hintStay * 0.5 && riddles.some((r) => r.text === this.source)) { this.bag.unshift(this.source); this.once.delete(this.source) }
@@ -79,13 +80,13 @@ export class ClockLegend {
 
   /** asked for (the hint button): a riddle of something still hidden in this scene, now — the next of the round — or, if
    *  nothing is left here, that. Not with the clock open, nor over another line. Returns whether it came. */
-  ask(riddles: readonly Riddle[], force = false) {
+  ask(riddles: readonly Riddle[], force = false, stay = CLOCK_LEGEND.askStay) {
     if (!CLOCK_LEGEND.on || this.t >= 0 || (!force && busy())) return false // (force: the lesson's hint step — it must answer)
     const riddle = riddles.length ? this.next(riddles, true) : null
     this.source = riddle?.text ?? ''
     this.riddle = riddle ? twoLines(riddle.text) : CLOCK_LEGEND.none
     if (this.el.classList.contains('is-on')) this.el.classList.remove('is-on') // (one already up: it comes again, sparks and all)
-    this.hintT = 0; this.asked = true; this.forced = force
+    this.hintT = 0; this.asked = true; this.forced = force; this.stayFor = stay
     if (riddle) this.onRiddle?.(riddle)
     return true
   }

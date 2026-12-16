@@ -2,7 +2,7 @@ import { NEVER_COLOUR } from '../scenes/films/hourglass'
 import { ClockLegend, CLOCK_LEGEND, type Riddle } from '../ui/clock-legend'
 import { WONKA_COLOUR } from '../scenes/films/wonka'
 import { NIGHT_COLOUR } from '../scenes/films/coffin-gift'
-import { HintRibbon, type RibbonTarget } from '../ui/hint-ribbon'
+import { HintRibbon, type RibbonTarget, RIBBON_MOVE, ribbonContact, ribbonHopAt } from '../ui/hint-ribbon'
 import { SavedSet, savedFlag } from './progress'
 import { EGG_ICONS } from '../ui/egg-icons'
 import { EggShot } from '../ui/egg-shot'
@@ -28,7 +28,7 @@ import { RABBIT, TREES_DRAUGHT, HOUSE_COLOUR } from '../scenes/classic'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
-import { Tutorial, TUTORIAL } from '../ui/tutorial'
+import { Tutorial, TUTORIAL, TUTORIAL_RIBBON } from '../ui/tutorial'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
 import { FilmReel, REEL_FILMS } from '../ui/film-reel'
@@ -139,6 +139,13 @@ export class Experience {
   readonly physics = new GlobePhysics()
   /** the opening title card and the lesson (after the preloader) */
   readonly tutorial = new Tutorial({
+    ribbon: (what) => {
+      // (the turning step: round the base, left to right — as Oz's — and the globe turns once round with it, only drawn)
+      // (the last step, lift and drop: round the globe from its foot to its top, and it hops as the ribbon gets there)
+      if (what === 'knock') { const t = this.filmTarget('polar'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'tut-knock' }, this.camera) && RIBBON_MOVE.on) this.ribbonHopT = -ribbonHopAt(); return }
+      if (what === 'spin') { const t = this.filmTarget('emerald'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'tut-spin' }, this.camera) && RIBBON_MOVE.on) this.ribbonSpinT = -ribbonContact() }
+      else this.hintRibbon.ringTarget({ key: 'tut-hint', get: () => { const b = document.querySelector('.hint-dock')?.getBoundingClientRect(); return b ? { screen: { x: b.left + b.width / 2, y: b.top + b.height / 2, r: Math.max(b.width, b.height) * 0.9 } } : null } }, this.camera)
+    },
     hints: () => this.hintsAsked,
     // a real shake (swung back and forth — as the scene change counts it), not the snow stirred by turning the globe
     knocks: () => this.polarTimes.length,
@@ -330,7 +337,7 @@ export class Experience {
       //  rising round the globe from below; then the lesson's last step)
       if (!this.tutorial.hintOk) return
       const polar = HOUR_HINTS[REEL_FILMS.findIndex((r) => r.scene === 'polar')]
-      if (polar) this.clockLegend.ask([{ text: polar, film: 'polar' }], true)
+      if (polar) this.clockLegend.ask([{ text: polar, film: 'polar' }], true, TUTORIAL_RIBBON.hintRead) // (up just as long as the lesson waits on it)
       this.hintsAsked++
       return
     }
@@ -379,7 +386,7 @@ export class Experience {
     l.onRiddle = (r) => {
       this.sound.goldSparkle(CLOCK_LEGEND.sparkle)
       const t = r.egg ? this.ribbonTargets().find((x) => x.egg === r.egg) : r.film ? this.filmTarget(r.film) : undefined
-      if (t) this.hintRibbon.ringTarget(t, this.camera)
+      if (t && this.hintRibbon.ringTarget(t, this.camera) && RIBBON_MOVE.on) { if (t.flow === 'up') this.ribbonHopT = -ribbonHopAt(); else if (t.flow === 'lr') this.ribbonSpinT = -ribbonContact() } // (and the globe answers it: a hop, or a turn)
     }
     return l
   })()
@@ -406,6 +413,9 @@ export class Experience {
   private intro = 0
   private swayQ = new THREE.Quaternion()
   private spinQ = new THREE.Quaternion()
+  /** the globe answering a ribbon (RIBBON_MOVE): time into its hop / its turn (s; < 0 waiting; NaN none) — seen only */
+  private ribbonHopT = NaN
+  private ribbonSpinT = NaN
   private spinTo = 0
   /** the scene the globe was last turned to face front for */
   private spinScene = ''
@@ -3306,7 +3316,15 @@ export class Experience {
     }
     this.warmUp(dt)
     this.warmAhead() // (and the next shake's scene, ready before the shake)
-    this.spinQ.setFromAxisAngle(this.yAxis, this.spinNow)
+    // (the globe answering a ribbon round its base: one whole turn, eased — only drawn, the spin itself untouched)
+    let ribbonYaw = 0
+    if (!Number.isNaN(this.ribbonSpinT)) {
+      this.ribbonSpinT += dt
+      const u = Math.min(1, Math.max(0, this.ribbonSpinT / Math.max(0.2, RIBBON_MOVE.spinTime)))
+      ribbonYaw = Math.PI * 2 * (u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2)
+      if (u >= 1) this.ribbonSpinT = NaN
+    }
+    this.spinQ.setFromAxisAngle(this.yAxis, this.spinNow + ribbonYaw)
     g.quaternion.copy(this.spinQ).multiply(ph.quat).multiply(this.swayQ)
     // the town hall stays facing us while the globe is spun round it: it only leans round a few degrees the way it is
     // turning (more the faster, eased, never past `max`), and settles back to the front
@@ -3325,6 +3343,13 @@ export class Experience {
     // pivot at the base: rotate around the bottom of the base, not the glass centre
     const off = TURNED.copy(PIVOT).applyQuaternion(g.quaternion).negate().add(PIVOT)
     g.position.copy(ph.pos).add(off)
+    if (!Number.isNaN(this.ribbonHopT)) {
+      // (the globe answering a ribbon from below: a little hop and a smaller one — only drawn, never a landing or a knock)
+      this.ribbonHopT += dt
+      const u = this.ribbonHopT / Math.max(0.2, RIBBON_MOVE.hopTime)
+      if (u >= 1) this.ribbonHopT = NaN
+      else if (u > 0) g.position.y += RIBBON_MOVE.hop * g.scale.y * (u < 0.62 ? Math.sin(Math.PI * u / 0.62) : 0.28 * Math.sin(Math.PI * (u - 0.62) / 0.38))
+    }
     if (this.trainShakeK > 0.001) {
       // the train going by: a low rattle of the globe on the floor, and the balls there hop now and then
       const t = this.elapsed, a = this.trainShakeK * 0.007

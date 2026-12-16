@@ -1,4 +1,3 @@
-import { CLOCK_LEGEND } from './clock-legend'
 import { cursorUrl } from './cursor-urls'
 /**
  * The opening and the lesson: after the preloader, the title card — SNOWREEL, "A Christmas Experiment" — then a short
@@ -12,9 +11,12 @@ import { cursorUrl } from './cursor-urls'
  * stays at least this long before it can be done (s) · shake: how hard a shake counts (0 … 1) · spin: how fast a spin
  * counts (turns a second) · done: the tick held before the next step (s)
  */
+/** (the gold ribbon in the lesson: round the globe left to right at the turning step, round the hint button at its step —
+ *  first after `ribbonAt` s, then every `ribbonEvery` s until it is done) */
+export const TUTORIAL_RIBBON = { on: true, ribbonAt: 0, ribbonEvery: 5, hintRead: 2.5 }
 export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3, spinSound: 2.5 }
 
-export type TutorialProbe = { hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
+export type TutorialProbe = { ribbon: (what: 'spin' | 'hint' | 'knock') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
 
 const KEY = 'snowreel-lesson-seen'
 /** the lesson played to its end at least once in this browser: only then can it be skipped */
@@ -29,7 +31,8 @@ const ART: Record<string, string> = {
   spin: `${globe}<ellipse class="tu-spin" cx="40" cy="36" rx="21" ry="21" fill="none" stroke="${RIM}" stroke-width="0.9" opacity="0.55"/><path d="M12 72 q28 9 56 0" fill="none" stroke="${RIM}" stroke-width="1" stroke-dasharray="2 3" opacity="0.7"/><path d="M68 72 l-6 -2 l2 5" fill="none" stroke="${RIM}" stroke-width="1" opacity="0.7"/><g class="tu-sweep">${CUR('grabbing', 10, 52, 24)}</g>`,
   // the hint: no picture of its own — the button itself, below, is the picture (two magnifying glasses would be one too many)
   hint: '',
-  menu: `${globe}${flakes}<circle class="tu-hold" cx="40" cy="36" r="28" fill="none" stroke="${RIM}" stroke-width="1.2" stroke-dasharray="176" stroke-dashoffset="176" transform="rotate(-90 40 36)"/>${CUR('grab', 28.5, 24, 24)}`,
+  // (the hand closes on the globe and lifts it a hair — held — while the ring fills; then lets go)
+  menu: `<g class="tu-held">${globe}${flakes}<circle class="tu-hold" cx="40" cy="36" r="28" fill="none" stroke="${RIM}" stroke-width="1.2" stroke-dasharray="176" stroke-dashoffset="176" transform="rotate(-90 40 36)"/><g class="tu-open">${CUR('grab', 28.5, 24, 24)}</g><g class="tu-shut">${CUR('grabbing', 28.5, 24, 24)}</g></g>`,
   knock: `<g class="tu-knock">${globe}${flakes}${CUR('grabbing', 27, 21)}</g><g class="tu-thud" fill="none" stroke="${RIM}" stroke-width="1.1" stroke-linecap="round"><path d="M18 70 l-6 3"/><path d="M62 70 l6 3"/><path d="M40 72 v5"/></g><g class="tu-count" fill="${RIM}"><circle cx="31" cy="78" r="2.2" opacity="0.25"/><circle cx="40" cy="78" r="2.2" opacity="0.25"/><circle cx="49" cy="78" r="2.2" opacity="0.25"/></g>`,
 }
 /** the lesson's steps (their words editable in the debug panel; | breaks the line) */
@@ -182,8 +185,11 @@ export class Tutorial {
     document.body.dataset.lesson = s.art === 'hint' ? 'hint' : '1' // (the hint step: its button shows, and works: style.css)
     return new Promise<void>((done) => {
       const t0 = performance.now(), wasOpen = this.probe.menuOpen(), hints0 = this.probe.hints()
+      let ringAt = TUTORIAL_RIBBON.ribbonAt
       const tick = () => {
         if (!this.alive) return done()
+        // (the turning step and the hint step: the gold ribbon shows where — round the globe, round the button)
+        if ((s.art === 'spin' || s.art === 'hint' || s.art === 'knock') && TUTORIAL_RIBBON.on && (performance.now() - t0) / 1000 > ringAt) { ringAt += Math.max(1, TUTORIAL_RIBBON.ribbonEvery); this.probe.ribbon(s.art as 'spin' | 'hint' | 'knock') }
         const ok = (performance.now() - t0) / 1000 > TUTORIAL.min && (
           s.art === 'knock' ? this.knocked(card) && this.probe.train()
           : s.art === 'shake' ? this.probe.shook()
@@ -206,7 +212,7 @@ export class Tutorial {
           document.body.dataset.lesson = '1'
           card.querySelectorAll('.tu-strip i')[i]?.classList.add('is-done')
           card.style.transition = 'opacity .25s ease'; card.style.opacity = '0'
-          setTimeout(() => { card.classList.remove('is-on'); card.classList.add('is-out', 'tu-snap'); card.style.transition = card.style.opacity = ''; done() }, CLOCK_LEGEND.askStay * 1000)
+          setTimeout(() => { card.classList.remove('is-on'); card.classList.add('is-out', 'tu-snap'); card.style.transition = card.style.opacity = ''; done() }, TUTORIAL_RIBBON.hintRead * 1000)
           return
         }
         card.classList.add('is-done')

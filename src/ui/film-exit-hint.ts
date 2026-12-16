@@ -45,9 +45,9 @@ export class FilmExitHint {
 }
 
 const CSS = `
-.film-exit { position: fixed; left: 50%; bottom: var(--ic-bottom, 14px); height: 34px; display: flex; align-items: center; transform: translate(-50%, 4px); z-index: 70; pointer-events: none;
+.film-exit { position: fixed; left: 50%; bottom: calc(var(--ic-bottom, 14px) + var(--hint-h, 0px)); /* (above the hint button, where the gold words go) */ height: 34px; display: flex; align-items: center; transform: translate(-50%, 4px); z-index: 70; pointer-events: none;
   white-space: nowrap; font: 400 var(--sf-text-xs, 11px)/1 var(--sf-font-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase;
   text-shadow: 0 1px 3px rgba(0,0,0,.6); opacity: 0; filter: blur(3px); transition: opacity var(--f, .8s) ease, filter var(--f, .8s) ease, transform var(--f, .8s) cubic-bezier(.16,1,.3,1); }
 .film-exit.is-on { opacity: var(--o, .6); filter: blur(0); transform: translate(-50%, 0); }
-@media (max-width: 560px) { .film-exit { bottom: calc(var(--ic-bottom, 14px) + 40px); } }
+@media (max-width: 560px) { .film-exit { bottom: calc(var(--ic-bottom, 14px) + var(--hint-h, 0px) + 40px); } }
 `

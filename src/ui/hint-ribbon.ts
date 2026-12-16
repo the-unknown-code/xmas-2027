@@ -7,6 +7,21 @@ import * as THREE from 'three/webgpu'
  *  on · every / everyTo (s between) · first (s after a scene comes before the first) · size (× the target) · loops
  *  (times round) · squash (how flat the curl, 1 = round) · strands · delay (s between strands) · duration (s each
  *  runs) · length (of each strand lit at once) · thick (px, round the thing) · glow */
+/** the globe answering its ribbon (silent, only seen — no knock, no swish, nothing counted): rung from below ('up'), it
+ *  hops — hop (globe units high), hopTime (s); rung round its base left to right ('lr'), it turns once round — spinTime (s);
+ *  after (s, more to wait once the ribbon has reached it: 0 = the moment it touches) */
+export const RIBBON_MOVE = { on: true, hop: 0.12, hopTime: 0.75, spinTime: 1.8, after: 0, hopLate: 0.55 }
+/** (the hop waits until the ribbon is part way up the globe: hopLate — the share of its climb, 0 = as it arrives) */
+export const ribbonHopAt = () => ribbonContact() + HINT_RIBBON.duration * (1 - 2 * Math.min(0.45, Math.max(0.05, HINT_RIBBON.approach))) * RIBBON_MOVE.hopLate
+/** when the ribbon reaches what it rings (s from its start): the end of its strands' way in */
+export const ribbonContact = () => HINT_RIBBON.duration * Math.min(0.45, Math.max(0.05, HINT_RIBBON.approach)) + RIBBON_MOVE.after
+/** round a base, left to right ('lr'): a flat ring lying round it, as in depth — baseSquash (how flat), baseSize (× the
+ *  base's width), behind (how much of it shows where it passes behind the base, 0 … 1) */
+export const BASE_RING = { baseSquash: 0.2, baseSize: 1.95, behind: 0.08 }
+/** rising round the globe ('up'): it winds round the sphere from its foot to its top, a flat ring that climbs as it turns,
+ *  hugging the glass (narrow low and high, widest at the middle), its far side behind it — squash (how flat each turn),
+ *  size (× the globe), turns (times round on the way up) */
+export const SPHERE_RING = { squash: 0.22, size: 1.4, turns: 3 }
 export const HINT_RIBBON = { colour: '#e3b04b', random: false, on: true, every: 3, everyTo: 5, first: 0.4, size: 1.6, loops: 1, squash: 0.62, strands: 2, delay: 0.12, duration: 2.8, length: 0.3, thick: 2, glow: 0.8, reach: 9, approach: 0.32, swoop: 0.6, fade: 0.9, taper: 0.15 }
 /** (its flight: it comes in from far off on one side (reach, × size), bowing (swoop), winds round the thing `loops`
  *  times and leaves to the far side; approach — the share of each strand spent coming in, and the same going out;
@@ -25,7 +40,7 @@ const CSS = `
 @keyframes hr-g { 0% { opacity: 0; transform: scale(.6) } 25% { opacity: 1 } 100% { opacity: 0; transform: scale(1.3) } }
 `
 /** a flight on its way: each strand's points (x, y) and where it starts (s, by the clock below) */
-type Flight = { cx: number; cy: number; follow: (() => { x: number; y: number } | null) | null; glowEl: HTMLDivElement; gw: number; gh: number; strands: Float32Array[]; t0: number; delays: number[]; dur: number; len: number; thick: number; A: number; fade: number; taper: number; glow: number }
+type Flight = { vis: (Float32Array | null)[]; cx: number; cy: number; follow: (() => { x: number; y: number } | null) | null; glowEl: HTMLDivElement; gw: number; gh: number; strands: Float32Array[]; t0: number; delays: number[]; dur: number; len: number; thick: number; A: number; fade: number; taper: number; glow: number }
 
 export class HintRibbon {
   private wait = HINT_RIBBON.first
@@ -100,20 +115,27 @@ export class HintRibbon {
   /** ring a point on screen (px), `r` px round */
   ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr') {
     const cx = 0, cy = 0 // (built round its middle; drawn where the thing is, each frame)
-    const R = HINT_RIBBON, rad = r * R.size
+    const R = HINT_RIBBON, flat = flow === 'lr' // (round a base: a flat ring lying round it, its far side behind it)
+    const helix = flow === 'up' // (rising: round the sphere, from its foot to its top)
+    const rad = flat ? r * BASE_RING.baseSize : helix ? r * SPHERE_RING.size : r * R.size, SQ = flat ? BASE_RING.baseSquash : helix ? SPHERE_RING.squash : R.squash
     this.onRing?.(R.duration, (cx0 / innerWidth) * 2 - 1)
-    const from = Math.random() * Math.PI * 2, dir = Math.random() < 0.5 ? 1 : -1
+    // ('lr', round a base: it meets it at its left end, wraps round by the front, and leaves from its right end — the way
+    //  the globe is to be turned; otherwise a random start and way round)
+    const from = flow === 'lr' ? Math.PI : Math.random() * Math.PI * 2, dir = flow === 'lr' ? -1 : Math.random() < 0.5 ? 1 : -1
     const A = Math.min(0.45, Math.max(0.05, R.approach))
     const far = rad * R.reach, side = Math.random() < 0.5 ? -1 : 1
     // come in from one side (left or right of the screen, a little above or below), leave by the other
     const inA = flow === 'up' ? Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? Math.PI + (Math.random() - 0.5) * 0.6 : (side < 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.9 // ('up': in from below…; 'lr': from the left…)
     const outA = flow === 'up' ? -Math.PI / 2 + (Math.random() - 0.5) * 0.6 : flow === 'lr' ? (Math.random() - 0.5) * 0.6 : inA + Math.PI + (Math.random() - 0.5) * 0.7 // (…and away out of the top; …out to the right)
+    const vises: (Float32Array | null)[] = []
     const strand = (k: number) => {
       // in from far off, bowing, into the curl; round the thing `loops` times; out along the same flow to the far side
-      const N = 200 + Math.round(R.loops * 60), pts = new Float32Array((N + 1) * 2)
-      const a0 = from + dir * k * 0.45, turn = R.loops * Math.PI * 2, a1 = a0 + dir * turn
-      const ringAt = (a: number, tc: number) => { const rr = rad * (1 - 0.18 * tc) * (1 + k * 0.12), wob = Math.sin(tc * 9 + k) * 2.5 * R.size; return [cx + Math.cos(a) * (rr + wob), cy + Math.sin(a) * (rr * R.squash + wob)] }
-      const heading = (a: number) => [-Math.sin(a) * dir, Math.cos(a) * dir * R.squash] // (the curl's way at an angle)
+      const N = 200 + Math.round(R.loops * 60), pts = new Float32Array((N + 1) * 2), vis = flat || helix ? new Float32Array(N + 1).fill(1) : null
+      const a0 = from + dir * k * 0.45, turn = (helix ? SPHERE_RING.turns : R.loops + (flow === 'lr' ? 0.5 : 0)) * Math.PI * 2, a1 = a0 + dir * turn // ('lr': half a turn more, to end on the right)
+      const ringAt = (a: number, tc: number) => {
+        if (helix) { const h = -0.9 + 1.8 * tc, rr = rad * Math.sqrt(Math.max(0.05, 1 - h * h)) * (1 + k * 0.06), wob = Math.sin(tc * 9 + k) * 1.5 * R.size; return [cx + Math.cos(a) * (rr + wob), cy - h * rad + Math.sin(a) * (rr * SQ + wob)] } // (climbing: the sphere's width at that height)
+        const rr = rad * (1 - 0.18 * tc) * (1 + k * 0.12), wob = Math.sin(tc * 9 + k) * 2.5 * R.size; return [cx + Math.cos(a) * (rr + wob), cy + Math.sin(a) * (rr * SQ + wob)] }
+      const heading = (a: number) => [-Math.sin(a) * dir, Math.cos(a) * dir * SQ] // (the curl's way at an angle)
       const vy = flow === 'up' ? 1 : 0.6 // (rising: the full way down and up, not flattened)
       const sx = cx + Math.cos(inA) * far, sy = cy + Math.sin(inA) * far * vy
       const ox = cx + Math.cos(outA) * far, oy = cy + Math.sin(outA) * far * vy
@@ -133,20 +155,23 @@ export class HintRibbon {
           x = bez(u, qx, qx + gx * lead, qx + (ox - qx) * 0.65 + b2x, ox); y = bez(u, qy, qy + gy * lead, qy + (oy - qy) * 0.65 + b2y, oy)
         } else { // round it
           const tc = (t - A) / (1 - 2 * A);
-          [x, y] = ringAt(a0 + dir * tc * turn, tc)
+          const a = a0 + dir * tc * turn;
+          [x, y] = ringAt(a, tc)
+          if (vis) { const s = Math.sin(a), f = Math.min(1, Math.max(0, (s + 0.2) / 0.35)); vis[i] = BASE_RING.behind + (1 - BASE_RING.behind) * f * f * (3 - 2 * f) } // (the far side, above on screen: behind the base)
         }
         pts[i * 2] = x; pts[i * 2 + 1] = y
       }
+      vises[k] = vis
       return pts
     }
     this.flights.push({
       cx: cx0, cy: cy0, follow, glowEl: null as unknown as HTMLDivElement, gw: 0, gh: 0,
-      strands: Array.from({ length: R.strands }, (_, k) => strand(k)), t0: performance.now() / 1000,
+      strands: Array.from({ length: R.strands }, (_, k) => strand(k)), vis: vises, t0: performance.now() / 1000,
       delays: Array.from({ length: R.strands }, (_, k) => k * R.delay), dur: R.duration, len: R.length, thick: R.thick, A, fade: R.fade, taper: R.taper, glow: R.glow,
     })
     // the soft glow round the thing, as the ribbon reaches it
     const g = document.createElement('div'); g.className = 'hr-g'
-    const gw = rad * 2.6, gh = rad * 2.6 * R.squash
+    const gw = rad * 2.6, gh = rad * 2.6 * (helix ? 1 : SQ)
     g.style.cssText = `left:${cx0 - gw / 2}px;top:${cy0 - gh / 2}px;width:${gw}px;height:${gh}px;--g:${R.glow};--gc:${(() => { const n = parseInt(R.colour.replace('#', ''), 16) || 0xffffff; return `${n >> 16 & 255} ${n >> 8 & 255} ${n & 255}` })()};animation-duration:${R.duration * 0.6}s;animation-delay:${R.duration * A * 0.8}s;opacity:0`
     document.body.append(g); setTimeout(() => g.remove(), (R.duration * (0.6 + A) + 0.5) * 1000)
     this.flights[this.flights.length - 1].glowEl = g; this.flights[this.flights.length - 1].gw = gw; this.flights[this.flights.length - 1].gh = gh
@@ -184,7 +209,7 @@ export class HintRibbon {
           const t = (i + 0.5) / n
           const along = (t - tail) / f.len // (0 at the tail … 1 at the head)
           const there = Math.min(sm(0, fin, t), sm(1, 1 - fin, t)) // (faint far out on either side, full round the thing)
-          const a = Math.pow(Math.max(0, along), 0.8) * there * (1 - k * 0.25)
+          const a = Math.pow(Math.max(0, along), 0.8) * there * (1 - k * 0.25) * (f.vis[k]?.[i] ?? 1) // (round a base: faint where it passes behind)
           if (a < 0.02) continue
           const w = f.thick * (1 - k * 0.3) * (f.taper + (1 - f.taper) * there) * (0.55 + 0.45 * Math.min(1, along * 1.5))
           const qa = Math.min(10, Math.round(a * 10)), qw = Math.round(w * 4), key = qa * 1000 + qw
