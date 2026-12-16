@@ -4164,15 +4164,16 @@ export class Experience {
     // frame). Everything still runs every frame — only the drawing waits — so it costs less, not more.
     // (…and, only if NIGHTMARE.smoothSwarm, not while the spider swarm runs: then the whole picture is drawn every frame)
     // (and Méliès likewise, at the old film's 16 a second, its light flickering from frame to frame)
-    const stepFps = this.phase !== 'idle' || this.logoMode || this.titleMode ? 0
-      : this.cfg.scene === 'nightmare' && !(NIGHTMARE.smoothSwarm && this.hangSpider.swarming) ? NIGHTMARE.fps
-      : this.cfg.scene === 'rocket' ? MELIES_FILM.fps : 0
+    // (Méliès' own picture: once the rocket has struck the moon — its title card in the globe — not the rocket on its ramp)
+    const stepFps = this.phase !== 'idle' || this.logoMode ? 0
+      : this.meliesStruck ? MELIES_FILM.fps
+      : !this.titleMode && this.cfg.scene === 'nightmare' && !(NIGHTMARE.smoothSwarm && this.hangSpider.swarming) ? NIGHTMARE.fps : 0
     if (stepFps > 0) {
       this.stepAcc += dt
       if (this.stepAcc < 1 / stepFps) return
       this.stepAcc %= 1 / stepFps
-      if (this.cfg.scene === 'rocket' && MELIES_FILM.flicker > 0) this.post.vignette.value += (Math.random() - 0.35) * MELIES_FILM.flicker * 2 // (the projector's light, never quite the same twice)
-    } else this.stepAcc = 0
+      this.post.gain.value = this.meliesStruck && MELIES_FILM.flicker > 0 ? 1 + (Math.random() - 0.5) * MELIES_FILM.flicker : 1 // (the projector's light, never quite the same twice)
+    } else { this.stepAcc = 0; this.post.gain.value = 1 }
     this.post.render()
     // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
     // (a read-back covers every frame since the last one: one at a time, divided by the frames it covers)
@@ -4317,8 +4318,8 @@ export class Experience {
     }
     // the tornado: the camera pushes in on the globe and shakes, the picture smearing with it (render/twist-cam.ts)
     { const c = this.twistT >= 0 ? this.globeCircle() : null; this.twistCam.apply(this.camera, this.twistT, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
-    this.filmCam.apply(this.camera, FOUND_FILMS.includes(this.cfg.scene) && !this.titleMode && !this.logoMode ? this.cfg.scene : '', dt) // (and a film's own camera, on top)
-    this.post.vignette.value += this.filmCam.vig // (Méliès: the frame closing round it, as an old iris)
+    this.filmCam.apply(this.camera, FOUND_FILMS.includes(this.cfg.scene) && !this.logoMode && (this.cfg.scene === 'rocket' ? this.meliesStruck : !this.titleMode) ? this.cfg.scene : '', dt) // (Méliès: its iris only in the Voyage itself, once the moon is struck) // (and a film's own camera, on top)
+    this.post.iris.value = Math.min(1, this.filmCam.vig) // (Méliès: the frame closing round it, as an old iris)
     if (this.sky && this.filmCam.roll) this.sky.sway.value.z += this.filmCam.roll // (the backdrop tilted with the camera, as the bell's)
     this.filmExit.update(dt, FOUND_FILMS.includes(this.cfg.scene) && !this.titleMode && !this.logoMode ? this.cfg.scene : '',
       this.phase === 'idle' && !this.filmTitle.showing && !this._menu?.isOpen && !this.tutorial.active && !this.changing)

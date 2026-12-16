@@ -6,7 +6,7 @@ import type * as THREE from 'three/webgpu'
  *  push: Polar's push toward the train (0.12 = 12% closer) over `pushOver` s · low: Oz looking up (rad) · rise: Oz's crane
  *  shot — it starts this much lower and closer (rad) and rises to its view over `riseOver` s · iris: Méliès, the frame
  *  closing in round the picture (darker edges) */
-export const FILM_CAM = { on: true, amount: 1, ease: 1.5, dutch: 0.04, float: 0.03, push: 0.12, pushOver: 10, low: 0.025, rise: 0.07, riseOver: 6, iris: 0.6 }
+export const FILM_CAM = { on: true, amount: 1, ease: 1.5, dutch: 0.04, float: 0.03, push: 0.12, pushOver: 10, low: 0.025, rise: 0.07, riseOver: 6, iris: 1 }
 
 export class FilmCamera {
   private scene = ''

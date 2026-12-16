@@ -862,7 +862,7 @@ export function initDebug(xp: Experience, visible = true) {
     fc.add(FILM_CAM, 'low', -0.08, 0.08, 0.002).name('Oz: looking up at the city (rad)')
     fc.add(FILM_CAM, 'rise', 0, 0.2, 0.002).name('Oz: crane shot, starts this much lower and closer')
     fc.add(FILM_CAM, 'riseOver', 1, 15, 0.5).name('Oz: …rises to its view over (s)')
-    fc.add(FILM_CAM, 'iris', 0, 2, 0.02).name('Méliès: still frame, edges closing in like an iris') }
+    fc.add(FILM_CAM, 'iris', 0, 1, 0.01).name('Méliès: still frame, edges closing in like an iris') }
   { const fm2 = fev.addFolder('Méliès shot as old film (frames a second, flicker)'); fm2.close()
     fm2.add(MELIES_FILM, 'fps', 0, 30, 1).name('frames a second (0 = smooth)')
     fm2.add(MELIES_FILM, 'flicker', 0, 1, 0.01).name('the projector\'s light flickers') }
@@ -2344,6 +2344,7 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216b', ['ribbon: first after the step comes (s)', 'starts once the ribbon touches it, + this (s)']],
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
+      ['snowreel-migrate-1216l', ['Méliès: still frame, edges closing in like an iris']], // (a round iris now, corners black)
       ['snowreel-migrate-1216k', ['Readout: climbs (lower = slower)', '…from this speed (mph)']], // (88: reached 30% sooner; sparks from 60 mph)
       ['snowreel-migrate-1216f', ['riddle 4 (written in the glass)']],
       ['snowreel-migrate-1216j', ['how visible']], // (only the ghost title's slider is called this)
