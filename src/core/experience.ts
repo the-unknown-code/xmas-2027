@@ -4452,7 +4452,7 @@ export class Experience {
 
   /** pixel ratio for the current window: the device's, capped by the tier and by a total pixel budget */
   basePixelRatio() {
-    // the screen's own pixel ratio, up to the tier's cap (1.75 on desktop, 1 on phones)
+    // the screen's own pixel ratio, up to the tier's cap (1 everywhere: desktop and phones)
     const pr = Math.min(devicePixelRatio, QUALITY.maxPixelRatio)
     // a very large window (4K, ultrawide) is drawn at most maxMegapixels and stretched: the GPU's cost grows with pixels
     const mp = (innerWidth * innerHeight * pr * pr) / 1e6
