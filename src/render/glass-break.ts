@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cross, dFdx, dFdy, float, instancedBufferAttribute, mix, positionView, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl'
-import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { GLOBE } from '../core/dims'
 import { FLOOR } from '../physics/baubles'
 import { GlassScratches } from './glass-scratches'
@@ -11,7 +10,8 @@ import { NEAR_MISS } from '../core/near-miss'
  *  half a globe is left, its rim jagged, the broken edge showing the glass's thickness.
  *  after: scratches before it breaks · crack: seconds the cracks run · hold: the breath before it bursts (s) ·
  *  cut: where it breaks (height of the rim, × radius from the middle) · jag: how jagged the rim (× radius) ·
- *  thick: the glass's thickness (× radius) · shards: how many points the top breaks between (≈ 2× as many shards) ·
+ *  thick: the glass's thickness (× radius) · shards: about half as many pieces as the top breaks into (it breaks as glass
+ *  does: cracks out from the point it gave, rings of cracks across them) · crumbs: tiny chips from round that point ·
  *  force: how hard they fly · spin: how fast they tumble · slow: slow motion at the burst (× speed) and how long (s) ·
  *  gravity · bounce: off the floor · shine: how bright the broken glass · shake: the picture's jolt at the burst (px) ·
  *  leak: how far the water level sinks as it cracks (of the globe's height) — and at the burst it runs out to below the rim ·
@@ -24,7 +24,7 @@ type Drop = { p: THREE.Vector3; v: THREE.Vector3; free: boolean; life: number }
 /** broken glass on the floor, when the ground shakes (the train): whether it hops, how high (× as the baubles), how often (×) */
 export const SHARD_HOP = { on: true, high: 0.8, often: 1 }
 export const SHARD_WIND = { on: true, swirl: 4, lift: 7, pull: 2.2, drag: 1.4, peel: 2.5, top: 1.3 }
-export const BREAK = { on: true, leak: 0.15, drips: 1.6, dripSize: 0.05, after: 160, crack: 1.8, hold: 0.35, cut: 0.12, jag: 0.22, thick: 0.035, shards: 70, force: 1.6, spin: 9, slow: 0.25, slowFor: 0.8, gravity: 5, bounce: 0.3, shine: uniform(0.9), shake: 9 }
+export const BREAK = { on: true, leak: 0.15, drips: 1.6, dripSize: 0.05, after: 160, crack: 1.8, hold: 0.35, cut: 0.12, jag: 0.22, thick: 0.035, shards: 70, crumbs: 40, force: 1.6, spin: 9, slow: 0.25, slowFor: 0.8, gravity: 5, bounce: 0.3, shine: uniform(0.9), shake: 9 }
 
 const tri = (x: number) => Math.abs(x - Math.floor(x) - 0.5) * 2
 /** the rim's height round the glass, at angle `s` (0 … 1 round, as atan2(z, x)/2π + ½), × radius — as the glass's cut in globe.ts */
@@ -273,51 +273,105 @@ export class GlassBreak {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) { this.globe.cutWorld(m); this.cutMats.add(m) }
     })
     this.buildRim(R, T)
-    // the top's pieces: points over it and along the rim, joined into triangles (the hull of points on a sphere is
-    // just that: its triangles never cross), each given its thickness
-    const pts: THREE.Vector3[] = []
-    const onSphere = (s: number, y: number) => { const r = Math.sqrt(Math.max(0, R * R - y * y)), a = (s - 0.5) * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r) }
-    const ringN = 48
-    for (let i = 0; i < ringN; i++) { const s = i / ringN; pts.push(onSphere(s, rimAt(s) * R)) }
-    for (let i = 0; i < BREAK.shards; i++) {
-      const s = Math.random(), lo = rimAt(s) * R + 0.04 * R
-      pts.push(onSphere(s, lo + (R * 0.999 - lo) * Math.sqrt(Math.random())))
-    }
-    pts.push(new THREE.Vector3(0, R, 0))
-    const hull = new ConvexGeometry(pts)
-    const hp = hull.getAttribute('position').array as Float32Array
-    const all: number[] = [], edge: number[] = []
+    // the top's pieces, as glass breaks: cracks run out from where it gave (the last scratch) and rings of cracks cross
+    // them — so small pieces near that point, long slivers further off — each piece a curved bit of the shell with its
+    // thickness, its edges a little wavy; and a shower of tiny crumbs from round the point itself
     this.pieces = []
+    const all: number[] = [], edge: number[] = []
     this.globe.group.updateWorldMatrix(true, false)
     const toWorld = this.globe.group.matrixWorld, scale = new THREE.Vector3().setFromMatrixScale(toWorld).x
     const center = new THREE.Vector3().setFromMatrixPosition(toWorld)
-    const hit = this.origin.clone()
-    for (let i = 0; i < hp.length; i += 9) {
-      const a = new THREE.Vector3(hp[i], hp[i + 1], hp[i + 2]), b = new THREE.Vector3(hp[i + 3], hp[i + 4], hp[i + 5]), c = new THREE.Vector3(hp[i + 6], hp[i + 7], hp[i + 8])
-      const mid = a.clone().add(b).add(c).divideScalar(3)
-      if (mid.length() < R * 0.9) continue // (the flat underside the hull closes itself with: not glass)
-      const k = 1 - T / R
-      const ai = a.clone().multiplyScalar(k), bi = b.clone().multiplyScalar(k), ci = c.clone().multiplyScalar(k)
-      // the shard's own corners, about its middle; in the room's space
-      const cw = mid.clone().multiplyScalar(1 - T / R / 2).applyMatrix4(toWorld)
-      const corners = [a, b, c, ai, bi, ci].map((p) => p.clone().applyMatrix4(toWorld).sub(cw))
-      const [A, B, C, Ai, Bi, Ci] = corners
-      const tris: [THREE.Vector3, THREE.Vector3, THREE.Vector3, number][] = [
-        [A, B, C, 0], [Ai, Ci, Bi, 0], // (its two faces)
-        [A, Ai, B, 1], [B, Ai, Bi, 1], [B, Bi, C, 1], [C, Bi, Ci, 1], [C, Ci, A, 1], [A, Ci, Ai, 1], // (its broken edges: the thickness)
-      ]
-      const local: number[] = []
-      for (const [p, q, r, e] of tris) for (const v of [p, q, r]) { local.push(v.x, v.y, v.z); edge.push(e) }
-      // flung out from the middle, hardest near where it gave, with a lift; tumbling
-      const out = mid.clone().normalize()
-      const near = 0.6 + 0.8 * Math.max(0, out.dot(hit))
-      const v = out.multiplyScalar(BREAK.force * near * (0.6 + Math.random() * 0.8) * scale).add(new THREE.Vector3(0, (0.4 + Math.random() * 0.8) * BREAK.force * scale, 0))
-      const w = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(BREAK.spin * 2)
-      this.pieces.push({ c: cw, v, w, q: new THREE.Quaternion(), local: new Float32Array(local), at: all.length, rest: false })
-      for (let j = 0; j < local.length; j++) all.push(local[j] + (j % 3 === 0 ? cw.x : j % 3 === 1 ? cw.y : cw.z))
+    const O = this.origin.clone().normalize()
+    // a frame round the point it gave: a crack's direction α, its distance from the point r (radians round the ball)
+    const t1 = new THREE.Vector3(0, 1, 0).cross(O); if (t1.lengthSq() < 1e-4) t1.set(1, 0, 0); t1.normalize()
+    const t2 = O.clone().cross(t1).normalize()
+    const at = (r: number, a: number) => O.clone().multiplyScalar(Math.cos(r)).addScaledVector(t1, Math.sin(r) * Math.cos(a)).addScaledVector(t2, Math.sin(r) * Math.sin(a)).normalize()
+    const rimY = (p: THREE.Vector3) => rimAt(Math.atan2(p.z, p.x) / (Math.PI * 2) + 0.5)
+    // where the top (the part that goes) lies, seen from the point: how far, and which way
+    const capR = Math.acos(THREE.MathUtils.clamp(BREAK.cut - BREAK.jag * 0.5, -1, 1)) + 0.08
+    const dTop = Math.acos(THREE.MathUtils.clamp(O.y, -1, 1)), aTop = Math.atan2(t2.y, t1.y)
+    const total = 2 * BREAK.shards
+    const K = Math.round(THREE.MathUtils.clamp(Math.sqrt(total * 1.6), 5, 18)), J = Math.round(THREE.MathUtils.clamp(total / K, 2, 8))
+    const inside = dTop < capR
+    const half = inside ? Math.PI : Math.min(Math.PI, Math.asin(Math.min(1, Math.sin(capR) / Math.max(1e-3, Math.sin(dTop)))) + 0.2)
+    const a0 = inside ? Math.random() * Math.PI * 2 : aTop - half
+    const rA = inside ? 0.05 : Math.max(0.03, dTop - capR - 0.05), rB = Math.min(Math.PI, dTop + capR + 0.05)
+    // the cracks: K running out (ragged in angle), J+1 rings across them (closer together near the point)
+    const rays: number[] = []
+    for (let k = 0; k <= K; k++) rays.push(a0 + (2 * half * k) / K + (k > 0 && k < K ? (Math.random() - 0.5) * (1.1 * half) / K : 0))
+    if (inside) rays[K] = rays[0] + Math.PI * 2
+    const rings: number[] = []
+    for (let j = 0; j <= J; j++) rings.push(rA + (rB - rA) * Math.pow(j / J, 1.5) * (j > 0 && j < J ? 0.88 + Math.random() * 0.24 : 1))
+    // the corners where cracks meet, each a little off (shared by the pieces either side)
+    const V: [number, number][][] = rings.map((r, j) => rays.map((a, k) => [r + (j > 0 && j < J ? (Math.random() - 0.5) * 0.25 * (rings[Math.min(J, j + 1)] - rings[j - 1]) / 2 : 0), a + (k > 0 && k < K ? (Math.random() - 0.5) * 0.15 : 0)]))
+    if (inside) for (const row of V) { row[K] = [row[0][0], row[0][1] + Math.PI * 2] }
+    // each crack between two corners: a few points along it, wandering a little (the same for both pieces it parts)
+    const edges = new Map<string, [number, number][]>()
+    const crack = (ja: number, ka: number, jb: number, kb: number) => {
+      const key = ja < jb || (ja === jb && ka < kb) ? `${ja},${ka % (inside ? K : 99)}|${jb},${kb % (inside ? K : 99)}` : `${jb},${kb % (inside ? K : 99)}|${ja},${ka % (inside ? K : 99)}`
+      const A = V[ja][ka], B = V[jb][kb]
+      let line = edges.get(key)
+      if (!line) {
+        line = []
+        for (let i = 1; i < 4; i++) { const u = i / 4, w = (Math.random() - 0.5) * 0.06 * Math.sin(u * Math.PI); line.push([A[0] + (B[0] - A[0]) * u + w, A[1] + (B[1] - A[1]) * u + w / Math.max(0.15, Math.sin(A[0] + (B[0] - A[0]) * u))]) }
+        edges.set(key, line)
+        return line
+      }
+      return line.slice().reverse() // (the other piece walks it the other way: the same points — a whole turn round, where it wraps, lands on the same place)
     }
-    hull.dispose()
-    void center
+    const polys: THREE.Vector3[][] = []
+    for (let j = 0; j < J; j++) for (let k = 0; k < K; k++) {
+      // the piece between two rings and two cracks: its outline, corner to corner along the cracks
+      const corners: [number, number][] = [V[j][k], ...crack(j, k, j, k + 1), V[j][k + 1], ...crack(j, k + 1, j + 1, k + 1), V[j + 1][k + 1], ...crack(j + 1, k + 1, j + 1, k), V[j + 1][k], ...crack(j + 1, k, j, k)]
+      let pts = corners.map(([r, a]) => at(Math.max(0.001, r), a))
+      // only what was above the rim goes; what reaches below it is cut off there
+      const mid = pts.reduce((s, p) => s.add(p), new THREE.Vector3()).normalize()
+      if (mid.y < rimY(mid) + 0.03) continue
+      pts = pts.map((p) => { const y = rimY(p) + 0.006; if (p.y >= y) return p; const h = Math.sqrt(Math.max(0, 1 - y * y)), l = Math.hypot(p.x, p.z) || 1; return new THREE.Vector3(p.x / l * h, y, p.z / l * h) })
+      // now and then a piece breaks once more across its middle
+      if (Math.random() < 0.3 && pts.length >= 8) { const n2 = pts.length >> 1; polys.push(pts.slice(0, n2 + 1)); polys.push([...pts.slice(n2), pts[0]]) } else polys.push(pts)
+    }
+    // the crumbs: little chips from round the point (or the top's nearest edge to it), flung harder
+    const crumbs = Math.round(BREAK.crumbs)
+    const cA = inside ? O : at(Math.max(0.03, dTop - capR + 0.12), aTop)
+    for (let i = 0, tries = 0; i < crumbs && tries < crumbs * 8; tries++) {
+      const c = cA.clone().addScaledVector(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 0.35).normalize()
+      if (c.y < rimY(c) + 0.02) continue // (only from the part that goes)
+      i++
+      const s = 0.012 + Math.random() * 0.03, u1 = new THREE.Vector3(0, 1, 0).cross(c).normalize(), u2 = c.clone().cross(u1)
+      const n = 3 + Math.floor(Math.random() * 2), pts: THREE.Vector3[] = []
+      for (let q = 0; q < n; q++) { const a = (q / n) * Math.PI * 2 + Math.random() * 0.8, rr = s * (0.6 + Math.random() * 0.7); pts.push(c.clone().addScaledVector(u1, Math.cos(a) * rr).addScaledVector(u2, Math.sin(a) * rr).normalize()) }
+      polys.push(pts)
+    }
+    // each piece: its outer face (curved: a fan from its middle on the ball), the inner face under it, and the broken
+    // edges between, where its thickness shows — set in its own frame (its face toward +z), so it lands lying flat
+    const k0 = 1 - T / R
+    const toZ = new THREE.Quaternion()
+    for (const poly of polys) {
+      const c = poly.reduce((s, p) => s.add(p), new THREE.Vector3()).normalize()
+      const outer = poly.map((p) => p.clone().multiplyScalar(R).applyMatrix4(toWorld)), inner = poly.map((p) => p.clone().multiplyScalar(R * k0).applyMatrix4(toWorld))
+      const cO = c.clone().multiplyScalar(R).applyMatrix4(toWorld), cI = c.clone().multiplyScalar(R * k0).applyMatrix4(toWorld)
+      const cw = cO.clone().add(cI).multiplyScalar(0.5)
+      const nW = cO.clone().sub(center).normalize()
+      toZ.setFromUnitVectors(nW, new THREE.Vector3(0, 0, 1))
+      const L = (p: THREE.Vector3) => p.clone().sub(cw).applyQuaternion(toZ)
+      const local: number[] = []
+      const put = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, e: number) => { for (const v of [a, b, d]) { const l = L(v); local.push(l.x, l.y, l.z); edge.push(e) } }
+      const n = poly.length
+      for (let i = 0; i < n; i++) {
+        const i2 = (i + 1) % n
+        put(cO, outer[i], outer[i2], 0); put(cI, inner[i2], inner[i], 0) // (its two faces)
+        put(outer[i], inner[i], outer[i2], 1); put(outer[i2], inner[i], inner[i2], 1) // (its broken edge)
+      }
+      // flung out from the middle — hardest near where it gave, the crumbs hardest of all — with a lift; tumbling
+      const near = 0.6 + 0.8 * Math.max(0, c.dot(O)), small = n <= 4 ? 1.6 : 1
+      const v = nW.clone().multiplyScalar(BREAK.force * near * small * (0.6 + Math.random() * 0.8) * scale).add(new THREE.Vector3(0, (0.4 + Math.random() * 0.8) * BREAK.force * scale, 0))
+      const w = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(BREAK.spin * 2 * small)
+      const p = { c: cw, v, w, q: toZ.clone().invert(), local: new Float32Array(local), at: all.length, rest: false }
+      this.pieces.push(p)
+      const tmp = new THREE.Vector3()
+      for (let i = 0; i < local.length; i += 3) { tmp.set(local[i], local[i + 1], local[i + 2]).applyQuaternion(p.q).add(cw); all.push(tmp.x, tmp.y, tmp.z) }
+    }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(all, 3))
     g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1))

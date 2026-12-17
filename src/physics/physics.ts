@@ -136,6 +136,7 @@ export class GlobePhysics {
   secGain = 0 // tea-leaf circulation strength
   kSwirl = 0.039 // shaking → bulk rotation of the liquid
   private swirlAxis = new THREE.Vector3(0, 1, 0)
+  private sinceJolt = 99
   /**
    * Slosh: the liquid in the middle lags behind the glass when it is jerked, and returns along the
    * walls. `slosh` is that lag as a velocity in the glass frame (direction = along the shake).
@@ -337,9 +338,14 @@ export class GlobePhysics {
     const accMag = a.length()
     // A shake is never perfectly straight: it leaves the liquid turning as a whole.
     // Each new shake picks its own (mostly upright) axis.
-    if (this.K < 0.02 && accMag > 40) {
+    // (a new shake only — not a lull between the swings of the same one — and the way the liquid still turns, if it
+    // still does, is kept: a fresh shake never sends a whirl still going the other way round all at once)
+    this.sinceJolt += h
+    if (this.K < 0.02 && accMag > 40 && this.sinceJolt > 0.6) {
       this.swirlAxis.set(Math.random() - 0.5, (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random()), Math.random() - 0.5).normalize()
+      if (this.coreOmega.length() > 0.3 && this.swirlAxis.dot(this.coreOmega) < 0) this.swirlAxis.negate()
     }
+    if (accMag > 40) this.sinceJolt = 0
     this.coreOmega.addScaledVector(this.swirlAxis, accMag * this.kSwirl * h)
     // slosh opposes the acceleration (inertia), in the glass's own frame, and dies away
     const aLocal = a.clone().applyQuaternion(this.tmpQ.copy(this.quat).invert())

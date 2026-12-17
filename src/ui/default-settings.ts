@@ -1,4 +1,4 @@
-// The panel's values as exported on 17 December 2026 (08:20): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 17 December 2026 (12:47): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -51,7 +51,22 @@ export const DEFAULT_SETTINGS: any = {
                     "globe line: lasts (s, part 2)": 0.45,
                     "colour (gold, as the ribbons)": "#e3b04b"
                 },
-                "folders": {}
+                "folders": {
+                    "Sparks where a click is let go": {
+                        "controllers": {
+                            "on": true,
+                            "sparks a burst": 70,
+                            "how fast flung (px/s)": 760,
+                            "burn for (s)": 1,
+                            "fall (px/s²)": 420,
+                            "air slows them": 2.8,
+                            "size (px)": 2.6,
+                            "flash at the point": 1,
+                            "glow round each": 1.2
+                        },
+                        "folders": {}
+                    }
+                }
             },
             "🔊 Sound": {
                 "controllers": {
@@ -120,7 +135,8 @@ export const DEFAULT_SETTINGS: any = {
                     "Music memory": {
                         "controllers": {
                             "pieces kept opened (≈25 MB each)": 2,
-                            "Safari: keep them all (its opening is slow)": true
+                            "Safari: keep them all (its opening is slow)": true,
+                            "films' music: fetched in the background from (s after the page opens)": 20
                         },
                         "folders": {}
                     },
@@ -129,6 +145,18 @@ export const DEFAULT_SETTINGS: any = {
                             "how loud (0 = none)": 0.9,
                             "how long (s)": 0.45,
                             "how bright (Hz)": 900
+                        },
+                        "folders": {}
+                    },
+                    "Globe moves (lift, spin): soft sounds": {
+                        "controllers": {
+                            "on": true,
+                            "lift: how loud (air rising)": 0.22,
+                            "lift: heard from (up speed)": 0.12,
+                            "lift: fullest at (up speed)": 1.2,
+                            "spin: how loud (liquid swish)": 0.18,
+                            "spin: heard from (turns/s)": 0.15,
+                            "spin: fullest at (turns/s)": 1.5
                         },
                         "folders": {}
                     }
@@ -277,12 +305,22 @@ export const DEFAULT_SETTINGS: any = {
                                     "stick to glass": 0.175
                                 },
                                 "folders": {}
+                            },
+                            "Puff on landing (the bed kicks up)": {
+                                "controllers": {
+                                    "on": true,
+                                    "from how hard a landing (0 … 1)": 0.34,
+                                    "share of the bed thrown up (hardest landing)": 0.21,
+                                    "how high": 1,
+                                    "flung out toward the glass": 0.15
+                                },
+                                "folders": {}
                             }
                         }
                     },
                     "Water and bubbles": {
                         "controllers": {
-                            "fill level (1 = full)": 1.2,
+                            "fill level (1 = full)": 0.69,
                             "water rocking speed (Hz)": 0.5,
                             "water rocking damping": 0.01,
                             "wave height on the surface": 0.074,
@@ -380,7 +418,7 @@ export const DEFAULT_SETTINGS: any = {
                 "folders": {
                     "Layout and mist": {
                         "controllers": {
-                            "backdrop seed": 51.60066405415616,
+                            "backdrop seed": 51.241242514703714,
                             "backdrop swap: takes (s)": 3.2,
                             "front sequoias: darkness (share of their usual tone)": 0.55,
                             "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -643,7 +681,7 @@ export const DEFAULT_SETTINGS: any = {
                     },
                     "🎬 Film titles (first time a film scene is found)": {
                         "controllers": {
-                            "Title style": "reveal",
+                            "Title style": "glass",
                             "Every time a scene comes (not only the first)": false,
                             "Shrinks from start to end (of its size)": 0.22,
                             "Letters imperfect (0 clean … 3 rough)": 0.3,
@@ -725,6 +763,24 @@ export const DEFAULT_SETTINGS: any = {
                                     "drift (px a second)": 14,
                                     "how much it shows": 0.55,
                                     "colour": "#e3b04b"
+                                },
+                                "folders": {}
+                            },
+                            "Glass style (breath on the glass)": {
+                                "controllers": {
+                                    "the breath comes over (s)": 1.35,
+                                    "the title is written over (s)": 1.4,
+                                    "then held (s)": 1.8,
+                                    "the mist dries away over (s)": 2.1,
+                                    "mist: opacity": 0.91,
+                                    "mist: width round the ball (×1.5 rad)": 0.95,
+                                    "mist: height round the ball (×1.5 rad)": 0.7,
+                                    "letters wipe the mist clean (0 … 1)": 0.83,
+                                    "mist: thicker in the middle (0 even … 1)": 0.74,
+                                    "mist: blotchy (0 even … 1)": 1,
+                                    "year: size (× the reveal style's)": 1.7,
+                                    "title: half-width round the ball (rad)": 1.08,
+                                    "title: above the ball's middle (rad)": 0.09
                                 },
                                 "folders": {}
                             }
@@ -1863,7 +1919,10 @@ export const DEFAULT_SETTINGS: any = {
                             "ornament pulled: climbing speed": 1.1,
                             "ornament pulled: how wide round the thread (px)": 7,
                             "ornament pulled: coils on the way up": 9,
-                            "let go: it falls back and rings (s)": 0.6
+                            "let go: it falls back and rings (s)": 0.6,
+                            "spin faster: most rings stacked": 5,
+                            "spin faster: all rings at (turns/s)": 1.6,
+                            "spin faster: gap between rings (× the glass)": 0.16
                         },
                         "folders": {
                             "Opacity of each": {
@@ -2321,6 +2380,22 @@ export const DEFAULT_SETTINGS: any = {
                             "steam": 1.8
                         },
                         "folders": {}
+                    },
+                    "Water running down the glass (beads on the lens)": {
+                        "controllers": {
+                            "on": true,
+                            "how many at the break": 0.75,
+                            "size (× a bead)": 0.6,
+                            "grip: how heavy a bead must be to slide": 0.9,
+                            "slide speed": 0.5,
+                            "wanders left and right": 0,
+                            "specks hold it (stop-start)": 0.6,
+                            "leaves tiny beads behind": 0.5,
+                            "how much each bends the picture": 0.52,
+                            "water keeps seeping for (s)": 4.5,
+                            "then dries over (s)": 10
+                        },
+                        "folders": {}
                     }
                 }
             },
@@ -2508,6 +2583,16 @@ export const DEFAULT_SETTINGS: any = {
                             "lit at once (of each strand)": 0.81,
                             "thickness (px)": 1.05,
                             "glow behind": 0.7
+                        },
+                        "folders": {}
+                    },
+                    "Santa talking: his icon gold, rings behind it": {
+                        "controllers": {
+                            "on": true,
+                            "rings grow to (× the icon)": 2.8,
+                            "a ring every (s)": 2.2,
+                            "rings: how bright": 0.6,
+                            "hat wobbles while he talks (degrees)": 7
                         },
                         "folders": {}
                     }

@@ -14,6 +14,7 @@ import { SH } from './shockwave'
 import { SI } from './swirl-in'
 import { HandColour } from './hand-colour'
 import { LITE } from '../core/lite'
+import { BreakDrops } from './break-drops'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
 /** the wave's travel: how far out real distance counts, and how much the sky adds per screen height */
@@ -161,6 +162,8 @@ export class Post {
   /** rain on the lens (the pirates' storm): 0 … 1 — drops on the glass in front of the camera, each bending the picture
    *  behind it, some sitting, some running down; how big, how many, how strongly they bend it */
   readonly lensRain = uniform(0)
+  /** the glass broken: water falling round the globe in beads in front of the camera (see break-drops.ts) */
+  readonly breakDrops = new BreakDrops()
   /** how far the lens has filled with drops yet (0 … 1): they gather, not all at once */
   readonly lensFill = uniform(0)
   readonly lensRainLook = {
@@ -412,6 +415,7 @@ export class Post {
             out.assign(mix(out, seen, here))
           }
         })
+        this.breakDrops.draw(out, sample, asp) // (the glass broken: its water falling round it, in beads on the lens)
         return out
       })()
 

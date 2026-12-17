@@ -19,7 +19,7 @@ export const HELD_TEXT = { clean: 1, bright: 1.6, soft: 0.16, still: true }
 /** when the letters are drawn small (a low resolution, a small screen), their thin strokes fade below the cut and break
  *  up: the cut is lowered by this much for each halving of size, so the thin parts stay (0 = off) */
 export const TEXT_THIN = { keep: 0.09 }
-export const FILM_TITLE = { style: 'reveal', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 0.95, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
+export const FILM_TITLE = { style: 'glass', always: false, drift: 0.22, rough: 1, spacing: 0.16, lineHeight: 0.95, strike: 1.8, hold: 2, out: 1.1, size: 0.11, up: 0.1, sparks: 120 }
 
 /** style 'reveal' — the first time a film is found: all goes black; its title comes up big in the middle (the film
  *  icon over it, its year under it), settling from `from` × its size to 1 the whole time; and before it has gone the
@@ -28,6 +28,15 @@ export const FILM_TITLE = { style: 'reveal', always: false, drift: 0.22, rough: 
  *  title) · fadeIn: how long the old scene takes to fade to black (s; the new one is put in under it) · inkTime: how long it takes to clear the picture (s) · rag: how ragged the ink's edge · icon / year: their
  *  heights (of the block's) */
 export const REVEAL = { titleOut: 0.6, flare: 1.4, flareSize: 1, flareAt: 1.1, flareFor: 1.8, iconGap: 0.1, yearGap: 0.025, flashOut: 0.35, goAt: 0, fadeIn: 0.5, size: 0.3, from: 1.2, inkAt: 2.9, inkTime: 1.7, rag: 1, icon: 0.2, year: 0.11 }
+
+/** style 'glass' — the film comes straight in, no black: the glass mists over as if breathed on, and the title is
+ *  written in the mist as with a fingertip (the letters clear, the scene seen through them), then the mist dries away
+ *  from its edges inward and the title with it — all on the glass, round the ball. wide: the title's half-width (rad,
+ *  round the ball) · up: its middle above the ball's (rad) · mistIn: the breath spreads over (s) · write: the letters
+ *  written over (s) · hold: then held (s) · mistOut: the mist dries over (s) · mist: its opacity (0 … 1) · mistW /
+ *  mistH: the misted patch (half-angles, × 1.5 rad) · clear: how clean the letters wipe it (0 … 1) · centre: how much
+ *  thicker the middle is (0 even … 1) · patchy: how blotchy (0 even … 1) */
+export const GLASS_TITLE = { wide: 0.8, up: 0.05, mistIn: 0.6, write: 1.6, hold: 2.6, mistOut: 2.6, mist: 0.85, mistW: 0.95, mistH: 0.75, clear: 0.9, centre: 0.7, patchy: 0.5, year: 1.7 }
 
 /** the year each film came out (shown small, under its title, in style 'reveal') */
 /** the flare's strength, as a uniform the shader reads */
@@ -89,6 +98,14 @@ export class FilmTitle {
   private flareK = uniform(0)
   private sweepX = uniform(-2)
   private iconRects = new Map<string, THREE.Vector4>()
+  /** style 'glass': where the globe is on the page (its middle and radius, page px), to write in it */
+  globeAt?: () => { x: number; y: number; r: number } | null
+  private glassT = -1
+  /** style 'glass': each frame, how far the breath has spread, dried and the title is written (0 … 1 each) — drawn on
+   *  the globe's glass (glass-mist.ts), with the lettering's picture and its width / height */
+  onGlass?: (form: number, dry: number, write: number, tex: THREE.Texture, aspect: number) => void
+  /** painted in the plain face (Didot), not the film's own */
+  private plain = false
   /** a film's title, as it comes in (style 'reveal'): the jingle */
   onJingle?: () => void
   private whiteFrom = 0
@@ -231,12 +248,26 @@ export class FilmTitle {
     this.found.add(scene)
     this.onFound?.(scene)
     if (FILM_TITLE.style === 'reveal') { this.cover(); this.revealText(FILM_TITLES[scene], FILM_YEARS[scene] ?? ''); return }
+    if (FILM_TITLE.style === 'glass') { this.glassText(FILM_TITLES[scene], FILM_YEARS[scene] ?? ''); return }
     this.show(FILM_TITLES[scene])
+  }
+  /** style 'glass': breathed on the glass and written in it */
+  private glassText(text: string, year = '') {
+    const c = this.globeAt?.()
+    if (!c) { this.show(text); return }
+    this.hide()
+    this.onJingle?.()
+    this.extra = { icon: true, year } // (the film icon over the title and its year under it, as in style 'reveal')
+    this.plain = true; this.burn(text); this.plain = false
+    this.extra = null
+    this.framed = false
+    this.at = { x: c.x, y: c.y, w: c.r }
+    this.glassT = 0; this.reveal.value = 0; this.on.value = 0
   }
   /** style 'reveal': will this scene's film be found now (its title not yet seen)? */
   willReveal(scene: string) { return FILM_TITLE.style === 'reveal' && !!FILM_TITLES[scene] && (!this.found.has(scene) || FILM_TITLE.always) }
   /** play a film's reveal again (debug) */
-  replay(scene: string) { if (!FILM_TITLES[scene]) return; if (FILM_TITLE.style !== 'reveal') { this.show(FILM_TITLES[scene]); return } this.cover(); this.revealText(FILM_TITLES[scene], FILM_YEARS[scene] ?? '') }
+  replay(scene: string) { if (!FILM_TITLES[scene]) return; if (FILM_TITLE.style === 'glass') { this.glassText(FILM_TITLES[scene], FILM_YEARS[scene] ?? ''); return } if (FILM_TITLE.style !== 'reveal') { this.show(FILM_TITLES[scene]); return } this.cover(); this.revealText(FILM_TITLES[scene], FILM_YEARS[scene] ?? '') }
   /** black over everything at once (the film's scene arriving, before its title) */
   /** style 'reveal': the black or the title is up (the film's own flash is not wanted under it) */
   get revealingNow() { return this.revealing || this.black.value > 0.001 }
@@ -279,7 +310,7 @@ export class FilmTitle {
   /** the title has been struck and is only being held now (or none is showing): the film's scene is there to use */
   get settled() { if (this.revealing) return this.t >= REVEAL.inkAt; if (this.black.value > 0.001) return false; if (!this.showing) return true; const s = this.cinema?.busy ? this.cinema.since : this.t; return s >= FILM_TITLE.strike }
   /** take the title away at once (leaving its film) */
-  hide() { this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide(); this.at = null; this.black.value = 0; this.blackIn = -1; this.whiteT = -1; this.whiteK.value = 0; this.whiteFrom = 0; this.flareK.value = 0; this.revealing = false }
+  hide() { if (this.glassT >= 0) this.onGlass?.(0, 1, 0, this.tex, this.aspect); this.glassT = -1; this.t = -1; this.reveal.value = 0; this.on.value = 0; this.cinema?.hide(); this.at = null; this.black.value = 0; this.blackIn = -1; this.whiteT = -1; this.whiteK.value = 0; this.whiteFrom = 0; this.flareK.value = 0; this.revealing = false }
 
   /** the same lettering, struck in the same way, but placed where it is wanted (centre and width, in page pixels) and
    *  held there — still slowly drawing back — until it is hidden: the menu's line in the glass */
@@ -337,7 +368,7 @@ export class FilmTitle {
 
   /** titles painted ahead, by their text and the look they were painted with */
   private painted = new Map<string, HTMLCanvasElement>()
-  private key(text: string) { return text + (this.fixedPx ?? '') + (this.extra ? '|' + this.extra.year + JSON.stringify(REVEAL) : '') + JSON.stringify(FILM_TITLE) + (FilmFonts.loaded && FILM_FONT.on ? '|F' + FILM_FONT.caps : '') }
+  private key(text: string) { return text + (this.plain ? '|plain' + GLASS_TITLE.year : '') + (this.fixedPx ?? '') + (this.extra ? '|' + this.extra.year + JSON.stringify(REVEAL) : '') + JSON.stringify(FILM_TITLE) + (FilmFonts.loaded && FILM_FONT.on ? '|F' + FILM_FONT.caps : '') }
   /** paint every film's title ahead, one at a time while the browser is idle, so none costs a frame when it comes */
   warm() {
     const todo = Object.keys(FILM_TITLES)
@@ -358,7 +389,7 @@ export class FilmTitle {
     const cv = document.createElement('canvas')
     cv.width = CW; cv.height = CH
     this.painted.set(this.key(text), cv)
-    const face = FilmFonts.face(Object.keys(FILM_TITLES).find((s) => FILM_TITLES[s] === text)) // (the film's own face, if it has come)
+    const face = this.plain ? '' : FilmFonts.face(Object.keys(FILM_TITLES).find((s) => FILM_TITLES[s] === text)) // (the film's own face, if it has come; style 'glass': the plain one)
     const lines = (face && !FILM_FONT.caps ? text : text.toUpperCase()).split(/[/|]/).map((l) => l.trim()) // ('/' or '|': a new line)
     const C = FILM_TITLE, W = CW, H = CH, SP = C.spacing, k = C.rough, r = Math.random
     const font = (px: number) => `${face ? 400 : 500} ${px}px ${face}Didot, "Bodoni 72", "Playfair Display", Georgia, "Times New Roman", serif`
@@ -370,7 +401,7 @@ export class FilmTitle {
     const widest = Math.max(...lines.map(widthOf))
     const fitW = 0.94
     if (widest > W * fitW && this.fixedPx === null) px *= (W * fitW) / widest // (a fixed size is kept: the lines are broken to fit it)
-    const X = this.extra, iconH = X ? REVEAL.icon * H : 0, yearH = X && X.year ? REVEAL.year * H : 0, gapI = X ? H * REVEAL.iconGap : 0, gapY = X ? H * REVEAL.yearGap : 0
+    const X = this.extra, iconH = X ? REVEAL.icon * H : 0, yearH = X && X.year ? REVEAL.year * H * (this.plain ? GLASS_TITLE.year : 1) : 0, gapI = X ? H * REVEAL.iconGap : 0, gapY = X ? H * REVEAL.yearGap : 0
     const tall = px * (1 + (lines.length - 1) * C.lineHeight) // (and the lines must fit the picture's height)
     const fitH = X ? 0.9 - (iconH + yearH + gapI + gapY) / H : 0.9
     if (tall > H * fitH && this.fixedPx === null) px *= (H * fitH) / tall
@@ -471,6 +502,20 @@ export class FilmTitle {
     this.t += dt
     const t = this.t, S = C.strike, H = S + C.hold, E = H + C.out
     const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3)
+    if (this.at && this.glassT >= 0) {
+      // style 'glass': the breath spreads over the glass, the title is written in it, held, and the mist dries away
+      // from its edges inward, the title with it (all drawn on the glass: glass-mist.ts)
+      const G = GLASS_TITLE, g = (this.glassT += dt)
+      const dryAt = G.mistIn + G.write + G.hold, end = dryAt + G.mistOut
+      const form = ease(g / Math.max(0.05, G.mistIn))
+      const dx = Math.min(1, Math.max(0, (g - dryAt) / Math.max(0.05, G.mistOut))), dry = dx * dx * (3 - 2 * dx)
+      const write = Math.min(1, Math.max(0, (g - G.mistIn * 0.7) / Math.max(0.05, G.write)))
+      this.on.value = 0; this.reveal.value = 0
+      this.onGlass?.(form, dry, write, (this.inkNode?.value as THREE.Texture) ?? this.tex, this.aspect)
+      this.sparks.update(dt, null)
+      if (g >= end) { this.hide(); this.at = null }
+      return
+    }
     if (this.at) {
       // held: struck in, then kept — drawing back slowly, ever more slowly, never still and never gone
       const r0 = ease(t / S)

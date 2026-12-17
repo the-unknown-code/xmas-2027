@@ -3,6 +3,7 @@ import MENU_OPEN from '../assets/audio/menu-open.mp3?url'
 import { clamp } from '../core/util'
 import { IS_SAFARI } from '../core/util'
 import { LITE } from '../core/lite'
+import { GlobeMoveSound } from './globe-move'
 // Sound, all of it made here as it plays (Web Audio): no recordings. Everything is heard as if
 // from a little way off — through a soft low-pass and a small dark room — to sit with the picture.
 //
@@ -439,6 +440,12 @@ export class Sound {
    * (0 = nothing … 1 = about to break). Air through a narrow band that climbs in pitch and swells, with a slow
    * rising whine and a wobble in it that quickens — so it is heard that something is coming. 0 lets it die away.
    */
+  /** the globe lifted and spun, heard very softly (see globe-move.ts): up speed (globe units/s), turns a second */
+  private moveSnd: GlobeMoveSound | null = null
+  globeMove(dt: number, up: number, turns: number) {
+    if (!this.ctx || !this.white) return
+    ;(this.moveSnd ??= new GlobeMoveSound(this.ctx, this.bus.globe, this.white)).update(dt, up, turns)
+  }
   whirl(level: number) {
     const ctx = this.ctx
     if (!ctx) return
@@ -2073,12 +2080,20 @@ export class Sound {
   /** say a hint's line; resolves with how long it lasts (s) once it has started, or undefined if it did not play */
   /** (set by the experience: true while only the lesson's own lines may be said) */
   voiceBlocked: () => boolean = () => false
-  async hintSay(url: string, force = false): Promise<number | undefined> {
+  /** Santa's lines said in this scene (each once a visit: not again until another scene has come) — the lesson's
+   *  (`force`) and the ones asked for (`again`: a riddle picked in the clock) excepted */
+  private sceneSaid = new Set<string>()
+  newScene() { this.sceneSaid.clear() }
+  /** Santa is talking now */
+  get talking() { return !!this.hintVoice }
+  async hintSay(url: string, force = false, again = false): Promise<number | undefined> {
     if (LITE) return undefined // (a phone: Santa says nothing)
     if (!this.ctx || !this.on) return
     if (!force && this.voiceBlocked()) return
     if (!this.voiceOn) return // (Santa's voice switched off: the caption still shows)
     if (this.hintVoice && this.hintVoiceUrl === url) return // already saying it: let it finish, never restart it
+    if (!force && !again && this.sceneSaid.has(url)) return // (said already in this scene)
+    this.sceneSaid.add(url)
     const ctx = this.ctx
     let b = this.voiceBufs.get(url)
     if (!b) { try { const pre = await this.voiceBytes.get(url); b = await ctx.decodeAudioData(pre ? pre.slice(0) : await (await fetch(url)).arrayBuffer()); this.voiceBufs.set(url, b) } catch { return } }
