@@ -63,10 +63,14 @@ const SIGNS = {
       <circle class="ib__ink-fill ib__clapper" cx="100" cy="124" r="7"/>
     </g>
     <path class="ib__cross" d="M58 60 L142 124"/>`,
+  // 3-D: a pair of paper 3-D glasses (our own drawing): a card frame, its arms folded back, red and cyan lenses
   deep: `
-    <circle class="ib__lens ib__lens--l" cx="84" cy="92" r="24"/>
-    <circle class="ib__lens ib__lens--r" cx="116" cy="92" r="24"/>
-    <path class="ib__cross" d="M60 122 L140 62"/>`,
+    <path class="ib__line ib__arm" d="M38 74 L22 60"/>
+    <path class="ib__line ib__arm" d="M162 74 L178 60"/>
+    <path class="ib__ink-fill" fill-rule="evenodd" d="M36 68 L164 68 L164 110 Q164 120 154 120 L120 120 Q112 120 108 112 L104 104 Q100 98 96 104 L92 112 Q88 120 80 120 L46 120 Q36 120 36 110 Z M48 80 L48 106 Q48 110 52 110 L84 110 Q88 110 89 106 L92 84 Q92 80 88 80 Z M152 80 L152 106 Q152 110 148 110 L116 110 Q112 110 111 106 L108 84 Q108 80 112 80 Z"/>
+    <path class="ib__glass ib__glass--l" d="M48 80 L48 106 Q48 110 52 110 L84 110 Q88 110 89 106 L92 84 Q92 80 88 80 Z"/>
+    <path class="ib__glass ib__glass--r" d="M152 80 L152 106 Q152 110 148 110 L116 110 Q112 110 111 106 L108 84 Q108 80 112 80 Z"/>
+    <path class="ib__cross" d="M46 128 L154 60"/>`,
   // about: a Didot "i", its dot a small twinkling star
   info: `
     <text class="ib__glyph" x="98" y="130" text-anchor="middle">ı</text>
@@ -99,6 +103,8 @@ export function withTip(el: HTMLElement, text: string) {
 }
 
 const TIPS: Record<string, string> = { share: 'Share', voice: 'Santa', sound: 'Sound', deep: '3D', info: 'Info' }
+/** a new icon come into the bar (the 3-D glasses, once found): how long it is celebrated (s), and its gold ribbon — times round, strands */
+export const NEW_ICON = { for: 3, loops: 1.3, strands: 2 }
 
 export class IconBar {
   private root = document.createElement('div')
@@ -123,7 +129,9 @@ export class IconBar {
     addEventListener('pointerdown', (e) => { if (this.on.infoShown() && !(e.target as HTMLElement | null)?.closest?.('.icon-bar')) this.close() }, { capture: true })
     // (the 3-D can also be switched by shaking the window: keep the icon true to it)
     // (and the 3-D only once it has been found — shaking the window — and kept found in this browser)
-    setInterval(() => { this.set('voice', this.on.voice() && this.on.sound()) /* (no sound: no Santa either) */; this.set('deep', this.on.deep()); this.set('info', this.on.infoShown()); this.buttons.get('deep')!.hidden = !this.on.deepFound(); const d = this.buttons.get('deep')!; if (!d.hidden && !d.dataset.fit) { d.dataset.fit = '1'; fitIcon(d.querySelector('svg')!) } }, 400)
+    let deepWas = this.on.deepFound() // (already found on an earlier visit: simply there, no fuss)
+    setInterval(() => { this.set('voice', this.on.voice() && this.on.sound()) /* (no sound: no Santa either) */; this.set('deep', this.on.deep()); this.set('info', this.on.infoShown()); this.buttons.get('deep')!.hidden = !this.on.deepFound(); const d = this.buttons.get('deep')!; if (!d.hidden && !d.dataset.fit) { d.dataset.fit = '1'; fitIcon(d.querySelector('svg')!) }
+      if (!deepWas && !d.hidden) { deepWas = true; this.announce(d) } }, 400)
     this.buttons.get('deep')!.hidden = !this.on.deepFound()
     // the bell, live: it swings as loud as what is playing (a slow sway of its own when quiet), its clapper lagging
     const bell = this.buttons.get('sound')!.querySelector<SVGGElement>('.ib__bell')!, clap = bell.querySelector<SVGCircleElement>('.ib__clapper')!
@@ -149,6 +157,50 @@ export class IconBar {
     requestAnimationFrame(tick)
   }
 
+  /** a new icon arrives: it springs up out of nothing, a gold ribbon sweeps in from the corner and curls round it, and it glows gold a few times with sparks rising off it */
+  private announce(b: HTMLButtonElement) {
+    const T = Math.max(0.5, NEW_ICON.for)
+    b.style.setProperty('--new-for', `${T}s`)
+    b.classList.remove('is-new'); void b.offsetWidth; b.classList.add('is-new')
+    setTimeout(() => this.ribbon(b, T), 250)
+    const burst = () => {
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2
+      for (let i = 0; i < 9; i++) {
+        const p = document.createElement('i'); p.className = 'ib-spark ib-spark--gold'
+        const a = Math.random() * Math.PI * 2, d = 14 + Math.random() * 22, sz = 2 + Math.random() * 2.5
+        p.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;--x:${(Math.cos(a) * d).toFixed(1)}px;--y:${(Math.sin(a) * d - 14).toFixed(1)}px;--d:${(0.7 + Math.random() * 0.5).toFixed(2)}s;animation-delay:${(Math.random() * 0.15).toFixed(2)}s`
+        document.body.append(p); setTimeout(() => p.remove(), 1500)
+      }
+    }
+    for (let k = 0; k < 3; k++) setTimeout(burst, 150 + k * (T * 1000) / 3)
+    setTimeout(() => b.classList.remove('is-new'), T * 1000 + 100)
+  }
+
+  /** the gold ribbon: strands sweeping in from the bottom-right corner, curling round the icon (wide, as the glasses are), drawing themselves along and gone */
+  private ribbon(b: HTMLElement, T: number) {
+    const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
+    const rx = Math.max(24, r.width * 0.75), ry = Math.max(14, r.height * 0.75)
+    const box = document.createElementNS(NS, 'svg'); box.setAttribute('class', 'ib-ribbon')
+    box.setAttribute('width', String(innerWidth)); box.setAttribute('height', String(innerHeight))
+    const n = Math.max(1, Math.round(NEW_ICON.strands)), dur = Math.min(T, 2.2)
+    for (let k = 0; k < n; k++) {
+      const pts: string[] = [], N = 120, a0 = 0.35 + k * 0.6
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, enter = Math.min(1, t / 0.3), e = enter * enter * (3 - 2 * enter)
+        const ang = a0 - t * NEW_ICON.loops * Math.PI * 2, s = (1 - 0.3 * t) * (1 + k * 0.15), wob = Math.sin(t * 8 + k * 2) * 2
+        const lx = cx + Math.cos(ang) * (rx * s + wob), ly = cy + Math.sin(ang) * (ry * s + wob)
+        const x = innerWidth + 8 + (lx - innerWidth - 8) * e, y = innerHeight + 8 + (ly - innerHeight - 8) * e // (from the corner, eased into the curl)
+        pts.push(`${x.toFixed(1)} ${y.toFixed(1)}`)
+      }
+      const p = document.createElementNS(NS, 'path'); p.setAttribute('class', 'ib-strand'); p.setAttribute('d', `M ${pts.join(' L ')}`)
+      p.style.strokeWidth = `${(1.8 * (1 - k * 0.25)).toFixed(2)}px`; p.style.animationDuration = `${dur}s`; p.style.animationDelay = `${(k * 0.14).toFixed(2)}s`
+      box.append(p)
+    }
+    document.body.append(box)
+    box.querySelectorAll<SVGPathElement>('.ib-strand').forEach((p) => { const L = p.getTotalLength(); p.style.strokeDasharray = `${L * 0.45} ${L * 2}`; p.style.setProperty('--len', `${L}`); p.style.setProperty('--seg', `${L * 0.45}`) })
+    setTimeout(() => box.remove(), (dur + n * 0.14 + 0.4) * 1000)
+  }
+
   private tipShow(b: HTMLButtonElement) { tipShow(b) }
   private tipHide() { tipHide() }
 
@@ -163,6 +215,7 @@ export class IconBar {
     svg.setAttribute('viewBox', '48 40 104 104')
     svg.innerHTML = GLOBE
     svg.querySelector('.ib__sign')!.innerHTML = SIGNS[id]
+    if (id === 'deep') svg.dataset.wide = '1' // (the glasses: as tall as the others, however wide — see fitIcon)
     b.append(svg)
     b.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -199,7 +252,7 @@ const CSS = `
 .ib svg { overflow: visible; display: block; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .ib__globe { transform-origin: 100px 120px; transform-box: view-box; }
 .ib__ink-fill { fill: #ececec; }
-.ib__wave, .ib__stem, .ib__cross, .ib__lens { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; }
+.ib__wave, .ib__stem, .ib__cross { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; }
 .ib__line { fill: none; stroke: #ececec; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .ib__mag { transform-box: view-box; transform-origin: 94px 86px; transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
 .ib--hint:hover .ib__mag { transform: rotate(-14deg) scale(1.06); }
@@ -239,7 +292,6 @@ const CSS = `
 .ib-tip::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 1px; }
 .ib-spark { position: fixed; z-index: 76; left: 0; top: 0; width: 4px; height: 4px; border-radius: 50%; background: #fff; pointer-events: none; box-shadow: 0 0 6px 1px rgba(255,255,255,.8); animation: ib-spark var(--d) ease-out forwards; }
 @keyframes ib-spark { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4) } 20% { opacity: 1 } 100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) } }
-.ib__lens { stroke-width: 7; }
 .ib:hover .ib__globe { animation: ib-rock 0.9s ease-in-out; }
 .ib:focus-visible { outline: 1px solid #ececec; outline-offset: 2px; border-radius: 6px; }
 .ib.is-pressed svg { animation: ib-press .45s cubic-bezier(.3,1.5,.5,1); }
@@ -257,12 +309,23 @@ const CSS = `
 .ib__cross { stroke-dasharray: 120; stroke-dashoffset: 120; transition: stroke-dashoffset .35s ease; }
 .ib:not(.is-on) .ib__cross { stroke-dashoffset: 0; }
 .ib--info .ib__cross { display: none; }
-/* 3-D: two lenses, drifting apart and together when on; slid into one when off */
-.ib__lens { transition: transform .45s cubic-bezier(.3,1.4,.5,1); transform-box: view-box; }
-.ib--deep:not(.is-on) .ib__lens--l { transform: translateX(14px); }
-.ib--deep:not(.is-on) .ib__lens--r { transform: translateX(-14px); }
-.ib--deep.is-on .ib__lens--l { animation: ib-lens-l 2.4s ease-in-out infinite; }
-.ib--deep.is-on .ib__lens--r { animation: ib-lens-r 2.4s ease-in-out infinite; }
-@keyframes ib-lens-l { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-6px) } }
-@keyframes ib-lens-r { 0%,100% { transform: translateX(0) } 50% { transform: translateX(6px) } }
+/* 3-D: paper glasses — red and cyan lenses, pale when off; on, the two colours drift apart and back (the 3-D shift) */
+.ib__glass { transition: opacity .35s ease, transform .45s cubic-bezier(.3,1.4,.5,1); transform-box: view-box; opacity: .9; }
+.ib__glass--l { fill: #c9483e; } .ib__glass--r { fill: #43aec0; }
+.ib--deep .ib__cross { stroke-dasharray: 140; stroke-dashoffset: 140; } /* (its stroke is longer than the others': hidden whole when on) */
+.ib__arm { stroke-width: 6; }
+.ib--deep:not(.is-on) .ib__glass { opacity: .35; }
+.ib--deep.is-on .ib__glass--l { animation: ib-lens-l 2.4s ease-in-out infinite; }
+.ib--deep.is-on .ib__glass--r { animation: ib-lens-r 2.4s ease-in-out infinite; }
+@keyframes ib-lens-l { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-3px) } }
+@keyframes ib-lens-r { 0%,100% { transform: translateX(0) } 50% { transform: translateX(3px) } }
+/* a new icon: springs up, then glows gold three times */
+.ib.is-new { opacity: 1; }
+.ib.is-new svg { animation: ib-new-in .7s cubic-bezier(.3,1.6,.5,1) both, ib-new-glow calc(var(--new-for, 3s) / 3) ease-in-out .5s 3; }
+@keyframes ib-new-in { 0% { transform: scale(0) rotate(-20deg) } 100% { transform: scale(1) rotate(0) } }
+@keyframes ib-new-glow { 0%,100% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) } 50% { filter: drop-shadow(0 0 8px rgba(227,176,75,.95)) drop-shadow(0 0 16px rgba(227,176,75,.5)) } }
+.ib-spark--gold { background: #e3b04b; box-shadow: 0 0 6px 1px rgba(227,176,75,.85); }
+.ib-ribbon { position: fixed; left: 0; top: 0; z-index: 75; pointer-events: none; overflow: visible; }
+.ib-strand { fill: none; stroke: #e3b04b; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(227,176,75,.8)); animation: ib-strand 2s cubic-bezier(.3,.6,.2,1) both; }
+@keyframes ib-strand { 0% { stroke-dashoffset: calc(var(--seg) * 1px); opacity: 0 } 10% { opacity: 1 } 75% { opacity: .95 } 100% { stroke-dashoffset: calc(var(--len) * -1px); opacity: 0 } }
 `

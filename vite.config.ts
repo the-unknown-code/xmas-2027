@@ -1,5 +1,6 @@
 import { defineConfig, type PluginOption } from 'vite'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, watchFile } from 'node:fs'
+import { scrambleStrings } from './scramble-strings.ts'
 
 // iPhones only give a page access to the motion sensors over HTTPS. If the self-signed certificate
 // plugin is installed (npm i -D @vitejs/plugin-basic-ssl) the dev server uses it; if not, it runs
@@ -64,6 +65,8 @@ export default defineConfig(async () => {
       }), map: null }
     }
   } })
+  // every plain string in our code (riddles, Santa's lines, captions, names): scrambled in the built files (scramble-strings.ts)
+  plugins.push(scrambleStrings())
   // the built page: no comments left in it
   plugins.push({ name: 'strip-html-comments', apply: 'build', transformIndexHtml: (html: string) => html.replace(/<!--[\s\S]*?-->/g, '') })
   return {

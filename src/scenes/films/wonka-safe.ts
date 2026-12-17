@@ -7,7 +7,10 @@ import { mergeByMaterial } from '../../render/merge-by-material'
 /** the safe-door beside the globe (Wonka): where it stands (× the globe's radius: across, in front), its size, how it
  *  is turned toward us (radians), how far a scroll or a drag goes for one number (px), how long the dial must rest on a
  *  number for it to count (s), and the combination */
-export const SAFE = { on: true, across: 1.3, front: 0.6, size: 0.9, turn: -0.4, pxPerNumber: 28, dragPerNumber: 7, settle: 0.6, wait: 0.35, stay: 8, code: [99, 44, 100] }
+export const SAFE = { on: true, across: 1.3, front: 0.6, size: 0.9, turn: -0.4, pxPerNumber: 28, dragPerNumber: 7, settle: 0.6, wait: 0.35, stay: 8 }
+/** the combination, kept only as one-way codes (step:number hashed), so the numbers are nowhere in the code; isCode() tests a number against its step */
+const CODE = ['1b2tv28', '1561inz', 'u27p9l']
+const isCode = (step: number, v: number) => { const s = `${step}:${v}:snowreel-safe`; let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0 } return x.toString(36) === CODE[step] }
 /** its colours (tints over its own light and shade): the door's boards, the iron of its frame, straps and curls, the
  *  brass (rivets, rays, swirl, handle), the steps, the dial's face, its marks, the number in its middle, and the light */
 /** his silhouette in the doorway: its height (the doorway is 0.86 tall), across and up from the doorway's foot, and how soft its edge is */
@@ -323,8 +326,8 @@ export class WonkaSafe {
       this.judged = this.value
       // the next number of the code, rested on, is taken (the number flashes); any other is passed over, not held against it
       // (turning from 99 to 44 the dial rests on others on the way). Back to the first one starts it over.
-      if (this.value === SAFE.code[this.got]) { this.got++; this.flash.value = 1; this.onSet?.(this.got); if (this.got >= SAFE.code.length) { this.openT = 0; this.onOpen?.() } }
-      else if (this.got > 0 && this.value === SAFE.code[0]) { this.got = 1; this.flash.value = 1; this.onWrong?.() }
+      if (isCode(this.got, this.value)) { this.got++; this.flash.value = 1; this.onSet?.(this.got); if (this.got >= CODE.length) { this.openT = 0; this.onOpen?.() } }
+      else if (this.got > 0 && isCode(0, this.value)) { this.got = 1; this.flash.value = 1; this.onWrong?.() }
     }
   }
 }

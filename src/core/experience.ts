@@ -95,6 +95,8 @@ const RIDDLE_KEYS = ['oz', 'polar', 'homealone', 'wonka', 'neverending', 'nightm
 import { SmokeWords } from '../ui/smoke-words'
 import { QUALITY } from './quality'
 import { Globe } from '../render/globe'
+import { MoonSpears } from '../render/moon-spears'
+import { MoonCrags } from '../render/moon-crags'
 import { ROCKET, buildScene, disposeScene, freightScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
 import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
 import { ShakeInput } from '../physics/shake'
@@ -634,6 +636,14 @@ export class Experience {
   }
   private twistSwapped = false
   private twistDir = 1
+  /** the way the globe itself turns in the tornado: the way it was being spun — and the tornado with it (`twistDir`),
+   *  and the wind after it. One sign for all of them: +1 is the front of the globe, and of the tornado, going right
+   *  (a positive spin; the tornado's snow with twistDir +1 — render/world.ts; the wind with windSign +1) */
+  private twistGlobeDir = 1
+  /** how fast the tornado turns the globe at its height (turns a second) */
+  twistGlobeTurns = 0.9
+  /** how fast it was being spun as the tornado broke (rad/s): carried on, easing into the tornado's own turn — no pause */
+  private twistStartSpin = 0
   private twistNow = 0
   private twistHush = 0
   private twistWheel = 0
@@ -828,11 +838,13 @@ export class Experience {
   }
   /** where the tornado goes: Oz, or back from it */
   private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' ? 'emerald' : this.beforeOz }
-  private startTwist(dir: number) {
+  private startTwist(dir: number, globeDir = dir) {
     this.flashFree = true; this.noFlashFor = 0; this.twistT = 0
     if (this.cfg.scene === 'wonka') this.foundSecret('E19') // (a secret: the Oompa-Loompas taken by the wind)
     this.twistSwapped = false
     this.twistDir = dir
+    this.twistGlobeDir = globeDir
+    this.twistStartSpin = Math.abs(this.physics.spinRate)
     // Santa, as the Oompa-Loompas are swept up in Wonka's world (hints/wonka-tornado), a moment after it starts
     if (this.cfg.scene === 'wonka' && HINT_VOICES['wonka-tornado']) setTimeout(() => { if (this.twistT >= 0) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES['wonka-tornado']) } }, this.wonkaTornadoSayAfter * 1000)
     this.prepare(this.twistTarget)
@@ -855,6 +867,7 @@ export class Experience {
         if (this.spinFastFor > this.spinHintAfter && this.cfg.scene !== 'emerald' && !this.tutorial.active) {
           // (so close: a gust of the tornado, dying away — the first time on its own; Santa's hint only from the second
           //  near miss on, while Oz is still to be found)
+          this.twistDir = this.spinDir || 1 // (its gust whirls the way it was spun too)
           this.nearMiss.spinShort(this.spinFastFor / Math.max(0.1, this.twistAfter))
           if (!this.ozFound && (this.spinNearMisses++ > 0 || !NEAR_MISS.on) && this.spinHintIn !== this.cfg.scene) { this.spinHintIn = this.cfg.scene; this.hint.show(this.spinHintText, true, 'spin') } // (the yellow brick road: once a visit to a scene)
         }
@@ -871,7 +884,7 @@ export class Experience {
       if (this.spinFastFor >= this.twistAfter && !this.tutorial.active && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
         this.ozFound = true
         this.liftCarry = this.preLift; this.preLift = 0; this.liftV = 0 // (the tornado takes the globe up from where the spin had raised it)
-        this.startTwist(-this.spinDir || 1)
+        this.startTwist(this.spinDir || 1, this.spinDir || 1) // (the tornado, the globe and the wind after: all the way it was spun)
         this.spinFastFor = 0
       }
     }
@@ -909,7 +922,7 @@ export class Experience {
         const hang = falling ? ease((t - END) / 0.6) : 0
         // (and before the scene changes it is carried up — faster and faster, into the white; reset under it: the new scene lands as ever)
         const up = t < 4.25 ? Math.pow(ease((t - this.twistRiseFrom) / Math.max(0.1, 4.25 - this.twistRiseFrom)), 2) * this.twistRise : 0
-        gf.on = true; gf.h = 0.35 * k + 0.06 * hang + up + this.liftCarry * (1 - k); gf.v = 0; gf.tilt = 0.22 * k; gf.tv = 0; gf.spin = 2.5 * k * (1 - 0.4 * hang)
+        gf.on = true; gf.h = 0.35 * k + 0.06 * hang + up + this.liftCarry * (1 - k); gf.v = 0; gf.tilt = 0.22 * k; gf.tv = 0; gf.spin = Math.max(Math.PI * 2 * this.twistGlobeTurns * k, this.twistStartSpin * Math.exp(-t * 0.6)) * (1 - 0.4 * hang)
       } else {
         gf.v -= this.twistGravity * dt
         gf.h += gf.v * dt
@@ -946,6 +959,7 @@ export class Experience {
       }
       if (t > Math.max(7, END + this.twistSettle * 1.6 + 0.2)) { this.world.twistMix.value = 1; this.world.twistUp.value = 1; this.world.twistLinger = 0; this.world.resetTwist(); this.twistT = -1; this.post.blind.value = 0; this.world.twistHold = this.world.twistDrop = 0; this.world.still.value = 0; this.baubles.heavy = 1; this.twistQuiet = false; this.gFall.on = false }
     }
+    if (this.anaglyphOffAt > 0 && performance.now() / 1000 >= this.anaglyphOffAt) { this.anaglyphOffAt = -1; if (this.anaglyph) this.toggleAnaglyph() } // (the shaken-in 3-D, back to normal)
     this.nearMiss.update(dt)
     if (this.nearMiss.tip !== this.tipWas) { this.tipWas = this.nearMiss.tip; document.body.style.setProperty('--frame-tip', `${this.tipWas.toFixed(3)}deg`) } // (the frame almost tipping over)
     { // the note ornaments: lit as their notes are played right (quickly on, out at once if broken), all out a moment
@@ -967,6 +981,7 @@ export class Experience {
     this.baubles.twistDir = this.twistDir
     this.gifts.twistDir = this.emeralds.twistDir = this.twistDir
     this.world.twistDir.value = this.twistDir
+    this.snow.twistDir.value = -this.twistDir // (the snow in the globe, whirled by a near miss: its sign runs the other way — render/snow.ts)
     this.snow.twister.value = this.twistT >= 0 ? 0 : this.nearMiss.gust * NEAR_MISS.inside // (the tornado leaves the snow inside as it is; a near miss whirls it a moment)
     this.twistNow = tw
     // in Wonka's scene the Oompa-Loompas are whirled round the globe by it too
@@ -1637,8 +1652,11 @@ export class Experience {
   /** the title card, made ahead of time (see prepareTitle) so that showing it costs nothing */
   private titleCard: THREE.Group | null = null
   private titleWarm = false
-  private titleIn = uniform(0)
   private shaken = false
+  /** Méliès' moon struck: the guards' polearms dropped round the globe */
+  readonly moonSpears = new MoonSpears()
+  /** …and crags of card either side of it, on the floor */
+  readonly moonCrags = new MoonCrags()
   /** how hard the picture is shaken when the capsule strikes (0 = not) */
   impactShake = 1
   private flashed = false
@@ -1653,7 +1671,7 @@ export class Experience {
   readonly brickFloor = uniform(0)
   readonly craters = { big: uniform(0.8), small: uniform(2.6), depth: uniform(0.6), rim: uniform(0.15), empty: uniform(0.35), glow: uniform(0.25), lift: uniform(0.12) }
   private buildTitleCard() {
-    return (this.titleCard = titleCardScene(this.titleTex, frameTexture(), { card: this.post.card, title: this.titleIn, tone: this.post.cardTone, weave: this.post.cardWeave, stroke: this.post.cardStroke, strokeTone: this.post.cardStrokeTone, size: this.post.cardSize }))
+    return (this.titleCard = titleCardScene(frameTexture(), { card: this.post.card, tone: this.post.cardTone, weave: this.post.cardWeave, stroke: this.post.cardStroke, strokeTone: this.post.cardStrokeTone, size: this.post.cardSize }))
   }
   /**
    * Called while the shot at the moon is on its way: the title card is built, its shaders are
@@ -1664,21 +1682,20 @@ export class Experience {
     if (!this.titleCard) {
       this.buildTitleCard()
       this.titleWarm = false
-      this.renderer.compileAsync(this.titleCard!, this.camera, this.scene).catch(() => {})
+      this.compileAll(this.titleCard!).catch(() => {})
+      this.compileAll(this.moonSpears.group).catch(() => {})
+      this.compileAll(this.moonCrags.group).catch(() => {})
     }
     if (!this.titleWarm) {
-      const pics = [this.titleTex, frameTexture()]
+      const pics = [frameTexture()]
       if (pics.every((t) => (t.image as HTMLImageElement | undefined)?.complete)) {
         for (const t of pics) this.renderer.initTexture(t)
         this.titleWarm = true
       }
     }
   }
-  private get titleTex() { return ktx('voyage-title') }
   /** how long the film frame takes to be drawn in (seconds) */
   frameTime = 1.6
-  /** how long the title takes to arrive (it starts together with the frames) (seconds) */
-  titleTime = 2.5
   private dramaT = -1
   /** camera lunge toward the globe, 1 → 0 */
   private rebuild = false
@@ -1725,8 +1742,14 @@ export class Experience {
   /** (Santa's line after the glass breaks, s) */
   glassSayAfter = 0.8
   private said3d = false
+  /** 3-D turned on by shaking the window goes back to the normal picture after this long (s; 0 = it stays) */
+  auto3dOff = 2
+  private anaglyphOffAt = -1
+  /** the window shake has just switched the 3-D: if on, it is undone after auto3dOff */
+  armAuto3dOff() { this.anaglyphOffAt = this.anaglyph && this.auto3dOff > 0 ? performance.now() / 1000 + this.auto3dOff : -1 }
   toggleAnaglyph() {
     if (this.tutorial.active) return this.anaglyph // (the lesson: nothing but it)
+    this.anaglyphOffAt = -1 // (switched by hand: it stays as it is put)
     this.anaglyph = !this.anaglyph
     if (this.anaglyph) this.foundSecret('E28')
     if (this.anaglyph && !this.deepFound) { this.deepFound = true; savedFlag.set('3d') }
@@ -2679,6 +2702,7 @@ export class Experience {
     }
     this.world = new World()
     this.scene.add(this.world.group)
+    this.scene.add(this.moonSpears.group, this.moonCrags.group)
     this.snow = new Snow(this.renderer, this.isWebGPU)
     this.snowCount = this.snow.count
     this.globe.group.add(this.snow.object)
@@ -3577,17 +3601,17 @@ export class Experience {
     // the tornado lifts the globe a little off the floor and sets it turning, tilted, its tilt
     // wheeling round as it goes (a top about to topple)
     if (this.gFall.on) {
-      const gf = this.gFall, k = Math.min(1, gf.spin / 2.5)
+      const gf = this.gFall, k = Math.min(1, gf.spin / Math.max(0.1, Math.PI * 2 * this.twistGlobeTurns))
       this.twistWheel += dt * (1.5 + 3 * k) * this.twistDir
       g.position.y += gf.h + (gf.h > 0.02 ? Math.sin(this.elapsed * 7) * 0.015 * k : 0)
       this.twistTilt.setFromAxisAngle(this.twistAxis.set(Math.cos(this.twistWheel), 0, Math.sin(this.twistWheel)), gf.tilt)
       g.quaternion.premultiply(this.twistTilt)
-      this.spinTo += this.twistDir * gf.spin * dt
+      this.spinTo += this.twistGlobeDir * gf.spin * dt
       // set down in the new film: once the spin is nearly spent, it carries on round to the nearest front,
       // so whoever lives in the globe ends up facing us (not left with their back turned)
       if (this.twistSwapped && gf.spin > 0 && gf.spin < this.faceFrontBelow) {
         const T = Math.PI * 2
-        this.spinTo = (this.twistDir > 0 ? Math.ceil(this.spinTo / T) : Math.floor(this.spinTo / T)) * T
+        this.spinTo = (this.twistGlobeDir > 0 ? Math.ceil(this.spinTo / T) : Math.floor(this.spinTo / T)) * T
         gf.spin = 0
       }
     }
@@ -4123,8 +4147,8 @@ export class Experience {
       if (this.cfg.scene !== 'rocket' && (this.sky.struckFor >= 0 || this.sky.shotPending)) this.sky.resetShot()
       const t = this.sky.struckFor
       this.post.card.value = t < 0 ? 0 : Math.min(1, Math.max(0, t - 0.5) / Math.max(0.05, this.frameTime)) // drawn in, and then it stays
-      // the title is struck at the same moment the frames begin to grow
-      this.titleIn.value = t < 0 ? 0 : THREE.MathUtils.clamp((t - 0.5) / Math.max(0.1, this.titleTime), 0, 1)
+      this.moonSpears.update(dt, this.cfg.scene === 'rocket' ? t : -1)
+      this.moonCrags.update(dt, this.cfg.scene === 'rocket' ? t : -1)
       // The blow shakes the whole picture: it is knocked askew, punched a little closer, and
       // rattles back to rest in under a second. Done by moving the finished picture itself (one
       // transform on the canvas, which the compositor applies on the graphics card), so every

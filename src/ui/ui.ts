@@ -133,6 +133,7 @@ export class UI {
       if (!this.xp.sky.allRevealed) { if (this.xp.sky.dropHidden()) { fellAt = now; this.xp.ropesFell() } return }
       if (now - fellAt < 2.5) return // (the same shake, still going: it brought the ornaments down, it does not also turn on the 3-D)
       deep.click()
+      this.xp.armAuto3dOff() // (a shake's 3-D is a glimpse: back to normal after a moment)
     }
     // (Brave hides the window's place: there, dragging the dark around the globe shakes the frame instead — frame-shake.ts)
     new FrameShake((x, y) => { const c = this.xp.globeCircle(); return !!c && Math.hypot(x - c.x, y - c.y) < c.r * 1.05 }, this.xp.renderer.domElement).start()
