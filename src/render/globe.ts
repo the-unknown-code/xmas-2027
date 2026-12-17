@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import {
   abs, atan, cos, floor, step, screenSize, screenUV, sin, time, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, color, float, max, mix, normalView, normalWorld,
   pmremTexture, positionLocal, positionViewDirection, positionWorld, reflect, reflectVector, refract, smoothstep, uniform, vec2, vec3,
-  fwidth, texture, transformNormalToView, uv, vec4, viewportDepthTexture, viewportSharedTexture, Fn, If, Discard, fract, materialColor,
+  fwidth, texture, transformNormalToView, uv, vec4, viewportTexture, Fn, If, Discard, fract, materialColor,
 } from 'three/tsl'
 import { fineEnough, noise3, texNoise } from './noise'
 import { GlassScratches } from './glass-scratches'
@@ -370,7 +370,10 @@ export class Globe {
     // nothing except right at the rim. The picture therefore breaks at the water line, the way a
     // straw looks broken in a glass of water.
     const shell = vec2(normalView.x, normalView.y.negate()).mul(edge.pow(4)).mul(-0.02)
-    const behind = mix(viewportSharedTexture(lookup(ior)).rgb, viewportSharedTexture(screenUV.add(shell)).rgb, inAir)
+    // (one copy of the picture behind, read twice: two viewportSharedTexture() each copy the screen again — the same
+    //  picture, at the same moment — while samples of one viewportTexture share its copy)
+    const behindTex = viewportTexture()
+    const behind = mix(behindTex.sample(lookup(ior)).rgb, behindTex.sample(screenUV.add(shell)).rgb, inAir)
 
     // The backdrop is far behind the globe, so it must be refracted twice (in, then out of the liquid)
     // and looked up along the ray that leaves the sphere: a ball of liquid turns what is behind it
@@ -395,7 +398,7 @@ export class Globe {
       const clipF = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(F, 1))
       const uvFar = vec2(clipF.x.div(clipF.w).mul(0.5).add(0.5), clipF.y.div(clipF.w).mul(-0.5).add(0.5))
       const uvMid = lookup(ior)
-      const open = step(0.99999, viewportDepthTexture(uvMid).r) // 1 where only backdrop is behind
+      const open = step(behindTex.sample(uvMid).a, 0.02) // 1 where only backdrop is behind (it is drawn with alpha 0: render/post.ts, backdrop/mood.ts)
       // (only the liquid acts as a lens on the backdrop; through the air it is seen straight)
       const swap = backdropAt(uvFar).sub(backdropAt(uvMid)).mul(open).mul(this.backdropRefract).mul(float(1).sub(inAir))
       seen = max(behind.add(swap), 0)

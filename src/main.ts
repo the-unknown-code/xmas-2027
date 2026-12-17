@@ -104,7 +104,21 @@ const trail = LITE ? null : new MouseTrail() // (a phone: no trail)
 new ClickSparks() // (a burst of sparks wherever a click is let go)
 const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (the tuning panel shown: never in production)
 const xp = new Experience(canvas, cfg)
-if (new URLSearchParams(location.search).has('fps')) new FpsMeter(() => `${xp.isWebGPU ? 'WebGPU' : 'WebGL2'} · ${Math.round(xp.snowCount / 1000)}k snow · ${(xp as unknown as { cfg: { scene: string } }).cfg.scene}`, () => xp.tickMs) // (?fps: the frame rate, for timing a phone)
+if (new URLSearchParams(location.search).has('fps')) {
+  // (and how many shaders were made while drawing — each one a stall, the likely freezes — against those made ahead)
+  const made = { during: 0, ahead: 0, last: 0 }
+  let wrapped: unknown = null
+  const watch = () => {
+    const B = (xp as unknown as { renderer: { backend: Record<string, (...a: unknown[]) => unknown> } }).renderer.backend
+    if (!B || wrapped === B) return
+    wrapped = B
+    for (const [k, at] of [['createRenderPipeline', 1], ['createComputePipeline', 2]] as const) {
+      const f = B[k].bind(B)
+      B[k] = (...a: unknown[]) => { const ahead = Array.isArray(a[at]); if (ahead) made.ahead++; else { made.during++; made.last = performance.now() / 1000 } return f(...a) }
+    }
+  }
+  new FpsMeter(() => { watch(); return `${xp.isWebGPU ? 'WebGPU' : 'WebGL2'} · ${Math.round(xp.snowCount / 1000)}k snow · ${(xp as unknown as { cfg: { scene: string } }).cfg.scene}\nshaders made while drawing ${made.during}${made.during ? ` (last at ${made.last.toFixed(1)} s)` : ''} · ahead ${made.ahead}` }, () => xp.tickMs)
+}
 const audioReady = LITE ? Promise.resolve() : xp.prefetchAudio() // (voices and music too, behind the pictures)
 if (trail) {
   trail.overGlobe = (x, y) => !xp.tutorial.active && xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)
