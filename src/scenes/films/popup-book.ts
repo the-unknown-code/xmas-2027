@@ -1,15 +1,32 @@
 import * as THREE from 'three/webgpu'
-import { color, float, floor, hash, uniform, instanceIndex, instancedBufferAttribute, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
+import { abs, color, dot, float, floor, fract, fwidth, max, mix, positionLocal, uniform, instancedBufferAttribute, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
 import { NeverBook } from './never-book'
 import { groundHeight } from '../../core/dims'
 import { PaperDragon } from './paper-dragon'
 
 /** the pop-up book in the NeverEnding Story scene: its size in the globe, how far it is turned toward us (degrees), the
- *  wait before it opens once the scene has come (s), how long it takes to open (s), and how many letters drift up
- *  out of it (stand: kept for the panel; the cards are made to fold away inside the book at their own size) */
+ *  wait before it opens once the scene has come (s), how long it takes to open (s) (stand: kept for the panel; the cards
+ *  are made to fold away inside the book at their own size) */
 /** (pages: the colour of the book's pages; paper: the colour of the card its world is cut from — each a tint over
  *  the card's own shading) */
-export const POPUP = { pages: uniform(color('#ffffff')), paper: uniform(color('#ffffff')), size: 1.5, lean: 10, turn: 0, x: 0, z: 0.05, delay: 1.2, open: 6, letters: 18, stand: 1 }
+export const POPUP = { pages: uniform(color('#ffffff')), paper: uniform(color('#ffffff')), size: 1.5, lean: 10, turn: 0, x: 0, z: 0.05, delay: 1.2, open: 6, stand: 1 }
+/** the word rising out of the open book, a letter at a time, in order, left to right (the hint: what to type): the word,
+ *  seconds between its letters, how fast they rise, their size, and the rest (s) before it comes again */
+export const POPUP_WORD = { word: 'STUDIOFREIGHT', gap: 0.3, speed: 0.06, size: 0.034, rest: 2 }
+/** the book printed as an old illustrated book: its pages and paper world engraved in fine lines, thicker where darker,
+ *  crossed in the deepest shade — how much (0 = off), lines per unit of the book (more = finer), ink darkness */
+export const POPUP_PRINT = { amount: uniform(0.75), lines: uniform(110), ink: uniform(0.3) }
+
+/** a colour engraved: diagonal lines in the book's own space (they ride with the paper as it folds), each as thick as
+ *  the colour is dark, a second set across them in the darkest parts; the paper between a touch lighter, so it reads as
+ *  the same tone on average */
+function printed(c: any) {
+  const P = POPUP_PRINT, p = positionLocal.mul(P.lines)
+  const dark = float(1).sub(dot(c, vec3(0.3, 0.59, 0.11))).clamp(0, 1)
+  const lineAt = (u: any, cover: any) => { const d = abs(fract(u).sub(0.5)).mul(2), aa = max(fwidth(u).mul(2), 0.02); return float(1).sub(smoothstep(cover.sub(aa), cover.add(aa), d)) }
+  const ink = max(lineAt(p.x.add(p.y).add(p.z), dark.mul(0.9)), lineAt(p.x.sub(p.y).sub(p.z.mul(0.5)), dark.sub(0.55).mul(1.6).clamp(0, 1)))
+  return mix(c, mix(c.mul(1.12), c.mul(P.ink), ink), P.amount)
+}
 
 const W = 0.33 // (a page: from the spine to its edge)
 const D = 0.5 // (a page: from its top edge to its bottom one, along the spine)
@@ -151,13 +168,11 @@ export class PopupBook {
   private stateT = 0
   private t = 0
   private openK = 0 // (how open: 0 shut … 1 flat open)
-  private burst = 0
   private m = new THREE.Matrix4()
   private dragon = new PaperDragon()
   private dragonAt = new THREE.Vector3()
   private letterAt!: THREE.InstancedBufferAttribute
   private letters!: THREE.Sprite
-  private lt: { x: number; y: number; z: number; vy: number; ph: number; g: number }[] = []
 
   constructor() {
     // (self-lit, in the book's own look: each flat face a step lighter as it turns, a pale line where faces meet)
@@ -165,7 +180,7 @@ export class PopupBook {
     const tooled = NeverBook.look(0.5, 0.7, 0, 0.12)
     const block = NeverBook.look(0.15, 0.3, 0, 0.78)
     const edge = NeverBook.look(0.1, 0.25, 0.03, 0.6)
-    for (const m of [block, edge]) m.colorNode = (m.colorNode as any).mul(POPUP.pages)
+    for (const m of [block, edge]) m.colorNode = printed((m.colorNode as any).mul(POPUP.pages))
     const halfBook = (s: number) => {
       const g = new THREE.Group()
       const b = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, BOARD, D + 0.024), leather)
@@ -211,7 +226,7 @@ export class PopupBook {
     this.book.add(this.stage)
     LAYERS.forEach((L) => {
       const mat = NeverBook.look(0.22, 0.6, 0, L.tone)
-      mat.colorNode = (mat.colorNode as any).mul(POPUP.paper)
+      mat.colorNode = printed((mat.colorNode as any).mul(POPUP.paper))
       mat.side = THREE.DoubleSide
       const c = L.cut()
       const halves = [-1, 1].map((s) => { const h = new THREE.Mesh(half(c, s), mat); h.matrixAutoUpdate = false; this.stage.add(h); return h }) as unknown as [THREE.Mesh, THREE.Mesh]
@@ -238,7 +253,7 @@ export class PopupBook {
     this.t += dt
     this.stateT += dt
     const O = POPUP.open
-    if (this.state === 'wait' && this.stateT > POPUP.delay) { this.state = 'opening'; this.stateT = 0; this.burst = 1 }
+    if (this.state === 'wait' && this.stateT > POPUP.delay) { this.state = 'opening'; this.stateT = 0 }
     if (this.state === 'opening') {
       const t = this.stateT
       // anticipation: the cover lifts a crack and settles back; then it swings over at a hand's pace, gentle at both
@@ -291,51 +306,66 @@ export class PopupBook {
     }
   }
 
-  /** the letters: a sheet of serif capitals, each sprite showing one of them, in ink */
+  /** the word's letters: one sprite each, its glyph from a sheet drawn from the word itself (redrawn if the word changes) */
+  private glyphs = new Map<string, number>()
+  private sheet!: HTMLCanvasElement
+  private sheetTex!: THREE.CanvasTexture
+  private word = ''
+  private wordT = 0
   private buildLetters() {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256
-    const c = cv.getContext('2d')!
-    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.font = '400 52px Didot, "Bodoni 72", "Playfair Display", Georgia, serif'
-    const G = 'AEINORSTDGHLMUWY'
-    for (let i = 0; i < 16; i++) c.fillText(G[i], (i % 4) * 64 + 32, Math.floor(i / 4) * 64 + 34)
-    const tex = new THREE.CanvasTexture(cv)
-    tex.colorSpace = THREE.NoColorSpace
+    this.sheet = document.createElement('canvas'); this.sheet.width = this.sheet.height = 512
+    this.sheetTex = new THREE.CanvasTexture(this.sheet)
+    this.sheetTex.colorSpace = THREE.NoColorSpace
     const N = 64
     this.letterAt = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)
     const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false })
     const at = instancedBufferAttribute(this.letterAt) as any
     m.positionNode = at.xyz
-    const gi = floor(at.w), col = gi.mod(4), row = floor(gi.div(4))
-    const cuv = vec2(col.add(uv().x).div(4), float(1).sub(row.add(float(1).sub(uv().y)).div(4)))
-    const ink = texture(tex, cuv).r
+    const gi = floor(at.w), col = gi.mod(8), row = floor(gi.div(8))
+    const cuv = vec2(col.add(uv().x).div(8), float(1).sub(row.add(float(1).sub(uv().y)).div(8)))
+    const ink = texture(this.sheetTex, cuv).r
     m.colorNode = vec3(0.12, 0.11, 0.1)
-    m.opacityNode = ink.mul(smoothstep(0.02, 0.1, at.y)).mul(smoothstep(0.62, 0.3, at.y)).mul(0.8)
-    m.scaleNode = vec2(0.03).mul(hash(float(instanceIndex).mul(3.1)).mul(0.5).add(0.75))
-    m.rotationNode = hash(float(instanceIndex).mul(9.7)).sub(0.5).mul(0.8)
+    m.opacityNode = ink.mul(smoothstep(0.0, 0.06, at.y)).mul(smoothstep(0.62, 0.42, at.y)).mul(0.9) // (comes up out of the pages, fades high above)
+    m.scaleNode = vec2(this.letterSize)
     this.letters = new THREE.Sprite(m)
     this.letters.count = 0
     this.letters.frustumCulled = false
     this.letters.renderOrder = 2
     this.book.add(this.letters)
-    for (let i = 0; i < N; i++) this.lt.push(this.letter(Math.random()))
   }
-  private letter(age = 0) {
-    return { x: (Math.random() - 0.5) * W * 1.7, y: PAGE_Y + age * 0.5, z: -D / 2 + 0.08 + Math.random() * (D - 0.16), vy: 0.03 + Math.random() * 0.03, ph: Math.random() * 6.28, g: Math.floor(Math.random() * 16) }
+  private letterSize = uniform(0.034)
+  /** the sheet of glyphs: each different letter of the word once, serif capitals, white on clear */
+  private drawSheet(word: string) {
+    const c = this.sheet.getContext('2d')!
+    c.clearRect(0, 0, 512, 512)
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.font = '400 50px Didot, "Bodoni 72", "Playfair Display", Georgia, serif'
+    this.glyphs.clear()
+    for (const ch of word) if (ch.trim() && !this.glyphs.has(ch) && this.glyphs.size < 64) { const k = this.glyphs.size; this.glyphs.set(ch, k); c.fillText(ch, (k % 8) * 64 + 32, Math.floor(k / 8) * 64 + 34) }
+    this.sheetTex.needsUpdate = true
   }
+  /** the word rises out of the open book a letter at a time, in order — each from its own place along the page, left
+   *  to right — so the letters stand in a rising line that reads as the word; when the last has gone, a rest, and again */
   private updateLetters(dt: number) {
+    const W8 = POPUP_WORD, word = (W8.word || '').toUpperCase().slice(0, 64)
+    if (word !== this.word) { this.word = word; this.drawSheet(word); this.wordT = 0 }
+    this.letterSize.value = W8.size
     const open = this.state === 'open' || (this.state === 'opening' && this.openK > 0.7) // (none out of a shut book)
-    const a = this.letterAt.array as Float32Array, n = open ? Math.min(this.lt.length, Math.round(POPUP.letters * (1 + this.burst * 1.5))) : 0
-    if (this.burst > 0 && open) this.burst = Math.max(0, this.burst - dt * 0.35)
-    for (let i = 0; i < n; i++) {
-      const L = this.lt[i]
-      L.y += L.vy * dt
-      L.x += Math.sin(this.t * 0.9 + L.ph) * 0.012 * dt
-      L.z += Math.cos(this.t * 0.7 + L.ph) * 0.008 * dt
-      if (L.y > 0.55) Object.assign(L, this.letter())
-      a[i * 4] = L.x; a[i * 4 + 1] = L.y; a[i * 4 + 2] = L.z; a[i * 4 + 3] = L.g
-    }
-    this.letters.count = n
+    const chars = [...word], n = chars.length
+    if (!open || !n) { this.letters.count = 0; this.wordT = 0; return }
+    const speed = Math.max(0.005, W8.speed), rise = 0.62 / speed, cycle = W8.gap * (n - 1) + rise + Math.max(0, W8.rest)
+    this.wordT = (this.wordT + dt) % cycle
+    const a = this.letterAt.array as Float32Array, step = Math.min(W8.size * 1.25, (W * 1.8) / Math.max(1, n - 1))
+    let k = 0
+    chars.forEach((ch, i) => {
+      const g = this.glyphs.get(ch)
+      const age = this.wordT - i * W8.gap
+      if (g === undefined || age < 0 || age > rise) return
+      const x = (i - (n - 1) / 2) * step + Math.sin(this.t * 1.3 + i) * 0.002, y = PAGE_Y + age * speed
+      a[k * 4] = x; a[k * 4 + 1] = y; a[k * 4 + 2] = 0.02 * Math.sin(this.t * 0.8 + i * 0.7); a[k * 4 + 3] = g
+      k++
+    })
+    this.letters.count = k
     this.letterAt.needsUpdate = true
   }
 }

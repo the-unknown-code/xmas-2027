@@ -1,4 +1,4 @@
-// The panel's values as exported on 17 December 2026 (16:14): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 17 December 2026 (17:07): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -178,7 +178,8 @@ export const DEFAULT_SETTINGS: any = {
               "3D: lift the darks (dark picture)": 0,
               "3D: invert shift (swap red and cyan)": false,
               "3D glasses: what sits on the screen (− nearer, + further)": -0.6,
-              "3D glasses: backdrop distance": 0.32
+              "3D glasses: backdrop distance": 0.32,
+              "window shake: back to normal after (s, 0 = stays)": 2
             },
             "folders": {
               "Brave: shake the frame (drag the dark round the globe)": {
@@ -414,7 +415,7 @@ export const DEFAULT_SETTINGS: any = {
         "folders": {
           "Layout and mist": {
             "controllers": {
-              "backdrop seed": 30.062342357270122,
+              "backdrop seed": 66.0269759699064,
               "backdrop swap: takes (s)": 3.2,
               "front sequoias: darkness (share of their usual tone)": 0.55,
               "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -614,7 +615,10 @@ export const DEFAULT_SETTINGS: any = {
               "the moon: how yellow": 0.8,
               "blots creep": 0.03,
               "wet edges: darker": 0.6,
-              "moon ornament → palette (live)": 0
+              "moon ornament → palette (live)": 0,
+              "printed in dots: smooth wash … halftone": 1,
+              "halftone: dot size (px)": 7,
+              "halftone: angle of the screen (°)": 15
             },
             "folders": {}
           },
@@ -1272,10 +1276,28 @@ export const DEFAULT_SETTINGS: any = {
                   "back / front in the globe": 0.055,
                   "waits (s) before it opens, once the scene comes": 1.2,
                   "takes (s) to open": 6,
-                  "paper world: how tall it stands": 1,
-                  "letters drifting up out of it": 18
+                  "paper world: how tall it stands": 1
                 },
-                "folders": {}
+                "folders": {
+                  "The word rising out of it (a letter at a time: the hint)": {
+                    "controllers": {
+                      "word": "STUDIOFREIGHT",
+                      "between letters (s)": 0.44,
+                      "how fast they rise": 0.14,
+                      "letter size": 0.064,
+                      "rest before it comes again (s)": 0.6
+                    },
+                    "folders": {}
+                  },
+                  "Printed like an old book (engraved lines)": {
+                    "controllers": {
+                      "how much (0 = off)": 0.22,
+                      "lines (more = finer)": 88,
+                      "ink: black … pale": 0.13
+                    },
+                    "folders": {}
+                  }
+                }
               },
               "Paper dragon (flying round the book)": {
                 "controllers": {
@@ -2641,7 +2663,10 @@ export const DEFAULT_SETTINGS: any = {
           "top-left line: opacity": 0.75,
           "secrets: out of": 35,
           "hint button (bottom middle): size (× the other icons)": 2,
-          "hint button: room above it for the gold words (px)": 10
+          "hint button: room above it for the gold words (px)": 10,
+          "a new icon (3D glasses): celebrated for (s)": 2.5,
+          "a new icon: gold ribbon, times round it": 1.3,
+          "a new icon: gold ribbon, strands": 2
         },
         "folders": {
           "Secrets: points": {
@@ -3008,7 +3033,8 @@ export const DEFAULT_SETTINGS: any = {
               "grain": 0.06,
               "vignette": 1,
               "bloom": 0,
-              "grain animation (changes per second)": 0
+              "grain animation (changes per second)": 0,
+              "dither: smooths banding in dark gradients (grey levels, 0 = off)": 1
             },
             "folders": {}
           },
