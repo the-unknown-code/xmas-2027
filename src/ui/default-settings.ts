@@ -8,13 +8,6 @@ export const DEFAULT_SETTINGS: any = {
       "Hide UI around the globe": true
     },
     "folders": {
-      "🖼 Living favicon": {
-        "controllers": {
-          "Frames a second": 12,
-          "Snowflake turns (turns a second)": 0.18
-        },
-        "folders": {}
-      },
       "💾 Settings (save · copy · load)": {
         "controllers": {},
         "folders": {}
