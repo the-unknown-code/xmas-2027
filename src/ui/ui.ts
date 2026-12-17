@@ -94,9 +94,10 @@ export class UI {
       stats: () => ({ films: FOUND_FILMS.filter((f) => this.xp.filmsFound.has(f)).length, filmsOf: FOUND_FILMS.length, filmPts: filmPoints(this.xp.filmsFound), secrets: this.xp.secretsFound.size, secretsOf: FOUND.secrets, points: this.xp.score }),
       blocked: () => this.xp.tutorial.active,
     })
+    this.xp.onPostcard = () => shareCard.open()
     new IconBar({
       hint: () => this.xp.askHint(),
-      share: () => shareCard.open(),
+      share: () => this.xp.openAlbum(), // (the collection first: its postcard button opens the card)
       voice: () => this.xp.sound.voiceOn,
       setVoice: (on) => this.xp.sound.setVoice(on),
       sound: () => this.xp.sound.enabled,
@@ -105,6 +106,7 @@ export class UI {
       talking: () => this.xp.sound.talking,
       deep: () => this.xp.anaglyphOn,
       deepFound: () => this.xp.deepFound,
+      shareFound: () => this.xp.filmsFound.size > 0,
       toggleDeep: () => this.xp.toggleAnaglyph(),
       info: (open) => this.xp.toggleInfo(open),
       infoShown: () => this.xp.infoShown,

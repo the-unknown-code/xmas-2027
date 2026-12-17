@@ -128,6 +128,7 @@ export class MotionRibbons {
   private ctx() {
     if (!this.cv) {
       const c = this.cv = document.createElement('canvas')
+      c.className = 'mr-cv'
       c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:58;pointer-events:none'
       document.body.append(c)
     }
