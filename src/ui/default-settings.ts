@@ -1,4 +1,4 @@
-// The panel's values as exported on 16 December 2026 (18:38): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 17 December 2026 (08:20): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -366,7 +366,8 @@ export const DEFAULT_SETTINGS: any = {
                         "controllers": {
                             "on": true,
                             "how much they show": 0.09,
-                            "size (of the radius)": 0.17,
+                            "one fingertip: size (of the radius)": 0.08,
+                            "the hand: middle fingertip from the point (of the radius)": 0.36,
                             "ridges: finer →": 2.35,
                             "gone after (s)": 5
                         },
@@ -379,7 +380,7 @@ export const DEFAULT_SETTINGS: any = {
                 "folders": {
                     "Layout and mist": {
                         "controllers": {
-                            "backdrop seed": 85.64347028117969,
+                            "backdrop seed": 51.60066405415616,
                             "backdrop swap: takes (s)": 3.2,
                             "front sequoias: darkness (share of their usual tone)": 0.55,
                             "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -565,7 +566,8 @@ export const DEFAULT_SETTINGS: any = {
                     "Shake out of a film: within (s)": 1.2,
                     "Shake out of a film: white comes up in (s)": 0.08,
                     "Shake out of a film: white clears in (s)": 0.7,
-                    "🏆 reveal everything: all films, all secrets, max points": false
+                    "🏆 reveal everything: all films, all secrets, max points": false,
+                    "Shake out of a film: each swing at least this fast (px/s)": 700
                 },
                 "folders": {
                     "Méliès: the print coloured by hand (E35)": {
@@ -682,7 +684,10 @@ export const DEFAULT_SETTINGS: any = {
                                     "icon flare: blooms at (s after the title starts)": 0.25,
                                     "icon flare: lasts (s)": 1.8,
                                     "title: goes over (s, as the ink opens)": 1,
-                                    "title: starts going once the ink is this far open (0 … 1)": 0.35
+                                    "title: starts going once the ink is this far open (0 … 1)": 0.35,
+                                    "jingle: fairy dust (tiny glints)": 0.7,
+                                    "jingle: how many glints": 70,
+                                    "jingle: air rising with the sweep": 0.35
                                 },
                                 "folders": {
                                     "Ghost title (huge, faint, behind)": {
@@ -729,8 +734,6 @@ export const DEFAULT_SETTINGS: any = {
                         "controllers": {
                             "Knocks on the floor": 3,
                             "…within (s)": 2.5,
-                            "Knock hint: said this many times, then rests": 3,
-                            "Knock hint: rests for (s)": 60,
                             "Sideways ≤ × down": 0.5,
                             "Lift before knock": 0.08,
                             "train passing: ambience darker (how much)": 0.6,
@@ -1811,6 +1814,72 @@ export const DEFAULT_SETTINGS: any = {
                             "waits at most (s)": 0.3
                         },
                         "folders": {}
+                    },
+                    "🎀 Ribbons with the globe's moves (spin, lift, shake)": {
+                        "controllers": {
+                            "on": true,
+                            "colour": "#c7c7c7",
+                            "how bright (all)": 1,
+                            "thickness (px)": 3.1,
+                            "glow": 0.99,
+                            "turns over along its length (a band)": 0.6,
+                            "trails behind the globe by (s)": 0.22,
+                            "grows in over (s)": 0.2,
+                            "dies away over (s)": 0.5,
+                            "spin: shows from (turns/s)": 0.25,
+                            "spin: full at (turns/s)": 1.2,
+                            "spin: ring size (× the base)": 1.3,
+                            "spin: the base's middle (below the glass, × its radius)": 1.08,
+                            "spin: the base's half-width (× the glass)": 0.82,
+                            "spin: length (of a turn)": 0.75,
+                            "lift: shows from (up speed)": 0.15,
+                            "lift: full at (up speed)": 1.2,
+                            "lift: turns round the glass on the way up": 1.6,
+                            "lift: a wave takes (s) from the base to off the top": 1.25,
+                            "lift: a new wave every (s) while it rises": 0.9,
+                            "lift: ribbons in a wave": 3,
+                            "lift: thickness (× the thickness)": 1.7,
+                            "shake: shows from (speed)": 1.05,
+                            "shake: full at (speed)": 2.2,
+                            "shake: length (of a turn)": 0.6,
+                            "round the glass at (× the glass)": 1.1,
+                            "set down: rings across the floor": true,
+                            "set down: from how hard (0 … 1)": 0.12,
+                            "set down: how far they spread (× the base)": 2.2,
+                            "set down: they last (s)": 1.1,
+                            "set down: rings": 2,
+                            "knocks: rings snap out round the glass": true,
+                            "knocks: they last (s)": 0.35,
+                            "knocks: how far out (× the glass)": 0.05,
+                            "knocks: how much they ring": 0.035,
+                            "scene change: bands wrap the globe": false,
+                            "scene change: bands": 4,
+                            "scene change: how much each leans": 0.68,
+                            "taken hold of: rings close in round the glass": true,
+                            "taken hold of: they start at (× the glass)": 1.26,
+                            "taken hold of: they take (s)": 0.7,
+                            "taken hold of: rings": 2,
+                            "ornament pulled: a ribbon winds up its thread": true,
+                            "ornament pulled: climbing speed": 1.1,
+                            "ornament pulled: how wide round the thread (px)": 7,
+                            "ornament pulled: coils on the way up": 9,
+                            "let go: it falls back and rings (s)": 0.6
+                        },
+                        "folders": {
+                            "Opacity of each": {
+                                "controllers": {
+                                    "spin: round the base": 0.51,
+                                    "lift: up the glass": 0.52,
+                                    "shake: round the glass": 0.48,
+                                    "set down: rings on the floor": 0.18,
+                                    "knocks: rings round the glass": 0.2,
+                                    "scene change: bands wrapping the globe": 0.29,
+                                    "taken hold of: rings closing in": 0.17,
+                                    "ornament pulled / let go": 0.6
+                                },
+                                "folders": {}
+                            }
+                        }
                     }
                 }
             },

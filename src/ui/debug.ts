@@ -10,6 +10,7 @@ import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
 import { MOTION_RIBBON } from './motion-ribbons'
+import { SNOW_PUFF } from '../render/snow'
 import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON, FRAME_RIBBON, ZIGZAG_RIBBON, SWEEP_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
 import { HOUSE_JUMP, HOUSE_SCARE, MODEL_HOUSE } from '../scenes/model-house'
@@ -281,7 +282,8 @@ export function initDebug(xp: Experience, visible = true) {
       fnp.add(xp.sound.notePriority, 'hold', 0, 2, 0.05).name('…for (s)')
       fnp.add(xp.sound.notePriority, 'back', 0.05, 2, 0.05).name('…and comes back over (s)') }
     { const M = (xp.sound.constructor as any).MUSIC_MEM, fmm = fsn.addFolder('Music memory'); fmm.close()
-      fmm.add(M, 'keep', 1, 10, 1).name('pieces kept opened (≈25 MB each)'); fmm.add(M, 'safariAll').name('Safari: keep them all (its opening is slow)') }
+      fmm.add(M, 'keep', 1, 10, 1).name('pieces kept opened (≈25 MB each)'); fmm.add(M, 'safariAll').name('Safari: keep them all (its opening is slow)')
+      fmm.add((xp.sound.constructor as any).MUSIC_LATER, 'after', 0, 120, 1).name('films\' music: fetched in the background from (s after the page opens)') }
     { const P = (xp.sound.constructor as any).PUFF, fpf = fsn.addFolder("NeverEnding: candle 'pouff'"); fpf.close()
       fpf.add(P, 'loud', 0, 2, 0.05).name('how loud (0 = none)'); fpf.add(P, 'length', 0.1, 1.5, 0.05).name('how long (s)'); fpf.add(P, 'tone', 200, 3000, 50).name('how bright (Hz)') }
     fsn.add(xp.sound, 'musicFade', 0.05, 5, 0.05).name('Scene music: fades in / out over (s)')
@@ -354,7 +356,8 @@ export function initDebug(xp: Experience, visible = true) {
   { const fp = fg.addFolder('Fingerprints (where the globe is taken hold of)'); fp.close()
     fp.add(PRINTS, 'on').name('on')
     fp.add(PRINTS, 'bright', 0, 1, 0.01).name('how much they show')
-    fp.add(PRINTS, 'size', 0.04, 0.4, 0.005).name('size (of the radius)')
+    fp.add(PRINTS, 'size', 0.02, 0.25, 0.005).name('one fingertip: size (of the radius)')
+    fp.add(PRINTS, 'spread', 0.1, 0.8, 0.01).name('the hand: middle fingertip from the point (of the radius)')
     fp.add(PRINTS, 'ridges', 0.3, 3, 0.05).name('ridges: finer →')
     fp.add(PRINTS, 'fade', 5, 300, 1).name('gone after (s)') }
   { const fs = fg.addFolder('Glass scratches (mouse over the globe)'); fs.close()
@@ -420,6 +423,10 @@ export function initDebug(xp: Experience, visible = true) {
   f2s.add(snow.size, 'value', 0.003, 0.05, 0.0005).name('size (largest)')
   f2s.add(snow.sizeMin, 'value', 0.05, 1, 0.01).name('smallest ÷ largest')
   f2s.add(snow.sizeExp, 'value', 0.2, 5, 0.05).name('size spread exponent')
+  { const fpf = f2.addFolder('Puff on landing (the bed kicks up)'), P = SNOW_PUFF; fpf.close()
+    fpf.add(P, 'on').name('on'); fpf.add(P, 'from', 0, 1, 0.01).name('from how hard a landing (0 … 1)')
+    fpf.add(P, 'amount', 0, 1, 0.01).name('share of the bed thrown up (hardest landing)'); fpf.add(P, 'up', 0, 1, 0.01).name('how high'); fpf.add(P, 'out', 0, 0.6, 0.01).name('flung out toward the glass')
+    fpf.add({ go: () => xp.snow.puff(1) }, 'go').name('▶ puff now') }
   const f2m = f2.addFolder('Motion')
   f2m.add(snow.flutterAmt, 'value', 0, 1.5, 0.01).name('flutter')
   f2m.add(snow.spinMax, 'value', 0, 6, 0.01).name('piece spin: max speed (rad/s)')
@@ -683,6 +690,7 @@ export function initDebug(xp: Experience, visible = true) {
   fev.add(ShakeInput.SHAKE, 'swing', 5, 150, 1).name('Shake out of a film: each swing at least (px)')
   fev.add(ShakeInput.SHAKE, 'turns', 1, 8, 1).name('Shake out of a film: swings back and forth')
   fev.add(ShakeInput.SHAKE, 'within', 0.3, 3, 0.05).name('Shake out of a film: within (s)')
+  fev.add(ShakeInput.SHAKE, 'speed', 0, 3000, 50).name('Shake out of a film: each swing at least this fast (px/s)')
   fev.add(xp, 'filmExitIn', 0.01, 1, 0.01).name('Shake out of a film: white comes up in (s)')
   fev.add(xp, 'filmExitOut', 0.05, 3, 0.05).name('Shake out of a film: white clears in (s)')
   const fgo = fev.addFolder('Go to a scene')
@@ -837,12 +845,24 @@ export function initDebug(xp: Experience, visible = true) {
     fmh.add({ go: () => (xp as any).swapNow('modelhouse') }, 'go').name('▶ go to the Model House') }
   { const fm = fev.addFolder('🎀 Ribbons with the globe\'s moves (spin, lift, shake)'), M = MOTION_RIBBON; fm.close()
     fm.add(M, 'on').name('on'); fm.addColor(M, 'colour').name('colour')
-    fm.add(M, 'alpha', 0, 1, 0.01).name('how bright'); fm.add(M, 'thick', 0.3, 6, 0.1).name('thickness (px)'); fm.add(M, 'glow', 0, 2, 0.01).name('glow'); fm.add(M, 'twist', 0, 1, 0.01).name('turns over along its length (a band)')
+    fm.add(M, 'alpha', 0, 1, 0.01).name('how bright (all)');
+    { const fo = fm.addFolder('Opacity of each'); fo.close()
+      fo.add(M, 'oSpin', 0, 1, 0.01).name('spin: round the base'); fo.add(M, 'oLift', 0, 1, 0.01).name('lift: up the glass'); fo.add(M, 'oShake', 0, 1, 0.01).name('shake: round the glass')
+      fo.add(M, 'oLand', 0, 1, 0.01).name('set down: rings on the floor'); fo.add(M, 'oKnock', 0, 1, 0.01).name('knocks: rings round the glass'); fo.add(M, 'wrapAlpha', 0, 1, 0.01).name('scene change: bands wrapping the globe')
+      fo.add(M, 'oGrab', 0, 1, 0.01).name('taken hold of: rings closing in'); fo.add(M, 'oPull', 0, 1, 0.01).name('ornament pulled / let go') }
+    fm.add(M, 'thick', 0.3, 6, 0.1).name('thickness (px)'); fm.add(M, 'glow', 0, 2, 0.01).name('glow'); fm.add(M, 'twist', 0, 1, 0.01).name('turns over along its length (a band)')
     fm.add(M, 'lag', 0, 0.6, 0.01).name('trails behind the globe by (s)'); fm.add(M, 'in', 0.05, 2, 0.05).name('grows in over (s)'); fm.add(M, 'out', 0.1, 3, 0.05).name('dies away over (s)')
     fm.add(M, 'spinFrom', 0, 2, 0.05).name('spin: shows from (turns/s)'); fm.add(M, 'spinFull', 0.1, 4, 0.05).name('spin: full at (turns/s)'); fm.add(M, 'spinSize', 0.8, 3, 0.05).name('spin: ring size (× the base)'); fm.add(M, 'baseAt', 0.8, 1.6, 0.01).name('spin: the base\'s middle (below the glass, × its radius)'); fm.add(M, 'baseWide', 0.4, 1.2, 0.01).name('spin: the base\'s half-width (× the glass)'); fm.add(M, 'spinLen', 0.1, 1, 0.01).name('spin: length (of a turn)')
-    fm.add(M, 'riseFrom', 0, 2, 0.05).name('lift: shows from (up speed)'); fm.add(M, 'riseFull', 0.1, 4, 0.05).name('lift: full at (up speed)'); fm.add(M, 'riseTurns', 0.5, 5, 0.1).name('lift: turns round the glass'); fm.add(M, 'riseSpeed', 0.1, 2, 0.05).name('lift: climbing speed')
+    fm.add(M, 'riseFrom', 0, 2, 0.05).name('lift: shows from (up speed)'); fm.add(M, 'riseFull', 0.1, 4, 0.05).name('lift: full at (up speed)'); fm.add(M, 'riseTurns', 0.5, 4, 0.1).name('lift: turns round the glass on the way up'); fm.add(M, 'riseTime', 0.4, 3, 0.05).name('lift: a wave takes (s) from the base to off the top'); fm.add(M, 'riseGap', 0.2, 2, 0.05).name('lift: a new wave every (s) while it rises'); fm.add(M, 'riseStrands', 1, 5, 1).name('lift: ribbons in a wave'); fm.add(M, 'riseThick', 0.5, 3, 0.05).name('lift: thickness (× the thickness)')
     fm.add(M, 'shakeFrom', 0, 4, 0.05).name('shake: shows from (speed)'); fm.add(M, 'shakeFull', 0.2, 8, 0.1).name('shake: full at (speed)'); fm.add(M, 'shakeLen', 0.1, 1, 0.01).name('shake: length (of a turn)')
-    fm.add(M, 'size', 0.9, 1.6, 0.01).name('round the glass at (× the glass)') }
+    fm.add(M, 'size', 0.9, 1.6, 0.01).name('round the glass at (× the glass)')
+    fm.add(M, 'landOn').name('set down: rings across the floor'); fm.add(M, 'landFrom', 0, 1, 0.01).name('set down: from how hard (0 … 1)'); fm.add(M, 'landSpread', 1.2, 4, 0.05).name('set down: how far they spread (× the base)'); fm.add(M, 'landTime', 0.3, 3, 0.05).name('set down: they last (s)'); fm.add(M, 'landRings', 1, 4, 1).name('set down: rings')
+    fm.add(M, 'knockOn').name('knocks: rings snap out round the glass'); fm.add(M, 'knockTime', 0.3, 2, 0.05).name('knocks: they last (s)'); fm.add(M, 'knockGrow', 0, 0.6, 0.01).name('knocks: how far out (× the glass)'); fm.add(M, 'knockWobble', 0, 0.2, 0.005).name('knocks: how much they ring')
+    fm.add(M, 'wrapOn').name('scene change: bands wrap the globe'); fm.add(M, 'wrapBands', 1, 9, 1).name('scene change: bands'); fm.add(M, 'wrapTilt', 0, 1, 0.01).name('scene change: how much each leans')
+    fm.add(M, 'grabOn').name('taken hold of: rings close in round the glass'); fm.add(M, 'grabFrom', 1.05, 2.5, 0.01).name('taken hold of: they start at (× the glass)'); fm.add(M, 'grabTime', 0.2, 1.5, 0.05).name('taken hold of: they take (s)'); fm.add(M, 'grabRings', 1, 4, 1).name('taken hold of: rings')
+    fm.add(M, 'pullOn').name('ornament pulled: a ribbon winds up its thread'); fm.add(M, 'pullSpeed', 0.2, 3, 0.05).name('ornament pulled: climbing speed'); fm.add(M, 'pullWidth', 2, 20, 0.5).name('ornament pulled: how wide round the thread (px)'); fm.add(M, 'pullTurns', 2, 20, 0.5).name('ornament pulled: coils on the way up'); fm.add(M, 'dropTime', 0.2, 1.5, 0.05).name('let go: it falls back and rings (s)')
+    fm.add({ go: () => xp.motionRibbons.grab() }, 'go').name('▶ taken hold of now');
+    fm.add({ go: () => xp.motionRibbons.land(0.8) }, 'go').name('▶ set down now'); fm.add({ go: () => xp.motionRibbons.knock(3, 3) }, 'go').name('▶ the third knock now') }
   { const fn = fev.addFolder('Near misses (almost right: the world shows it noticed)'); fn.close()
     fn.add(NEAR_MISS, 'on').name('on')
     fn.add(NEAR_MISS, 'knockShake', 0, 2, 0.05).name('Polar knocks short: the ground trembles (× the landing shake)')
@@ -965,8 +985,6 @@ export function initDebug(xp: Experience, visible = true) {
   for (const f of [fTitle, fPol, fWonka, fNes, fOz, fMel, fOther, fSprites]) f.close()
   fPol.add(xp, 'polarHits', 1, 8, 1).name('Knocks on the floor')
   fPol.add(xp, 'polarWindow', 1, 15, 0.5).name('…within (s)')
-  fPol.add(xp, 'knockHintTimes', 1, 10, 1).name('Knock hint: said this many times, then rests')
-  fPol.add(xp, 'knockHintRest', 0, 300, 5).name('Knock hint: rests for (s)')
   fPol.add(xp, 'polarStraight', 0.1, 2, 0.05).name('Sideways ≤ × down')
   fPol.add(xp, 'polarLift', 0, 0.4, 0.01).name('Lift before knock')
   fPol.add({ go: () => xp.polarNow() }, 'go').name('▶ Polar Express arrives now')

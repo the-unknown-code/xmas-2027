@@ -1396,7 +1396,7 @@ export class MoodController {
         // and would make the tall, far pieces darker than the small near ones)
         const spriteFog = (this.horizon as any).add(this.glow.mul(this.fog).mul(0.7).mul(L))
         const farTrunkTone = this.landTone.mul(DEPTHS[0][2]).clamp(TRUNK_TONE[0][0], TRUNK_TONE[0][1])
-        const sOff = vec2(BACKDROP_SOFT.amount.mul(0.5 / 2048)) // (half the softness each side, in atlas units)
+        const sOff = vec2(BACKDROP_SOFT.amount.mul(0.5 / 4096)) // (half the softness each side, in atlas units)
         for (let k = 0; k < SPRITE_SLOTS; k++) {
           const at = this.spriteAt[k], r = this.spriteUV[k]
           const foot = groundAt(at.x).sub(this.spriteSink)

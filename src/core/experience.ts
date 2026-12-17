@@ -1248,7 +1248,11 @@ export class Experience {
   private spiderPtr = new THREE.Vector3()
   private spiderTop = new THREE.Vector3()
   /** the hanging ornament being pulled (−1: none) */
+  /** Santa's line for the eyes in the igloo: said once a visit */
+  private iglooSaid = false
   private heldOrnament = -1
+  /** how far the held ornament is pulled (0 … 1) */
+  private heldPull = 0
   /** the music box played well: forwards, between `from` and `to` beats a second, for `for` seconds on end */
   readonly musicGood = { from: 1.5, to: 4, for: 5 }
   private boxPace = 0
@@ -1772,13 +1776,11 @@ export class Experience {
   /** how high (globe radii) it must have been lifted since the last knock */
   polarLift = 0.08
   private polarTimes: number[] = []
-  /** the knock hint (Santa: the night train…): it waits until a second knock is too late — then it is said; after it has
-   *  been said `knockHintTimes` times it rests `knockHintRest` s before it can be said again */
+  /** the knock hint (Santa: the night train…): it waits until a second knock is too late — then it is said, once a visit to
+   *  a scene */
   private knockHintAt = -1
-  private knockHintPlays = 0
-  private knockHintRestUntil = 0
-  knockHintTimes = 3
-  knockHintRest = 60
+  /** the scene the knock hint was last said in ('' once another scene comes: it may be said again there) */
+  private knockHintIn = ''
   /** Home Alone: away from the tab at least this long (s), and on coming back the scene has changed */
   homeAway = 2
   private hiddenAt = -1
@@ -1826,6 +1828,7 @@ export class Experience {
     if (now - last < 0.25) return true
     this.polarTimes = this.polarTimes.filter((t) => now - t < this.polarWindow)
     this.polarTimes.push(now)
+    if (this.phase === 'idle' && !this.logoMode && !LITE) this.motionRibbons.knock(this.polarTimes.length, this.polarHits) // (rings round the glass, one more for each knock in the run)
     // the glass rings as it is knocked down: the hint waits — said only if no second knock comes in time
     if (!this.polarFound && this.polarTimes.length === 1) this.knockHintAt = now + this.polarWindow
     else if (this.polarTimes.length >= 2) this.knockHintAt = -1
@@ -2426,9 +2429,10 @@ export class Experience {
     this.onChange(this.config)
   }
 
-  /** fetch all of Santa's recorded lines and the films' music now, from the start (low priority: the pictures first) */
+  /** fetch all of Santa's recorded lines now, from the start (low priority: the pictures first); the films' music only
+   *  later, in the background (a film opened before then fetches its own piece as it comes) */
   prefetchAudio() {
-    this.sound.prefetchMusic([this.sound.ozTrack, 'golden', 'fantasia', 'polar', 'voyage', 'nightmare', 'homealone'])
+    this.sound.laterMusic([this.sound.ozTrack, 'golden', 'fantasia', 'polar', 'voyage', 'nightmare', 'homealone'])
     return this.sound.prefetchVoices(Object.values(HINT_VOICES))
   }
   async init() {
@@ -2564,7 +2568,7 @@ export class Experience {
         dropIn((len ?? 2) - this.hockeyBefore)
       }, this.rabbitSayAfter * 1000)
     }
-    IGLOO_EYES.onAppear = () => { this.foundSecret('E14') /* (a secret: Ms Claus, peering out of the igloo) */; if (HINT_VOICES.igloo) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.igloo) } } // (eyes in the igloo's tunnel)
+    IGLOO_EYES.onAppear = () => { this.foundSecret('E14') /* (a secret: Ms Claus, peering out of the igloo) */; if (HINT_VOICES.igloo && !this.iglooSaid) { this.iglooSaid = true; this.hint.hide(); void this.sound.hintSay(HINT_VOICES.igloo) } } // (eyes in the igloo's tunnel; Santa says it once a visit)
     this.spires = new StoneSpires()
     this.spires.group.visible = false
     this.scene.add(this.spires.group)
@@ -2847,6 +2851,7 @@ export class Experience {
       let fired = false
       let pullK = 0
       let loop = -1
+      this.shake.onGrab = () => { if (this.phase === 'idle' && !this.logoMode && !LITE) this.motionRibbons.grab() } // (taken hold of: a ring tightens round the glass)
       this.shake.onTap = (ev) => {
         if (this.tutorial.active) return false // (the lesson: nothing but the globe meanwhile)
         // a Christmas ball on the floor can be picked up and dragged about
@@ -2904,7 +2909,7 @@ export class Experience {
         }
         const pulled = this.sky.pullBall(ball, ev.clientY - fromY)
         pullK = pulled
-        this.heldOrnament = ball
+        this.heldOrnament = ball; this.heldPull = pulled
         this.sound.stretch(pulled, this.sky.panOf(ball)) // (the elastic creaks as it stretches)
         if (pulled > 0.62 && !fired) {
           fired = true
@@ -2959,7 +2964,7 @@ export class Experience {
         if (pullK > 0.04 && (this.sky.isSecret(ball) || this.sky.isMoonCord(ball))) this.sound.boing(pullK, this.sky.panOf(ball), this.sky.isRetiring(ball)) // (the snap — only the balls' and the moon's: the note ornaments let their note ring)
         // the spider's thread, pulled far enough and let go: it twangs, and the sky rains spiders
         if (ball === this.sky.spiderOrn && this.cfg.scene === 'nightmare') { if (pullK > 0.04) this.sound.boing(pullK, this.sky.panOf(ball)); if (pullK >= HANGING_SPIDER.pullFor) this.hangSpider.swarmNow() }
-        this.heldOrnament = -1
+        this.heldOrnament = -1; this.heldPull = 0
         pullK = 0
         ball = -1
         this.sky.releaseBall()
@@ -3208,11 +3213,12 @@ export class Experience {
     // the knock hint, once the time for a second knock has run out (and not while it rests after being said 3 times)
     if (this.knockHintAt >= 0 && this.elapsed >= this.knockHintAt) {
       this.knockHintAt = -1
-      if (!this.polarFound && this.polarTimes.length <= 1 && this.elapsed >= this.knockHintRestUntil) {
+      if (!this.polarFound && this.polarTimes.length <= 1 && this.knockHintIn !== this.cfg.scene) {
+        this.knockHintIn = this.cfg.scene // (once a visit to a scene: not again until another scene has come)
         this.hint.show(this.knockHintText, true, 'knock')
-        if (++this.knockHintPlays >= this.knockHintTimes) { this.knockHintPlays = 0; this.knockHintRestUntil = this.elapsed + this.knockHintRest }
       }
     }
+    if (this.knockHintIn && this.knockHintIn !== this.cfg.scene) this.knockHintIn = ''
     const ph = this.physics
     this.shake.windowMotion(dt)
     // the hanging ornaments are jolted by the window being shaken, and a little by the globe being shaken by hand
@@ -3594,7 +3600,7 @@ export class Experience {
     // flexing more than the glass — a cartoon thud without a cartoon look. (Squashed from the bottom, so it stays put.)
     {
       const L = this.landSquash
-      if (ph.landed > 0) { this.squashV -= ph.landed * L.amount * 40; this.startle.knock(ph.landed) } // (and the scene inside takes a fright)
+      if (ph.landed > 0) { this.squashV -= ph.landed * L.amount * 40; this.startle.knock(ph.landed); this.snow.puff(ph.landed); if (this.phase === 'idle' && !this.logoMode) this.motionRibbons.land(ph.landed) } // (and the scene inside takes a fright)
       this.squashV += (-L.spring * L.spring * this.squash - 2 * L.spring * L.damp * this.squashV) * Math.min(dt, 1 / 30)
       this.squash += this.squashV * Math.min(dt, 1 / 30)
       // (only the base squashes: the glass stays round — its refraction is worked out for a sphere, and a squashed one
@@ -4167,6 +4173,8 @@ export class Experience {
     if (!LITE && this.globe) { // (ribbons with the globe's moves, round the glass as it is about to be drawn)
       const gc = this.globeCircle(), ph = this.physics
       if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
+        pull: this.heldOrnament >= 0 && this.heldPull > 0.02 ? (() => { const o = this.sky.ornamentOnScreen(this.heldOrnament); return { x: o.x, y: o.y, r: o.r, k: this.heldPull } })() : null,
+        change: !this.logoMode && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,
         allowed: this.phase === 'idle' && !this.changing && !this.logoMode && !this._menu?.isOpen && !this.filmTitle.showing && this.twistT < 0 })
     }
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
