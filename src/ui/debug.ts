@@ -55,7 +55,7 @@ import { MOUSE_TRAIL } from './mouse-trail'
 import { CLICK_SPARKS } from './click-sparks'
 import { BREAK_DROPS } from '../render/break-drops'
 import { INFINITY, FOG_SIGN } from './infinity'
-import { POPUP } from '../scenes/films/popup-book'
+import { POPUP, POPUP_WORD, POPUP_PRINT } from '../scenes/films/popup-book'
 import { LIBRARY, CASES, LADDER, CANDLE_SMOKE, LIB_HOP } from '../scenes/films/library'
 import { HOURGLASS, NEVER_COLOUR } from '../scenes/films/hourglass'
 import { FROG } from '../scenes/films/origami-frog'
@@ -670,6 +670,9 @@ export function initDebug(xp: Experience, visible = true) {
     fh.add(HAND_COLOUR, 'moon', 0, 1, 0.01).name('the moon: how yellow')
     fh.add(HAND_COLOUR, 'creep', 0, 0.3, 0.005).name('blots creep')
     fh.add(HAND_COLOUR, 'edge', 0, 2, 0.05).name('wet edges: darker')
+    fh.add(HAND_COLOUR, 'dots', 0, 1, 0.01).name('printed in dots: smooth wash … halftone')
+    fh.add(HAND_COLOUR, 'dotSize', 2, 24, 0.5).name('halftone: dot size (px)')
+    fh.add(HAND_COLOUR, 'dotAngle', 0, 90, 1).name('halftone: angle of the screen (°)')
     fh.add(xp.sky.paletteOrn, 'value', 0, 1, 0.01).name('moon ornament → palette (live)').listen() }
   const fcol = fev.addFolder('🎨 Moon cord colours (after E35)'); fcol.close()
   fcol.add(xp, 'coloursAlways').name('moon cord gives colours without E35 (no Méliès needed)')
@@ -1394,7 +1397,16 @@ export function initDebug(xp: Experience, visible = true) {
     fPop.add(POPUP, 'delay', 0, 5, 0.1).name('waits (s) before it opens, once the scene comes')
     fPop.add(POPUP, 'open', 1, 6, 0.05).name('takes (s) to open')
     fPop.add(POPUP, 'stand', 0.5, 1.6, 0.01).name('paper world: how tall it stands')
-    fPop.add(POPUP, 'letters', 0, 40, 1).name('letters drifting up out of it')
+    const fWord = fPop.addFolder('The word rising out of it (a letter at a time: the hint)')
+    fWord.add(POPUP_WORD, 'word').name('word')
+    fWord.add(POPUP_WORD, 'gap', 0.05, 2, 0.01).name('between letters (s)')
+    fWord.add(POPUP_WORD, 'speed', 0.01, 0.3, 0.005).name('how fast they rise')
+    fWord.add(POPUP_WORD, 'size', 0.01, 0.08, 0.001).name('letter size')
+    fWord.add(POPUP_WORD, 'rest', 0, 10, 0.1).name('rest before it comes again (s)')
+    const fPrint = fPop.addFolder('Printed like an old book (engraved lines)')
+    fPrint.add(POPUP_PRINT.amount, 'value', 0, 1, 0.01).name('how much (0 = off)')
+    fPrint.add(POPUP_PRINT.lines, 'value', 20, 300, 1).name('lines (more = finer)')
+    fPrint.add(POPUP_PRINT.ink, 'value', 0, 1, 0.01).name('ink: black … pale')
     const fDr = fNes.addFolder('Paper dragon (flying round the book)')
     fDr.add(PAPER_DRAGON, 'size', 0.05, 0.4, 0.005).name('size')
     fDr.add(PAPER_DRAGON, 'lap', 4, 40, 0.5).name('seconds for a lap')
@@ -2405,6 +2417,7 @@ export function initDebug(xp: Experience, visible = true) {
     into.add(mood, k, lo, hi, 0.005).name({ sat: 'saturation', vig: 'vignette', haze: 'backlight in globe', shafts: 'light rays', fog: 'backdrop fog', bank: 'lit snow banks', spot: 'light pool behind globe', glowI: 'backlight behind globe' }[k as string] ?? k).listen()
   }
   f4t.add(xp.post.grainFps, 'value', 0, 30, 1).name('grain animation (changes per second)')
+  f4t.add(xp.post.dither, 'value', 0, 4, 0.05).name('dither: smooths banding in dark gradients (grey levels, 0 = off)')
   const f4p = f4.addFolder('Painted look')
   f4p.add(xp.post.brush, 'value', 0, 2.5, 0.01).name('brush strokes (painted look)')
   f4p.add(xp.post.brushDarks, 'value', 0, 1, 0.01).name('brush strokes: whole scene … only darks')

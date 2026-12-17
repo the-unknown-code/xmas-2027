@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { ktx } from '../assets/ktx'
 import {
   dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
-  min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, cos, fract, rtt,
+  min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, cos, fract, rtt, renderOutput,
 } from 'three/tsl'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
@@ -50,6 +50,9 @@ export class Post {
   readonly grain = uniform(0.015)
   /** how often the grain pattern changes per second; 0 = still */
   readonly grainFps = uniform(0)
+  /** a fine dither added to the finished picture, in steps of the screen's 256 greys (0 = none): hides the banding in the
+   *  soft dark gradients. Added after the picture is turned into the screen's colours, where a step is one grey level */
+  readonly dither = uniform(1)
   readonly contrast = uniform(0)
   /** eyes in the fog: where the one pair is (x, y in screen heights from the middle) and how open (0 = not there) */
   readonly eyeAt = uniform(new THREE.Vector3(9, 9, 0))
@@ -728,7 +731,16 @@ export class Post {
       this.wrapped.set(base, node)
     }
     let p = this.pipes.get(node)
-    if (!p) { p = new THREE.RenderPipeline(this.renderer); p.outputNode = vec4(node.rgb, 1); this.pipes.set(node, p) } // (opaque on screen: the scene's alpha marks the bare backdrop for the glass — render/globe.ts)
+    if (!p) {
+      p = new THREE.RenderPipeline(this.renderer)
+      // (the screen's colours worked out here, so the dither lands on whole grey levels: two interleaved-gradient noises,
+      //  one pixel to the next, summed into a triangle (−1 … 1 level) — no texture read, no flicker, the same on every channel)
+      const at = screenCoordinate.xy, ign = (o: any) => fract(fract(dot(at.add(o), vec2(0.06711056, 0.00583715))).mul(52.9829189))
+      const tri = ign(vec2(0, 0)).add(ign(vec2(5.588238, 3.1785))).sub(1)
+      p.outputColorTransform = false
+      p.outputNode = vec4(renderOutput(node).rgb.add(tri.mul(this.dither).div(255)), 1)
+      this.pipes.set(node, p)
+    } // (opaque on screen: the scene's alpha marks the bare backdrop for the glass — render/globe.ts)
     this.active = p
   }
 

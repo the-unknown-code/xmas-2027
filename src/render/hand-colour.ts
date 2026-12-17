@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, If, float, mix, screenUV, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
+import { Fn, If, float, fract, mix, screenCoordinate, screenUV, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
 import { texNoise } from './noise'
 
 /**
@@ -11,8 +11,10 @@ import { texNoise } from './noise'
  * so whatever stands before it stays grey: see `moonYellow`).
  *  strength: how much colour (0 … 1) · fadeIn / hold / fadeOut: (s) · blots: how big the colour blots are (more = smaller)
  *  moon: how much yellow the moon takes (0 … 1) · creep: how fast the blots move · edge: the wet edges' darkening
+ *  dots: the colour laid as a coarse printer's halftone, as in the period's printed colour posters (0 = a smooth wash … 1 = all dots)
+ *  dotSize: a dot's cell (px) · dotAngle: the screen's angle (degrees)
  */
-export const HAND_COLOUR = { strength: 0.75, fadeIn: 1.2, hold: 4, fadeOut: 2.5, blots: 2.4, moon: 0.8, creep: 0.03, edge: 0.6 }
+export const HAND_COLOUR = { strength: 0.75, fadeIn: 1.2, hold: 4, fadeOut: 2.5, blots: 2.4, moon: 0.8, creep: 0.03, edge: 0.6, dots: 1, dotSize: 7, dotAngle: 15 }
 
 export class HandColour {
   readonly k = uniform(0)
@@ -24,6 +26,9 @@ export class HandColour {
   private tan = uniform(new THREE.Vector2(1, 1))
   private creepU = uniform(HAND_COLOUR.creep)
   private edgeU = uniform(HAND_COLOUR.edge)
+  private dotsU = uniform(HAND_COLOUR.dots)
+  private dotSizeU = uniform(HAND_COLOUR.dotSize)
+  private dotRot = uniform(new THREE.Vector2(1, 0))
   private t = -1
 
   play() { this.t = 0 }
@@ -33,6 +38,8 @@ export class HandColour {
     const H = HAND_COLOUR
     this.blotsU.value = H.blots; this.creepU.value = H.creep; this.edgeU.value = H.edge
     this.moonK.value = H.moon
+    this.dotsU.value = H.dots; this.dotSizeU.value = Math.max(2, H.dotSize)
+    { const a = (H.dotAngle * Math.PI) / 180; this.dotRot.value.set(Math.cos(a), Math.sin(a)) }
     if (this.t < 0) { this.k.value = 0; this.amt.value = 0; return }
     const t = (this.t += dt), end = H.fadeIn + H.hold + H.fadeOut
     const s = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
@@ -77,7 +84,15 @@ export class HandColour {
         const lum = c.dot(vec3(0.2126, 0.7152, 0.0722))
         const tint = c.div(lum) // (colour only: the light stays as it was)
         const rim = smoothstep(0.1, 0.0, n1.abs()).add(smoothstep(0.1, 0.0, n2.sub(0.18).abs())).min(1).mul(this.edgeU).mul(0.35)
-        const w = k.mul(brushed)
+        const wash = k.mul(brushed)
+        // (as a halftone: the same colour, but in dots on a turned grid, each dot as big as the wash is strong — so it
+        //  averages to the same, and reads as printed colour; the dots stay put on the screen, the blots move under them)
+        const R = this.dotRot, sc = screenCoordinate.xy
+        const g = vec2(sc.x.mul(R.x).sub(sc.y.mul(R.y)), sc.x.mul(R.y).add(sc.y.mul(R.x))).div(this.dotSizeU)
+        const dist = fract(g).sub(0.5).length().mul(2)
+        const r = wash.sqrt().mul(1.13), aa = float(1.2).div(this.dotSizeU)
+        const dot = smoothstep(r.add(aa), r.sub(aa), dist).mul(smoothstep(0.0, 0.02, wash))
+        const w = mix(wash, dot, this.dotsU)
         const washed = mix(rgb, rgb.mul(tint).mul(float(1).sub(rim)), w)
         // the moon, yellow: only where it is seen (the backdrop marks it), nothing nearer standing before it
         const yellow = vec3(1.0, 0.86, 0.42), yl = yellow.dot(vec3(0.2126, 0.7152, 0.0722))
