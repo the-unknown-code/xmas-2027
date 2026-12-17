@@ -15,6 +15,7 @@ import { SI } from './swirl-in'
 import { HandColour } from './hand-colour'
 import { LITE } from '../core/lite'
 import { BreakDrops } from './break-drops'
+import { TEST } from '../core/test-switches'
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722)
 /** the wave's travel: how far out real distance counts, and how much the sky adds per screen height */
@@ -205,10 +206,12 @@ export class Post {
   private fieldSize = new THREE.Vector2()
   private bufSize = new THREE.Vector2()
 
+  private bare: any
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, opts: PostOptions) {
     this.renderer = renderer
     const scenePass = pass(scene, camera)
     const color: any = scenePass.getTextureNode('output')
+    this.bare = color // (?nopost: the scene alone, no effects)
 
     // The brush's field: everything about the strokes that depends only on where on the screen a
     // point is — the way the stroke goes there, the ragged push of its edges, how far each bristle
@@ -718,7 +721,7 @@ export class Post {
 
   private show() {
     const view = this.anaglyph ? this.deep : this.flat
-    let node = this.inkOn ? view.inked : view.plain
+    let node = TEST.nopost ? this.bare : this.inkOn ? view.inked : view.plain
     if (this.overlay) {
       const base = node
       node = this.wrapped.get(base) ?? this.overlay(base)

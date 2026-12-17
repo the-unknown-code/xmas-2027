@@ -13,6 +13,7 @@ import type { BaseId, GlassId } from '../core/config'
 import { GLOBE } from '../core/dims'
 import { LIGHT, glossy, snowSurface, DRAWN_LOOK } from './materials'
 import { LITE } from '../core/lite'
+import { TEST } from '../core/test-switches'
 
 const GLASS: Record<GlassId, { tint: string; refract: number; env: number; paint: number; frost: number }> = {
   clear: { tint: '#ffffff', refract: 0.035, env: 2.64, paint: 0.25, frost: 0 },
@@ -516,6 +517,7 @@ export class Globe {
     const glass = new THREE.Mesh(cutSphere(GLOBE.radius, 96, 48), glassMat)
     this.mist.mesh = glass
     glass.renderOrder = 4
+    glass.visible = !TEST.noglass // (?noglass: timing it on a phone)
     this.group.add(glass)
 
     // ---- stepped lacquer base ----
