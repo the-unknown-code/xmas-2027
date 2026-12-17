@@ -68,4 +68,5 @@ export const QUALITY = detect()
   const q = new URLSearchParams(location.search), Q = QUALITY as unknown as Record<string, unknown>
   for (const [k, v] of q) if (typeof Q[k] === 'number' && !isNaN(+v)) Q[k] = +v
   for (const [k, v] of q) if (Array.isArray(Q[k])) Q[k] = v.split(/[x,]/).map(Number) // (?backdropSize=960x600)
+  if (q.has('nobackdrop')) Q.backdropEvery = 1e9 // (?nobackdrop: drawn once, never again — core/test-switches.ts)
 }

@@ -87,6 +87,7 @@ import { ClickSparks } from './ui/click-sparks'
 import { LivingFavicon } from './ui/living-favicon'
 import { consoleLogo } from './ui/console-logo'
 import { LITE } from './core/lite'
+import { FpsMeter } from './ui/fps-meter'
 
 prefetchTextures() // (the pictures start downloading now, while the graphics engine starts)
 
@@ -104,6 +105,7 @@ const trail = LITE ? null : new MouseTrail() // (a phone: no trail)
 new ClickSparks() // (a burst of sparks wherever a click is let go)
 const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (the tuning panel shown: never in production)
 const xp = new Experience(canvas, cfg)
+if (new URLSearchParams(location.search).has('fps')) new FpsMeter(() => `${xp.isWebGPU ? 'WebGPU' : 'WebGL2'} · ${Math.round(xp.snowCount / 1000)}k snow · ${(xp as unknown as { cfg: { scene: string } }).cfg.scene}`) // (?fps: the frame rate, for timing a phone)
 const audioReady = LITE ? Promise.resolve() : xp.prefetchAudio() // (voices and music too, behind the pictures)
 if (trail) {
   trail.overGlobe = (x, y) => !xp.tutorial.active && xp.overGlobe(x, y) // (drawing on the globe leaves a line on the glass)

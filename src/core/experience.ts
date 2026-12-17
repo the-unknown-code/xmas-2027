@@ -105,6 +105,7 @@ import { Snow } from '../render/snow'
 import { ease } from './util'
 import { IS_SAFARI } from './util'
 import { LITE, LITE_VIEW } from './lite'
+import { TEST } from './test-switches'
 /** Safari: the scenes rehearsed with a real scene change while loading (their first coming still held the picture up) */
 const REHEARSE_REAL: SceneId[] = ['cabin', 'polar', 'nightmare']
 
@@ -1608,7 +1609,7 @@ export class Experience {
     // bubbles are put away (the smoke hides the moment they go and the moment they come back)
     const clear = sp.smoke.value < 0.85 || sp.amount.value < 0.999 // (unless the smoke leaves gaps: then they are what shows through)
     this.globe.contents.visible = clear
-    this.snow.object.visible = clear
+    this.snow.object.visible = clear && !TEST.nosnow
     this.bubbles.object.visible = this.stuckBubbles.object.visible = clear
     sp.update(this.camera, dt, this.anaglyph)
   }
@@ -2435,7 +2436,7 @@ export class Experience {
   /** fetch all of Santa's recorded lines now, from the start (low priority: the pictures first); the films' music only
    *  later, in the background (a film opened before then fetches its own piece as it comes) */
   prefetchAudio() {
-    this.sound.laterMusic([this.sound.ozTrack, 'golden', 'fantasia', 'polar', 'voyage', 'nightmare', 'homealone'])
+    if (!TEST.nomusic) this.sound.laterMusic([this.sound.ozTrack, 'golden', 'fantasia', 'polar', 'voyage', 'nightmare', 'homealone'])
     return this.sound.prefetchVoices(Object.values(HINT_VOICES))
   }
   async init() {
@@ -3772,7 +3773,7 @@ export class Experience {
       look,
       ray: look ? this.lookRay.ray : null,
     })
-    if (this.scene.visible) this.snow.update(dt, ph)
+    if (this.scene.visible && !TEST.nosnow) this.snow.update(dt, ph)
     // the squall blows on what is outside the globe: the balls on the floor and the hanging ornaments
     const push = this.world.squallPush
     this.baubles.blow(push, dt)
