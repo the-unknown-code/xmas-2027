@@ -11,6 +11,9 @@ import { applyIcons, fitIcon, riseWhenShown } from './icon-fit'
  *  · 3-D: shown only once it has been found (the window shaken)
  *  · about: a Didot "i" with a twinkling star for its dot; black smoke fills the globe with a few words written in it (a press anywhere, or Esc, clears it)
  */
+/** while Santa talks: his icon gold, and rings pulsing out from behind it — on · size (how far they grow, × the icon) ·
+ *  speed (s a ring) · alpha (how bright) */
+export const VOICE_PULSE = { on: true, size: 2.8, speed: 2.2, alpha: 0.6, shake: 7 } // (shake: how far the hat wobbles, degrees)
 export const ICON_BAR = { size: 34 } // (spacing and height: ICONS in ui/icon-fit.ts)
 /** the hint button, on its own at the foot of the picture, in the middle: how much bigger than the other icons (×), and
  *  the room left between it and the gold words that come above it (px) */
@@ -101,7 +104,7 @@ export class IconBar {
   private root = document.createElement('div')
   private buttons = new Map<string, HTMLButtonElement>()
 
-  constructor(private on: { hint: () => void; share: () => void; voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
+  constructor(private on: { hint: () => void; share: () => void; voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; talking: () => boolean; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
     if (!document.getElementById('icon-bar-css')) { const s = document.createElement('style'); s.id = 'icon-bar-css'; s.textContent = CSS; document.head.append(s) }
     this.root.className = 'icon-bar'
     this.add('hint', 'A hint for this scene', () => { this.on.hint(); return false }, false)
@@ -130,6 +133,9 @@ export class IconBar {
       const dt = Math.min(0.1, (now - last) / 1000); last = now
       if (document.hidden) return
       const on = this.on.sound()
+      { const vb = this.buttons.get('voice')!, talk = VOICE_PULSE.on && this.on.talking() // (Santa talking: gold, and the rings)
+        if (vb.classList.contains('is-talking') !== talk) vb.classList.toggle('is-talking', talk)
+        const st = vb.style; st.setProperty('--vp-size', String(VOICE_PULSE.size)); st.setProperty('--vp-speed', VOICE_PULSE.speed + 's'); st.setProperty('--vp-alpha', String(VOICE_PULSE.alpha)); st.setProperty('--vp-shake', VOICE_PULSE.shake + 'deg') }
       this.on.levels(lv)
       const loud = (lv[0] + lv[1] + lv[2] + lv[3] + lv[4]) / 5
       const want = on ? 4 + loud * 22 : 0 // (degrees)
@@ -203,6 +209,19 @@ const CSS = `
 .ib__bell { transform-box: view-box; transform-origin: 100px 50px; } .ib__clapper { transform-box: view-box; }
 .ib__talk circle { transform-box: fill-box; transform-origin: center; }
 .ib--voice.is-on .ib__talk circle { animation: ib-talk 1.1s ease-in-out infinite; } .ib--voice.is-on .ib__talk circle:nth-child(2) { animation-delay: .15s } .ib--voice.is-on .ib__talk circle:nth-child(3) { animation-delay: .3s }
+/* (Santa talking: his icon gold, and gold rings pulsing out from behind it) */
+.ib--voice { position: relative; isolation: isolate; }
+.ib--voice::before, .ib--voice::after { content: ''; position: absolute; left: 50%; top: 50%; width: 78%; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid #e3b04b; box-shadow: 0 0 10px rgba(227,176,75,.45); transform: translate(-50%,-50%) scale(.7); opacity: 0; z-index: -1; pointer-events: none; }
+.ib--voice.is-talking::before { animation: ib-ring var(--vp-speed, 2.2s) cubic-bezier(.2,.6,.35,1) infinite; }
+.ib--voice.is-talking::after { animation: ib-ring var(--vp-speed, 2.2s) cubic-bezier(.2,.6,.35,1) calc(var(--vp-speed, 2.2s) / 2) infinite; }
+@keyframes ib-ring { 0% { transform: translate(-50%,-50%) scale(.7); opacity: var(--vp-alpha, .6); } 100% { transform: translate(-50%,-50%) scale(var(--vp-size, 2.8)); opacity: 0; } }
+.ib--voice .ib__ink-fill, .ib--voice .ib__line, .ib--voice .ib__wave, .ib--voice .ib__glyph { transition: fill .35s ease, stroke .35s ease; }
+.ib--voice.is-talking { opacity: 1; }
+.ib--voice .ib__sign { transform-box: view-box; transform-origin: 92px 118px; }
+.ib--voice.is-talking .ib__sign { animation: ib-chatter .62s ease-in-out infinite; } /* (the hat wobbles as he talks, as if nodding along) */
+@keyframes ib-chatter { 0%,100% { transform: rotate(0) translateY(0) } 20% { transform: rotate(calc(var(--vp-shake, 7deg) * -1)) translateY(-1.5px) } 45% { transform: rotate(calc(var(--vp-shake, 7deg) * .7)) translateY(0) } 70% { transform: rotate(calc(var(--vp-shake, 7deg) * -.4)) translateY(-.8px) } }
+.ib--voice.is-talking .ib__ink-fill, .ib--voice.is-talking .ib__glyph { fill: #e3b04b; }
+.ib--voice.is-talking .ib__line, .ib--voice.is-talking .ib__wave { stroke: #e3b04b; }
 @keyframes ib-talk { 0%,100% { transform: translateY(0); opacity: 1 } 40% { transform: translateY(-5px); opacity: .55 } }
 .ib--voice:not(.is-on) .ib__talk { opacity: 0; transition: opacity .3s; }
 .ib--voice:not(.is-on) .ib__ink-fill { opacity: .55; }

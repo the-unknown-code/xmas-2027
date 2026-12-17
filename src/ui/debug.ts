@@ -10,6 +10,7 @@ import { FILM_EXIT } from './film-exit-hint'
 import { PRELOADER_TIPS } from './preloader-tips'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
 import { MOTION_RIBBON } from './motion-ribbons'
+import { GLOBE_MOVE_SFX } from '../audio/globe-move'
 import { SNOW_PUFF } from '../render/snow'
 import { HINT_RIBBON, RIBBON_MOVE, BASE_RING, SPHERE_RING, HOP_RIBBON, FRAME_RIBBON, ZIGZAG_RIBBON, SWEEP_RIBBON } from './hint-ribbon'
 import { CanvasTexture } from 'three/webgpu'
@@ -52,6 +53,8 @@ import { ROPE_FX } from '../backdrop/mood'
 import { OWL_FLY } from '../backdrop/beasts'
 import { DEFAULT_SETTINGS } from './default-settings'
 import { MOUSE_TRAIL } from './mouse-trail'
+import { CLICK_SPARKS } from './click-sparks'
+import { BREAK_DROPS } from '../render/break-drops'
 import { INFINITY, FOG_SIGN } from './infinity'
 import { POPUP } from '../scenes/films/popup-book'
 import { LIBRARY, CASES, LADDER, CANDLE_SMOKE, LIB_HOP } from '../scenes/films/library'
@@ -77,7 +80,7 @@ import { EGG_ICONS } from './egg-icons'
 import { WONKA_CUE } from './wonka-cue'
 import { WINDOW_SHAKE } from './window-shake'
 import { FRAME_SHAKE } from './frame-shake'
-import { FILM_TITLE, HELD_TEXT, REVEAL, TEXT_THIN } from './film-title'
+import { FILM_TITLE, GLASS_TITLE, HELD_TEXT, REVEAL, TEXT_THIN } from './film-title'
 import { GHOST_TITLE } from './ghost-title'
 import { HAND_COLOUR } from '../render/hand-colour'
 import { CINEMA_TITLE } from './cinema-title'
@@ -89,7 +92,7 @@ import { WINDUP_BATS } from '../scenes/films/windup-bats'
 import { DEAD_TREE } from '../scenes/films/dead-tree'
 import { HOCKEY } from '../scenes/films/hockey-stick'
 import { HOUR_MENU, HOUR_HINTS } from './hour-menu'
-import { CROOKED } from '../scenes/crooked-clock'
+import { CROOKED, CLOCK_GEARS, CLOCK_HANDS, CLOCK_FROST, CLOCK_WEB } from '../scenes/crooked-clock'
 import { BREAK } from '../render/glass-break'
 import { WITCH_MELT } from '../scenes/films/witch-melt'
 import { NIGHTMARE } from '../scenes/films/nightmare'
@@ -116,6 +119,7 @@ import { TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE, STEPS } from './tutorial'
 import { FOUND, SCORE, FOUND_RIBBON, foundCounter, SANTA_GOLD } from './found-counter'
 import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
+import { VOICE_PULSE } from './icon-bar'
 import { INK_TITLE, RACK, BLUR } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN, NIGHT_COLOUR } from '../scenes/films/coffin-gift'
@@ -260,6 +264,10 @@ export function initDebug(xp: Experience, visible = true) {
   {
     const fmt = gui.addFolder('🖱 Mouse trail')
     fmt.add(MOUSE_TRAIL, 'on').name('trail on')
+    { const C = CLICK_SPARKS, fcs = fmt.addFolder('Sparks where a click is let go'); fcs.close()
+      fcs.add(C, 'on').name('on'); fcs.add(C, 'count', 0, 150, 1).name('sparks a burst'); fcs.add(C, 'speed', 50, 1500, 10).name('how fast flung (px/s)')
+      fcs.add(C, 'life', 0.2, 3, 0.05).name('burn for (s)'); fcs.add(C, 'gravity', 0, 1500, 10).name('fall (px/s²)'); fcs.add(C, 'drag', 0, 8, 0.1).name('air slows them')
+      fcs.add(C, 'size', 0.5, 6, 0.1).name('size (px)'); fcs.add(C, 'flash', 0, 1, 0.01).name('flash at the point'); fcs.add(C, 'glow', 0, 2, 0.05).name('glow round each') }
     fmt.add(MOUSE_TRAIL, 'points', 4, 80, 1).name('length (points)')
     fmt.add(MOUSE_TRAIL, 'width', 1, 30, 0.5).name('thickness (px)')
     fmt.add(MOUSE_TRAIL, 'follow', 0.05, 0.9, 0.01).name('follow speed')
@@ -286,6 +294,9 @@ export function initDebug(xp: Experience, visible = true) {
       fmm.add((xp.sound.constructor as any).MUSIC_LATER, 'after', 0, 120, 1).name('films\' music: fetched in the background from (s after the page opens)') }
     { const P = (xp.sound.constructor as any).PUFF, fpf = fsn.addFolder("NeverEnding: candle 'pouff'"); fpf.close()
       fpf.add(P, 'loud', 0, 2, 0.05).name('how loud (0 = none)'); fpf.add(P, 'length', 0.1, 1.5, 0.05).name('how long (s)'); fpf.add(P, 'tone', 200, 3000, 50).name('how bright (Hz)') }
+    { const G = GLOBE_MOVE_SFX, fgm = fsn.addFolder('Globe moves (lift, spin): soft sounds'); fgm.close()
+      fgm.add(G, 'on').name('on'); fgm.add(G, 'lift', 0, 1, 0.01).name('lift: how loud (air rising)'); fgm.add(G, 'liftFrom', 0, 1, 0.01).name('lift: heard from (up speed)'); fgm.add(G, 'liftFull', 0.2, 4, 0.05).name('lift: fullest at (up speed)')
+      fgm.add(G, 'spin', 0, 1, 0.01).name('spin: how loud (liquid swish)'); fgm.add(G, 'spinFrom', 0, 1, 0.01).name('spin: heard from (turns/s)'); fgm.add(G, 'spinFull', 0.2, 4, 0.05).name('spin: fullest at (turns/s)') }
     fsn.add(xp.sound, 'musicFade', 0.05, 5, 0.05).name('Scene music: fades in / out over (s)')
     const snd = xp.sound, m = snd.mix, apply = () => snd.applyMix()
     fsn.add({ get on() { return snd.enabled }, set on(v: boolean) { snd.setEnabled(v) } }, 'on').name('sound on')
@@ -852,7 +863,7 @@ export function initDebug(xp: Experience, visible = true) {
       fo.add(M, 'oGrab', 0, 1, 0.01).name('taken hold of: rings closing in'); fo.add(M, 'oPull', 0, 1, 0.01).name('ornament pulled / let go') }
     fm.add(M, 'thick', 0.3, 6, 0.1).name('thickness (px)'); fm.add(M, 'glow', 0, 2, 0.01).name('glow'); fm.add(M, 'twist', 0, 1, 0.01).name('turns over along its length (a band)')
     fm.add(M, 'lag', 0, 0.6, 0.01).name('trails behind the globe by (s)'); fm.add(M, 'in', 0.05, 2, 0.05).name('grows in over (s)'); fm.add(M, 'out', 0.1, 3, 0.05).name('dies away over (s)')
-    fm.add(M, 'spinFrom', 0, 2, 0.05).name('spin: shows from (turns/s)'); fm.add(M, 'spinFull', 0.1, 4, 0.05).name('spin: full at (turns/s)'); fm.add(M, 'spinSize', 0.8, 3, 0.05).name('spin: ring size (× the base)'); fm.add(M, 'baseAt', 0.8, 1.6, 0.01).name('spin: the base\'s middle (below the glass, × its radius)'); fm.add(M, 'baseWide', 0.4, 1.2, 0.01).name('spin: the base\'s half-width (× the glass)'); fm.add(M, 'spinLen', 0.1, 1, 0.01).name('spin: length (of a turn)')
+    fm.add(M, 'spinFrom', 0, 2, 0.05).name('spin: shows from (turns/s)'); fm.add(M, 'spinFull', 0.1, 4, 0.05).name('spin: full at (turns/s)'); fm.add(M, 'spinSize', 0.8, 3, 0.05).name('spin: ring size (× the base)'); fm.add(M, 'baseAt', 0.8, 1.6, 0.01).name('spin: the base\'s middle (below the glass, × its radius)'); fm.add(M, 'baseWide', 0.4, 1.2, 0.01).name('spin: the base\'s half-width (× the glass)'); fm.add(M, 'spinLen', 0.1, 1, 0.01).name('spin: length (of a turn)'); fm.add(M, 'spinStack', 1, 10, 1).name('spin faster: most rings stacked'); fm.add(M, 'spinMax', 0.5, 8, 0.1).name('spin faster: all rings at (turns/s)'); fm.add(M, 'spinGap', 0.02, 0.5, 0.01).name('spin faster: gap between rings (× the glass)')
     fm.add(M, 'riseFrom', 0, 2, 0.05).name('lift: shows from (up speed)'); fm.add(M, 'riseFull', 0.1, 4, 0.05).name('lift: full at (up speed)'); fm.add(M, 'riseTurns', 0.5, 4, 0.1).name('lift: turns round the glass on the way up'); fm.add(M, 'riseTime', 0.4, 3, 0.05).name('lift: a wave takes (s) from the base to off the top'); fm.add(M, 'riseGap', 0.2, 2, 0.05).name('lift: a new wave every (s) while it rises'); fm.add(M, 'riseStrands', 1, 5, 1).name('lift: ribbons in a wave'); fm.add(M, 'riseThick', 0.5, 3, 0.05).name('lift: thickness (× the thickness)')
     fm.add(M, 'shakeFrom', 0, 4, 0.05).name('shake: shows from (speed)'); fm.add(M, 'shakeFull', 0.2, 8, 0.1).name('shake: full at (speed)'); fm.add(M, 'shakeLen', 0.1, 1, 0.01).name('shake: length (of a turn)')
     fm.add(M, 'size', 0.9, 1.6, 0.01).name('round the glass at (× the glass)')
@@ -1035,7 +1046,21 @@ export function initDebug(xp: Experience, visible = true) {
   } }, 'go').name('▶ Le Voyage dans la Lune (the film) now')
   fTitle.add({ go: () => xp.filmTitleNow() }, 'go').name('▶ film title of this scene: show')
   fTitle.add({ go: () => xp.filmTitle.forget() }, 'go').name('↺ film titles: forget which were found')
-  fTitle.add(FILM_TITLE, 'style', { 'black, title in the middle, ink reveals the film': 'reveal', 'framed (black bars, silent beat)': 'cinema', 'title alone': 'burn' }).name('Title style')
+  fTitle.add(FILM_TITLE, 'style', { 'breath on the glass, title written in it (the film straight in)': 'glass', 'black, title in the middle, ink reveals the film': 'reveal', 'framed (black bars, silent beat)': 'cinema', 'title alone': 'burn' }).name('Title style')
+  { const fg2 = fTitle.addFolder('Glass style (breath on the glass)'), G = GLASS_TITLE; fg2.close()
+    fg2.add(G, 'mistIn', 0.1, 3, 0.05).name('the breath comes over (s)')
+    fg2.add(G, 'write', 0.3, 5, 0.05).name('the title is written over (s)')
+    fg2.add(G, 'hold', 0, 10, 0.1).name('then held (s)')
+    fg2.add(G, 'mistOut', 0.2, 6, 0.1).name('the mist dries away over (s)')
+    fg2.add(G, 'mist', 0, 1, 0.01).name('mist: opacity')
+    fg2.add(G, 'mistW', 0.2, 1.2, 0.01).name('mist: width round the ball (×1.5 rad)')
+    fg2.add(G, 'mistH', 0.2, 1.2, 0.01).name('mist: height round the ball (×1.5 rad)')
+    fg2.add(G, 'clear', 0, 1, 0.01).name('letters wipe the mist clean (0 … 1)')
+    fg2.add(G, 'centre', 0, 1, 0.01).name('mist: thicker in the middle (0 even … 1)')
+    fg2.add(G, 'patchy', 0, 1, 0.01).name('mist: blotchy (0 even … 1)')
+    fg2.add(G, 'year', 0.5, 3, 0.05).name('year: size (× the reveal style\'s)')
+    fg2.add(G, 'wide', 0.3, 1.4, 0.01).name('title: half-width round the ball (rad)')
+    fg2.add(G, 'up', -0.8, 0.8, 0.01).name('title: above the ball\'s middle (rad)') }
   { const fr = fTitle.addFolder('Reveal style (black → title → ink)'); fr.close()
     fr.add(REVEAL, 'flashOut', 0.05, 3, 0.05).name('flash: its white fades to black over (s, the title comes in meanwhile)')
     fr.add(REVEAL, 'fadeIn', 0, 3, 0.05).name('no flash: the old scene fades to black over (s)')
@@ -1793,6 +1818,7 @@ export function initDebug(xp: Experience, visible = true) {
     fb.add(BREAK, 'jag', 0, 0.8, 0.01).name('how jagged the broken rim (× radius)')
     fb.add(BREAK, 'thick', 0.005, 0.12, 0.001).name('glass thickness (× radius)')
     fb.add(BREAK, 'shards', 10, 200, 1).name('shards (about 2× this)')
+    fb.add(BREAK, 'crumbs', 0, 150, 1).name('tiny crumbs from where it gave')
     fb.add(BREAK, 'force', 0, 5, 0.05).name('burst force')
     fb.add(BREAK, 'spin', 0, 30, 0.5).name('shards tumble')
     fb.add(BREAK, 'slow', 0.05, 1, 0.01).name('slow motion at the burst (× speed)')
@@ -1804,6 +1830,13 @@ export function initDebug(xp: Experience, visible = true) {
     fb.add(xp.sound.mix, 'glass', 0, 2, 0.01).name('sound: cracks and shatter (volume)')
     fb.add({ go: () => { xp.globe.scratches.lastAt.set(0.4, 0.5, 0.75); xp.globe.scratches.count = BREAK.after } }, 'go').name('▶ break it now')
     fb.add({ go: () => { xp.glassBreak.reset(); xp.globe.scratches.clear(); xp.witchMelt.reset() } }, 'go').name('▶ mend it')
+    { const D = BREAK_DROPS, fd = fb.addFolder('Water running down the glass (beads on the lens)'); fd.close()
+      fd.add(D, 'on').name('on'); fd.add(D, 'amount', 0, 1, 0.01).name('how many at the break'); fd.add(D, 'size', 0.3, 3, 0.05).name('size (× a bead)')
+      fd.add(D, 'grip', 0.1, 3, 0.05).name('grip: how heavy a bead must be to slide'); fd.add(D, 'speed', 0.05, 2, 0.01).name('slide speed')
+      fd.add(D, 'wander', 0, 2, 0.05).name('wanders left and right'); fd.add(D, 'stick', 0, 1, 0.01).name('specks hold it (stop-start)')
+      fd.add(D, 'residue', 0, 1, 0.01).name('leaves tiny beads behind'); fd.add(D, 'bend', 0, 1, 0.01).name('how much each bends the picture')
+      fd.add(D, 'lasts', 0.5, 20, 0.5).name('water keeps seeping for (s)'); fd.add(D, 'dry', 1, 40, 0.5).name('then dries over (s)')
+      fd.add({ go: () => xp.post.breakDrops.start() }, 'go').name('▶ drops now (test)') }
     const fw = fb.addFolder('Oz: the witch\'s hat melts'); fw.close()
     fw.add(WITCH_MELT, 'on').name('on')
     fw.add(WITCH_MELT, 'fling', 0, 3, 0.05).name('thrown up this high')
@@ -1846,9 +1879,45 @@ export function initDebug(xp: Experience, visible = true) {
     fpl.add(P.haze, 'value', 0, 2, 0.01).name('glow round the electrode')
     for (const [k, n] of [['color', 'light'], ['core', 'core of the filaments']] as const) { const u = P[k], o = { c: '#' + u.value.getHexString() }; fpl.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v)) } }
   { const fk = gui.addFolder('🏚 Crooked clock tower (home scene)'); fk.close()
-    fk.add(CROOKED, 'size', 0.5, 1.5, 0.01).name('size (next build)')
-    fk.add(CROOKED, 'lean', 0, 3, 0.05).name('leans (next build)')
-    fk.add(CROOKED, 'twist', 0, 3, 0.05).name('twists (next build)')
+    { const fg = fk.addFolder('Clockwork inside (going train, strike)'); fg.close()
+      fg.add(CLOCK_GEARS, 'size', 0.6, 1.6, 0.01).name('size of the whole movement (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fg.add(CLOCK_GEARS, 'extra', 0, 20, 1).name('more wheels geared in (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fg.add(CLOCK_GEARS, 'extraSize', 0.4, 2, 0.01).name('size of those wheels (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fg.add(CLOCK_GEARS, 'tick', 0, 4, 0.05).name('beats a second (the anchor)')
+      fg.add(CLOCK_GEARS, 'strike', 0.15, 2, 0.05).name('striking the hour: seconds a blow')
+      fg.add(CLOCK_GEARS.tone, 'value', 0, 1.2, 0.01).name('iron brightness')
+      fg.add(CLOCK_GEARS.drama, 'value', 0, 1, 0.01).name('dramatic light (hard, from below)')
+      fg.add(CLOCK_GEARS.glow, 'value', 0, 2, 0.01).name('cold glow behind it')
+      fg.add(CLOCK_GEARS, 'thick', 0.1, 6, 0.05).name('wheel thickness (×)')
+      for (const [k, n] of [['wheel', 'wheels'], ['pinion', 'pinions'], ['iron', 'iron (frame, anchor, hammer)']] as const) { const u = CLOCK_GEARS[k], o = { c: '#' + u.value.getHexString() }; fg.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v)) } }
+    { const fw = fk.addFolder('Cracked web frost on the glass'); fw.close()
+      fw.add(CLOCK_WEB, 'on').name('on')
+      fw.add(CLOCK_WEB.amount, 'value', 0, 1, 0.01).name('opacity')
+      fw.add(CLOCK_WEB.size, 'value', 0.1, 0.7, 0.01).name('size')
+      fw.add(CLOCK_WEB, 'across', -80, 80, 1).name('where: across (degrees)')
+      fw.add(CLOCK_WEB, 'up', -60, 60, 1).name('where: up (degrees)')
+      fw.add(CLOCK_WEB.spokes, 'value', 3, 20, 1).name('spokes')
+      fw.add(CLOCK_WEB.rings, 'value', 2, 16, 1).name('threads round')
+      fw.add(CLOCK_WEB.sag, 'value', 0, 0.4, 0.01).name('threads sag')
+      fw.add(CLOCK_WEB.width, 'value', 0.003, 0.05, 0.001).name('thread thickness')
+      { const u = CLOCK_WEB.color, o = { c: '#' + u.value.getHexString() }; fw.addColor(o, 'c').name('colour').onChange((v: string) => u.value.set(v)) }
+      fw.add(CLOCK_WEB, 'bat').name('paper bat caught in it') }
+    { const ff = fk.addFolder('Frosted dial behind the hands'); ff.close()
+      ff.add(CLOCK_FROST.amount, 'value', 0, 1, 0.01).name('opacity')
+      { const u = CLOCK_FROST.color, o = { c: '#' + u.value.getHexString() }; ff.addColor(o, 'c').name('colour').onChange((v: string) => u.value.set(v)) }
+      ff.add(CLOCK_FROST.size, 'value', 0.2, 1.8, 0.01).name('size (× minute hand)')
+      ff.add(CLOCK_FROST.soft, 'value', 0, 1, 0.01).name('soft edge')
+      ff.add(CLOCK_FROST.patchy, 'value', 0, 1, 0.01).name('patchy')
+      ff.add(CLOCK_FROST.drift, 'value', 0, 0.3, 0.005).name('drifts') }
+    { const fh = fk.addFolder('Hands outside the glass'); fh.close()
+      fh.add(CLOCK_HANDS, 'size', 0.4, 1.6, 0.01).name('size (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fh.add(CLOCK_HANDS, 'curve', 0, 1, 0.01).name('bent round the glass (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fh.add(CLOCK_HANDS, 'bend', 0, 2, 0.01).name('minute hand snakes in an S (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fh.add(CLOCK_HANDS, 'out', 0, 0.3, 0.005).name('out from the glass')
+      fh.add(CLOCK_HANDS, 'up', -30, 30, 0.5).name('above the middle (degrees)')
+      fh.add(CLOCK_HANDS, 'drag', 0, 2, 0.01).name('dragged round by a spin (s) — the clockwork inside too')
+      fh.add(CLOCK_HANDS, 'most', 0, 90, 1).name('dragged at most (degrees)')
+      fh.add(CLOCK_HANDS, 'back', 0.2, 10, 0.1).name('how quickly they come back to the front') }
     fk.add(CROOKED, 'step', 5, 360, 1).name('degrees of spin per step of a hand')
     fk.add(CROOKED, 'stepsPerSecond', 0.5, 12, 0.1).name('hands: most steps a second')
     fk.add(CROOKED, 'batBurst', 0.2, 3, 0.05).name('midnight: how hard the bats burst out')
@@ -1856,7 +1925,6 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add(CROOKED, 'dark', 0, 1.5, 0.01).name('midnight: how dark the room goes (over 1: toward black)')
     fk.add(CROOKED, 'hold', 0, 4, 0.05).name('midnight: dark held before the flash (s)')
     fk.add(CROOKED, 'bats', 0, 200, 1).name('midnight: bats bursting out of the clock')
-    fk.add(CROOKED, 'circling', 0, 12, 1).name('bats circling the spire (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
     { const fb = fk.addFolder('Midnight: bats loose in the room'); fb.close()
       fb.add(MIDNIGHT_BATS, 'on').name('on')
       fb.add(MIDNIGHT_BATS, 'count', 0, 64, 1).name('how many')
@@ -1865,9 +1933,6 @@ export function initDebug(xp: Experience, visible = true) {
       fb.add(MIDNIGHT_BATS, 'over', 0.2, 4, 0.05).name('they come out over (s)')
       fb.add(MIDNIGHT_BATS, 'flap', 2, 24, 1).name('wing poses a second')
       fb.add({ go: () => { const x = xp as any; const g = x.globe.group; xp.midnightBats.start(g.position, 0.96 * g.scale.x, x.camera) } }, 'go').name('▶ let them loose') }
-    fk.add(CROOKED.wood, 'value', 0, 1.5, 0.01).name('wood brightness')
-    fk.add(CROOKED.stone, 'value', 0, 1.5, 0.01).name('stone brightness')
-    fk.add(CROOKED.lamp, 'value', 0, 4, 0.05).name('lantern brightness')
     fk.add(xp.sound.mix, 'clock', 0, 2, 0.01).name('sound: ticks and the bell (volume)')
     fk.add(xp.sound.tollMix, 'level', 0, 3, 0.01).name('midnight bell: louder by (×)')
     fk.add(xp.sound.tollMix, 'body', 0, 2, 0.01).name('midnight bell: the deep shudder under it')
@@ -1920,6 +1985,8 @@ export function initDebug(xp: Experience, visible = true) {
       fr.add({ go: () => foundCounter?.play() }, 'go').name('▶ play the found effect') }
     ff.add(FOUND, 'burst', 0.2, 3, 0.05).name('found: how far the burst flies')
     ff.add(ICONS, 'h', 8, 30, 1).name('all bottom icons: height (px)').onChange(applyIcons)
+    { const V = VOICE_PULSE, fv = ff.addFolder("Santa talking: his icon gold, rings behind it"); fv.close()
+      fv.add(V, 'on').name('on'); fv.add(V, 'size', 1, 5, 0.05).name('rings grow to (× the icon)'); fv.add(V, 'speed', 0.4, 5, 0.05).name('a ring every (s)'); fv.add(V, 'alpha', 0, 1, 0.01).name('rings: how bright'); fv.add(V, 'shake', 0, 20, 0.5).name('hat wobbles while he talks (degrees)') }
     ff.add(ICONS, 'optical', 0, 1.5, 0.05).name('wide icons drawn shorter, to look even (0 = same height)').onChange(applyIcons)
     ff.add(HINT_DOCK, 'scale', 1, 4, 0.05).name('hint button (bottom middle): size (× the other icons)').onChange(fitHint)
     ff.add(HINT_DOCK, 'gap', 0, 40, 1).name('hint button: room above it for the gold words (px)').onChange(fitHint)
@@ -2374,6 +2441,7 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216b', ['ribbon: first after the step comes (s)', 'starts once the ribbon touches it, + this (s)']],
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
+      ['snowreel-migrate-1217t', ['Title style']], // (the films' titles breathed on the glass now)
       ['snowreel-migrate-1216l', ['Méliès: still frame, edges closing in like an iris']], // (a round iris now, corners black)
       ['snowreel-migrate-1216k', ['Readout: climbs (lower = slower)', '…from this speed (mph)']], // (88: reached 30% sooner; sparks from 60 mph)
       ['snowreel-migrate-1216f', ['riddle 4 (written in the glass)']],

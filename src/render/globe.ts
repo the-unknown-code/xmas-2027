@@ -7,6 +7,7 @@ import {
 import { fineEnough, noise3, texNoise } from './noise'
 import { GlassScratches } from './glass-scratches'
 import { GlassPrints } from './glass-prints'
+import { GlassMist } from './glass-mist'
 import { QUALITY } from '../core/quality'
 import type { BaseId, GlassId } from '../core/config'
 import { GLOBE } from '../core/dims'
@@ -102,6 +103,8 @@ export class Globe {
   readonly scratches = new GlassScratches()
   /** the prints a hand leaves on the glass where it takes hold (see glass-prints.ts) */
   readonly prints = new GlassPrints()
+  /** breath on the glass, a film's title written in it (see glass-mist.ts) */
+  readonly mist = new GlassMist()
   readonly group = new THREE.Group()
   readonly contents = new THREE.Group()
   readonly storm = uniform(0)
@@ -500,7 +503,7 @@ export class Globe {
 
     // the band at the rim is thick glass seen edge-on: it lets less of the world through, so it
     // reads as a dark grey ring whatever is behind it
-    glassMat.colorNode = frosted.mul(this.tint).mul(mix(float(1).sub(fres), float(1), this.drawn)).mul(wiped).mul(rimBand.mul(-0.5).mul(this.drawn).add(1))
+    glassMat.colorNode = this.mist.applyTo(frosted, positionLocal).mul(this.tint).mul(mix(float(1).sub(fres), float(1), this.drawn)).mul(wiped).mul(rimBand.mul(-0.5).mul(this.drawn).add(1))
       .add(env.mul(fres).mul(this.envI).mul(this.envScale))
       .add(inner.mul(this.envI).mul(this.envScale))
       .add(vec3(rimLine).mul(this.drawn.oneMinus()))
@@ -511,6 +514,7 @@ export class Globe {
     glassMat.fog = false
     this.cutAbove(glassMat) // (broken: nothing of it above the jagged line the break left)
     const glass = new THREE.Mesh(cutSphere(GLOBE.radius, 96, 48), glassMat)
+    this.mist.mesh = glass
     glass.renderOrder = 4
     this.group.add(glass)
 

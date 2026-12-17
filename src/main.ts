@@ -83,6 +83,7 @@ import { QUALITY } from './core/quality'
 import { UI } from './ui/ui'
 import { Preloader } from './ui/preloader'
 import { MouseTrail } from './ui/mouse-trail'
+import { ClickSparks } from './ui/click-sparks'
 import { LivingFavicon } from './ui/living-favicon'
 import { consoleLogo } from './ui/console-logo'
 import { LITE } from './core/lite'
@@ -100,6 +101,7 @@ if (location.hash) history.replaceState(null, '', location.pathname + location.s
 const preloader = new Preloader()
 consoleLogo() // (Santa's face in the console, for whoever looks there)
 const trail = LITE ? null : new MouseTrail() // (a phone: no trail)
+new ClickSparks() // (a burst of sparks wherever a click is let go)
 const wantPanel = !import.meta.env.PROD && new URLSearchParams(location.search).has('debug') // (the tuning panel shown: never in production)
 const xp = new Experience(canvas, cfg)
 const audioReady = LITE ? Promise.resolve() : xp.prefetchAudio() // (voices and music too, behind the pictures)

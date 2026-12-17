@@ -102,6 +102,7 @@ export class UI {
       sound: () => this.xp.sound.enabled,
       setSound: (on) => this.xp.sound.setEnabled(on),
       levels: (out) => this.xp.sound.levels(out),
+      talking: () => this.xp.sound.talking,
       deep: () => this.xp.anaglyphOn,
       deepFound: () => this.xp.deepFound,
       toggleDeep: () => this.xp.toggleAnaglyph(),

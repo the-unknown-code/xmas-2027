@@ -18,7 +18,7 @@
  *  from under the base to off the top) · riseGap (s between waves while it keeps rising) · riseStrands · riseThick (× thick) · shakeFrom / shakeFull (speed, globe units/s) · size (× the glass) */
 export const MOTION_RIBBON = {
   on: true, colour: '#f6f1e4', alpha: 1, oSpin: 1, oLift: 1, oShake: 1, oLand: 1, oKnock: 1, oGrab: 1, oPull: 1, thick: 3.2, glow: 1.2, twist: 0.6, lag: 0.22, in: 0.25, out: 0.9,
-  spinFrom: 0.25, spinFull: 1.2, spinSize: 1.3, spinLen: 0.75, baseAt: 1.08, baseWide: 0.82,
+  spinFrom: 0.25, spinFull: 1.2, spinSize: 1.3, spinLen: 0.75, baseAt: 1.08, baseWide: 0.82, spinStack: 5, spinMax: 1.6, spinGap: 0.16, // (spun faster: more rings stacked up the glass — the most, the turns a second for all of them, the gap between them × the glass's radius)
   riseFrom: 0.15, riseFull: 1.2, riseTurns: 1.6, riseTime: 1.25, riseGap: 0.7, riseStrands: 3, riseThick: 1.7,
   shakeFrom: 0.6, shakeFull: 3, shakeLen: 0.6, size: 1.14,
   landOn: true, landFrom: 0.12, landSpread: 2.2, landTime: 1.1, landRings: 2,
@@ -44,7 +44,7 @@ export type MotionIn = {
 
 export class MotionRibbons {
   private cv: HTMLCanvasElement | null = null
-  private kSpin = 0; private kShake = 0
+  private kSpin = 0; private kShake = 0; private kStack = 0
   private aSpin = 0; private aShake = 0
   private spinDir = 1; private shakeDir = 1
   private speed = 0
@@ -84,7 +84,7 @@ export class MotionRibbons {
     const turns = Math.abs(m.spin) / (Math.PI * 2)
     const spinW = ok ? sm(P.spinFrom, P.spinFull, turns) : 0
     const riseW = ok ? sm(P.riseFrom, P.riseFull, m.vy) * (1 - shakeW * 0.8) : 0
-    this.kSpin = ease(this.kSpin, spinW); this.kShake = ease(this.kShake, shakeW)
+    this.kSpin = ease(this.kSpin, spinW); this.kStack = ease(this.kStack, ok ? sm(P.spinFrom, Math.max(P.spinFrom + 0.05, P.spinMax), turns) : 0); this.kShake = ease(this.kShake, shakeW)
     // each ribbon's head runs on: the spin's with the base, the rise's up the glass, the shake's round it with the swing
     if (Math.abs(m.spin) > 0.05) this.spinDir = Math.sign(m.spin)
     this.aSpin += (m.spin * 0.55 + this.spinDir * 1.2 * this.kSpin) * dt
@@ -173,6 +173,22 @@ export class MotionRibbons {
         this.al[i] = Math.pow(1 - t, 1.3) * (0.12 + 0.88 * front) * (s ? 0.55 : 1)
       }
       add(this.kSpin * P.oSpin, P.thick * (s ? 0.7 : 1))
+    }
+    // spun faster: more rings stacked up the glass above it, each coming in as the spin passes its speed — each a little
+    // smaller, a little behind the one under it, running a touch quicker, so the stack shears as it turns
+    if (this.kSpin > 0.004 && this.kStack > 0.004) for (let j = 1; j < Math.max(1, Math.round(P.spinStack)); j++) {
+      const kj = Math.min(1, Math.max(0, this.kStack * (Math.round(P.spinStack) - 1) - (j - 1)))
+      if (kj < 0.01) continue
+      const rx = m.glass.r * P.baseWide * P.spinSize * (1 - j * 0.035), ry = rx * 0.2, span = Math.PI * 2 * P.spinLen * (0.4 + 0.6 * kj) * (1 - j * 0.06)
+      const lift = j * P.spinGap * m.glass.r
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, a = this.aSpin * (1 + j * 0.12) + j * 1.9 - this.spinDir * span * t, at = this.past(t * lag + j * 0.02, true, this.o)
+        const sn = Math.sin(a)
+        this.pts[i * 2] = at.x + Math.cos(a) * rx; this.pts[i * 2 + 1] = at.y - lift + sn * ry
+        const front = Math.min(1, Math.max(0, (sn + 0.2) / 0.4))
+        this.al[i] = Math.pow(1 - t, 1.3) * (0.12 + 0.88 * front) * (1 - j * 0.1)
+      }
+      add(this.kSpin * kj * P.oSpin, P.thick * (1 - j * 0.08))
     }
     // lifted: each wave, its strands one after another — springing from under the base (wide, round it), climbing round
     // the glass and hugging it (narrow low and high), faint behind it, then curling small and drifting off its top

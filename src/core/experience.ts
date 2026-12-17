@@ -55,7 +55,7 @@ import { GiftDrop } from '../scenes/films/gift-drop'
 import { WonkaSafe, SAFE } from '../scenes/films/wonka-safe'
 import { Lollipops, LOLLIPOPS } from '../scenes/films/lollipops'
 import { EmeraldDrop, GEM_GREEN } from '../scenes/films/emerald-drop'
-import { FilmTitle, FILM_TITLES, REVEAL } from '../ui/film-title'
+import { FilmTitle, FILM_TITLES, GLASS_TITLE, REVEAL } from '../ui/film-title'
 import { CinemaTitle } from '../ui/cinema-title'
 import { Sound } from '../audio/sound'
 import { WonkaCue, WONKA_CUE, voiceUrl } from '../ui/wonka-cue'
@@ -238,7 +238,7 @@ export class Experience {
     return !LITE && this.phase === 'idle' && !this.changing && !this.titleMode && !this.logoMode && this.filmTitle.settled && !this.filmOwed // (`changing` covers every crossing between scenes — a scene's own life after it has come, its train going by, say, does not hold the menu back)
   }
   get menu() {
-    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.secrets = this.secretsFound; this._menu.onText = (text, kind, px, gold) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px, gold ? HOUR_MENU.gold.value : null) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.filmTitle.found.add(scene) /* (played from the clock: straight in, no title sequence) */; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onEgg = (id) => (id ? this.eggShot.show(id) : this.eggShot.hide()); this._menu.onClose = () => { this.eggShot.hide(); this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
+    if (!this._menu) { this._menu = new HourMenu(() => this.globeCircle()); this._menu.secrets = this.secretsFound; this._menu.onText = (text, kind, px, gold) => { const c = this.globeCircle(); if (c) { this.filmTitle.hide(); this.filmTitle.showHeld(text, { x: c.x, y: c.y, w: c.r * 2 * HOUR_MENU.introWide }, kind === 'title' ? null : px, gold ? HOUR_MENU.gold.value : null) } }; this._menu.onOpen = () => { this.sound.menuSound('open'); this.introAt = HOUR_MENU.intro ? performance.now() + HOUR_MENU.introAfter * 1000 : -1 }; this._menu.onPlay = (scene) => { if (this.cfg.scene === scene || this.changing) return; this.filmTitle.found.add(scene) /* (played from the clock: straight in, no title sequence) */; this.prepare(scene as SceneId); this.flashToT = 0; this.flashTo = scene as SceneId }; this._menu.onGather = () => { this.sound.warmTick(); this.sound.menuHold = HOUR_MENU.hold; this.sound.menuSound('hold') }; this._menu.onLetGo = () => this.sound.menuSoundStop(); this._menu.onTick = (big, step, pan) => { if (big || this.sound.mix.tickSmall > 0) this.sound.menuTick(big, step, pan) }; /* (the tick: the films' big markers; the small ones only if given a volume) */ this._menu.onEgg = (id) => (id ? this.eggShot.show(id) : this.eggShot.hide()); this._menu.onClose = () => { this.eggShot.hide(); this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide();  this.shake.frozen = false; this.sound.stopHintVoice() }; this._menu.onPick = (i, _film, known) => { this.introAt = -1; if (this.filmTitle.held) this.filmTitle.hide(); const key = i % (BETWEEN + 1) || known ? null : `riddle-${RIDDLE_KEYS[i / (BETWEEN + 1)]}`; const url = key ? HINT_VOICES[key] : undefined; if (url) void this.sound.hintSay(url, false, true); else this.sound.stopHintVoice() }; this.scene.add(this._menu.group) } // (Santa says the riddle, if its recording is in assets/audio/hints)
     return this._menu
   }
   get reel() {
@@ -257,7 +257,7 @@ export class Experience {
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
   /** the film's title, struck in the first time its scene is found */
-  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); f.onJingle = () => { this.sound.hushMusic(this.jingleHush); this.sound.filmJingle() }; f.onInk = () => { if (!this.titleMode && !this.logoMode) { this.filmInT = 0; if (RACK.on) this.rackT = 0 } }; return f })()
+  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); f.globeAt = () => this.globeCircle(); f.onGlass = (form, dry, write, tex, aspect) => { const m = this.globe.mist, G = GLASS_TITLE; m.form.value = form; m.dry.value = dry; m.write.value = write; m.setText(tex, aspect); m.opacity.value = G.mist; m.clear.value = G.clear; m.centre.value = G.centre; m.patchy.value = G.patchy; m.size.value.set(G.mistW * 1.5, G.mistH * 1.5); m.text.value.x = G.wide; m.text.value.y = G.up }; f.onJingle = () => { this.sound.hushMusic(this.jingleHush); this.sound.filmJingle() }; f.onInk = () => { if (!this.titleMode && !this.logoMode) { this.filmInT = 0; if (RACK.on) this.rackT = 0 } }; return f })()
   private foundWait = 0
   private filmOwed: string | null = null
   private filmSceneWas = ''
@@ -856,7 +856,7 @@ export class Experience {
           // (so close: a gust of the tornado, dying away — the first time on its own; Santa's hint only from the second
           //  near miss on, while Oz is still to be found)
           this.nearMiss.spinShort(this.spinFastFor / Math.max(0.1, this.twistAfter))
-          if (!this.ozFound && (this.spinNearMisses++ > 0 || !NEAR_MISS.on)) this.hint.show(this.spinHintText, true, 'spin')
+          if (!this.ozFound && (this.spinNearMisses++ > 0 || !NEAR_MISS.on) && this.spinHintIn !== this.cfg.scene) { this.spinHintIn = this.cfg.scene; this.hint.show(this.spinHintText, true, 'spin') } // (the yellow brick road: once a visit to a scene)
         }
         this.spinFastFor = 0
       }
@@ -1781,6 +1781,9 @@ export class Experience {
   private knockHintAt = -1
   /** the scene the knock hint was last said in ('' once another scene comes: it may be said again there) */
   private knockHintIn = ''
+  /** the scene the yellow brick road's hint was said in (said once a visit: not again until another scene has come) */
+  private spinHintIn = ''
+  private voiceScene = ''
   /** Home Alone: away from the tab at least this long (s), and on coming back the scene has changed */
   homeAway = 2
   private hiddenAt = -1
@@ -1828,7 +1831,7 @@ export class Experience {
     if (now - last < 0.25) return true
     this.polarTimes = this.polarTimes.filter((t) => now - t < this.polarWindow)
     this.polarTimes.push(now)
-    if (this.phase === 'idle' && !this.logoMode && !LITE) this.motionRibbons.knock(this.polarTimes.length, this.polarHits) // (rings round the glass, one more for each knock in the run)
+    if (this.phase === 'idle' && !this.logoMode && !LITE && !this.tutorial.active) this.motionRibbons.knock(this.polarTimes.length, this.polarHits) // (rings round the glass, one more for each knock in the run)
     // the glass rings as it is knocked down: the hint waits — said only if no second knock comes in time
     if (!this.polarFound && this.polarTimes.length === 1) this.knockHintAt = now + this.polarWindow
     else if (this.polarTimes.length >= 2) this.knockHintAt = -1
@@ -2393,7 +2396,7 @@ export class Experience {
       return
     }
     // turning the globe turns a hand, one step for each few degrees: spun to the right, the hours go on one by one;
-    // spun to the left, the minutes go on five by five
+    // spun to the left, the minute hand goes back five by five (anticlockwise)
     if (Math.abs(this.physics.spinRate) < 1e-3) { this.clockTurn *= 0.9; return }
     this.clockTurn += this.physics.spinRate * dt
     const step = (CROOKED.step * Math.PI) / 180
@@ -2404,7 +2407,7 @@ export class Experience {
       this.clockWait = 1 / Math.max(0.2, CROOKED.stepsPerSecond)
       const right = this.clockTurn > 0
       this.clockTurn -= (right ? 1 : -1) * step
-      clk.step(right ? 1 : 0, right ? 0 : 5) // (an hour, or five minutes: always a clean time)
+      clk.step(right ? 1 : 0, right ? 0 : -5) // (an hour on, or five minutes back: always a clean time)
       this.sound.clockStep(right)
       if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.tollT = 0; this.tollSide = Math.random() < 0.5 ? -1 : 1; this.shakeNow(0.6); this.clockTurn = 0; (clk as { burst?: () => void }).burst?.(); const g = this.globe.group; this.midnightBats.start(g.position, GLOBE.radius * g.scale.x, this.camera); break } // (and a flock of them loose in the room) // (and the bats burst out of the clock)
     }
@@ -2468,11 +2471,12 @@ export class Experience {
     // scratched long enough, the glass cracks and its top bursts (see glass-break.ts)
     this.glassBreak = new GlassBreak(this.globe)
     this.scene.add(this.glassBreak.shards)
-    this.scene.add(this.glassBreak.drops)
+    // (its own white beads running out of the cracks are not added: the water falls as beads on the lens — post.breakDrops)
     this.glassBreak.onCrack = (k) => this.sound.glassCrack(k)
     this.glassBreak.onBurst = () => {
       this.foundSecret(this.cfg.scene === 'plasma' ? 'E30' : this.cfg.scene === 'emerald' ? 'E06' : 'E05')
       this.sound.glassShatter()
+      this.post.breakDrops.start() // (its water spills and falls round it, in beads in front of the camera)
       // Oz: the witch's hat goes with the top — flung off, it lands on the floor in the water, and melts
       if (this.cfg.scene === 'emerald' && this.ozHat?.visible && this.hatK > 0.9) this.witchMelt.start(this.ozHat, this.globe.group.position, GLOBE.radius * this.globe.group.scale.x)
       // Santa: Oz — the witch melting; Plasma — the lights gone; anywhere else — careful!
@@ -2851,7 +2855,7 @@ export class Experience {
       let fired = false
       let pullK = 0
       let loop = -1
-      this.shake.onGrab = () => { if (this.phase === 'idle' && !this.logoMode && !LITE) this.motionRibbons.grab() } // (taken hold of: a ring tightens round the glass)
+      this.shake.onGrab = () => { if (this.phase === 'idle' && !this.logoMode && !LITE && !this.tutorial.active) this.motionRibbons.grab() } // (taken hold of: a ring tightens round the glass)
       this.shake.onTap = (ev) => {
         if (this.tutorial.active) return false // (the lesson: nothing but the globe meanwhile)
         // a Christmas ball on the floor can be picked up and dragged about
@@ -3219,6 +3223,8 @@ export class Experience {
       }
     }
     if (this.knockHintIn && this.knockHintIn !== this.cfg.scene) this.knockHintIn = ''
+    if (this.spinHintIn && this.spinHintIn !== this.cfg.scene) this.spinHintIn = ''
+    if (this.cfg.scene !== this.voiceScene) { this.voiceScene = this.cfg.scene; this.sound.newScene() } // (Santa's lines: each once a visit to a scene)
     const ph = this.physics
     this.shake.windowMotion(dt)
     // the hanging ornaments are jolted by the window being shaken, and a little by the globe being shaken by hand
@@ -3505,7 +3511,7 @@ export class Experience {
     // the town hall stays facing us while the globe is spun round it: it only leans round a few degrees the way it is
     // turning (more the faster, eased, never past `max`), and settles back to the front
     if (this.current && this.currentIsScene) {
-      const T = this.towerFollow, hold = this.cfg.scene === 'clocktower' || this.cfg.scene === 'crooked' // (the crooked clock too: its face stays to us while its hands are turned)
+      const T = this.towerFollow, hold = this.cfg.scene === 'clocktower' // (the crooked clock's clockwork turns with the globe; its hands keep to the front themselves)
       const want = hold ? THREE.MathUtils.clamp(ph.spinRate * T.gain, -T.max * Math.PI / 180, T.max * Math.PI / 180) : 0
       this.towerYaw += (want - this.towerYaw) * (1 - Math.exp(-dt * T.ease))
       if (hold) this.current.rotation.y = -this.spinNow + this.towerYaw // (other scenes' own turn is left alone)
@@ -3600,7 +3606,7 @@ export class Experience {
     // flexing more than the glass — a cartoon thud without a cartoon look. (Squashed from the bottom, so it stays put.)
     {
       const L = this.landSquash
-      if (ph.landed > 0) { this.squashV -= ph.landed * L.amount * 40; this.startle.knock(ph.landed); this.snow.puff(ph.landed); if (this.phase === 'idle' && !this.logoMode) this.motionRibbons.land(ph.landed) } // (and the scene inside takes a fright)
+      if (ph.landed > 0) { this.squashV -= ph.landed * L.amount * 40; this.startle.knock(ph.landed); this.snow.puff(ph.landed); if (this.phase === 'idle' && !this.logoMode && !this.tutorial.active) this.motionRibbons.land(ph.landed) } // (and the scene inside takes a fright)
       this.squashV += (-L.spring * L.spring * this.squash - 2 * L.spring * L.damp * this.squashV) * Math.min(dt, 1 / 30)
       this.squash += this.squashV * Math.min(dt, 1 / 30)
       // (only the base squashes: the glass stays round — its refraction is worked out for a sphere, and a squashed one
@@ -3760,6 +3766,7 @@ export class Experience {
     IDLE_BUSINESS.hold = this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
+      arriving: this.phase !== 'idle',
       handled: ph.holding || performance.now() / 1000 - this.handledAt < 1 || (this.shake.motionEnabled && TOUCH && ph.turbulence > 0.2),
       push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
       look,
@@ -3798,6 +3805,8 @@ export class Experience {
     }
     this.globe.scratches.update()
     this.globe.prints.update(dt)
+    this.globe.mist.update(this.camera)
+    if (this.globe.mist.mesh) this.post.breakDrops.update(dt, this.globeCircle(), { mesh: this.globe.mist.mesh, camera: this.camera, radius: GLOBE.radius, cut: this.globe.cut.value, jag: this.globe.cutJag.value }) // (on the glass itself: turning with it, never above where it is broken)
     this.sky.noChimes = this.cfg.scene === 'wonka' // (the note ornaments are not hung in Wonka's world)
     this.snow.candy.value = this.cfg.scene === 'wonka' ? 1 : 0 // (in Wonka's globe it is sweets that fall, not snow)
     this.safeStep(); if (this.safe.group.visible) this.safe.update(dt)
@@ -4172,10 +4181,13 @@ export class Experience {
     if ((this.filmTitle.revealingNow || this.noFlashFor > 0) && !this.flashFree) this.post.blind.value = 0 // (a new change begun since — its own flash is shown) // (a film's own arrival flash, still running under its title: the ink opens onto the scene, not onto white)
     if (!LITE && this.globe) { // (ribbons with the globe's moves, round the glass as it is about to be drawn)
       const gc = this.globeCircle(), ph = this.physics
+      const moving = this.phase === 'idle' && !this.changing && !this.logoMode && !this.tutorial.active // (the moves' own soft sounds: not in a change, nor in the lesson)
+      this.sound.globeMove(dt, moving ? ph.vel.y : 0, moving ? ph.spinRate / (Math.PI * 2) : 0)
       if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
         pull: this.heldOrnament >= 0 && this.heldPull > 0.02 ? (() => { const o = this.sky.ornamentOnScreen(this.heldOrnament); return { x: o.x, y: o.y, r: o.r, k: this.heldPull } })() : null,
-        change: !this.logoMode && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,
-        allowed: this.phase === 'idle' && !this.changing && !this.logoMode && !this._menu?.isOpen && !this.filmTitle.showing && this.twistT < 0 })
+        change: !this.logoMode && !this.tutorial.active && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,
+        allowed: this.phase === 'idle' && !this.changing && !this.logoMode && !this.tutorial.active && // (none while the lesson runs)
+           !this._menu?.isOpen && !this.filmTitle.showing && this.twistT < 0 })
     }
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
     // frame). Everything still runs every frame — only the drawing waits — so it costs less, not more.
