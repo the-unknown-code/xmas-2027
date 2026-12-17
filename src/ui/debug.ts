@@ -43,7 +43,6 @@ import { CAPTION_PLACE } from './sparkle-caption'
 import { TICKET, TICKET_GOLD } from '../scenes/films/polar'
 import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE , TREES_DRAUGHT, HOUSE_COLOUR } from '../scenes/classic'
 import { BACKDROP_SWAP, BACKDROP_SOFT, SPIDER_HANG, POLAR_AURORA, SEQUOIA_FRONT } from '../backdrop/mood'
-import { LIVING_FAVICON } from './living-favicon'
 import { FESTOON, FOIL, OOMPAS, TIN, WONKA_BAR } from '../scenes/scenes'
 import { TIN_MOUTH } from '../scenes/films/oz'
 import { WONKA_FALL, OOMPA_TWIST, WONKA_COLOUR } from '../scenes/films/wonka'
@@ -192,9 +191,6 @@ export function initDebug(xp: Experience, visible = true) {
   const hideUi = (on: boolean) => document.body.classList.toggle('hide-ui', on)
   hideUi(VIEW.hideUi)
   gui.add(VIEW, 'hideUi').name('Hide UI around the globe').onChange(hideUi)
-  { const f = gui.addFolder('🖼 Living favicon'); f.close()
-    f.add(LIVING_FAVICON, 'fps', 1, 30, 1).name('Frames a second')
-    f.add(LIVING_FAVICON, 'spin', 0, 1, 0.01).name('Snowflake turns (turns a second)') }
   ;(window as any).__gui = gui // (the panel, reachable from the console when debugging)
   if (visible) new OrnamentDebug(xp) // (labels on the ornaments: what each does, and the Wonka sequence)
   gui.domElement.style.zIndex = '10'

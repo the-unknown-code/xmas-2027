@@ -115,16 +115,15 @@ const WORLD_KEYS: (keyof GlobeConfig)[] = ['scene', 'seed']
 const easeOutBack = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
 
 
-// iPhones and iPads use WebGL2: that path is known to work there, while Safari's WebGPU (which the
-// page only gets over HTTPS) showed a black screen. ?webgpu forces WebGPU to test it, ?webgl forces
-// the fallback anywhere.
+// WebGPU wherever the browser has it — iPhones and iPads too, from iOS 26: there it keeps a much steadier frame than
+// WebGL2 (timed on an iPhone 14: 12 late frames in 240 against 83). Without it (older iOS) the renderer falls back to
+// WebGL2 by itself. ?webgl forces the fallback anywhere, to compare.
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 const QUERY = new URLSearchParams(location.search)
 const GPU_TIME = !import.meta.env.PROD && QUERY.has('gputime')
 const PIVOT = new THREE.Vector3(0, -1.12, 0) // the globe turns about the foot of its base
 const TURNED = new THREE.Vector3()
-const FORCE_WEBGL = QUERY.has('webgl') || (IOS && !QUERY.has('webgpu'))
+const FORCE_WEBGL = QUERY.has('webgl')
 
 /** the idle scene: seconds for the smoke to fill the glass, and for it to clear */
 const SEANCE = { rise: 5, clear: 2.6 }
