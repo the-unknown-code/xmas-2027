@@ -7,6 +7,7 @@
  *   ?nobackdrop  the backdrop: drawn once, never again
  *   ?nomusic     the films' music: not fetched (nor decoded) in the background
  *   ?noloop      nothing drawn at all after loading: only the browser's own frames are timed (the floor)
+ *   ?fps30       drawn every other frame: a steady 30 a second instead of an uneven 50
  */
 const Q = new URLSearchParams(location.search)
 export const TEST = {
@@ -16,6 +17,7 @@ export const TEST = {
   nobackdrop: Q.has('nobackdrop'),
   nomusic: Q.has('nomusic'),
   noloop: Q.has('noloop'),
+  fps30: Q.has('fps30'),
 }
 /** the switches that are on, by name */
 export const TEST_ON = (Object.keys(TEST) as (keyof typeof TEST)[]).filter((k) => TEST[k])

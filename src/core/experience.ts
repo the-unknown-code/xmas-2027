@@ -3177,7 +3177,8 @@ export class Experience {
   slowMs = Math.max(0, Number(QUERY.get('slow')) || 0)
   /** how long the last frame's own work took on the main thread (ms): read by ?fps */
   tickMs = 0
-  private tick = () => { const a = performance.now(); this.tickBody(); this.tickMs = performance.now() - a }
+  private skipped = false
+  private tick = () => { if (TEST.fps30 && (this.skipped = !this.skipped)) return; const a = performance.now(); this.tickBody(); this.tickMs = performance.now() - a } // (?fps30: every other frame)
   private tickBody = () => {
     if (this.slowMs > 0) { const end = performance.now() + this.slowMs; while (performance.now() < end) { /* (busy: a slow machine) */ } }
     this.clock.update()

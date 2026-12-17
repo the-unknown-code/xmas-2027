@@ -113,7 +113,7 @@ if (trail) {
   trail.onStroke = (s) => xp.drawnOnGlass(s) // (an ∞ drawn on the glass: The NeverEnding Story)
   trail.onSmear = (v, pan) => xp.sound.smear(v, pan) // (and the finger squeaks on it)
 }
-new LivingFavicon().start() // (the Snowreel mark in the tab, its reel turning)
+if (!LITE) new LivingFavicon().start() // (the Snowreel mark in the tab, its reel turning — not on phones: no tab icon to see, and a PNG made 12 times a second)
 xp.onProgress = (k, what) => preloader.set(k, what)
 try {
   await xp.init()
