@@ -728,7 +728,7 @@ export class Post {
       this.wrapped.set(base, node)
     }
     let p = this.pipes.get(node)
-    if (!p) { p = new THREE.RenderPipeline(this.renderer); p.outputNode = node; this.pipes.set(node, p) }
+    if (!p) { p = new THREE.RenderPipeline(this.renderer); p.outputNode = vec4(node.rgb, 1); this.pipes.set(node, p) } // (opaque on screen: the scene's alpha marks the bare backdrop for the glass — render/globe.ts)
     this.active = p
   }
 

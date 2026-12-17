@@ -1727,7 +1727,9 @@ export class MoodController {
     const swayed = vec2(sp.x.mul(sc).sub(sp.y.mul(sn)), sp.x.mul(sn).add(sp.y.mul(sc))).div(vec2(this.aspect, 1)).add(0.5).sub(this.sway.xy)
     // (moved wherever a tree is, here or where it is bent from — so a tree is carried over, not just thinned — and only
     // there: the sky and hills keep still. Any tree, far in the mist or near.)
-    scene.backgroundNode = this.backdropAt(vec2(swayed.x.sub(eye.mul(this.eyeShift)), swayed.y))
+    // (alpha 0: where the picture is still only backdrop the glass can tell, from the copy of the picture it already
+    //  makes — no second copy, of the depth, needed; the effects pass puts alpha back to 1)
+    scene.backgroundNode = vec4(this.backdropAt(vec2(swayed.x.sub(eye.mul(this.eyeShift)), swayed.y)), 0)
 
     this.key.position.set(-3, 5, 4)
     scene.add(this.key, this.hemi)

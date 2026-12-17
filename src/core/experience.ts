@@ -670,7 +670,7 @@ export class Experience {
     }
     const group = buildScene(id, this.cfg.seed)
     this.prepared = { id, seed: this.cfg.seed, group }
-    this.preparedReady = this.renderer.compileAsync(group, this.camera, this.scene).catch(() => {})
+    this.preparedReady = this.compileAll(group)
   }
   /** the witch's hat on top of the globe while in Oz: made (and compiled) with the scene; how far it has dropped on (0 … 1) */
   private ozHat: THREE.Group | null = null
@@ -789,7 +789,7 @@ export class Experience {
           // (what a scene hides at first — a ticket that comes later, say — is shown for the warming too, or its
           // shader would only be built when it first appears)
           cur.group.traverse((o) => { if (!o.visible) { o.visible = true; cur.hidden.push(o) } })
-          Promise.all([this.renderer.compileAsync(cur.group, this.camera, this.scene).catch(() => {}), this.hatReady]).then(() => { cur.ready = true })
+          Promise.all([this.compileAll(cur.group), this.hatReady]).then(() => { cur.ready = true })
         }, 0)
       }
       const idle = (window as any).requestIdleCallback as ((f: () => void, o?: object) => void) | undefined
@@ -3112,10 +3112,18 @@ export class Experience {
     const go = () => {
       if (this.ahead !== cur) return
       cur.group = buildScene(cur.id, cur.seed)
-      this.renderer.compileAsync(cur.group, this.camera, this.scene).catch(() => {}).then(() => { cur.ready = true })
+      this.compileAll(cur.group).then(() => { cur.ready = true })
     }
     const idle = (window as any).requestIdleCallback as ((f: () => void, o?: object) => void) | undefined
     idle ? idle(go, { timeout: 2000 }) : setTimeout(go, 0)
+  }
+  /** a scene's shaders made ahead, out of sight — its hidden parts too (what it shows only later: a swarm, a burst, a
+   *  glow): the renderer skips what is hidden, and each of those would otherwise be made while drawing, the moment it
+   *  first shows — a stall, felt as a freeze (above all on phones) */
+  private compileAll(group: THREE.Object3D) {
+    const hidden: THREE.Object3D[] = []
+    group.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true } })
+    return this.renderer.compileAsync(group, this.camera, this.scene).catch(() => {}).finally(() => hidden.forEach((o) => (o.visible = false)))
   }
   private takeAhead(c: GlobeConfig) {
     const a = this.ahead
@@ -4259,6 +4267,13 @@ export class Experience {
    *  resizes the picture's buffers, which costs a hitch of its own on slower machines — up and down again, over and
    *  over, was felt as freezes */
   adaptUpAfter = 30
+  /** how long the picture must stay slow before the resolution is lowered, and fast before it is raised (s); and how
+   *  many changes in all a visit may make before it is left where it is (each one rebuilds the picture's buffers: a
+   *  hitch — near the edge, up and down over and over was felt as freezes) */
+  adaptSlowFor = 3
+  adaptFastFor = 5
+  adaptMaxChanges = 4
+  private adaptChanges = 0
   private adaptDownAt = -1e9
   private adapt(frameTime: number) {
     if (frameTime <= 0 || frameTime > 0.5) return // tab was in the background
@@ -4274,14 +4289,16 @@ export class Experience {
     let next = this.scale
     // (past the lowest resolution, the next steps down: the backdrop repainted every other frame, then every third
     // with fewer flakes drawn; on the way back up those come back first, then the resolution)
-    if (this.slowFor > 1.2 && this.scale <= QUALITY.minScale && this.degrade < 2) { this.setDegrade(this.degrade + 1); this.slowFor = 0; return }
-    if (this.fastFor > 2.5 && this.degrade > 0) { this.setDegrade(this.degrade - 1); this.fastFor = 0; return }
-    if (this.slowFor > 1.2 && this.scale > QUALITY.minScale) next = Math.max(QUALITY.minScale, this.scale - 0.1)
-    else if (this.fastFor > 2.5 && this.scale < 1) next = Math.min(1, this.scale + 0.1)
+    if (this.adaptChanges >= this.adaptMaxChanges) return // (settled: left where it is for the rest of the visit)
+    if (this.slowFor > this.adaptSlowFor && this.scale <= QUALITY.minScale && this.degrade < 2) { this.setDegrade(this.degrade + 1); this.slowFor = 0; return }
+    if (this.fastFor > this.adaptFastFor && this.degrade > 0) { this.setDegrade(this.degrade - 1); this.fastFor = 0; return }
+    if (this.slowFor > this.adaptSlowFor && this.scale > QUALITY.minScale) next = Math.max(QUALITY.minScale, this.scale - 0.1)
+    else if (this.fastFor > this.adaptFastFor && this.scale < 1) next = Math.min(1, this.scale + 0.1)
     if (next !== this.scale) {
       if (next < this.scale) this.adaptDownAt = this.elapsed
       this.scale = next
       this.slowFor = this.fastFor = 0
+      this.adaptChanges++
       this.renderer.setPixelRatio(this.basePixelRatio() * this.scale)
       this.renderer.setSize(innerWidth, innerHeight)
     }
