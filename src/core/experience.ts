@@ -3000,7 +3000,7 @@ export class Experience {
     for (const o of extras) o.visible = true
     await this.renderer.compileAsync(this.scene, this.camera).catch(() => {})
     for (const o of extras) o.visible = false
-    this.renderer.setAnimationLoop(this.tick)
+    this.renderer.setAnimationLoop(TEST.noloop ? null : this.tick) // (?noloop: nothing drawn, to time the browser alone)
   }
 
   get config() {

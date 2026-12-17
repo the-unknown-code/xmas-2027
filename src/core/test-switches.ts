@@ -6,6 +6,7 @@
  *   ?noglass     the glass of the globe (and its bending of what is behind it)
  *   ?nobackdrop  the backdrop: drawn once, never again
  *   ?nomusic     the films' music: not fetched (nor decoded) in the background
+ *   ?noloop      nothing drawn at all after loading: only the browser's own frames are timed (the floor)
  */
 const Q = new URLSearchParams(location.search)
 export const TEST = {
@@ -14,6 +15,7 @@ export const TEST = {
   noglass: Q.has('noglass'),
   nobackdrop: Q.has('nobackdrop'),
   nomusic: Q.has('nomusic'),
+  noloop: Q.has('noloop'),
 }
 /** the switches that are on, by name */
 export const TEST_ON = (Object.keys(TEST) as (keyof typeof TEST)[]).filter((k) => TEST[k])

@@ -26,9 +26,9 @@ export class FpsMeter {
     if (now - this.shownAt > 500 && this.times.length > 10) {
       this.shownAt = now
       const t = this.times, avg = t.reduce((a, b) => a + b, 0) / t.length, worst = Math.max(...t)
-      const late = t.filter((x) => x > 25).length // (frames that took more than 1½ frames at 60)
+      const late = t.filter((x) => x > 20).length, dropped = t.filter((x) => x > 34).length // (a little late; a whole frame or more missed, at 60)
       const js = this.js, jsAvg = js.reduce((a, b) => a + b, 0) / js.length, jsLate = js.filter((x) => x > 12).length
-      this.el.textContent = `${(1000 / avg).toFixed(0)} fps · worst ${worst.toFixed(0)} ms · late ${late}/${t.length}\njs ${jsAvg.toFixed(1)} ms · max ${Math.max(...js).toFixed(0)} · over 12 ms ${jsLate}\n${this.describe()}\noff: ${TEST_ON.length ? TEST_ON.join(' ') : 'nothing'}`
+      this.el.textContent = `${(1000 / avg).toFixed(0)} fps · worst ${worst.toFixed(0)} ms · late ${late} · dropped ${dropped} /${t.length}\njs ${jsAvg.toFixed(1)} ms · max ${Math.max(...js).toFixed(0)} · over 12 ms ${jsLate}\n${this.describe()}\noff: ${TEST_ON.length ? TEST_ON.join(' ') : 'nothing'}`
     }
     requestAnimationFrame(this.frame)
   }
