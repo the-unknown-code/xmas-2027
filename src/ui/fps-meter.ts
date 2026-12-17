@@ -2,7 +2,7 @@ import { TEST_ON } from '../core/test-switches'
 
 /**
  * ?fps: a small readout in the top left corner, for timing the page on a device (a phone) — frames a second, the worst
- * frame of the last few seconds, how many frames came late, how it is drawn (WebGPU or WebGL2) and with how much snow,
+ * frame of the last few seconds, how many frames came late, how long the page's own work took each frame (js), how it is drawn (WebGPU or WebGL2) and with how much snow,
  * and which test switches are on (core/test-switches.ts). It times the browser's own frames, whatever draws them.
  */
 export class FpsMeter {
@@ -11,7 +11,8 @@ export class FpsMeter {
   private times: number[] = [] // (frame lengths, ms, of the last few seconds)
   private shownAt = 0
 
-  constructor(private describe: () => string) {
+  private js: number[] = [] // (the page's own work each frame, ms)
+  constructor(private describe: () => string, private work: () => number = () => 0) {
     const s = this.el.style
     Object.assign(s, { position: 'fixed', left: '8px', top: '8px', zIndex: '99999', font: '12px/1.4 monospace', color: '#fff', background: 'rgba(0,0,0,0.65)', padding: '6px 8px', borderRadius: '6px', pointerEvents: 'none', whiteSpace: 'pre' })
     document.body.appendChild(this.el)
@@ -19,14 +20,15 @@ export class FpsMeter {
   }
 
   private frame = (now: number) => {
-    if (this.last) this.times.push(now - this.last)
+    if (this.last) { this.times.push(now - this.last); this.js.push(this.work()) }
     this.last = now
-    if (this.times.length > 240) this.times.splice(0, this.times.length - 240) // (about 4 s at 60)
+    if (this.times.length > 240) { this.times.splice(0, this.times.length - 240); this.js.splice(0, this.js.length - 240) } // (about 4 s at 60)
     if (now - this.shownAt > 500 && this.times.length > 10) {
       this.shownAt = now
       const t = this.times, avg = t.reduce((a, b) => a + b, 0) / t.length, worst = Math.max(...t)
       const late = t.filter((x) => x > 25).length // (frames that took more than 1½ frames at 60)
-      this.el.textContent = `${(1000 / avg).toFixed(0)} fps · worst ${worst.toFixed(0)} ms · late ${late}/${t.length}\n${this.describe()}\noff: ${TEST_ON.length ? TEST_ON.join(' ') : 'nothing'}`
+      const js = this.js, jsAvg = js.reduce((a, b) => a + b, 0) / js.length, jsLate = js.filter((x) => x > 12).length
+      this.el.textContent = `${(1000 / avg).toFixed(0)} fps · worst ${worst.toFixed(0)} ms · late ${late}/${t.length}\njs ${jsAvg.toFixed(1)} ms · max ${Math.max(...js).toFixed(0)} · over 12 ms ${jsLate}\n${this.describe()}\noff: ${TEST_ON.length ? TEST_ON.join(' ') : 'nothing'}`
     }
     requestAnimationFrame(this.frame)
   }
