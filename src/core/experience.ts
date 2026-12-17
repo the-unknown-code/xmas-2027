@@ -97,6 +97,7 @@ import { QUALITY } from './quality'
 import { Globe } from '../render/globe'
 import { MoonSpears } from '../render/moon-spears'
 import { MoonCrags } from '../render/moon-crags'
+import { GlassAlbum } from '../render/glass-album'
 import { ROCKET, buildScene, disposeScene, freightScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
 import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
 import { ShakeInput } from '../physics/shake'
@@ -960,6 +961,7 @@ export class Experience {
       if (t > Math.max(7, END + this.twistSettle * 1.6 + 0.2)) { this.world.twistMix.value = 1; this.world.twistUp.value = 1; this.world.twistLinger = 0; this.world.resetTwist(); this.twistT = -1; this.post.blind.value = 0; this.world.twistHold = this.world.twistDrop = 0; this.world.still.value = 0; this.baubles.heavy = 1; this.twistQuiet = false; this.gFall.on = false }
     }
     if (this.anaglyphOffAt > 0 && performance.now() / 1000 >= this.anaglyphOffAt) { this.anaglyphOffAt = -1; if (this.anaglyph) this.toggleAnaglyph() } // (the shaken-in 3-D, back to normal)
+    this.album.update(dt)
     this.nearMiss.update(dt)
     if (this.nearMiss.tip !== this.tipWas) { this.tipWas = this.nearMiss.tip; document.body.style.setProperty('--frame-tip', `${this.tipWas.toFixed(3)}deg`) } // (the frame almost tipping over)
     { // the note ornaments: lit as their notes are played right (quickly on, out at once if broken), all out a moment
@@ -1519,7 +1521,8 @@ export class Experience {
     this.shake.windowOff = this.tutorial.active // (the lesson: the browser window's moves don't reach the globe)
     { const want = this.tutorial.active ? TUTORIAL.dark : 0; this.lessonDark += (want - this.lessonDark) * (1 - Math.exp(-dt * (want > this.lessonDark ? 2.5 : 3 / Math.max(0.1, TUTORIAL.lightsUp)))) } // (and after it, the light comes back slowly, like a theatre's)
     void 0 // (the title and lesson: the room already dark as the ink opens it, and behind the cards)
-    this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK, this.midnightDark, this.lessonDark)
+    this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK, this.midnightDark, this.lessonDark, this.album.dark)
+    this.album.boost.value = 1 / Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))) // (the pieces kept clear of the room's dimming)
     if (this.emptyGlobe) this.heroShown(false) // (the lesson's first globe: no central tree, until the first shake)
     this.post.eyesMany.value = dark
   }
@@ -1657,6 +1660,21 @@ export class Experience {
   readonly moonSpears = new MoonSpears()
   /** …and crags of card either side of it, on the floor */
   readonly moonCrags = new MoonCrags()
+  /** the collection (the share button): the globe in pieces, a film in each, the secrets as crumbs round them */
+  readonly album = new GlassAlbum({
+    camera: () => this.camera,
+    globe: () => (this.globe ? { position: this.globe.group.position, scale: this.globe.group.scale.x * GLOBE.radius } : null),
+    circle: () => this.globeCircle(),
+    films: () => this.filmsFound,
+    secrets: () => this.secretsFound,
+    postcard: () => this.onPostcard?.(),
+  })
+  /** the postcard (the ui's share card), opened from the collection */
+  onPostcard: (() => void) | null = null
+  openAlbum() {
+    if (this.phase !== 'idle' || this.changing || !this.filmTitle.settled || this.tutorial.active) return // (not in the middle of a scene coming, or a film's title)
+    this.album.open()
+  }
   /** how hard the picture is shaken when the capsule strikes (0 = not) */
   impactShake = 1
   private flashed = false
@@ -2496,6 +2514,9 @@ export class Experience {
     this.scene.add(this.glassBreak.shards)
     // (its own white beads running out of the cracks are not added: the water falls as beads on the lens — post.breakDrops)
     this.glassBreak.onCrack = (k) => this.sound.glassCrack(k)
+    this.album.onCrack = (k) => this.sound.glassCrack(k)
+    { let hid: THREE.Object3D[] = []; this.album.onSolid = (on) => { for (const m of hid) m.visible = true; hid = []; if (on && this.globe) for (const m of this.globe.group.children) if ((m as THREE.Mesh).isMesh && m.visible && (m as THREE.Mesh).geometry.type === 'SphereGeometry') { m.visible = false; hid.push(m) } } } // (broken: the globe's whole glass and the round shells inside it — its haze, its shade, its mist — are not there behind the pieces)
+    this.album.onBurst = () => this.sound.glassShatter() // (the thump and the shatter: a small explosion)
     this.glassBreak.onBurst = () => {
       this.foundSecret(this.cfg.scene === 'plasma' ? 'E30' : this.cfg.scene === 'emerald' ? 'E06' : 'E05')
       this.sound.glassShatter()
@@ -2702,7 +2723,8 @@ export class Experience {
     }
     this.world = new World()
     this.scene.add(this.world.group)
-    this.scene.add(this.moonSpears.group, this.moonCrags.group)
+    this.scene.add(this.moonSpears.group, this.moonCrags.group, this.album.group)
+    setTimeout(() => { this.album.prepare(); this.compileAll(this.album.group).catch(() => {}) }, 4000) // (its pieces cut and shader made ahead, in a quiet moment)
     this.snow = new Snow(this.renderer, this.isWebGPU)
     this.snowCount = this.snow.count
     this.globe.group.add(this.snow.object)
@@ -3850,7 +3872,7 @@ export class Experience {
       L.group.visible = on
       if (on) { const g = this.globe.group; L.place(g.position, GLOBE.radius * g.scale.x, this.camera); L.update(dt, this.world.twister.value, this.twistDir) } else L.unplace() }
     this.safe.overlay(this.camera, this.safe.group.visible && !this._menu?.isOpen && !this._reel?.isOpen) // (his silhouette, sharp, over the picture)
-    this.glassBreak.enabled = !this.tutorial.active && this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
+    this.glassBreak.enabled = !this.album.isOpen && !this.tutorial.active && this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
     { // the tornado whirls the broken glass up off the floor too (render/glass-break.ts SHARD_WIND)
       const t = this.twistT, e = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
       this.glassBreak.wind = t < 0 ? 0 : e(t / 1.2) * (1 - e((t - 3.8) / 0.6))
@@ -3873,7 +3895,7 @@ export class Experience {
     this.hintRibbon.onRing ??= (d, pan) => this.sound.ribbonSweep(d, pan) // (its glittering sweep)
     // the hint ribbon: only while nothing else is going on (not in the lesson, a menu, a change of scene)
     this.hintRibbon.update(dt, this.cfg.scene, HINT_RIBBON.random ? this.ribbonTargets() : NO_TARGETS, // (the targets worked out only if it rings on its own: otherwise not every frame)
-      !this.tutorial.active && this.phase === 'idle' && this.filmTitle.settled && !this._menu?.isOpen && !this.logoMode && !this.titleMode && !this.polarBusy && this.flashToT < 0, this.camera) // (as soon as the train's arrival is over: not its long fade after)
+      !this.album.isOpen && !this.tutorial.active && this.phase === 'idle' && this.filmTitle.settled && !this._menu?.isOpen && !this.logoMode && !this.titleMode && !this.polarBusy && this.flashToT < 0, this.camera) // (as soon as the train's arrival is over: not its long fade after)
     if (wasOut && !this.stripeSnakes.active) this.sound.snakeEnd() // (the last tail gone: silence)
     // the room goes dark while the snakes are out, and comes back as the last goes (the train's own darkening wins while it runs)
     this.snakeK = Math.min(1, Math.max(0, this.snakeK + (this.stripeSnakes.active ? 1 : -1) * dt / Math.max(0.05, this.snakeFade)))
@@ -3964,6 +3986,8 @@ export class Experience {
     this.shockwave.update(dt)
     this.trainDust.update(this.trainDustK, dt, this.camera)
     this.crookedClock(dt)
+    if (this.album.jolt > 0.3) this.canvas.style.transform = `translate(${((Math.random() - 0.5) * this.album.jolt).toFixed(1)}px, ${((Math.random() - 0.5) * this.album.jolt).toFixed(1)}px)`
+    else if (this.album.isOpen && this.canvas.style.transform) this.canvas.style.transform = ''
     if (this.glassBreak.jolt > 0.05) this.canvas.style.transform = `translate(${(Math.random() - 0.5) * this.glassBreak.jolt}px, ${(Math.random() - 0.5) * this.glassBreak.jolt}px)`
     else if (this.glassBreak.broken && this.twistT < 0 && this.canvas.style.transform) this.canvas.style.transform = ''
     this.cans.group.visible = this.cfg.scene === 'homealone' && !this.logoMode
@@ -4024,7 +4048,7 @@ export class Experience {
             if (all !== this.allFound) { this.allFound = all; document.body.classList.toggle('all-found', all) }
             if (all) this.legendRiddles = []
           }
-          if (!LITE) this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet && !this.allFound, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
+          if (!LITE) this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet && !this.allFound && !this.album.isOpen, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
         }
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()
@@ -4478,6 +4502,7 @@ export class Experience {
     // (the part of the cut that is on the canvas — Safari draws nothing for a source rectangle past its edge)
     const sx = Math.max(0, x), sy = Math.max(0, y), sw = Math.min(W, x + w) - sx, sh = Math.min(H, y + h) - sy
     if (sw > 0 && sh > 0) ctx.drawImage(this.canvas, sx * k, sy * k, sw * k, sh * k, (sx - x) * k, (sy - y) * k, sw * k, sh * k)
+    if (this.album.isOpen) this.album.stampGems(ctx, x, y, k) // (the collection's secrets round the globe are on the page, not the canvas: drawn in)
     return { img: out, x, y, w, h }
   }
   /** over the globe's base (below the glass)? */

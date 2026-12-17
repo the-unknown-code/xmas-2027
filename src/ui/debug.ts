@@ -120,6 +120,7 @@ import { LAMPLIGHTER } from '../scenes/films/lamplighter'
 import { TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE, STEPS } from './tutorial'
 import { FOUND, SCORE, FOUND_RIBBON, foundCounter, SANTA_GOLD } from './found-counter'
 import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
+import { ALBUM } from '../render/glass-album'
 import { ICONS, applyIcons } from './icon-fit'
 import { VOICE_PULSE, NEW_ICON } from './icon-bar'
 import { INK_TITLE, RACK, BLUR } from '../render/post'
@@ -189,6 +190,9 @@ export function initDebug(xp: Experience, visible = true) {
   const ph = xp.physics
   const snow = xp.snow
   const gui = new GUI({ title: 'Snow globe debug', width: 416 })
+  // (long labels cut to 40 letters and "…", so the control beside them keeps its room; the whole label shows on hover.
+  //  Only what is drawn is cut: settings are still saved under the whole name)
+  setTimeout(() => { for (const c of gui.controllersRecursive()) { const n = c._name; if (n.length > 40) { c.$name.title = n; c.$name.textContent = n.slice(0, 40).trimEnd() + '…' } } }, 0)
   // (hide the page's UI around the globe — the title, labels, buttons and debug readouts — for a clean view)
   const VIEW = { hideUi: true }
   const hideUi = (on: boolean) => document.body.classList.toggle('hide-ui', on)
@@ -1957,6 +1961,29 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add({ go: () => xp.sound.toll() }, 'go').name('▶ hear the bell')
     fk.add({ go: () => xp.setClock(11, 59) }, 'go').name('▶ set to 11:59 (test)') }
   { const sf = gui.addFolder('📮 Share card'); sf.close()
+    { const fa = sf.addFolder('Glass collection (the share button: the globe cracks in seven)')
+      fa.add({ go: () => xp.openAlbum() }, 'go').name('▶ open it')
+      fa.add(ALBUM, 'pattern', 0, 4, 1).name('which break (0 = a different one each time)')
+      fa.add(ALBUM, 'slow', 0.3, 4, 0.05).name('slow motion (× the timing; more = slower)')
+      fa.add(ALBUM, 'thick', 0.01, 0.2, 0.005).name('glass thickness (× radius; cut anew on next opening)')
+      fa.add(ALBUM, 'gap', 0, 0.2, 0.001).name('pieces: how far they slide apart')
+      fa.add(ALBUM, 'push', 0, 0.2, 0.001).name('pieces: pushed out from the middle')
+      fa.add(ALBUM, 'rise', 0, 0.5, 0.005).name('pieces: lift clear of the base once burst (× radius)')
+      fa.add(ALBUM, 'tilt', 0, 0.6, 0.005).name('pieces: how far each tips (its sides show)')
+      fa.add(ALBUM, 'twist', 0, 0.5, 0.005).name('pieces: how far each turns (rad)')
+      fa.add(ALBUM, 'alive', 0, 4, 0.05).name('pieces: drifting once parted (0 = still)')
+      fa.add(ALBUM, 'burst', 0, 3, 0.05).name('the burst: flash, ring of light, jolt')
+      fa.add(ALBUM, 'close', 0.2, 4, 0.05).name('closes up again (s)')
+      fa.add(ALBUM, 'dark', 0, 1.6, 0.01).name('the room goes this dark (over 1: toward black)')
+      fa.add(ALBUM, 'card', 0.6, 1.8, 0.01).name('"Make my postcard": how far below the globe\'s middle (× radius; about 0.9 = on the base)')
+      fa.add(ALBUM, 'gems', 0.9, 1.6, 0.005).name('secrets round the globe: how far out (× radius)')
+      fa.add(ALBUM, 'gemPx', 8, 40, 1).name('secrets round the globe: icon size (px; next opening)')
+      fa.add(ALBUM.bend, 'value', 0, 0.3, 0.005).name('glass: bends what is behind it')
+      fa.add(ALBUM.shine, 'value', 0, 3, 0.01).name('glass: the room reflected in it')
+      fa.add(ALBUM.edge, 'value', 0, 3, 0.01).name('glass: its broken sides, how bright')
+      fa.add(ALBUM.film, 'value', 0, 3, 0.01).name('films: how bright in the glass')
+      fa.add(ALBUM.line, 'value', 0.0005, 0.008, 0.0001).name('cracks: width')
+      fa.add(ALBUM.hair, 'value', 0, 1.5, 0.01).name('hairline cracks round the blow') }
     sf.add(SHARE, 'flash', 0, 1, 0.01).name('shutter flash: how bright')
     sf.add(SHARE, 'lift', 0.4, 3, 0.05).name('the frame flies into the card over (s)')
     sf.add(SHARE, 'develop', 0.3, 4, 0.05).name('the print develops over (s)')

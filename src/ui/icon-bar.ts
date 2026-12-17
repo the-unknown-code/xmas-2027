@@ -39,15 +39,13 @@ const SIGNS = {
       <path class="ib__line" d="M111 103 L130 122"/>
       <path class="ib__glint" d="M82 80 C84 73 89 70 95 69"/>
     </g>`,
-  // share: an envelope, its postcard (a star on it) just peeking out; on hover the card rises out of it, pressed it flies off
+  // share (the collection): one piece of broken glass, a crack across it, a gold glint; on hover it tips to catch the light, pressed it spins
   share: `
-    <defs><clipPath id="ib-env-slot"><rect x="40" y="0" width="120" height="80"/></clipPath></defs>
-    <g clip-path="url(#ib-env-slot)"><g class="ib__card">
-      <rect class="ib__line" x="78" y="62" width="44" height="40" rx="3"/>
-      <path class="ib__ink-fill" d="M100 69 L102.9 75.9 L110 76.6 L104.6 81.3 L106.2 88.4 L100 84.6 L93.8 88.4 L95.4 81.3 L90 76.6 L97.1 75.9 Z"/>
-    </g></g>
-    <rect class="ib__ink-fill" x="60" y="80" width="80" height="50" rx="6"/>
-    <path class="ib__flap" d="M64 84 L100 109 L136 84"/>`,
+    <g class="ib__shard">
+      <path class="ib__line" d="M87 42 L137 68 L122 132 L65 119 L58 79 Z"/>
+      <path class="ib__line ib__crack" d="M87 42 L96 79 L58 79 M96 79 L122 132"/>
+      <path class="ib__glint" d="M107 64 L121 71"/>
+    </g>`,
   // Santa's voice: his hat, its tip bent over and the bobble bobbing while he may speak; off, crossed
   // Santa's voice: his hat, the bobble bobbing while he may speak; off, it dims and a stroke crosses it
   voice: `
@@ -110,11 +108,11 @@ export class IconBar {
   private root = document.createElement('div')
   private buttons = new Map<string, HTMLButtonElement>()
 
-  constructor(private on: { hint: () => void; share: () => void; voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; talking: () => boolean; deep: () => boolean; deepFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
+  constructor(private on: { hint: () => void; share: () => void; voice: () => boolean; setVoice: (on: boolean) => void; sound: () => boolean; setSound: (on: boolean) => void; levels: (out: number[]) => number[]; talking: () => boolean; deep: () => boolean; deepFound: () => boolean; shareFound: () => boolean; toggleDeep: () => boolean; info: (open?: boolean) => boolean; infoShown: () => boolean }) {
     if (!document.getElementById('icon-bar-css')) { const s = document.createElement('style'); s.id = 'icon-bar-css'; s.textContent = CSS; document.head.append(s) }
     this.root.className = 'icon-bar'
     this.add('hint', 'A hint for this scene', () => { this.on.hint(); return false }, false)
-    this.add('share', 'Share your card', () => { this.on.share(); return false }, false)
+    this.add('share', 'Share', () => { this.on.share(); return false }, false)
     this.add('voice', "Santa's voice on / off", () => { const v = !this.on.voice(); this.on.setVoice(v); return v }, this.on.voice())
     this.add('sound', 'Sound on / off', () => { const v = !this.on.sound(); this.on.setSound(v); return v }, this.on.sound())
     this.add('deep', 'Red/cyan 3-D on / off — needs red/cyan glasses', () => this.on.toggleDeep(), this.on.deep())
@@ -130,9 +128,13 @@ export class IconBar {
     // (the 3-D can also be switched by shaking the window: keep the icon true to it)
     // (and the 3-D only once it has been found — shaking the window — and kept found in this browser)
     let deepWas = this.on.deepFound() // (already found on an earlier visit: simply there, no fuss)
+    let shareWas = this.on.shareFound() // (the share: there once a first film has been found)
     setInterval(() => { this.set('voice', this.on.voice() && this.on.sound()) /* (no sound: no Santa either) */; this.set('deep', this.on.deep()); this.set('info', this.on.infoShown()); this.buttons.get('deep')!.hidden = !this.on.deepFound(); const d = this.buttons.get('deep')!; if (!d.hidden && !d.dataset.fit) { d.dataset.fit = '1'; fitIcon(d.querySelector('svg')!) }
-      if (!deepWas && !d.hidden) { deepWas = true; this.announce(d) } }, 400)
+      if (!deepWas && !d.hidden) { deepWas = true; this.announce(d) }
+      { const sh = this.buttons.get('share')!; sh.hidden = !this.on.shareFound(); if (!sh.hidden && !sh.dataset.fit) { sh.dataset.fit = '1'; fitIcon(sh.querySelector('svg')!) }
+        if (!shareWas && !sh.hidden) { shareWas = true; this.announce(sh) } } }, 400)
     this.buttons.get('deep')!.hidden = !this.on.deepFound()
+    this.buttons.get('share')!.hidden = !this.on.shareFound()
     // the bell, live: it swings as loud as what is playing (a slow sway of its own when quiet), its clapper lagging
     const bell = this.buttons.get('sound')!.querySelector<SVGGElement>('.ib__bell')!, clap = bell.querySelector<SVGCircleElement>('.ib__clapper')!
     const lv = [0, 0, 0, 0, 0]; let amp = 0, ph = 0, last = performance.now(), cl = 0
@@ -244,11 +246,13 @@ const CSS = `
 .icon-bar { position: fixed; right: var(--ic-side, 18px); bottom: var(--ic-bottom, 14px); z-index: 70; display: flex; gap: var(--ic-gap, 12px); } /* (ICONS in ui/icon-fit.ts) */
 .ib { height: ${ICON_BAR.size}px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; cursor: pointer; opacity: .82; transition: opacity .25s ease; -webkit-tap-highlight-color: transparent; }
 .ib:hover { opacity: 1; }
-.ib__flap { fill: none; stroke: #0a0a0a; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.ib__card { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .55s cubic-bezier(.3,1.5,.5,1); }
-.ib--share:hover .ib__card { transform: translateY(-20px) rotate(-7deg); }
-.ib--share.is-pressed .ib__card { animation: ib-send .55s cubic-bezier(.5,0,.8,.4); }
-@keyframes ib-send { 40% { transform: translateY(-30px) rotate(-9deg); } 100% { transform: translateY(-90px) rotate(-16deg); opacity: 0; } }
+.ib__shard { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .55s cubic-bezier(.3,1.6,.5,1); }
+.ib__shard .ib__line { stroke-width: 11; }
+.ib__shard .ib__crack { stroke-width: 7.5; }
+.ib__shard .ib__glint { stroke-width: 8; }
+.ib--share:hover .ib__shard { transform: translateY(-6px) rotate(-14deg); }
+.ib--share.is-pressed .ib__shard { animation: ib-chip .55s cubic-bezier(.4,0,.3,1); }
+@keyframes ib-chip { 40% { transform: translateY(-10px) rotate(-120deg) scale(.9); } 100% { transform: translateY(0) rotate(-360deg); } }
 .ib svg { overflow: visible; display: block; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .ib__globe { transform-origin: 100px 120px; transform-box: view-box; }
 .ib__ink-fill { fill: #ececec; }

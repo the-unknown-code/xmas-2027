@@ -1,4 +1,4 @@
-// The panel's values as exported on 17 December 2026 (17:07): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 17 December 2026 (22:06): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -415,7 +415,7 @@ export const DEFAULT_SETTINGS: any = {
         "folders": {
           "Layout and mist": {
             "controllers": {
-              "backdrop seed": 66.0269759699064,
+              "backdrop seed": 41.97281340722414,
               "backdrop swap: takes (s)": 3.2,
               "front sequoias: darkness (share of their usual tone)": 0.55,
               "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -2639,6 +2639,30 @@ export const DEFAULT_SETTINGS: any = {
               "7: name": "Santa Claus",
               "7: from points": 150,
               "7: Santa's line": "Ho. You have seen it all."
+            },
+            "folders": {}
+          },
+          "Glass collection (the share button: the globe cracks in seven)": {
+            "controllers": {
+              "which break (0 = a different one each time)": 0,
+              "slow motion (× the timing; more = slower)": 0.45,
+              "glass thickness (× radius; cut anew on next opening)": 0.075,
+              "pieces: how far they slide apart": 0.005,
+              "pieces: pushed out from the middle": 0.004,
+              "pieces: lift clear of the base once burst (× radius)": 0.12,
+              "pieces: how far each tips (its sides show)": 0.08,
+              "pieces: how far each turns (rad)": 0.055,
+              "pieces: drifting once parted (0 = still)": 1,
+              "the burst: flash, ring of light, jolt": 1.05,
+              "closes up again (s)": 0.6,
+              "the room goes this dark (over 1: toward black)": 1.17,
+              "\"Make my postcard\": how far below the globe's middle (× radius; about 0.9 = on the base)": 1,
+              "glass: bends what is behind it": 0.08,
+              "glass: the room reflected in it": 1.8,
+              "glass: its broken sides, how bright": 2.86,
+              "films: how bright in the glass": 1.12,
+              "cracks: width": 0.0017,
+              "hairline cracks round the blow": 0.61
             },
             "folders": {}
           }
