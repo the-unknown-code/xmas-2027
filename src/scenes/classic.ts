@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, color, cos, float, normalWorld, positionWorld, hash, instanceIndex, min, mix, sin, smoothstep, step, time, uniform, uv, vec2, vec3 } from 'three/tsl'
 import type { SceneFrame } from './shared'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { mergeByMaterial } from '../render/merge-by-material'
+import { flattenInto, mergeByMaterial } from '../render/merge-by-material'
 import { GLOBE, groundHeight } from '../core/dims'
 import { glow, toon, toonShade } from '../render/materials'
 import { barbedTrunkGeometry, raggedPineGeometry, starMesh } from './props'
@@ -469,6 +469,11 @@ export function snowman(r: Rand) {
   bunny.group.position.copy(hat.position)
   bunny.group.visible = false
   headG.add(bunny.group)
+  // (fewer draws, nothing seen to change: what moves on its own is kept — each arm, the head, the hat, the eyes that
+  //  blink — and inside each, its still parts baked into one mesh a material: an arm's four twigs, the coal of the
+  //  smile, the hat's crown and brim, the scarf and its fringe, the buttons, the two lower balls)
+  for (const arm of arms) { flattenInto(arm); mergeByMaterial(arm) }
+  mergeByMaterial(hat); mergeByMaterial(headG, new Set<THREE.Object3D>(eyes)); mergeByMaterial(body)
   const react = snowmanReact(body, headG, arms, hat, g, bunny)
   // left alone, he falls asleep (the room dims, his eyes glow, then shut; Z's float up)
   const sleep = new SnowmanSleep(headG, eyes, headG, arms)
@@ -871,6 +876,7 @@ export function woods(r: Rand) {
     { z: -0.56, n: 7, thin: 0.7, tall: 0.95 },
     { z: -0.72, n: 7, thin: 0.55, tall: 0.85 },
   ]
+  const trunks: THREE.BufferGeometry[] = []
   for (const row of rows) {
     const half = Math.sqrt(Math.max(0.05, GLOBE.groundRadius ** 2 - row.z ** 2)) * 0.95 // (the row ends where the snow floor does)
     for (let i = 0; i < row.n; i++) {
@@ -880,9 +886,11 @@ export function woods(r: Rand) {
       t.scale.set(row.thin, fits(x, z, GLOBE.groundY - 0.03, row.tall * (0.75 + r() * 0.45)), row.thin)
       t.position.set(x, GLOBE.groundY - 0.03, z)
       t.rotation.set(0, r() * 6.28, (r() - 0.5) * 0.12)
-      g.add(t)
+      t.updateMatrix(); trunks.push(t.geometry.applyMatrix4(t.matrix))
     }
   }
+  // (the back rows never move on their own: all their trunks one draw)
+  g.add(new THREE.Mesh(mergeGeometries(trunks)!, trunkMat))
   for (const [z, amount, seed] of [[-0.27, 0.2, 1], [-0.47, 0.24, 2], [-0.64, 0.28, 3]] as const) g.add(fogSheet(z, amount, seed))
 
   return g

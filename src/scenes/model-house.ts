@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { atan, fract, length, mix, normalWorld, positionLocal, positionWorld, smoothstep, step, uniform, vec2 } from 'three/tsl'
+import { atan, fract, int, length, mix, normalWorld, positionLocal, positionWorld, smoothstep, step, uniform, uniformArray, uv, vec2 } from 'three/tsl'
 import { GLOBE, groundHeight } from '../core/dims'
 import { type Rand, type SceneFrame } from './shared'
 import { IdleBeat, IDLE_BUSINESS, keys } from './idle-business'
@@ -77,8 +77,17 @@ export function modelHouse(r: Rand) {
   const hinge = new THREE.Group()
   const moss = paint(K.moss), dirt = paint(K.path), bark = paint(K.tree)
   // each window its own light, so they can go out one by one
+  // (every window lit by one material: each its own light, read from a list by the number written into its uvs — so
+  //  the windows of a wall are one draw, and still each goes out on its own)
+  const lightVals: number[] = new Array(16).fill(1), lightArr = uniformArray(lightVals, 'float')
   const lights: { value: number }[] = []
-  const winM = () => { const on = uniform(1); lights.push(on); const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = K.windows.mul(C.lit).mul(on); return m }
+  const winMat = new THREE.MeshBasicNodeMaterial(); winMat.colorNode = K.windows.mul(C.lit).mul((lightArr as any).element(int(uv().x)))
+  const winMesh = (geo: THREE.BufferGeometry) => {
+    const i = lights.length, u = geo.getAttribute('uv')
+    lights.push({ get value() { return lightVals[i] }, set value(v: number) { lightVals[i] = v } })
+    for (let k = 0; k < u.count; k++) u.setXY(k, i + 0.5, 0.5)
+    return new THREE.Mesh(geo, winMat)
+  }
   const band = new THREE.MeshBasicNodeMaterial()
   band.colorNode = mix(K.stripeA, K.stripeB, step(C.light, fract(atan(positionLocal.z, positionLocal.x).div(Math.PI * 2).mul(C.stripes).add(C.bandPhase))).sub(C.bandSwap).abs()) // (bandSwap 1: black and white change places).mul(C.wallLight)
 
@@ -126,7 +135,7 @@ export function modelHouse(r: Rand) {
     const s = 1 - (1 - top) * y / bh, z = bd / 2 * s, tilt = Math.atan((1 - top) * bd / 2 / bh)
     const wg = new THREE.Group(); wg.position.set(u * s + skew * y / bh, y, z); wg.rotation.set(-tilt, 0, (r() - 0.5) * 0.16)
     wg.add(new THREE.Mesh(new THREE.BoxGeometry(ww + 0.018, wh + 0.018, 0.012), trim))
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.012), winM()); glass.position.z = 0.003; wg.add(glass)
+    const glass = winMesh(new THREE.BoxGeometry(ww, wh, 0.012)); glass.position.z = 0.003; wg.add(glass)
     const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.03, 0.012, 0.024), trim); sill.position.set(0, -wh / 2 - 0.012, 0.006); wg.add(sill)
     grp.add(wg); windows.push(wg)
   }
@@ -136,7 +145,7 @@ export function modelHouse(r: Rand) {
   for (const u of [-0.085, 0.085]) windowOn(main, W, H, D, T, S, u, 0.43)
   windowOn(main, W, H, D, T, S, 0.085, 0.2)
   { const rf = gable(W * T + 0.07, D * T + 0.07, 0.34, roof); rf.position.set(S, H - 0.004, 0); rf.rotation.z = -0.05; main.add(rf)
-    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 20), winM()); eye.rotation.x = Math.PI / 2; eye.position.set(S + 0.004, H + 0.1, (D * T + 0.07) / 2 + 0.004); main.add(eye)
+    const eye = winMesh(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 20)); eye.rotation.x = Math.PI / 2; eye.position.set(S + 0.004, H + 0.1, (D * T + 0.07) / 2 + 0.004); main.add(eye)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.007, 5, 20), trim); ring.position.copy(eye.position); main.add(ring) }
   // the chimney, crooked, its foot buried in the roof
   { const c = new THREE.Mesh(taper(0.05, 0.22, 0.05, 0.75, -0.03), dark); c.position.set(S + 0.08, H + 0.08, -0.06); c.rotation.z = -0.14; main.add(c) }
@@ -155,8 +164,8 @@ export function modelHouse(r: Rand) {
   // the turret: thin, eight-sided, far too tall, leaning out; its spire curls over at the tip
   { const tur = new THREE.Group(); tur.position.set(-W / 2 - 0.02, 0, 0.04); tur.rotation.z = 0.06
     const TH = 0.92; tur.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, TH, 8).translate(0, TH / 2, 0), wall), sink(0.13, 0.13))
-    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.012), winM()); slit.position.set(0, 0.36, 0.068); slit.rotation.x = 0.016; tur.add(slit)
-    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 20), winM()); eye.rotation.x = Math.PI / 2; eye.position.set(0, 0.7, 0.062); tur.add(eye)
+    const slit = winMesh(new THREE.BoxGeometry(0.03, 0.12, 0.012)); slit.position.set(0, 0.36, 0.068); slit.rotation.x = 0.016; tur.add(slit)
+    const eye = winMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.012, 20)); eye.rotation.x = Math.PI / 2; eye.position.set(0, 0.7, 0.062); tur.add(eye)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.006, 5, 20), trim); ring.position.copy(eye.position); tur.add(ring)
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 8), trim); cap.position.y = TH; tur.add(cap)
     const sp = new THREE.Group(); sp.position.y = TH + 0.01; tur.add(sp); spire = curl(sp, 0.095, 0.5, 12, -1.25, roof, 8)
@@ -165,6 +174,7 @@ export function modelHouse(r: Rand) {
   // (fewer draws: the still parts of each body — walls, roofs, trims, the windows' frames — one mesh per material; the
   //  door on its hinge, the spire's joints and the walls sunk in the hill (shown and hidden) kept apart)
   { const keep = new Set<THREE.Object3D>(sinks); windows.forEach(bakeInto); for (const part of h.children) mergeByMaterial(part, keep) }
+  mergeByMaterial(g) // (and on the hill: the fence's posts, one draw)
   h.rotation.set(0, 0.3, -C.lean)
   h.position.set(0, base + hM - 0.004, -0.04) // (on the flat top)
   g.add(h)

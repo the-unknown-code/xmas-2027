@@ -1,4 +1,4 @@
-// The panel's values as exported on 17 December 2026 (14:10): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 17 December 2026 (16:14): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -26,7 +26,10 @@ export const DEFAULT_SETTINGS: any = {
           "slow machine check in the preloader (on next load)": true,
           "slow machine check: below this frame rate → low setting": 40,
           "slow machine check: frames it times": 90,
-          "slow machine check: first seconds not counted": 1
+          "slow machine check: first seconds not counted": 1,
+          "adaptive: lowered once slow for (s)": 3,
+          "adaptive: raised once fast for (s)": 5,
+          "adaptive: most changes in a visit (then left as it is)": 4
         },
         "folders": {}
       },
@@ -411,7 +414,7 @@ export const DEFAULT_SETTINGS: any = {
         "folders": {
           "Layout and mist": {
             "controllers": {
-              "backdrop seed": 61.885498831106304,
+              "backdrop seed": 30.062342357270122,
               "backdrop swap: takes (s)": 3.2,
               "front sequoias: darkness (share of their usual tone)": 0.55,
               "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -1508,7 +1511,8 @@ export const DEFAULT_SETTINGS: any = {
                   "globe turning now": "0.00 turns/s · fast for 0.0 s",
                   "tornado: settle after (s)": 2.6,
                   "tornado: how hard things fall": 7,
-                  "tornado: globe bounce": 0.3
+                  "tornado: globe bounce": 0.3,
+                  "tornado: turns the globe round (turns a second, at its height)": 0.9
                 },
                 "folders": {
                   "Tornado: the broken glass on the floor": {
@@ -1625,11 +1629,74 @@ export const DEFAULT_SETTINGS: any = {
                       "film frame: card brightness (0 = black)": 0,
                       "film frame: drawn line, width": 0,
                       "film frame: drawn line, black … white": 0,
-                      "film frame: weave and flicker": 0,
-                      "film title: seconds to arrive": 2.4,
-                      "film title: height": 0.51,
-                      "film title: layers": 3,
-                      "film title: distance between layers": 0.016
+                      "film frame: weave and flicker": 0
+                    },
+                    "folders": {}
+                  },
+                  "Paper-cut capsule in the frame": {
+                    "controllers": {
+                      "comes down (s after the frames)": 1.1,
+                      "fall (s)": 0.5,
+                      "size": 1.6,
+                      "lean, nose down (radians)": 1.16,
+                      "nose in the snow by": 0.155,
+                      "capsule: black … white": 0.01,
+                      "cut edges: black … white": 0.33
+                    },
+                    "folders": {}
+                  },
+                  "Paper-cut rocks on the floor": {
+                    "controllers": {
+                      "pop up (s after the strike)": 0.75,
+                      "between layers (s)": 0.24,
+                      "each pops up (s)": 0.35,
+                      "cut edges: black … white": 0.56
+                    },
+                    "folders": {
+                      "front layer": {
+                        "controllers": {
+                          "black … white": 0,
+                          "depth (+ toward you)": 0.45,
+                          "starts this far from the globe": 1.25,
+                          "width": 2.5,
+                          "height": 0.85,
+                          "shape": 38
+                        },
+                        "folders": {}
+                      },
+                      "middle layer": {
+                        "controllers": {
+                          "black … white": 0.15,
+                          "depth (+ toward you)": -0.9,
+                          "starts this far from the globe": 1.45,
+                          "width": 3.2,
+                          "height": 1.35,
+                          "shape": 7
+                        },
+                        "folders": {}
+                      },
+                      "back layer": {
+                        "controllers": {
+                          "black … white": 0.2,
+                          "depth (+ toward you)": -2.4,
+                          "starts this far from the globe": 1.7,
+                          "width": 4.2,
+                          "height": 2,
+                          "shape": 13
+                        },
+                        "folders": {}
+                      }
+                    }
+                  },
+                  "Polearms dropped round the globe": {
+                    "controllers": {
+                      "how many": 6,
+                      "height": 2.25,
+                      "first drops (s after the strike)": 0.75,
+                      "between drops (s)": 0.35,
+                      "each falls (s)": 0.1,
+                      "black … white": 0.12,
+                      "how visible (0 gone … 1 solid)": 0.95
                     },
                     "folders": {}
                   }

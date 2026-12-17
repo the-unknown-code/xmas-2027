@@ -12,7 +12,7 @@ export const CROOKED = { step: 50, stepsPerSecond: 3, batBurst: 1, bats: 120, mi
  *  dramatic its light (0: soft from above … 1: hard, from low down), the cold glow behind it */
 export const CLOCK_GEARS = {
   tick: 1, strike: 0.5, tone: uniform(0.38), drama: uniform(0.75), glow: uniform(0.7),
-  /** how thick the wheels and pinions are (× as built); the colour of the wheels, of the pinions, of the iron (frame,
+  /** how thick the wheels and pinions are (× as built; rebuilds); the colour of the wheels, of the pinions, of the iron (frame,
    *  anchor, hammer, arbors) */
   /** how big the whole movement is (× as built), how many more wheels are geared into it (each driven by one it meshes
    *  with), how big those are (×) — all three rebuild it */
@@ -110,7 +110,7 @@ function wheelGeo(N: number, m: number, kind: 'wheel' | 'pinion' | 'escape', dep
       sh.holes.push(new THREE.Path(win))
     }
   }
-  return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 4 })
+  return new THREE.ExtrudeGeometry(sh, { depth: depth * Math.max(0.05, CLOCK_GEARS.thick), bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.0015, bevelSegments: 1, curveSegments: 4 })
 }
 
 /** how a driven wheel (Ng teeth) stands when its driver (Nd teeth, turned to `ad`) meshes with it along the line from
@@ -138,7 +138,7 @@ export function crookedClock(r: Rand) {
   const works = new THREE.Group(); g.add(works)
   // (and inside it, the movement itself, made bigger or smaller about a point low down, so it still stands in the snow)
   const mech = new THREE.Group(), PIV = new THREE.Vector3(0, -0.25, -0.3); mech.scale.setScalar(GR.size); mech.position.copy(PIV).multiplyScalar(1 - GR.size); works.add(mech)
-  const gearsAll: THREE.Mesh[] = [] // (its wheels and pinions: made thicker or thinner as they go)
+  const arbors: THREE.Group[] = [] // (each turns as one: its rod, wheels, pinions, pins merged into one draw a material)
   const V = (x: number, y: number) => new THREE.Vector2(x, y)
   const at = (o: THREE.Vector2, deg: number, d: number) => V(o.x + Math.cos((deg * Math.PI) / 180) * d, o.y + Math.sin((deg * Math.PI) / 180) * d)
   const dir = (a: THREE.Vector2, b: THREE.Vector2) => Math.atan2(b.y - a.y, b.x - a.x)
@@ -154,9 +154,9 @@ export function crookedClock(r: Rand) {
   const arbor = (p: THREE.Vector2, z0: number, z1: number) => {
     const o = new THREE.Group(); o.position.set(p.x, p.y, Z)
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, z1 - z0, 8), ironM); rod.rotation.x = Math.PI / 2; rod.position.z = (z0 + z1) / 2
-    o.add(rod); mech.add(o); return o
+    o.add(rod); mech.add(o); arbors.push(o); return o
   }
-  const put = (o: THREE.Group, geo: THREE.BufferGeometry, z: number, m: THREE.Material) => { const w = new THREE.Mesh(geo, m); w.position.z = z; o.add(w); if (m === wheelM || m === pinionM) gearsAll.push(w); return w }
+  const put = (o: THREE.Group, geo: THREE.BufferGeometry, z: number, m: THREE.Material) => { const w = new THREE.Mesh(geo, m); w.position.z = z; o.add(w); return w }
   // the going train
   const aM = arbor(M, -0.1, 0.0); put(aM, wheelGeo(70, mA, 'wheel', 0.014), -0.035, wheelM)
   { const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 24, 1, true), ironM); barrel.rotation.x = Math.PI / 2; barrel.position.z = -0.075; aM.add(barrel) }
@@ -181,6 +181,8 @@ export function crookedClock(r: Rand) {
   const aW = arbor(W, -0.07, 0.04); put(aW, wheelGeo(8, mS, 'pinion', 0.03), -0.045, pinionM); put(aW, wheelGeo(48, mF, 'wheel', 0.012), 0.005, wheelM)
   const aF = arbor(F, -0.03, 0.08); put(aF, wheelGeo(8, mF, 'pinion', 0.03), -0.005, pinionM)
   for (const sd of [-1, 1]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.045), ironM); v.position.set(sd * 0.035, 0, 0.055); aF.add(v) } // (the fly: two vanes, braking it on the air)
+  for (const o of [...arbors, aH]) mergeByMaterial(o) // (fewer draws: an arbor's parts never move apart)
+
   // ---- the frame: crooked iron bars from pivot to pivot behind it all, a bridge in front over the motion work, and two
   // posts down into the snow
   const bar = (ps: THREE.Vector2[], z: number, w = 0.009) => {
@@ -388,7 +390,6 @@ export function crookedClock(r: Rand) {
     hands.quaternion.copy(gq).invert().multiply(hq); hands.scale.setScalar(1 + HH.out); frostHold.quaternion.copy(hands.quaternion)
     webHold.visible = WB.on; caught.visible = WB.bat; webHold.rotation.set((-WB.up * Math.PI) / 180, (WB.across * Math.PI) / 180, 0)
     works.quaternion.copy(gq).invert().multiply(wq.setFromAxisAngle(UP, drag)) // (the movement the same, upright)
-    for (const w of gearsAll) w.scale.z = Math.max(0.05, GR.thick)
     // the swarm: wheeling round inside the glass, rising and spreading, kept inside it (they turn back from the glass)
     if (swarmT >= 0) {
       swarmT += dt

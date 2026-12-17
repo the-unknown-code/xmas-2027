@@ -105,7 +105,10 @@ import { CLOCK_TOWER, FIRE_LOOK, HALL_LOOK } from '../scenes/clock-tower'
 import { LIGHTHOUSE } from '../scenes/lighthouse'
 import { NES_SMOKE } from '../core/experience'
 import { OrnamentDebug } from './ornament-debug'
-import { ROCKET, TITLE_CARD, TITLE_TEXT, placeRocket } from '../scenes/scenes'
+import { ROCKET, TITLE_CARD, placeRocket } from '../scenes/scenes'
+import { MELIES_CUT } from '../scenes/films/melies-cutouts'
+import { MOON_SPEARS } from '../render/moon-spears'
+import { MOON_CRAGS } from '../render/moon-crags'
 import { SETTINGS_BACKUP } from './settings-backup'
 import GUI from 'lil-gui'
 import { SCENES } from '../core/config'
@@ -118,7 +121,7 @@ import { TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE, STEPS } from './tutorial'
 import { FOUND, SCORE, FOUND_RIBBON, foundCounter, SANTA_GOLD } from './found-counter'
 import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
 import { ICONS, applyIcons } from './icon-fit'
-import { VOICE_PULSE } from './icon-bar'
+import { VOICE_PULSE, NEW_ICON } from './icon-bar'
 import { INK_TITLE, RACK, BLUR } from '../render/post'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN, NIGHT_COLOUR } from '../scenes/films/coffin-gift'
@@ -354,6 +357,7 @@ export function initDebug(xp: Experience, visible = true) {
     fb.add(FRAME_SHAKE, 'jolt', 0, 0.5, 0.01).name('page jolts with it (× the drag)')
     fb.add(FRAME_SHAKE, 'joltMax', 0, 40, 1).name('jolt at most (px)')
     fb.add(FRAME_SHAKE, 'back', 2, 40, 0.5).name('springs back (faster →)') }
+  f3d.add(xp, 'auto3dOff', 0, 10, 0.1).name('window shake: back to normal after (s, 0 = stays)')
   f3d.add(xp, 'depth3d', 0, 4, 0.01).name('3D glasses: depth strength')
   f3d.add(xp.post.lift3d, 'value', 0, 1, 0.01).name('3D: lift the darks (dark picture)')
   const eyes = { get swap() { return xp.post.swapEyes.value > 0.5 }, set swap(v: boolean) { xp.post.swapEyes.value = v ? 1 : 0 } }
@@ -1887,7 +1891,7 @@ export function initDebug(xp: Experience, visible = true) {
       fg.add(CLOCK_GEARS.tone, 'value', 0, 1.2, 0.01).name('iron brightness')
       fg.add(CLOCK_GEARS.drama, 'value', 0, 1, 0.01).name('dramatic light (hard, from below)')
       fg.add(CLOCK_GEARS.glow, 'value', 0, 2, 0.01).name('cold glow behind it')
-      fg.add(CLOCK_GEARS, 'thick', 0.1, 6, 0.05).name('wheel thickness (×)')
+      fg.add(CLOCK_GEARS, 'thick', 0.1, 6, 0.05).name('wheel thickness (×)').onFinishChange(() => xp.rebuildScene()) // (rebuilds the scene: the arbors are merged)
       for (const [k, n] of [['wheel', 'wheels'], ['pinion', 'pinions'], ['iron', 'iron (frame, anchor, hammer)']] as const) { const u = CLOCK_GEARS[k], o = { c: '#' + u.value.getHexString() }; fg.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v)) } }
     { const fw = fk.addFolder('Cracked web frost on the glass'); fw.close()
       fw.add(CLOCK_WEB, 'on').name('on')
@@ -1963,6 +1967,9 @@ export function initDebug(xp: Experience, visible = true) {
     sf.add({ play: () => { shareCard?.close(); setTimeout(() => shareCard?.open(), 800) } }, 'play').name('▶ open the card')
   }
   { const ff = gui.addFolder('🔎 Bottom icons and found counter'); ff.close()
+    ff.add(NEW_ICON, 'for', 0.5, 8, 0.1).name('a new icon (3D glasses): celebrated for (s)')
+    ff.add(NEW_ICON, 'loops', 0.3, 4, 0.05).name('a new icon: gold ribbon, times round it')
+    ff.add(NEW_ICON, 'strands', 1, 4, 1).name('a new icon: gold ribbon, strands')
     ff.add(FOUND, 'on').name('shown')
     ff.add({ get score() { return (xp as any).score } }, 'score').name('score so far (not shown yet)').listen().disable()
     ff.add(SCORE, 'film', 0, 50, 1).name('score: points a film')
@@ -2250,6 +2257,7 @@ export function initDebug(xp: Experience, visible = true) {
     fc.add({ go: () => xp.tornadoNow() }, 'go').name('▶ play the tornado') }
   ftw.add(xp, 'twistAfter', 0.5, 6, 0.1).name('tornado: spin for (s)')
   ftw.add(xp, 'twistSpeed', 0.1, 3, 0.05).name('tornado: at least this fast (turns a second)')
+  ftw.add(xp, 'twistGlobeTurns', 0, 3, 0.05).name('tornado: turns the globe round (turns a second, at its height)')
   { const read = { now: '' }; const c = ftw.add(read, 'now').name('globe turning now').disable()
     if (visible) setInterval(() => { read.now = `${Math.abs(xp.spinTurns).toFixed(2)} turns/s · fast for ${xp.spinFastSecs.toFixed(1)} s`; c.updateDisplay() }, 150) }
   ftw.add(xp, 'twistSettle', 0.3, 4, 0.1).name('tornado: settle after (s)')
@@ -2315,14 +2323,44 @@ export function initDebug(xp: Experience, visible = true) {
   const relayCard = () => xp.globe.contents.traverse((o) => o.userData.layout?.())
   ffi.add(TITLE_CARD, 'layers', 1, 15, 1).name('film frame: layers').onChange(relayCard)
   ffi.add(TITLE_CARD, 'gap', 0, 0.25, 0.002).name('film frame: distance between layers').onChange(relayCard)
+  const fcut = fro.addFolder('Paper-cut capsule in the frame')
+  const recut = relayCard
+  const replayStage = () => { xp.moonCrags.replay(); xp.moonSpears.replay(); xp.globe.contents.traverse((o) => o.userData.replay?.()) }
+  fcut.add({ go: replayStage }, 'go').name('▶ replay capsule, rocks and polearms')
+  fcut.add(MELIES_CUT, 'start', 0, 5, 0.05).name('comes down (s after the frames)').onFinishChange(replayStage)
+  fcut.add(MELIES_CUT, 'fall', 0.1, 2, 0.05).name('fall (s)').onFinishChange(replayStage)
+  fcut.add(MELIES_CUT, 'size', 0.5, 2.5, 0.05).name('size').onChange(recut)
+  fcut.add(MELIES_CUT, 'lean', 0, 1.3, 0.01).name('lean, nose down (radians)').onChange(recut)
+  fcut.add(MELIES_CUT, 'sink', 0, 0.3, 0.005).name('nose in the snow by').onChange(recut)
+  fcut.add(MELIES_CUT.rocket, 'value', 0, 1, 0.01).name('capsule: black … white')
+  fcut.add(MELIES_CUT.edge, 'value', 0, 1, 0.01).name('cut edges: black … white')
+  const fcr2 = fro.addFolder('Paper-cut rocks on the floor')
+  const recrag = () => xp.moonCrags.layout()
+  fcr2.add(MOON_CRAGS, 'start', 0, 6, 0.05).name('pop up (s after the strike)').onFinishChange(replayStage)
+  fcr2.add(MOON_CRAGS, 'stagger', 0, 2, 0.01).name('between layers (s)').onFinishChange(replayStage)
+  fcr2.add(MOON_CRAGS, 'rise', 0.1, 3, 0.05).name('each pops up (s)').onFinishChange(replayStage)
+  fcr2.add(MOON_CRAGS.edge, 'value', 0, 1, 0.01).name('cut edges: black … white')
+  for (const L of MOON_CRAGS.layers) {
+    const fl = fcr2.addFolder(`${L.name} layer`)
+    fl.add(L.tone, 'value', 0, 1, 0.01).name('black … white')
+    fl.add(L, 'z', -6, 2, 0.05).name('depth (+ toward you)').onChange(recrag)
+    fl.add(L, 'inner', 0.8, 5, 0.05).name('starts this far from the globe').onChange(recrag)
+    fl.add(L, 'width', 0.5, 8, 0.05).name('width').onChange(recrag)
+    fl.add(L, 'height', 0.2, 4, 0.05).name('height').onChange(recrag)
+    fl.add(L, 'seed', 1, 99, 1).name('shape').onChange(recrag)
+  }
+  const fsp = fro.addFolder('Polearms dropped round the globe')
+  fsp.add(MOON_SPEARS, 'count', 0, 24, 1).name('how many').onChange(() => xp.moonSpears.layout())
+  fsp.add(MOON_SPEARS, 'height', 0.5, 4, 0.05).name('height').onChange(() => xp.moonSpears.layout())
+  fsp.add(MOON_SPEARS, 'start', 0, 6, 0.05).name('first drops (s after the strike)').onFinishChange(replayStage)
+  fsp.add(MOON_SPEARS, 'stagger', 0, 2, 0.01).name('between drops (s)').onFinishChange(replayStage)
+  fsp.add(MOON_SPEARS, 'fall', 0.1, 3, 0.05).name('each falls (s)').onFinishChange(replayStage)
+  fsp.add(MOON_SPEARS.tone, 'value', 0, 1, 0.01).name('black … white')
+  fsp.add(MOON_SPEARS.opacity, 'value', 0, 1, 0.01).name('how visible (0 gone … 1 solid)')
   ffi.add(xp.post.cardTone, 'value', 0, 1.6, 0.01).name('film frame: card brightness (0 = black)')
   ffi.add(xp.post.cardStroke, 'value', 0, 10, 0.1).name('film frame: drawn line, width')
   ffi.add(xp.post.cardStrokeTone, 'value', 0, 1.5, 0.01).name('film frame: drawn line, black … white')
   ffi.add(xp.post.cardWeave, 'value', 0, 1.5, 0.01).name('film frame: weave and flicker')
-  ffi.add(xp, 'titleTime', 0.1, 8, 0.05).name('film title: seconds to arrive')
-  ffi.add(TITLE_TEXT.y, 'value', 0.25, 0.9, 0.005).name('film title: height')
-  ffi.add(TITLE_TEXT, 'layers', 1, 15, 1).name('film title: layers').onChange(relayCard)
-  ffi.add(TITLE_TEXT, 'gap', 0, 0.25, 0.002).name('film title: distance between layers').onChange(relayCard)
 
   const fey = fev.addFolder('Eyes in the fog')
   fey.add({ go: () => xp.showEyes() }, 'go').name('▶ one pair of eyes now')

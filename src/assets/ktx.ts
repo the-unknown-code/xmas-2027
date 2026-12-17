@@ -10,7 +10,6 @@ import { LITE } from '../core/lite'
  */
 const URLS: Record<string, string> = {
   'sf-logo': `${import.meta.env.BASE_URL}sf-logo.ktx2`,
-  'voyage-title': new URL('./textures/voyage-title.ktx2', import.meta.url).href,
   'voyage-frame': new URL('./textures/voyage-frame.ktx2', import.meta.url).href,
   'polar-train': new URL('./textures/polar-train.ktx2', import.meta.url).href,
   'polar-ticket': new URL('./textures/polar-ticket.ktx2', import.meta.url).href,

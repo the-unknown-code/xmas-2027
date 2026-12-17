@@ -25,7 +25,7 @@ export function riseWhenShown(box: HTMLElement, from = 0, lasts = 3) {
   }).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-lesson'] })
 }
 
-export function fitIcon(svg: SVGSVGElement, h = ICONS.h) {
+export function fitIcon(svg: SVGSVGElement, h = ICONS.h, evened = !svg.dataset.wide) {
   const parts = [...svg.querySelectorAll<SVGGraphicsElement>('path, circle, rect, ellipse, line, text')].filter((e) => !e.classList.contains('ib__cross') && !e.closest('.ib__hover, defs')) /* (crossing strokes and parts that only move on hover: not measured) */
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const e of parts) {
@@ -41,6 +41,6 @@ export function fitIcon(svg: SVGSVGElement, h = ICONS.h) {
   if (!isFinite(x0)) return
   svg.setAttribute('viewBox', `${x0.toFixed(1)} ${y0.toFixed(1)} ${(x1 - x0).toFixed(1)} ${(y1 - y0).toFixed(1)}`)
   const aspect = (x1 - x0) / (y1 - y0)
-  h *= Math.pow(Math.min(1, Math.sqrt(1.25 / aspect)), ICONS.optical) // (wider than most: a little shorter, evened by eye)
+  if (evened) h *= Math.pow(Math.min(1, Math.sqrt(1.25 / aspect)), ICONS.optical) // (wider than most: a little shorter, evened by eye — not for one that is meant to be wide)
   svg.style.height = `${h}px`; svg.style.width = `${((h * (x1 - x0)) / (y1 - y0)).toFixed(1)}px`
 }

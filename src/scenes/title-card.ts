@@ -5,6 +5,7 @@ import {
 } from 'three/tsl'
 import { GLOBE } from '../core/dims'
 import { texNoise } from '../render/noise'
+import { meliesCutouts } from './films/melies-cutouts'
 
 /**
  * The studio's mark, standing in the globe as a black paper cut-out a few sheets thick. It is not
@@ -53,19 +54,17 @@ export function freightScene(logo: THREE.Texture, look: { width?: number; height
 /**
  * The title card of "Le Voyage dans la Lune", standing inside the globe: a sheet as wide and tall
  * as the glass allows, with the card's own frame round its edges (one corner of the real card,
- * mirrored into all four) and the film's title lettered across the middle. Its middle is open, so
+ * mirrored into all four), and no lettering. Its middle is open, so
  * the inside of the globe shows through. It is drawn in — first the outline of the opening as a
- * line, from the middle of each side round into the corners, then the card filling in behind it,
- * then the lettering — and it weaves and flickers a very little, as a projected card does.
+ * line, from the middle of each side round into the corners, then the card filling in behind it —
+ * and it weaves and flickers a very little, as a projected card does.
  * `look` holds the settings it is drawn with (all live): how far it is drawn in, the card's
  * brightness, the weave, the line's width and grey, and the size of the corners.
  */
 /** the title card's sheets: how many stand one behind another, and how far apart (globe radii) */
 export const TITLE_CARD = { layers: 5, gap: 0.014 }
-/** the same for its lettering, which has sheets of its own */
-export const TITLE_TEXT = { layers: 3, gap: 0.014, /** how high it stands (0 = bottom of the glass … 1 = top) */ y: uniform(0.61) }
 
-export function titleCardScene(title: THREE.Texture, frame: THREE.Texture, look: { card: any; title: any; tone: any; weave: any; stroke: any; strokeTone: any; size: any }) {
+export function titleCardScene(frame: THREE.Texture, look: { card: any; tone: any; weave: any; stroke: any; strokeTone: any; size: any }) {
   const g = new THREE.Group()
   // The sheet is exactly the inside of the glass, cut through its middle — the whole round of it.
   // The card is bent to fit — its square stretched onto the circle — so its frame lies right
@@ -95,25 +94,9 @@ export function titleCardScene(title: THREE.Texture, frame: THREE.Texture, look:
   const paper = card.r.pow(2.2).mul(look.tone).mul(2.2) // (bright: it has the globe's dark inside to shine through)
   const away = card.b.oneMinus().mul(12)
   const line = smoothstep(look.stroke, look.stroke.sub(1.3), away).mul(step(0.01, look.stroke))
-  // the lettering, across the middle (it comes last, soaking in from its own middle outward)
-  const LW = 0.56 // of the sheet's width
-  const lu = vec2(at.x.sub(0.5).div(LW).add(0.5), at.y.sub(TITLE_TEXT.y).mul(H / (W * LW * (420 / 1210))).add(0.5))
-  const inLetters = step(0, lu.x).mul(step(lu.x, 1)).mul(step(0, lu.y)).mul(step(lu.y, 1))
-  // The title's entrance (look.title, 0 → 1, begun once the frame is complete): it is struck into
-  // being like a match — a ragged front of white heat runs out from the middle of the lettering,
-  // the letters appearing behind it, over-bright at first and cooling to their own white — while
-  // its sheets, flung far apart in depth and a third too big, rush together and settle (see update).
-  const lq = vec2(lu.x.sub(0.5).mul(1210 / 420), lu.y.sub(0.5))
-  const rag = texNoise(vec3(lq.x.mul(3), lq.y.mul(3), 2.0)).mul(0.34).add(texNoise(vec3(lq.x.mul(11), lq.y.mul(11), 5.0)).mul(0.12))
-  const burn = look.title.mul(2.4).sub(lq.length().add(rag))
-  const lettering = texture(title, lu).a.mul(inLetters).mul(step(0, burn))
-  const heat = smoothstep(0.3, 0.0, burn).mul(4).add(look.title.oneMinus().pow(3).mul(3))
-  // Two things, each on sheets of its own: the frame, and the lettering. Neither relies on a sheet
-  // being seen from behind: every sheet is there twice, back to back, each copy showing its face
-  // only — so from any side the frames are all there, and the lettering never reads mirrored.
-  // (They are cut-outs — solid where there is card or lettering, nothing elsewhere — and take
-  // their place in depth, so whatever is nearer the eye hides what is behind it: turned to the
-  // side, the frames in front cover parts of the title.)
+  // The frame's sheets: none relies on being seen from behind — every sheet is there twice, back
+  // to back, each copy showing its face only, so from any side the frames are all there.
+  // (cut-outs — solid where there is card, nothing elsewhere — each in its place in depth)
   const sided = () => new THREE.MeshBasicNodeMaterial({ side: THREE.FrontSide, alphaTest: 0.5 })
   const frameMat = sided()
   frameMat.colorNode = vec3(mix(paper, look.strokeTone.mul(1.6), line).mul(flick))
@@ -128,16 +111,10 @@ export function titleCardScene(title: THREE.Texture, frame: THREE.Texture, look:
   const inward = step(float(1.02).sub(grown.mul(0.9)), e.length().add(creep)).mul(step(0.001, grown))
   frameMat.opacityNode = card.a.max(line).mul(inOval).mul(inward)
   frameMat.fog = false
-  const textMat = sided()
-  textMat.colorNode = vec3(float(1.9).add(heat).mul(flick))
-  textMat.opacityNode = lettering.mul(inOval)
-  textMat.fog = false
   // Each sheet is a slice of the globe at its own depth, so each is made just as big as the glass
   // is there — smaller the further it is from the middle, toward the front and toward the back
-  // alike — and a frame still lies exactly against the glass. How many sheets and how far apart:
-  // TITLE_CARD for the frames, TITLE_TEXT for the lettering.
+  // alike — and a frame still lies exactly against the glass. How many sheets and how far apart: TITLE_CARD.
   const geo = new THREE.PlaneGeometry(W, H)
-  const textSheets: { sheet: THREE.Mesh; z: number }[] = []
   const stack = (mat: THREE.Material, set: { layers: number; gap: number }) => {
     const n = Math.max(1, Math.round(set.layers))
     for (let k = 0; k < n; k++) {
@@ -147,32 +124,22 @@ export function titleCardScene(title: THREE.Texture, frame: THREE.Texture, look:
         sheet.position.set(0, 0, z)
         if (turned) sheet.rotation.y = Math.PI
         sheet.scale.setScalar(Math.sqrt(RIM * RIM - z * z) / RIM)
-        if (mat === textMat) textSheets.push({ sheet, z })
         sheet.userData.order = n > 1 ? Math.abs(k - (n - 1) / 2) / ((n - 1) / 2) : 0
         g.add(sheet)
       }
     }
   }
+  let cut: ReturnType<typeof meliesCutouts> | null = null
   g.userData.layout = () => {
     g.clear()
-    textSheets.length = 0
     stack(frameMat, TITLE_CARD)
-    stack(textMat, TITLE_TEXT)
+    cut?.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+    cut = meliesCutouts(cut?.landed ?? false) // (cut again: its size and lean may have changed)
+    g.add(cut.group)
   }
-  let settled = -1
-  g.userData.update = () => {
-    const k = look.title.value as number
-    if (k === settled) return // (nothing to do once it has arrived)
-    settled = k
-    const e = 1 - (1 - k) ** 3
-    const apart = 1 + (1 - e) * 14 // how many times their resting distance apart
-    const big = 1 + (1 - e) * 0.35 + Math.sin(e * Math.PI) * 0.05
-    for (const { sheet, z } of textSheets) {
-      const at = THREE.MathUtils.clamp(z * apart + (1 - e) * 0.25, -RIM * 0.9, RIM * 0.9)
-      sheet.position.z = at
-      sheet.scale.setScalar(big)
-    }
-  }
+  // (and inside the frame, a paper-cut stage: the capsule dropped in, crags either side)
+  g.userData.update = (dt: number) => cut?.update(dt, look.card.value as number)
+  g.userData.replay = () => cut?.replay()
   g.userData.card = TITLE_CARD
   g.userData.layout()
   return g
