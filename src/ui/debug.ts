@@ -92,7 +92,7 @@ import { WINDUP_BATS } from '../scenes/films/windup-bats'
 import { DEAD_TREE } from '../scenes/films/dead-tree'
 import { HOCKEY } from '../scenes/films/hockey-stick'
 import { HOUR_MENU, HOUR_HINTS } from './hour-menu'
-import { CROOKED } from '../scenes/crooked-clock'
+import { CROOKED, CLOCK_GEARS, CLOCK_HANDS, CLOCK_FROST, CLOCK_WEB } from '../scenes/crooked-clock'
 import { BREAK } from '../render/glass-break'
 import { WITCH_MELT } from '../scenes/films/witch-melt'
 import { NIGHTMARE } from '../scenes/films/nightmare'
@@ -1879,9 +1879,45 @@ export function initDebug(xp: Experience, visible = true) {
     fpl.add(P.haze, 'value', 0, 2, 0.01).name('glow round the electrode')
     for (const [k, n] of [['color', 'light'], ['core', 'core of the filaments']] as const) { const u = P[k], o = { c: '#' + u.value.getHexString() }; fpl.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v)) } }
   { const fk = gui.addFolder('🏚 Crooked clock tower (home scene)'); fk.close()
-    fk.add(CROOKED, 'size', 0.5, 1.5, 0.01).name('size (next build)')
-    fk.add(CROOKED, 'lean', 0, 3, 0.05).name('leans (next build)')
-    fk.add(CROOKED, 'twist', 0, 3, 0.05).name('twists (next build)')
+    { const fg = fk.addFolder('Clockwork inside (going train, strike)'); fg.close()
+      fg.add(CLOCK_GEARS, 'size', 0.6, 1.6, 0.01).name('size of the whole movement (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fg.add(CLOCK_GEARS, 'extra', 0, 20, 1).name('more wheels geared in (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fg.add(CLOCK_GEARS, 'extraSize', 0.4, 2, 0.01).name('size of those wheels (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fg.add(CLOCK_GEARS, 'tick', 0, 4, 0.05).name('beats a second (the anchor)')
+      fg.add(CLOCK_GEARS, 'strike', 0.15, 2, 0.05).name('striking the hour: seconds a blow')
+      fg.add(CLOCK_GEARS.tone, 'value', 0, 1.2, 0.01).name('iron brightness')
+      fg.add(CLOCK_GEARS.drama, 'value', 0, 1, 0.01).name('dramatic light (hard, from below)')
+      fg.add(CLOCK_GEARS.glow, 'value', 0, 2, 0.01).name('cold glow behind it')
+      fg.add(CLOCK_GEARS, 'thick', 0.1, 6, 0.05).name('wheel thickness (×)')
+      for (const [k, n] of [['wheel', 'wheels'], ['pinion', 'pinions'], ['iron', 'iron (frame, anchor, hammer)']] as const) { const u = CLOCK_GEARS[k], o = { c: '#' + u.value.getHexString() }; fg.addColor(o, 'c').name(`colour: ${n}`).onChange((v: string) => u.value.set(v)) } }
+    { const fw = fk.addFolder('Cracked web frost on the glass'); fw.close()
+      fw.add(CLOCK_WEB, 'on').name('on')
+      fw.add(CLOCK_WEB.amount, 'value', 0, 1, 0.01).name('opacity')
+      fw.add(CLOCK_WEB.size, 'value', 0.1, 0.7, 0.01).name('size')
+      fw.add(CLOCK_WEB, 'across', -80, 80, 1).name('where: across (degrees)')
+      fw.add(CLOCK_WEB, 'up', -60, 60, 1).name('where: up (degrees)')
+      fw.add(CLOCK_WEB.spokes, 'value', 3, 20, 1).name('spokes')
+      fw.add(CLOCK_WEB.rings, 'value', 2, 16, 1).name('threads round')
+      fw.add(CLOCK_WEB.sag, 'value', 0, 0.4, 0.01).name('threads sag')
+      fw.add(CLOCK_WEB.width, 'value', 0.003, 0.05, 0.001).name('thread thickness')
+      { const u = CLOCK_WEB.color, o = { c: '#' + u.value.getHexString() }; fw.addColor(o, 'c').name('colour').onChange((v: string) => u.value.set(v)) }
+      fw.add(CLOCK_WEB, 'bat').name('paper bat caught in it') }
+    { const ff = fk.addFolder('Frosted dial behind the hands'); ff.close()
+      ff.add(CLOCK_FROST.amount, 'value', 0, 1, 0.01).name('opacity')
+      { const u = CLOCK_FROST.color, o = { c: '#' + u.value.getHexString() }; ff.addColor(o, 'c').name('colour').onChange((v: string) => u.value.set(v)) }
+      ff.add(CLOCK_FROST.size, 'value', 0.2, 1.8, 0.01).name('size (× minute hand)')
+      ff.add(CLOCK_FROST.soft, 'value', 0, 1, 0.01).name('soft edge')
+      ff.add(CLOCK_FROST.patchy, 'value', 0, 1, 0.01).name('patchy')
+      ff.add(CLOCK_FROST.drift, 'value', 0, 0.3, 0.005).name('drifts') }
+    { const fh = fk.addFolder('Hands outside the glass'); fh.close()
+      fh.add(CLOCK_HANDS, 'size', 0.4, 1.6, 0.01).name('size (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fh.add(CLOCK_HANDS, 'curve', 0, 1, 0.01).name('bent round the glass (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fh.add(CLOCK_HANDS, 'bend', 0, 2, 0.01).name('minute hand snakes in an S (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
+      fh.add(CLOCK_HANDS, 'out', 0, 0.3, 0.005).name('out from the glass')
+      fh.add(CLOCK_HANDS, 'up', -30, 30, 0.5).name('above the middle (degrees)')
+      fh.add(CLOCK_HANDS, 'drag', 0, 2, 0.01).name('dragged round by a spin (s) — the clockwork inside too')
+      fh.add(CLOCK_HANDS, 'most', 0, 90, 1).name('dragged at most (degrees)')
+      fh.add(CLOCK_HANDS, 'back', 0.2, 10, 0.1).name('how quickly they come back to the front') }
     fk.add(CROOKED, 'step', 5, 360, 1).name('degrees of spin per step of a hand')
     fk.add(CROOKED, 'stepsPerSecond', 0.5, 12, 0.1).name('hands: most steps a second')
     fk.add(CROOKED, 'batBurst', 0.2, 3, 0.05).name('midnight: how hard the bats burst out')
@@ -1889,7 +1925,6 @@ export function initDebug(xp: Experience, visible = true) {
     fk.add(CROOKED, 'dark', 0, 1.5, 0.01).name('midnight: how dark the room goes (over 1: toward black)')
     fk.add(CROOKED, 'hold', 0, 4, 0.05).name('midnight: dark held before the flash (s)')
     fk.add(CROOKED, 'bats', 0, 200, 1).name('midnight: bats bursting out of the clock')
-    fk.add(CROOKED, 'circling', 0, 12, 1).name('bats circling the spire (rebuilds the scene)').onFinishChange(() => xp.rebuildScene())
     { const fb = fk.addFolder('Midnight: bats loose in the room'); fb.close()
       fb.add(MIDNIGHT_BATS, 'on').name('on')
       fb.add(MIDNIGHT_BATS, 'count', 0, 64, 1).name('how many')
@@ -1898,9 +1933,6 @@ export function initDebug(xp: Experience, visible = true) {
       fb.add(MIDNIGHT_BATS, 'over', 0.2, 4, 0.05).name('they come out over (s)')
       fb.add(MIDNIGHT_BATS, 'flap', 2, 24, 1).name('wing poses a second')
       fb.add({ go: () => { const x = xp as any; const g = x.globe.group; xp.midnightBats.start(g.position, 0.96 * g.scale.x, x.camera) } }, 'go').name('▶ let them loose') }
-    fk.add(CROOKED.wood, 'value', 0, 1.5, 0.01).name('wood brightness')
-    fk.add(CROOKED.stone, 'value', 0, 1.5, 0.01).name('stone brightness')
-    fk.add(CROOKED.lamp, 'value', 0, 4, 0.05).name('lantern brightness')
     fk.add(xp.sound.mix, 'clock', 0, 2, 0.01).name('sound: ticks and the bell (volume)')
     fk.add(xp.sound.tollMix, 'level', 0, 3, 0.01).name('midnight bell: louder by (×)')
     fk.add(xp.sound.tollMix, 'body', 0, 2, 0.01).name('midnight bell: the deep shudder under it')

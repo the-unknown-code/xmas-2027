@@ -2396,7 +2396,7 @@ export class Experience {
       return
     }
     // turning the globe turns a hand, one step for each few degrees: spun to the right, the hours go on one by one;
-    // spun to the left, the minutes go on five by five
+    // spun to the left, the minute hand goes back five by five (anticlockwise)
     if (Math.abs(this.physics.spinRate) < 1e-3) { this.clockTurn *= 0.9; return }
     this.clockTurn += this.physics.spinRate * dt
     const step = (CROOKED.step * Math.PI) / 180
@@ -2407,7 +2407,7 @@ export class Experience {
       this.clockWait = 1 / Math.max(0.2, CROOKED.stepsPerSecond)
       const right = this.clockTurn > 0
       this.clockTurn -= (right ? 1 : -1) * step
-      clk.step(right ? 1 : 0, right ? 0 : 5) // (an hour, or five minutes: always a clean time)
+      clk.step(right ? 1 : 0, right ? 0 : -5) // (an hour on, or five minutes back: always a clean time)
       this.sound.clockStep(right)
       if (clk.midnight) { this.midnightT = 0; this.sound.toll(); this.tollT = 0; this.tollSide = Math.random() < 0.5 ? -1 : 1; this.shakeNow(0.6); this.clockTurn = 0; (clk as { burst?: () => void }).burst?.(); const g = this.globe.group; this.midnightBats.start(g.position, GLOBE.radius * g.scale.x, this.camera); break } // (and a flock of them loose in the room) // (and the bats burst out of the clock)
     }
@@ -3511,7 +3511,7 @@ export class Experience {
     // the town hall stays facing us while the globe is spun round it: it only leans round a few degrees the way it is
     // turning (more the faster, eased, never past `max`), and settles back to the front
     if (this.current && this.currentIsScene) {
-      const T = this.towerFollow, hold = this.cfg.scene === 'clocktower' || this.cfg.scene === 'crooked' // (the crooked clock too: its face stays to us while its hands are turned)
+      const T = this.towerFollow, hold = this.cfg.scene === 'clocktower' // (the crooked clock's clockwork turns with the globe; its hands keep to the front themselves)
       const want = hold ? THREE.MathUtils.clamp(ph.spinRate * T.gain, -T.max * Math.PI / 180, T.max * Math.PI / 180) : 0
       this.towerYaw += (want - this.towerYaw) * (1 - Math.exp(-dt * T.ease))
       if (hold) this.current.rotation.y = -this.spinNow + this.towerYaw // (other scenes' own turn is left alone)
@@ -3766,6 +3766,7 @@ export class Experience {
     IDLE_BUSINESS.hold = this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
+      arriving: this.phase !== 'idle',
       handled: ph.holding || performance.now() / 1000 - this.handledAt < 1 || (this.shake.motionEnabled && TOUCH && ph.turbulence > 0.2),
       push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
       look,
