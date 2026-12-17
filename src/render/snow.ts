@@ -26,11 +26,25 @@ const SNOW_SIZE: Record<SnowId, number> = { paper: 0.028 }
  * Flat flakes flutter sideways while sinking; they slide down the glass, rest on the
  * snow when the liquid is calm, and are lifted again when local flow exceeds a threshold.
  */
+/** The globe set down hard: the snow lying on the bed kicks up — the follow-through of the landing — and sinks back
+ *  through the liquid. on · from (how hard a landing, 0 … 1) · amount (share of the bed's flakes thrown up, at the
+ *  hardest) · up (how fast they're thrown up) · out (how fast flung outward, toward the glass) — over a quarter second */
+export const SNOW_PUFF = { on: true, from: 0.15, amount: 0.55, up: 0.32, out: 0.14 }
+
 export class Snow {
   readonly object: THREE.Sprite
   readonly count: number
 
   readonly storm = uniform(0)
+  /** a landing's puff this frame (0 … 1; one frame only): see SNOW_PUFF */
+  private puffU = uniform(0)
+  private puffUp = uniform(0.32)
+  private puffOut = uniform(0.14)
+  private puffAmt = uniform(0.55)
+  private puffK = 0
+  private puffT = 1
+  /** the globe landed this hard (0 … 1): the bed's snow kicks up next frame */
+  puff(k: number) { if (SNOW_PUFF.on && k >= SNOW_PUFF.from) { this.puffK = Math.max(this.puffT < 0.25 ? this.puffK : 0, Math.min(1, k)); this.puffT = 0 } }
   /** a jet in the liquid: how fast (0 = off), where its nozzle is, which way it blows, and where it strikes the ground */
   readonly jet = uniform(0)
   /** a tornado in the liquid: how strong (0 = none), and which way round it turns (±1) */
@@ -311,6 +325,14 @@ export class Snow {
           p.y.addAssign(0.003)
         })
       })
+      // the globe set down hard: a share of the flakes on (and just above) the bed thrown up and out over a moment —
+      // the liquid's drag then lets them sink back by themselves
+      If(this.puffU.greaterThan(0.001), () => {
+        const near = smoothstep(gy.add(0.22), gy, p.y).mul(step(hash(id.add(60013)), this.puffAmt))
+        const rxz = max(vec2(p.x, p.z).length(), 0.02)
+        const e = hash(id.add(60017)).mul(0.9).add(0.55)
+        p.addAssign(vec3(p.x, 0, p.z).div(rxz).mul(this.puffOut).add(vec3(0, this.puffUp, 0)).mul(e.mul(near).mul(this.puffU).mul(this.dt).mul(3)))
+      })
     })().compute(N)
 
     // ---- material ----
@@ -386,6 +408,7 @@ export class Snow {
   }
 
   update(dt: number, ph: GlobePhysics) {
+    { const D = 0.25; this.puffU.value = this.puffT < D ? this.puffK * (1 - this.puffT / D) : 0; this.puffT += dt; this.puffAmt.value = SNOW_PUFF.amount; this.puffUp.value = SNOW_PUFF.up; this.puffOut.value = SNOW_PUFF.out } // (the puff runs over a quarter of a second, easing off)
     this.gLocal.value.copy(ph.gLocal)
     this.omegaShell.value.copy(ph.shellRelLocal)
     this.omegaCore.value.copy(ph.coreRelLocal)

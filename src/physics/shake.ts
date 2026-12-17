@@ -50,6 +50,8 @@ export class ShakeInput {
   private winVel = new THREE.Vector2()
   private winAcc = new THREE.Vector2()
   private winCarry = false
+  /** the globe taken hold of (pressed on, not the window carrying it) */
+  onGrab?: () => void
   private winJolt = false
   /** what the window's movement does to things hanging in the picture, as a push in screen heights a second² (x right, y up); 0 when it is still */
   readonly windowPush = new THREE.Vector2()
@@ -169,7 +171,8 @@ export class ShakeInput {
     this.dragging = true
     this.physics.holding = true
     this.grab.set(e.clientX, e.clientY)
-    this.sw = { dir: 0, from: e.clientX, peak: e.clientX, axis: 0, at: [] }
+    this.onGrab?.()
+    this.sw = { dir: 0, from: e.clientX, peak: e.clientX, axis: 0, at: [], fromT: performance.now() / 1000 }
     this.physics.target.copy(this.physics.pos)
     this.el.setPointerCapture?.(e.pointerId)
   }
@@ -187,13 +190,14 @@ export class ShakeInput {
     this.physics.target.set(dx, dy, 0)
   }
 
-  /** a shake by hand, seen in the drag itself: the pointer turning back on itself, a long enough swing each way,
+  /** a shake by hand, seen in the drag itself: the pointer turning back on itself, a long enough swing each way, made
+   *  quickly enough (`speed`: px a second, on average over the swing — a slow drag to and fro is not a shake),
    *  `turns` times within `within` seconds sets `shookAt` (s, performance clock) */
   shookAt = -1e9
-  static SHAKE = { swing: 120, turns: 3, within: 1.2 }
+  static SHAKE = { swing: 120, turns: 3, within: 1.2, speed: 700 }
   /** how far the hand can take the globe from its place: sideways and up/down (scene units) */
   static REACH = { side: 0.9, up: 1.8 }
-  private sw = { dir: 0, from: 0, peak: 0, axis: 0 as 0 | 1, at: [] as number[] }
+  private sw = { dir: 0, from: 0, peak: 0, axis: 0 as 0 | 1, at: [] as number[], fromT: 0 }
   private countSwings(x: number, y: number) {
     const S = ShakeInput.SHAKE, w = this.sw
     const p = w.axis ? y : x
@@ -201,10 +205,9 @@ export class ShakeInput {
     if (p === w.peak) return
     const d = Math.sign(p - w.peak)
     if (w.dir === 0 || d === w.dir) { w.dir = d; w.peak = p; return }
-    const swing = Math.abs(w.peak - w.from)
-    w.from = w.peak; w.peak = p; w.dir = d
-    if (swing < S.swing) return
-    const t = performance.now() / 1000
+    const swing = Math.abs(w.peak - w.from), t = performance.now() / 1000, took = Math.max(1e-3, t - w.fromT)
+    w.from = w.peak; w.peak = p; w.dir = d; w.fromT = t
+    if (swing < S.swing || swing / took < S.speed) return
     w.at = w.at.filter((s) => t - s < S.within)
     w.at.push(t)
     if (w.at.length >= S.turns) { w.at = []; this.shookAt = t }

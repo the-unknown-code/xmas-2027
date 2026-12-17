@@ -137,7 +137,7 @@ export class Sound {
     // one piece after another while the first scene plays — not at the moment its film comes
     if (IS_SAFARI && !this.safariDecoded) {
       this.safariDecoded = true
-      void (async () => { for (const k of this.musicBytes.keys()) { await this.loadMusic(k); await new Promise((r) => setTimeout(r, 300)) } })()
+      void (async () => { for (const k of new Set([...this.musicBytes.keys(), ...this.laterTracks])) { await this.loadMusic(k); await new Promise((r) => setTimeout(r, 300)) } })()
     }
   }
   private safariDecoded = false
@@ -307,6 +307,15 @@ export class Sound {
   private loading = new Set<MusicTrack>()
   /** the films' music, fetched (low priority, after the pictures) while the page loads: decoded once sound can start */
   private musicBytes = new Map<MusicTrack, Promise<ArrayBuffer | null>>()
+  /** the films' music isn't fetched with the page: only `after` s on, in the background, one piece after another
+   *  (a film opened sooner fetches its own as it comes) */
+  static MUSIC_LATER = { after: 20 }
+  private laterTracks: MusicTrack[] = []
+  laterMusic(ks: MusicTrack[]) {
+    if (LITE) return
+    this.laterTracks = ks
+    setTimeout(() => { void (async () => { for (const k of ks) { this.prefetchMusic([k]); await this.musicBytes.get(k) } })() }, Sound.MUSIC_LATER.after * 1000)
+  }
   prefetchMusic(ks: MusicTrack[]) {
     if (LITE) return // (a phone: no music)
     for (const k of ks) if (!this.musicBytes.has(k)) this.musicBytes.set(k, fetch(TRACKS[k].url, { priority: 'low' } as RequestInit).then((r) => r.arrayBuffer()).catch(() => null))
@@ -316,6 +325,8 @@ export class Sound {
     if (this.musicBufs[k] || this.loading.has(k) || !this.ctx) return
     this.loading.add(k)
     try {
+      // (not fetched yet — a film opened before the background fetch got to it: fetched now, at once, and its bytes kept)
+      if (!this.musicBytes.has(k)) this.musicBytes.set(k, fetch(TRACKS[k].url).then((r) => r.arrayBuffer()).catch(() => null))
       const pre = await this.musicBytes.get(k)
       const buf = await this.ctx.decodeAudioData(pre ? pre.slice(0) : await (await fetch(TRACKS[k].url)).arrayBuffer())
       // (the first real sample: an MP3 may carry a few silent ones ahead of it, which must not be in the loop)
