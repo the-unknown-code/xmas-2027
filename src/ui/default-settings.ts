@@ -1,4 +1,4 @@
-// The panel's values as exported on 18 December 2026 (10:58): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 18 December 2026 (12:39): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -426,7 +426,7 @@ export const DEFAULT_SETTINGS: any = {
         "folders": {
           "Layout and mist": {
             "controllers": {
-              "backdrop seed": 68.371997926933,
+              "backdrop seed": 44.38672901748575,
               "backdrop swap: takes (s)": 3.2,
               "front sequoias: darkness (share of their usual tone)": 0.55,
               "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -2836,7 +2836,7 @@ export const DEFAULT_SETTINGS: any = {
               "card 3 is up for (s)": 0.63,
               "card 3, then the globe flashes for (s)": 0.1,
               "a beat of black before the slam (s)": 0.71,
-              "the name held before the ink (s)": 1.2,
+              "the name held before the ink (s)": 1.6,
               "the cards: how much each grows or shrinks while up": 0,
               "the name's spacing (× its height)": 0.22,
               "the globe glimpsed under the cards (0 = black)": 0.12,
@@ -2862,7 +2862,41 @@ export const DEFAULT_SETTINGS: any = {
               "…each drifts in this much while up": 0.06,
               "card 3 comes in as ink, soaking into its outline": false,
               "the name comes in as ink, too": true,
-              "…the ink soaks in over (s)": 1
+              "…the ink soaks in over (s)": 1,
+              "cards 1–3: the globe framed anew under each (and cut again at its flash; not under the name)": true,
+              "cards 1–3: each framing drifts in this much": 0.08,
+              "as the name lands: the shake's white ribbons whip round the globe": true,
+              "…after the name (s)": 0,
+              "…for (s)": 0.9,
+              "…as hard as a shake this fast (globe units/s; 3 = full)": 3.6,
+              "under the name, in mono (empty: none)": "An unknown Christmas experience",
+              "under the name: colour": "#9d978d",
+              "under the name: size (× screen height)": 0.012,
+              "under the name: spacing (× its size)": 0.08,
+              "under the name: gap below the name (px at 720 high)": 8,
+              "under the name: comes in after the name (s)": 0.25,
+              "under the name: fades in over (s)": 1.2
+            },
+            "folders": {}
+          },
+          "Lesson: its words written in breath on the glass (the breath stays; done, they fade back into it)": {
+            "controllers": {
+              "on (off: the words on the card)": true,
+              "the breath spreads over (s)": 1.8,
+              "the words written over (s)": 1.3,
+              "a step done: its words fade back into the mist over (s)": 0.6,
+              "the end: the breath dries away over (s)": 1.2,
+              "the words: half-width on the ball (rad)": 0.74,
+              "the words: above the middle (rad)": 0.11,
+              "the breath: how milky": 0.65,
+              "the breath: colour": "#060606",
+              "the breath: how much of the scene shows through": 0.09,
+              "the words: colour": "#f4efe6",
+              "the breath: how patchy": 0.3,
+              "the breath: how much thicker its middle": 0.43,
+              "black smoke in the glass behind the words": 0.16,
+              "the room's dark meanwhile (× the lesson's)": 0.35,
+              "the breath: size": 2
             },
             "folders": {}
           }

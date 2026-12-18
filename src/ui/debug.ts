@@ -129,6 +129,7 @@ import { OPENING, openingLength } from './opening-title'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN, NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { SPIDER_WEB } from '../scenes/films/dead-tree'
+import { GLASS_LESSON } from './glass-lesson'
 
 /** Tuning panel: open the page with ?debug */
 /** Where the Save button keeps your settings (this browser only). */
@@ -2087,6 +2088,12 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL, 'spin', 0.05, 3, 0.05).name('step II: how fast a spin counts (turns/s)')
     ft.add(TUTORIAL, 'spinSound', 0, 5, 0.1).name('step II done: swirl and bells, louder by (× the scene-change sound; 0 = none)')
     ft.add(TUTORIAL, 'done', 0, 4, 0.1).name('tick held before the next step (s)')
+    { const fg = ft.addFolder('Lesson: its words written in breath on the glass (the breath stays; done, they fade back into it)'); fg.close()
+      fg.add(GLASS_LESSON, 'on').name('on (off: the words on the card)')
+      fg.add(GLASS_LESSON, 'mistIn', 0.05, 3, 0.05).name('the breath spreads over (s)'); fg.add(GLASS_LESSON, 'write', 0.1, 5, 0.05).name('the words written over (s)')
+      fg.add(GLASS_LESSON, 'wipe', 0.1, 3, 0.05).name('a step done: its words fade back into the mist over (s)'); fg.add(GLASS_LESSON, 'out', 0.1, 4, 0.05).name('the end: the breath dries away over (s)')
+      fg.add(GLASS_LESSON, 'wide', 0.2, 1.4, 0.01).name('the words: half-width on the ball (rad)'); fg.add(GLASS_LESSON, 'up', -0.8, 0.8, 0.01).name('the words: above the middle (rad)')
+      fg.add(GLASS_LESSON, 'mist', 0, 1, 0.01).name('the breath: how milky'); fg.addColor(GLASS_LESSON, 'tint').name('the breath: colour'); fg.add(GLASS_LESSON, 'through', 0, 1, 0.01).name('the breath: how much of the scene shows through'); fg.addColor(GLASS_LESSON, 'inkCol').name('the words: colour'); fg.add(GLASS_LESSON, 'patchy', 0, 1, 0.01).name('the breath: how patchy'); fg.add(GLASS_LESSON, 'centre', 0, 1, 0.01).name('the breath: how much thicker its middle'); fg.add(GLASS_LESSON, 'smoke', 0, 1, 0.01).name('black smoke in the glass behind the words'); fg.add(GLASS_LESSON, 'room', 0, 1, 0.01).name('the room\'s dark meanwhile (× the lesson\'s)'); fg.add(GLASS_LESSON, 'size', 0.3, 2, 0.01).name('the breath: size') }
     ft.add(TUTORIAL_PLACE, 'inGlobe').name('lesson card: in the globe, its lower part (off: at the foot)')
     ft.add(TUTORIAL_PLACE, 'down', -0.6, 0.9, 0.01).name('lesson card: below the glass middle (× its radius)')
     ft.add(TUTORIAL_PLACE, 'lift', -60, 60, 1).name('lesson card: up by (px)')
@@ -2135,6 +2142,7 @@ export function initDebug(xp: Experience, visible = true) {
       fi.add(OPENING, 'grain', 0, 0.2, 0.005).name('film grain on the black') }
     { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I: shake', 'II: the gold ribbon', 'III: turn', 'IV: hold', 'V: the hint button', 'VI: drop it three times'][i] ?? i + 1}`)) } // (named by their task: a step put in between does not take another's words)
     ft.add({ go: () => xp.tutorial.play(true) }, 'go').name('▶ play it now')
+    ft.add({ go: () => xp.tutorial.play(true, false, true) }, 'go').name('▶ play the lesson only (no title)')
     ft.add({ go: () => xp.tutorial.stop() }, 'go').name('■ stop it now')
     ft.add({ go: () => xp.tutorial.reset() }, 'go').name('forget it was seen') }
   { const fm = gui.addFolder('🕰 Menu (hold the globe still: hour markers)'); fm.close()
