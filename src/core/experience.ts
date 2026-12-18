@@ -4324,7 +4324,7 @@ export class Experience {
       const moving = this.phase === 'idle' && !this.changing && !this.logoMode && !this.quietPage // (the moves' own soft sounds: not in a change, nor in the lesson)
       this.sound.globeMove(dt, moving ? ph.vel.y : 0, moving ? ph.spinRate / (Math.PI * 2) : 0)
       const whip = this.post.titleK.value > 0 && this.post.reveal.value <= 0 && openingWhip(this.post.titleT.value) // (the title's name landing: the shake's ribbons whip round the globe)
-      this.chroma.update(dt, Math.hypot(ph.vel.x, ph.vel.z), ph.vel.y, gc ? { x: gc.x / innerWidth, y: gc.y / innerHeight } : null, this.phase === 'idle' && !this.changing && !this.quietPage) // (red and blue split a little as it is shaken or lifted; along the menu's ring as it opens)
+      this.chroma.update(dt, Math.hypot(ph.vel.x, ph.vel.z), ph.vel.y, gc ? { x: gc.x / innerWidth, y: gc.y / innerHeight, r: gc.r / innerHeight } : null, this.phase === 'idle' && !this.changing && !this.quietPage) // (red and blue split a little as it is shaken or lifted; along the menu's ring as it opens)
       if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: whip ? OPENING.whipSpeed : ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
         pull: this.heldOrnament >= 0 && this.heldPull > 0.02 ? (() => { const o = this.sky.ornamentOnScreen(this.heldOrnament); return { x: o.x, y: o.y, r: o.r, k: this.heldPull } })() : null,
         change: !this.logoMode && !this.tutorial.active && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,
