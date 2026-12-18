@@ -2136,6 +2136,7 @@ export function initDebug(xp: Experience, visible = true) {
       fi.add(OPENING, 'flash3', 0, 1, 0.01).name('card 3, then the globe flashes for (s)')
       fi.add(OPENING, 'beat', 0, 2, 0.01).name('a beat of black before the slam (s)')
       fi.add(OPENING, 'hold', 0, 4, 0.05).name('the name held before the ink (s)')
+      fi.add(OPENING, 'nameZoom', 1, 1.3, 0.005).name('the name: the globe starts this close (× size), settling to 1 by the ink')
       fi.add(OPENING, 'push', 0, 0.5, 0.005).name('the cards: how much each grows or shrinks while up')
       fi.add(OPENING, 'word1').name('card 1 (| = new line)'); fi.addColor(OPENING, 'col1').name('card 1: colour'); fi.add(OPENING, 'size1', 0.005, 0.3, 0.001).name('card 1: size (× screen height)')
       fi.add(OPENING, 'word2').name('card 2 (| = new line)'); fi.addColor(OPENING, 'col2').name('card 2: colour'); fi.add(OPENING, 'size2', 0.005, 0.3, 0.001).name('card 2: size (× screen height)')
@@ -2580,6 +2581,7 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216b', ['ribbon: first after the step comes (s)', 'starts once the ribbon touches it, + this (s)']],
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
+      ['snowreel-migrate-1218t', ['card 1 is up for (s)', 'card 2 is up for (s)', 'card 3 is up for (s)']],
       ['snowreel-migrate-1217t', ['Title style']], // (the films' titles breathed on the glass now)
       ['snowreel-migrate-1216l', ['Méliès: still frame, edges closing in like an iris']], // (a round iris now, corners black)
       ['snowreel-migrate-1216k', ['Readout: climbs (lower = slower)', '…from this speed (mph)']], // (88: reached 30% sooner; sparks from 60 mph)

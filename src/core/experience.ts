@@ -36,7 +36,7 @@ import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
 import { OpeningSound } from '../audio/opening-sound'
-import { openingLength, openingFrame, openingWhip, OPENING } from '../ui/opening-title'
+import { openingLength, openingFrame, openingWhip, openingZoom, OPENING } from '../ui/opening-title'
 import { Tutorial, TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE } from '../ui/tutorial'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
@@ -4298,7 +4298,6 @@ export class Experience {
       this.stepAcc %= 1 / stepFps
       this.post.gain.value = this.meliesStruck && MELIES_FILM.flicker > 0 ? 1 + (Math.random() - 0.5) * MELIES_FILM.flicker : 1 // (the projector's light, never quite the same twice)
     } else { this.stepAcc = 0; this.post.gain.value = 1 }
-    if (this.album.isOpen) this.album.goldPass(this.renderer, this.camera) // (the gold in the collection's pieces: its mask, before the picture reads it)
     this.post.render()
     this.feedHoloCard() // (the gold card's picture, live: read straight after the frame is drawn)
     // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
@@ -4448,6 +4447,10 @@ export class Experience {
         const right = this.tmpV3.set(0, 1, 0).cross(v).normalize(); v.applyAxisAngle(right, -sh.pitch)
         v.multiplyScalar(sh.dist * (1 - sh.drift * sh.k))
         this.camera.position.copy(look).add(v); this.camera.lookAt(look); if (sh.roll) this.camera.rotateZ(sh.roll)
+      } else if (this.post.titleK.value > 0 && this.post.reveal.value <= 0) {
+        // under the name: the picture comes in a touch close and settles back (the camera nearer along its own line)
+        const z = openingZoom(this.post.titleT.value)
+        if (z > 1) this.camera.position.sub(this.camLook).divideScalar(z).add(this.camLook)
       } }
     if (k > 0.001) this.camera.rotateZ(Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * k)
     // midnight's bell: the stroke knocks the picture over to one side — the camera lurches and rolls back, swinging
@@ -4554,7 +4557,9 @@ export class Experience {
   /** (`into`: a canvas to draw into, kept; `draw`: draw the picture first — off: as last drawn, straight after a frame) */
   globeShot(frame = 1.3, aspect = 1.25, lower = 0.5, into: HTMLCanvasElement | null = null, draw = true) {
     if (!this.globe) return null
-    const g = this.globe.group.position, c = this.tmpV.copy(g).project(this.camera)
+    // (the collection's pieces stand where its own group is — lifted, not always over the globe: centred on them)
+    const g = this.album.isOpen ? this.album.group.getWorldPosition(this.tmpV2) : this.globe.group.position, c = this.tmpV.copy(g).project(this.camera)
+    if (this.album.isOpen) lower = 0
     const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), dist = this.camera.position.distanceTo(g)
     const W = innerWidth, H = innerHeight, rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5 * H
     const w = rim * 2 * frame, h = w * aspect, x = (c.x * 0.5 + 0.5) * W - w / 2, y = (0.5 - c.y * 0.5) * H + rim * lower - h / 2
