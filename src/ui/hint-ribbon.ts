@@ -43,7 +43,7 @@ export const HINT_RIBBON = { colour: '#e3b04b', random: false, on: true, every: 
 
 /** something to ring: a name (once used — see used() — it is not rung again this visit to the scene), and where it is
  *  (world) and how big round it is (world units); null while it can't be touched */
-export type RibbonTarget = { key: string; /** its secret: once found, it is never rung again */ egg?: string; /** 'up': it comes in from below and leaves upward (a cue to lift); 'lr': in from the left, out to the right; 'down': from the top, as a cord pulled; otherwise from one side to the other */ flow?: 'up' | 'lr' | 'down' | 'down'
+export type RibbonTarget = { key: string; /** it starts here on screen (px), not far off (the lesson's step V: from its strip, down to the button) */ from?: { x: number; y: number }; /** its secret: once found, it is never rung again */ egg?: string; /** 'up': it comes in from below and leaves upward (a cue to lift); 'lr': in from the left, out to the right; 'down': from the top, as a cord pulled; otherwise from one side to the other */ flow?: 'up' | 'lr' | 'down' | 'down'
   /** where it is: in the world (at, size round in world units) — or, for what is drawn flat on the backdrop, on screen (px) */
   get: () => ({ at: THREE.Vector3; size: number; screen?: undefined } | { screen: { x: number; y: number; r: number }; at?: undefined; size?: undefined }) | null }
 
@@ -203,7 +203,7 @@ export class HintRibbon {
   ringTarget(target: RibbonTarget, camera: THREE.Camera) {
     const t = target.get()
     if (!HINT_RIBBON.on || !t || !this.inFrame(t, camera)) return false
-    if (t.screen) this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow)
+    if (t.screen) this.ring(t.screen.x, t.screen.y, t.screen.r, () => target.get()?.screen ?? null, target.flow, target.from)
     else this.ringWorld(t.at, t.size, camera, () => target.get()?.at ?? null, target.flow)
     return true
   }
@@ -233,7 +233,7 @@ export class HintRibbon {
   }
 
   /** ring a point on screen (px), `r` px round */
-  ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr' | 'down') {
+  ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr' | 'down', start?: { x: number; y: number }) {
     const cx = 0, cy = 0 // (built round its middle; drawn where the thing is, each frame)
     const R = HINT_RIBBON, flat = flow === 'lr' // (round a base: a flat ring lying round it, its far side behind it)
     const helix = flow === 'up' // (rising: round the sphere, from its foot to its top)
@@ -257,7 +257,7 @@ export class HintRibbon {
         const rr = rad * (1 - 0.18 * tc) * (1 + k * 0.12), wob = Math.sin(tc * 9 + k) * 2.5 * R.size; return [cx + Math.cos(a) * (rr + wob), cy + Math.sin(a) * (rr * SQ + wob)] }
       const heading = (a: number) => [-Math.sin(a) * dir, Math.cos(a) * dir * SQ] // (the curl's way at an angle)
       const vy = flow === 'up' || flow === 'down' ? 1 : 0.6 // ('down': from the top of the picture, as a cord is pulled, and on down past it) // (rising: the full way down and up, not flattened)
-      const sx = cx + Math.cos(inA) * far, sy = cy + Math.sin(inA) * far * vy
+      const sx = start ? start.x - cx0 : cx + Math.cos(inA) * far, sy = start ? start.y - cy0 : cy + Math.sin(inA) * far * vy
       const ox = cx + Math.cos(outA) * far, oy = cy + Math.sin(outA) * far * vy
       const [ex, ey] = ringAt(a0, 0), [qx, qy] = ringAt(a1, 1), [hx, hy] = heading(a0), [gx, gy] = heading(a1)
       const bow = (x0: number, y0: number, x1: number, y1: number) => { const nx = -(y1 - y0), ny = x1 - x0, l = Math.hypot(nx, ny) || 1; return [nx / l * R.swoop * far * 0.4 * dir, ny / l * R.swoop * far * 0.4 * dir] }
@@ -269,7 +269,8 @@ export class HintRibbon {
         let x: number, y: number
         if (t < A) { // coming in, slowing as it nears
           const u = 1 - (1 - t / A) ** 2
-          x = bez(u, sx, sx + (ex - sx) * 0.35 + b1x, ex - hx * lead, ex); y = bez(u, sy, sy + (ey - sy) * 0.35 + b1y, ey - hy * lead, ey)
+          if (start) { x = bez(u, sx, sx, ex - hx * lead * 0.4, ex); y = bez(u, sy, sy + (ey - sy) * 0.55, ey - hy * lead * 0.4, ey) } // (from a point given: straight down out of it, no bow)
+          else { x = bez(u, sx, sx + (ex - sx) * 0.35 + b1x, ex - hx * lead, ex); y = bez(u, sy, sy + (ey - sy) * 0.35 + b1y, ey - hy * lead, ey) }
         } else if (t > 1 - A) { // going out, gathering speed
           const u = ((t - (1 - A)) / A) ** 2
           x = bez(u, qx, qx + gx * lead, qx + (ox - qx) * 0.65 + b2x, ox); y = bez(u, qy, qy + gy * lead, qy + (oy - qy) * 0.65 + b2y, oy)
@@ -287,7 +288,7 @@ export class HintRibbon {
     this.flights.push({
       cx: cx0, cy: cy0, follow, glowEl: null as unknown as HTMLDivElement, gw: 0, gh: 0,
       strands: Array.from({ length: R.strands }, (_, k) => strand(k)), vis: vises, t0: performance.now() / 1000,
-      delays: Array.from({ length: R.strands }, (_, k) => k * R.delay), dur: R.duration, len: R.length, thick: R.thick, A, fade: R.fade, taper: R.taper, glow: R.glow,
+      delays: Array.from({ length: R.strands }, (_, k) => k * R.delay), dur: R.duration, len: R.length, thick: R.thick, A, fade: start ? 0.08 : R.fade, taper: R.taper, glow: R.glow, // (from a point given: lit from it, not faded in along the way)
     })
     // the soft glow round the thing, as the ribbon reaches it
     const g = document.createElement('div'); g.className = 'hr-g'

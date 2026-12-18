@@ -130,6 +130,9 @@ body.tu-in-globe .tu-card { left: var(--tu-x, 50%); top: var(--tu-y, 70%); botto
   transition: -webkit-mask-position 1.25s cubic-bezier(.45,.05,.25,1), mask-position 1.25s cubic-bezier(.45,.05,.25,1); }
 .tu-art { flex: none; }
 .tu-text span { display: inline-block; transition-delay: .18s; }
+.tu-card.tu-on-glass .tu-text { visibility: hidden; height: 0; overflow: hidden; }
+.tu-card.tu-on-glass { background: none; } .tu-card.tu-on-glass.is-shown, .tu-card.tu-on-glass.is-shown > .tu-words, .tu-card.tu-on-glass .tu-strip { animation: none; } /* (the strip's hairlines shimmered as the card wove by fractions of a pixel and flickered: still, here) */ /* (on the black breath: no dark pool of its own behind the drawing) */
+ /* (the words written on the glass instead: glass-lesson.ts) */
 .tu-card.is-on .tu-art, .tu-card.is-on .tu-text span { -webkit-mask-position: 50% 0; mask-position: 50% 0; }
 .tu-card.is-out .tu-art, .tu-card.is-out .tu-text span { -webkit-mask-position: 0% 0; mask-position: 0% 0; transition-duration: .8s; }
 .tu-card.is-out .tu-text span { transition-delay: .1s; }

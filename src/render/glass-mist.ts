@@ -16,6 +16,12 @@ export class GlassMist {
   readonly form = uniform(0)
   readonly dry = uniform(1)
   readonly write = uniform(0)
+  /** the breath's own colour, and how much of what is behind shows through it (the films' titles: pale and milky; the
+   *  lesson's: black) — and the letters: clear (0), or drawn in `inkCol` (1: the lesson's, white on the black breath) */
+  readonly tint = uniform(new THREE.Color(0.66, 0.67, 0.69))
+  readonly through = uniform(0.3)
+  readonly inkCol = uniform(new THREE.Color(1, 1, 1))
+  readonly ink = uniform(0)
   readonly opacity = uniform(0.85)
   readonly clear = uniform(0.9)
   /** how much thicker (whiter) the middle is than the edge, and how patchy the mist is (0 even … 1 blotchy) */
@@ -43,7 +49,7 @@ export class GlassMist {
     this.toCam.value.copy(this.mesh.worldToLocal(this.v.copy(camera.position))).normalize()
   }
 
-  /** how misted the glass is at `p` (its own coordinates), 0 … 1, the title wiped out of it */
+  /** how misted the glass is at `p` (its own coordinates), 0 … 1, the title wiped out of it — and the letters (y) */
   node(p: any): any {
     const n: any = normalize(p), F: any = this.toCam
     const R: any = normalize(vec3(0, 1, 0).cross(F)), U: any = F.cross(R)
@@ -71,7 +77,7 @@ export class GlassMist {
     const shape = smoothstep(0.42, 0.58, ink.r)
     const shown = smoothstep(0, 0.08, this.write.mul(1.12).sub(ink.g))
     const letter = shape.mul(shown).mul(inside).mul(this.write.greaterThan(0.001).select(1, 0))
-    return fog.mul(float(1).sub(letter.mul(this.clear)))
+    return vec2(fog.mul(float(1).sub(letter.mul(this.clear))) as any, letter as any)
   }
 
   /** the glass's colour `col` at `p`, misted over: milky, lit, what is behind softened (worked out only while the
@@ -79,7 +85,7 @@ export class GlassMist {
   applyTo(col: any, p: any): any {
     return Fn(() => {
       const out = vec3(col).toVar()
-      If(this.live.greaterThan(0.5), () => { out.assign(mix(out, out.mul(0.3).add(vec3(0.66, 0.67, 0.69)), this.node(p))) })
+      If(this.live.greaterThan(0.5), () => { const f = this.node(p).toVar(); out.assign(mix(out, out.mul(this.through).add(vec3(this.tint as any)), f.x)); out.assign(mix(out, vec3(this.inkCol as any), f.y.mul(this.ink))) })
       return out
     })()
   }

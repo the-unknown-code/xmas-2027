@@ -111,6 +111,7 @@ import { ease } from './util'
 import { IS_SAFARI } from './util'
 import { LITE, LITE_VIEW } from './lite'
 import { TEST } from './test-switches'
+import { GlassLesson, GLASS_LESSON } from '../ui/glass-lesson'
 /** Safari: the scenes rehearsed with a real scene change while loading (their first coming still held the picture up) */
 const REHEARSE_REAL: SceneId[] = ['cabin', 'polar', 'nightmare']
 
@@ -153,11 +154,16 @@ export class Experience {
   readonly shake: ShakeInput
   readonly physics = new GlobePhysics()
   /** the opening title card and the lesson (after the preloader) */
+  readonly glassLesson = new GlassLesson()
   readonly tutorial = new Tutorial({
+    glass: (text) => { if (text) this.glassLesson.show(text); else this.glassLesson.out() },
+    glassWipe: () => this.glassLesson.wipe(),
+    glassAway: (on) => this.glassLesson.away(on),
     ribbon: (what) => {
       // (the turning step: round the base, left to right — as Oz's — and the globe turns once round with it, only drawn)
       // (the last step, lift and drop: round the globe from its foot to its top, and it hops as the ribbon gets there)
       // (the ribbon step: round one of this scene's secrets in sight — or, if none, round the globe)
+      // (the hint step: from the lesson's strip, down to the hint button at the foot, and round it)
       if (what === 'ribbon') {
         // (the ribbon step: one round the globe, and one round each hanging ornament in sight, a beat after each other)
         this.hintRibbon.ringTarget({ key: 'tut-ribbon', get: () => { const g = this.globe.group; return { at: this.ribbonAt[0].copy(g.position), size: GLOBE.radius * g.scale.x * 0.75 } } }, this.camera)
@@ -167,7 +173,7 @@ export class Experience {
       }
       if (what === 'knock') { const t = this.filmTarget('polar'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'tut-knock' }, this.camera) && RIBBON_MOVE.on) this.ribbonHopT = -ribbonHopAt(); return }
       if (what === 'spin') { const t = this.filmTarget('emerald'); if (t && this.hintRibbon.ringTarget({ ...t, key: 'tut-spin' }, this.camera) && RIBBON_MOVE.on) this.ribbonSpinT = -ribbonContact() }
-      else this.hintRibbon.ringTarget({ key: 'tut-hint', get: () => { const b = document.querySelector('.hint-dock')?.getBoundingClientRect(); return b ? { screen: { x: b.left + b.width / 2, y: b.top + b.height / 2, r: Math.max(b.width, b.height) * 0.9 } } : null } }, this.camera)
+      else this.hintRibbon.ringTarget({ key: 'tut-hint', flow: 'down', from: (() => { const st = document.querySelector('.tu-strip')?.getBoundingClientRect(); return st && st.width ? { x: st.left + st.width / 2, y: st.top + st.height / 2 } : undefined })(), get: () => { const b = document.querySelector('.hint-dock')?.getBoundingClientRect(); return b ? { screen: { x: b.left + b.width / 2, y: b.top + b.height / 2, r: Math.max(b.width, b.height) * 0.9 } } : null } }, this.camera)
     },
     hints: () => this.hintsAsked,
     // a real shake (swung back and forth — as the scene change counts it), not the snow stirred by turning the globe
@@ -1525,7 +1531,7 @@ export class Experience {
     if (this.cfg.scene !== 'crooked') this.midnightDark = 0 /* (the Nightmare come: its light at once) */
     this.post.titleStep(dt)
     this.shake.windowOff = this.tutorial.active // (the lesson: the browser window's moves don't reach the globe)
-    { const want = this.tutorial.active ? TUTORIAL.dark : 0; this.lessonDark += (want - this.lessonDark) * (1 - Math.exp(-dt * (want > this.lessonDark ? 2.5 : 3 / Math.max(0.1, TUTORIAL.lightsUp)))) } // (and after it, the light comes back slowly, like a theatre's)
+    { const want = this.tutorial.active ? TUTORIAL.dark * (this.tutorial.inLesson && GLASS_LESSON.on ? GLASS_LESSON.room : 1) : 0; this.lessonDark += (want - this.lessonDark) * (1 - Math.exp(-dt * (want > this.lessonDark ? 2.5 : 3 / Math.max(0.1, TUTORIAL.lightsUp)))) } // (and after it, the light comes back slowly, like a theatre's)
     void 0 // (the title and lesson: the room already dark as the ink opens it, and behind the cards)
     this.post.dusk.value = Math.max(dark, info, this.plasmaDarkK, this.midnightDark, this.lessonDark, this.album.dark)
     this.album.boost.value = 1 / Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))) // (the pieces kept clear of the room's dimming)
@@ -1602,7 +1608,7 @@ export class Experience {
     this.infoK += (infoWant - this.infoK) * (1 - Math.exp(-dt * (infoWant ? 1.1 : 2.2)))
     { // the lesson: its card in the globe's lower part, black smoke in the glass behind it while the steps are up
       const on = this.tutorial.active && 'lesson' in document.body.dataset
-      if (on) { this.lessonSmokeK += (TUTORIAL_PLACE.smoke - this.lessonSmokeK) * (1 - Math.exp(-dt * 1.1)); this.lessonClear = -1 }
+      if (on) { this.lessonSmokeK += ((GLASS_LESSON.on ? GLASS_LESSON.smoke : TUTORIAL_PLACE.smoke) - this.lessonSmokeK) * (1 - Math.exp(-dt * 1.1)); this.lessonClear = -1 }
       else if (this.lessonSmokeK > 0.002) {
         // (the lesson over: the smoke does not shrink away — it thins, breaking into wisps with the scene showing
         //  between them, until none is left; then its coverage is given back)
@@ -3877,6 +3883,7 @@ export class Experience {
     }
     this.globe.scratches.update()
     this.globe.prints.update(dt)
+    this.glassLesson.update(dt, this.globe.mist) // (the lesson's words on the glass)
     this.globe.mist.update(this.camera)
     if (this.globe.mist.mesh) this.post.breakDrops.update(dt, this.globeCircle(), { mesh: this.globe.mist.mesh, camera: this.camera, radius: GLOBE.radius, cut: this.globe.cut.value, jag: this.globe.cutJag.value }) // (on the glass itself: turning with it, never above where it is broken)
     this.sky.noChimes = this.cfg.scene === 'wonka' // (the note ornaments are not hung in Wonka's world)

@@ -1,5 +1,6 @@
 import { openingLength } from './opening-title'
 import { cursorUrl } from './cursor-urls'
+import { GLASS_LESSON } from './glass-lesson'
 /**
  * The opening and the lesson: after the preloader, the title card — SNOWREEL, "A Christmas Experiment" — then a short
  * guided lesson in the manner of a silent film's intertitles. Each step is a small card at the foot of the picture with
@@ -21,7 +22,7 @@ export const TUTORIAL_PLACE = { inGlobe: true, down: 0.38, lift: 15, smoke: 0.8,
 export const TUTORIAL_RIBBON = { on: true, ribbonAt: 0, ribbonEvery: 5, hintRead: 4, learn: 4.5, stagger: 0.18 }
 export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 0, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3, spinSound: 2.5 }
 
-export type TutorialProbe = { ribbon: (what: 'spin' | 'hint' | 'knock' | 'ribbon') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; titleTime: () => number; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
+export type TutorialProbe = { glassAway?: (on: boolean) => void; glass?: (text: string | null) => void; glassWipe?: () => void; ribbon: (what: 'spin' | 'hint' | 'knock' | 'ribbon') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; titleTime: () => number; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
 
 const KEY = 'snowreel-lesson-seen'
 /** the lesson played to its end at least once in this browser: only then can it be skipped */
@@ -93,22 +94,27 @@ export class Tutorial {
 
   /** the title card, then the lesson (if on, and — when `once` — not seen before); `force` plays it regardless */
   /** returns false when off (then the caller opens the scene itself) */
-  play(force = false, titleOnly = false) {
+  /** (`lessonOnly`: straight to the lesson's steps, no title — the debug panel's) */
+  play(force = false, titleOnly = false, lessonOnly = false) {
     if (this.alive) this.stop()
     if (!force && !TUTORIAL.on) return false
     this.alive = true
     document.body.dataset.lesson = '1' // (the 3-D and about buttons stand aside: style.css)
-    void this.run(force, titleOnly)
+    void this.run(force, titleOnly, lessonOnly)
     return true
   }
-  private async run(force: boolean, titleOnly = false) {
+  private async run(force: boolean, titleOnly = false, lessonOnly = false) {
     const el = this.build()
+    if (lessonOnly) { this.lift?.remove(); this.lift = null; this.revealed = true; this.probe.empty(true); await this.lesson(el); return } // (the scene stays as it is: no black, no title)
     this.probe.black() // (black again — played a second time, the scene is already open)
     this.probe.empty(true) // (the globe empty: the first shake brings the woods in)
     await this.titleCard(el)
     if (!this.alive) return
     if (titleOnly || (!force && TUTORIAL.once && this.seen())) { await new Promise<void>((r) => { const w = () => (!this.alive || this.probe.ink().k >= 0.999 ? r() : requestAnimationFrame(w)); w() }); if (this.alive) this.stop(); return } // (the title alone, no lesson: kept until the ink has taken it)
     await this.wait(TUTORIAL.after)
+    await this.lesson(el)
+  }
+  private async lesson(el: HTMLElement) {
     this.stepping = true
     for (let i = 0; i < this.steps.length && this.alive; i++) await this.step(el, i)
     this.stepping = false
@@ -131,6 +137,7 @@ export class Tutorial {
     delete document.body.dataset.lesson
     this.stepping = false
     this.stepKey = ''
+    this.probe.glass?.(null) // (what is on the glass dries away)
     this.reveal()
     this.probe.title(false)
     this.probe.empty(false) // (stopped during the black: the scene opens anyway)
@@ -187,6 +194,7 @@ export class Tutorial {
       parts = at ? [t.slice(0, at), t.slice(at + 1)] : [t]
     }
     span.replaceChildren(...parts.flatMap((t, k) => (k ? [document.createElement('br'), t] : [t])))
+    if (this.probe.glass && GLASS_LESSON.on) { this.probe.glass(parts.join('|')); card.classList.add('tu-on-glass') } else card.classList.remove('tu-on-glass') // (the words written on the glass instead: glass-lesson.ts)
     el.querySelector('.tu-skip')!.classList.toggle('is-on', this.canSkip) // (skip: only once the lesson has been played to its end before, and then from the first step)
     card.querySelectorAll('.tu-strip i').forEach((d, k) => d.classList.toggle('is-done', k < i))
     card.classList.add('tu-snap'); card.classList.remove('is-done', 'is-out'); void card.offsetWidth; card.classList.remove('tu-snap'); card.classList.add('is-on', 'is-shown') // (back to its start at once — not wiped back — then the wipe in)
@@ -213,7 +221,8 @@ export class Tutorial {
           this.probe.say('tut-welcome') // (Santa wakes, and welcomes you: assets/audio/hints/tut-welcome.mp3, when there)
           card.querySelectorAll('.tu-strip i')[i]?.classList.add('is-done')
           card.classList.remove('is-on'); card.classList.add('is-out', 'is-away')
-          const closed = () => { if (!this.alive) return done(); if (this.probe.menuOpen()) { this.raf = requestAnimationFrame(closed); return } card.classList.remove('is-away'); setTimeout(done, 500) }
+          this.probe.glassAway?.(true) // (the words on the glass out of the clock's way)
+          const closed = () => { if (!this.alive) return done(); if (this.probe.menuOpen()) { this.raf = requestAnimationFrame(closed); return } card.classList.remove('is-away'); this.probe.glassAway?.(false); setTimeout(done, 500) }
           this.raf = requestAnimationFrame(closed)
           return
         }
@@ -227,6 +236,7 @@ export class Tutorial {
           return
         }
         card.classList.add('is-done')
+        this.probe.glassWipe?.() // (done: the glass wiped clean by hand)
         card.querySelectorAll('.tu-strip i')[i]?.classList.add('is-done')
         if (i === 0) this.probe.fill() // (the first shake: the woods come into the empty globe)
         if (s.art === 'spin' && TUTORIAL.spinSound > 0) this.probe.spun(Math.sign(this.probe.spinRate()) || 1, TUTORIAL.spinSound) // (done: a swirl of air the way it turned, and glass bells)
