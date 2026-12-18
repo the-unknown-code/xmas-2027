@@ -2,13 +2,49 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Google Tag Manager (only on the live site: none in dev or on preview deployments) -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      if (location.hostname === 'snowreel.andreagiuffrida.dev') {
+        gtag('js', new Date());
+        dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+        var gtm = document.createElement('script'); gtm.async = true;
+        gtm.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-P97KL4LW';
+        document.head.appendChild(gtm);
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#050507" />
-    <title>SNOWREEL - An Unknown Christmas Experience</title>
-    <meta name="description" content="Shake the globe. Make it yours. Send it to someone." />
+    <meta name="color-scheme" content="dark" />
+    <title>SNOWREEL — An Unknown Christmas Experience</title>
+    <meta name="description" content="A snow globe with secrets. Shake it, spin it, look closer: seven films and thirty-five secrets are hidden inside. A Christmas experiment by Studio Freight." />
+    <meta name="author" content="Studio Freight" />
+    <link rel="canonical" href="%VITE_SITE_URL%/" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- sharing: Open Graph (Facebook, LinkedIn, WhatsApp, iMessage, Slack, Discord) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SNOWREEL" />
+    <meta property="og:title" content="SNOWREEL — An Unknown Christmas Experience" />
+    <meta property="og:description" content="A snow globe with secrets. Shake it, spin it, look closer: seven films and thirty-five secrets are hidden inside." />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A snow globe with a dark pine forest inside, snow falling around it, and the words SNOWREEL, An Unknown Christmas Experience." />
+    <meta property="og:locale" content="en_US" />
+    <!-- sharing: X / Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SNOWREEL — An Unknown Christmas Experience" />
+    <meta name="twitter:description" content="A snow globe with secrets. Shake it, spin it, look closer." />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/og-image.jpg" />
+    <meta name="twitter:image:alt" content="A snow globe with a dark pine forest inside, snow falling around it, and the words SNOWREEL, An Unknown Christmas Experience." />
   </head>
   <body>
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P97KL4LW" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#050507;color:#f4efe6;font:14px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-align:center">SNOWREEL needs JavaScript to run.<br/>Please turn it on and reload.</p></noscript>
     <canvas id="webgl" aria-label="Snow globe. Drag or press S to shake."></canvas>
     <script type="module" src="/src/boot.ts"></script>
   </body>

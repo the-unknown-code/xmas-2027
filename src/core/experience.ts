@@ -303,20 +303,24 @@ export class Experience {
    *  opened and closed out of sight — so neither compiles its shaders the first time it is really seen (a ~1 s stop) */
   async warmFirsts() {
     const frames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) })
+    // (the loading bar goes on filling meanwhile, 0.88 → 1: no full bar standing still)
+    const sets = Object.keys(SPRITE_SETS).length, steps = sets + 4; let step = 0
+    const tick = () => this.onProgress?.(0.88 + 0.12 * Math.min(1, ++step / steps), '')
     const post = this.post as unknown as { inkOn: boolean }, inkWas = post.inkOn
-    this.post.setInk(true); await frames(3)
-    this.post.setInk(false); await frames(2) // (both pictures, with the ink and without, built now: a film's title switches between them)
+    this.post.setInk(true); await frames(3); tick()
+    this.post.setInk(false); await frames(2); tick() // (both pictures, with the ink and without, built now: a film's title switches between them)
     this.post.setInk(inkWas); await frames(2)
     // the background drawn once with each film's backdrop set: its shader is keyed by the set's texture, and building
     // it the first time a film's scene comes costs a visible hitch on slower machines
     const setWas = this.sky.spriteSet
-    for (const name of Object.keys(SPRITE_SETS) as SpriteSetName[]) { this.sky.spriteShuffle(name); await frames(2) }
+    for (const name of Object.keys(SPRITE_SETS) as SpriteSetName[]) { this.sky.spriteShuffle(name); await frames(2); tick() }
     this.sky.spriteShuffle(setWas); await frames(1)
-    if (!HOUR_MENU.enabled) return
+    if (!HOUR_MENU.enabled) { this.onProgress?.(1, ''); return }
     const m = this.menu, onOpen = m.onOpen, onClose = m.onClose
     m.onOpen = m.onClose = undefined as never // (no sound, no hints)
-    m.open(this.secretsFound); await frames(60)
+    m.open(this.secretsFound); await frames(20); tick() // (its shaders made in the first frames it is drawn: a third of a second is plenty)
     m.close(); for (let t0 = performance.now(); m.group.visible && performance.now() - t0 < 4000;) await frames(5)
+    this.onProgress?.(1, '')
     m.onOpen = onOpen; m.onClose = onClose
   }
   async rehearse(ids: SceneId[]) {
@@ -775,7 +779,7 @@ export class Experience {
       const check = () => {
         const left = this.warm.queue.length + (this.warm.cur ? 1 : 0)
         const now = this.warm.cur?.id ?? this.warm.queue[0]
-        this.onProgress?.(0.6 + 0.4 * (1 - left / Math.max(1, total)), now ? names[now] ?? '' : '')
+        this.onProgress?.(0.6 + 0.28 * (1 - left / Math.max(1, total)), now ? names[now] ?? '' : '') // (to 0.88: the rest of the bar is warmFirsts')
         if (!left || performance.now() > until) { this.preloading = false; resolve() } else setTimeout(check, 100)
       }
       check()
