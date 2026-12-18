@@ -1306,7 +1306,7 @@ export class Experience {
   /** how far the held ornament is pulled (0 … 1) */
   private heldPull = 0
   /** the music box played well: forwards, between `from` and `to` beats a second, for `for` seconds on end */
-  readonly musicGood = { from: 1.5, to: 4, for: 5 }
+  readonly musicGood = { from: 1.35, to: 4.4, for: 5 }
   private boxPace = 0
   private boxGoodFor = 0
   private boxPraised = false
@@ -4331,7 +4331,8 @@ export class Experience {
       this.sound.globeMove(dt, moving ? ph.vel.y : 0, moving ? ph.spinRate / (Math.PI * 2) : 0)
       const whip = this.post.titleK.value > 0 && this.post.reveal.value <= 0 && openingWhip(this.post.titleT.value) // (the title's name landing: the shake's ribbons whip round the globe)
       this.chroma.update(dt, Math.hypot(ph.vel.x, ph.vel.z), ph.vel.y, gc ? { x: gc.x / innerWidth, y: gc.y / innerHeight, r: gc.r / innerHeight } : null, this.phase === 'idle' && !this.changing && !this.quietPage) // (red and blue split a little as it is shaken or lifted; along the menu's ring as it opens)
-      if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: whip ? OPENING.whipSpeed : ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
+      if (gc) this.motionRibbons.update(dt, { glass: gc, spin: this.cfg.scene === 'musicbox' && !this.logoMode ? 0 : ph.spinRate, // (the music box: turning it plays the carol — no spin ribbons whirling round the base meanwhile)
+        vx: whip ? OPENING.whipSpeed : ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
         pull: this.heldOrnament >= 0 && this.heldPull > 0.02 ? (() => { const o = this.sky.ornamentOnScreen(this.heldOrnament); return { x: o.x, y: o.y, r: o.r, k: this.heldPull } })() : null,
         change: !this.logoMode && !this.tutorial.active && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,
         allowed: whip || this.phase === 'idle' && !this.changing && !this.logoMode && !this.quietPage && // (none while the lesson runs, a page is over it, or it is still loading)
