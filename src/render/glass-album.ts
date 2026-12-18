@@ -3,6 +3,9 @@ import * as THREE from 'three/webgpu'
 import { Fn, If, abs, acos, attribute, float, floor, fwidth, int, mix, normalView, positionLocal, positionView, pow, screenUV, sin, smoothstep, step, texture, uniform, uniformArray, uv, vec2, vec3, vec4, viewportTexture } from 'three/tsl'
 import { REEL_FILMS, ICONS } from '../ui/film-reel'
 import { drawIcon, EGG_ICONS } from '../ui/egg-icons'
+import { AlbumGold } from './album-gold'
+import { cursorUrl } from '../ui/cursor-urls'
+const arrowCur = cursorUrl('arrow')
 
 /**
  * The collection (the share button). The room goes dark; a point of stress glints on the glass; one crack ticks out of
@@ -23,7 +26,7 @@ import { drawIcon, EGG_ICONS } from '../ui/egg-icons'
  * hair: hairline cracks · line: the cracks' width
  */
 export const ALBUM = {
-  slow: 1, card: 0.88, gems: 1.14, gemPx: 18, gap: 0.03, twist: 0.05, tilt: 0.055, push: 0.03, rise: 0.12, alive: 1, burst: 1, thick: 0.07, pattern: 0, close: 0.9, dark: 1.25,
+  slow: 1, card: 0.88, gems: 1.14, gemPx: 18, gap: 0.03, twist: 0.05, tilt: 0.055, push: 0.03, rise: 0.32, alive: 1, burst: 1, thick: 0.07, pattern: 0, close: 0.9, dark: 1.25,
   edge: uniform(1.3), film: uniform(1.1), shine: uniform(1.7), bend: uniform(0.05), hair: uniform(0.6), line: uniform(0.0022),
 }
 
@@ -35,21 +38,25 @@ const filmPic = (scene: string) => { for (const k in FILM_PICS) if (k.replace(/^
 const N = 7
 const dirAt = (a: number, t: number) => new THREE.Vector3(Math.cos(a) * Math.sin(t), Math.sin(a) * Math.sin(t), Math.cos(t))
 type Pattern = { impact: THREE.Vector3; seeds: THREE.Vector3[]; bias: number[]; t1: THREE.Vector3[]; t2: THREE.Vector3[]; delay: number[]; kick: { ph: number; k: number; tw: number; ta: number }[]; geo: THREE.BufferGeometry[] | null }
-/** a break: where it is struck, and seven pieces — one by the middle, six round it — placed and sized by its own dice */
-function pattern(seed: number, ia: number, it: number, mid: number, spread: number, uneven: number): Pattern {
+/** a break: where it is struck, and its seven pieces — one in the middle, six round it, of about the same size as seen */
+function pattern(seed: number, ia: number, it: number, uneven: number): Pattern {
   let sd = seed
   const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280)
-  const impact = dirAt(ia, it), a0 = rnd() * 6.283
-  const seeds = [dirAt(rnd() * 6.283, mid * (0.4 + rnd() * 0.6)), ...[0, 1, 2, 3, 4, 5].map((k) => dirAt(a0 + (k + (rnd() - 0.5) * 0.55) * (6.283 / 6), spread * (0.88 + rnd() * 0.3)))]
+  const impact = dirAt(ia, it)
+  // (seven pieces of about the same size as seen: one in the middle — a little above it, the base hides the foot — and six
+  //  round it, evenly, at the angle where each takes a seventh of the face; turned so that no piece sits at the foot,
+  //  behind the base: the foot falls on the crack between two. Each break only a little its own: its slight unevenness)
+  const ring = 0.64, foot = -Math.PI / 2 + Math.PI / 6
+  const seeds = [dirAt(Math.PI / 2, 0.1), ...[0, 1, 2, 3, 4, 5].map((k) => dirAt(foot + (k + (rnd() - 0.5) * 0.12) * (6.283 / 6), ring * (0.97 + rnd() * 0.06)))]
   const bias = seeds.map((_, i) => (i ? (rnd() - 0.5) * 2 * uneven : uneven * 0.3))
   const t1 = seeds.map((s) => new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), s).normalize()), t2 = seeds.map((s, i) => new THREE.Vector3().crossVectors(s, t1[i]))
   return { impact, seeds, bias, t1, t2, delay: seeds.map((s) => s.angleTo(impact)), kick: seeds.map(() => ({ ph: rnd() * 6.28, k: 0.6 + rnd() * 0.8, tw: (rnd() < 0.5 ? -1 : 1) * (0.5 + rnd() * 0.7), ta: rnd() * 6.28 })), geo: null }
 }
 const PATTERNS = [
-  pattern(7, 2.2, 0.42, 0.2, 1.02, 0.05), // struck up and to the left: an even break
-  pattern(23, 1.45, 0.7, 0.35, 1.0, 0.09), // struck high: long cracks running down, pieces of every size
-  pattern(41, 5.2, 0.55, 0.15, 1.1, 0.03), // struck low and to the right: a star
-  pattern(67, 3.4, 0.3, 0.45, 0.95, 0.12), // struck by the middle: one great piece, the rest small
+  pattern(7, 2.2, 0.42, 0.025), // struck up and to the left
+  pattern(23, 1.45, 0.7, 0.03), // struck high: long cracks running down
+  pattern(41, 5.2, 0.55, 0.02), // struck low and to the right
+  pattern(67, 3.4, 0.3, 0.03), // struck by the middle
 ]
 /** the hairlines: a finer breaking crowded round the blow (in the blow's own frame: it lies along +z) */
 const HAIRS = (() => { let sd = 5; const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280); return Array.from({ length: 14 }, () => dirAt(rnd() * 6.283, 0.08 + rnd() * rnd() * 0.9)) })()
@@ -165,6 +172,8 @@ export class GlassAlbum {
   private atlasTex: THREE.CanvasTexture
   private lines: THREE.Mesh | null = null
   private pieces: THREE.Mesh[] = []
+  /** gold along the pieces' broken edges (album-gold.ts) */
+  private goldEdges = new AlbumGold()
   private pat = PATTERNS[0]
   private last = -1
   private cutThick = -1
@@ -354,6 +363,8 @@ export class GlassAlbum {
   }
 
   get isOpen() { return this.state !== 'closed' }
+  /** burst and standing open (its own sounds — the cracks, the burst — done): the world's sounds and idling wait */
+  get settled() { return this.state === 'open' }
   /** the postcard is open over it (its own words and diamonds put away meanwhile) */
   private carding = false
   open(): void {
@@ -406,7 +417,7 @@ export class GlassAlbum {
   }
 
   update(dt: number) {
-    if (this.state === 'closed') { this.dark = 0; return }
+    if (this.state === 'closed') { this.dark = 0; this.goldEdges.clear(); return }
     const G = this.get.globe(), cam = this.get.camera()
     if (!G) return
     const A = ALBUM, S = Math.max(0.2, A.slow)
@@ -457,7 +468,7 @@ export class GlassAlbum {
     this.group.lookAt(cam.position)
     // the piece under the pointer: it comes forward a little, its film's name by it
     this.hov = -1
-    if (this.carding && !document.querySelector('.sc')) { this.carding = false; this.el.classList.add('is-on') } // (the postcard put away: the collection again)
+    if (this.carding && !document.querySelector('.sc, .hc')) { this.carding = false; this.el.classList.add('is-on') } // (the postcard put away: the collection again)
     this.gems.classList.toggle('is-on', this.el.classList.contains('is-on'))
     { // the secrets strung round the globe's outline, over its top from side to side (lifted with the pieces)
       const c = this.get.circle()
@@ -472,6 +483,8 @@ export class GlassAlbum {
       if (hit) this.hov = this.pieces.indexOf(hit.object as THREE.Mesh)
     }
     this.hover.value = this.hov
+    { const e = Math.min(1, Math.max(0, this.partU / 0.8)), k = this.pieces[0]?.visible ? e * e * (3 - 2 * e) * (this.state === 'closing' ? 1 - Math.min(1, this.shut * 2) : 1) : 0
+      this.group.updateMatrixWorld(true); this.goldEdges.draw(this.pieces, cam, k, this.foundArr) } // (gold along the broken edges)
     let gh = -1 // (a secret under the pointer: its name, if found)
     if (this.state === 'open' && !this.carding && this.hov < 0) { const r = A.gemPx * 0.8; this.gemPos.forEach(([x, y], i) => { if (Math.hypot(x - this.mx, y - this.my) < r) gh = i }) }
     if (gh >= 0) { // (the pieces themselves carry no name)
@@ -513,6 +526,7 @@ export class GlassAlbum {
 }
 
 const CSS = `
+body.album-open, body.album-open *, body.album-open[data-cursor] #webgl { cursor: url("${arrowCur}") 6 4, default !important; } body.album-open .wait-cursor { display: none !important; } /* (the collection open: only the plain pointer, everywhere) */
 body.album-open .hr-cv, body.album-open .hr-g, body.album-open .mr-cv, body.album-open .cl-spark, body.album-open .clock-legend, body.album-open .hint-dock, body.album-open .wonka-cue, body.album-open .film-exit { opacity: 0 !important; transition: opacity .3s; pointer-events: none; }
 .album { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
 .album.is-on { opacity: 1; }

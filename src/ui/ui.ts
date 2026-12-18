@@ -94,7 +94,7 @@ export class UI {
       stats: () => ({ films: FOUND_FILMS.filter((f) => this.xp.filmsFound.has(f)).length, filmsOf: FOUND_FILMS.length, filmPts: filmPoints(this.xp.filmsFound), secrets: this.xp.secretsFound.size, secretsOf: FOUND.secrets, points: this.xp.score }),
       blocked: () => this.xp.tutorial.active,
     })
-    this.xp.onPostcard = () => shareCard.open()
+    this.xp.onPostcard = () => (this.xp.allFound ? this.xp.openHoloCard() : shareCard.open()) // (everything found: the holographic gold card)
     new IconBar({
       hint: () => this.xp.askHint(),
       share: () => this.xp.openAlbum(), // (the collection first: its postcard button opens the card)

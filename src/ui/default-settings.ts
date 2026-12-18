@@ -2660,7 +2660,7 @@ export const DEFAULT_SETTINGS: any = {
               "glass thickness (× radius; cut anew on next opening)": 0.075,
               "pieces: how far they slide apart": 0.005,
               "pieces: pushed out from the middle": 0.004,
-              "pieces: lift clear of the base once burst (× radius)": 0.12,
+              "pieces: lift clear of the base once burst (× radius)": 0.32,
               "pieces: how far each tips (its sides show)": 0.08,
               "pieces: how far each turns (rad)": 0.055,
               "pieces: drifting once parted (0 = still)": 1,
