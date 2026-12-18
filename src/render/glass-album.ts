@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { Fn, If, abs, acos, attribute, float, floor, fwidth, int, mix, normalView, positionLocal, positionView, pow, screenUV, sin, smoothstep, step, texture, uniform, uniformArray, uv, vec2, vec3, vec4, viewportTexture } from 'three/tsl'
 import { REEL_FILMS, ICONS } from '../ui/film-reel'
 import { drawIcon, EGG_ICONS } from '../ui/egg-icons'
-import { AlbumGold } from './album-gold'
+import { albumGold } from './album-gold'
 import { cursorUrl } from '../ui/cursor-urls'
 const arrowCur = cursorUrl('arrow')
 
@@ -172,8 +172,8 @@ export class GlassAlbum {
   private atlasTex: THREE.CanvasTexture
   private lines: THREE.Mesh | null = null
   private pieces: THREE.Mesh[] = []
-  /** gold along the pieces' broken edges (album-gold.ts) */
-  private goldEdges = new AlbumGold()
+  /** how much of the gold in the pieces shows now (album-gold.ts) */
+  private goldK = 0
   private pat = PATTERNS[0]
   private last = -1
   private cutThick = -1
@@ -253,6 +253,7 @@ export class GlassAlbum {
     gm.colorNode = this.glassShader(); gm.fog = false; gm.alphaTest = 0.5
     for (let i = 0; i < N; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), gm); m.frustumCulled = false; m.renderOrder = 51; m.visible = false; this.group.add(m); this.pieces.push(m) }
     this.use(0)
+    albumGold.setFound(this.foundU)
     // the sheet of films, drawn once: each piece's square — the film's picture (loaded now, ahead of the first opening), its mark until it is in
     const g = this.atlas.getContext('2d')!
     g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 1024)
@@ -363,6 +364,8 @@ export class GlassAlbum {
   }
 
   get isOpen() { return this.state !== 'closed' }
+  /** the gold in the pieces drawn into its mask, as they stand this frame (just before the picture) */
+  goldPass(renderer: THREE.WebGPURenderer, camera: THREE.Camera) { this.group.updateMatrixWorld(true); albumGold.render(renderer, this.pieces, camera, this.goldK) }
   /** burst and standing open (its own sounds — the cracks, the burst — done): the world's sounds and idling wait */
   get settled() { return this.state === 'open' }
   /** the postcard is open over it (its own words and diamonds put away meanwhile) */
@@ -417,7 +420,7 @@ export class GlassAlbum {
   }
 
   update(dt: number) {
-    if (this.state === 'closed') { this.dark = 0; this.goldEdges.clear(); return }
+    if (this.state === 'closed') { this.dark = 0; this.goldK = 0; return }
     const G = this.get.globe(), cam = this.get.camera()
     if (!G) return
     const A = ALBUM, S = Math.max(0.2, A.slow)
@@ -484,7 +487,7 @@ export class GlassAlbum {
     }
     this.hover.value = this.hov
     { const e = Math.min(1, Math.max(0, this.partU / 0.8)), k = this.pieces[0]?.visible ? e * e * (3 - 2 * e) * (this.state === 'closing' ? 1 - Math.min(1, this.shut * 2) : 1) : 0
-      this.group.updateMatrixWorld(true); this.goldEdges.draw(this.pieces, cam, k, this.foundArr) } // (gold along the broken edges)
+      this.goldK = k } // (the gold in the pieces: drawn just before the picture, goldPass)
     let gh = -1 // (a secret under the pointer: its name, if found)
     if (this.state === 'open' && !this.carding && this.hov < 0) { const r = A.gemPx * 0.8; this.gemPos.forEach(([x, y], i) => { if (Math.hypot(x - this.mx, y - this.my) < r) gh = i }) }
     if (gh >= 0) { // (the pieces themselves carry no name)

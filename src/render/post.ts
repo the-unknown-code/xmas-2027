@@ -10,6 +10,7 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
 import { texNoise, texNoiseXYZ } from './noise'
 import { drawDirt } from './dirt-draw'
+import { albumGold } from './album-gold'
 import { TU } from './twist-cam'
 import { SH } from './shockwave'
 import { SI } from './swirl-in'
@@ -538,7 +539,7 @@ export class Post {
       // open up — which is what the light picture has by nature.
       const dark: any = lens ? graded : pow(mix(shown, shown.pow(0.72).mul(0.82).add(0.18), this.lift3d), vec3(2.2))
       const turned: any = mix(dark, pow(shown.oneMinus(), vec3(2.2)), negative)
-      const toned: any = mix(this.handColour.node(turned, viewZ, opts.moonSeenAt(screenUV).mul(step(60, viewZ.negate()))).mul(this.trainDim.oneMinus()), vec3(this.blindTone), this.blind)
+      const toned: any = mix(albumGold.node(this.handColour.node(turned, viewZ, opts.moonSeenAt(screenUV).mul(step(60, viewZ.negate())))).mul(this.trainDim.oneMinus()), vec3(this.blindTone), this.blind)
       const v = screenUV.sub(0.5).length()
       // the frame's light gathers on the globe: brighter round it, falling away toward the edges (an ellipse a little
       // wider than tall, as a pool of light on the backdrop would be), so the eye goes to the globe first

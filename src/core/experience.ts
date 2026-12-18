@@ -4298,6 +4298,7 @@ export class Experience {
       this.stepAcc %= 1 / stepFps
       this.post.gain.value = this.meliesStruck && MELIES_FILM.flicker > 0 ? 1 + (Math.random() - 0.5) * MELIES_FILM.flicker : 1 // (the projector's light, never quite the same twice)
     } else { this.stepAcc = 0; this.post.gain.value = 1 }
+    if (this.album.isOpen) this.album.goldPass(this.renderer, this.camera) // (the gold in the collection's pieces: its mask, before the picture reads it)
     this.post.render()
     this.feedHoloCard() // (the gold card's picture, live: read straight after the frame is drawn)
     // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
@@ -4540,11 +4541,11 @@ export class Experience {
   }
   private lastOnBase = false
   /** the globe as it is this frame, cut out where it sits on screen (`frame` × its width, `aspect` tall; `lower`: the cut sits that many radii below its middle, leaving room under it) — for the share card */
-  /** the gold card's picture kept live while it is up: the globe as drawn this frame (no extra drawing), every other frame */
+  /** the gold card's picture kept live while it is up: the globe as drawn this frame (no extra drawing), every third frame */
   private liveShot: HTMLCanvasElement | null = null
   private liveTick = 0
   private feedHoloCard() {
-    if (!this.holoCard.isOpen || (this.liveTick++ & 1)) return
+    if (!this.holoCard.isOpen || this.liveTick++ % 3) return // (20 a second: enough for the drift, a third of the reading)
     const s = this.globeShot(1.3, 470 / 508, this.album.isOpen ? -ALBUM.rise : 0, this.liveShot, false)
     if (!s) return
     this.liveShot = s.img
@@ -4565,9 +4566,6 @@ export class Experience {
     const sx = Math.max(0, x), sy = Math.max(0, y), sw = Math.min(W, x + w) - sx, sh = Math.min(H, y + h) - sy
     if (sw > 0 && sh > 0) ctx.drawImage(this.canvas, sx * k, sy * k, sw * k, sh * k, (sx - x) * k, (sy - y) * k, sw * k, sh * k)
     if (this.album.isOpen) {
-      // (the gold in the collection's glass — its broken sides, the found films — is laid over the picture on the page, in the colour blend: laid in here the same way)
-      const gold = document.querySelector<HTMLCanvasElement>('canvas.album-gold')
-      if (gold && gold.width && sw > 0 && sh > 0) { ctx.globalCompositeOperation = 'color'; ctx.drawImage(gold, sx * (gold.width / W), sy * (gold.height / H), sw * (gold.width / W), sh * (gold.height / H), (sx - x) * k, (sy - y) * k, sw * k, sh * k); ctx.globalCompositeOperation = 'source-over' }
       this.album.stampGems(ctx, x, y, k) // (the collection's secrets round the globe are on the page, not the canvas: drawn in)
     }
     return { img: out, x, y, w, h }
