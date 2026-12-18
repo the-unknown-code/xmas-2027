@@ -20,7 +20,7 @@ import * as THREE from 'three/webgpu'
  * cuts · flashGlimpse: how bright it flashes · halation: the glow round the words · grain: film grain on the black
  */
 export const OPENING = {
-  speed: 1, start: 0.35, shots: 6, shotLen: 0.16, shotGap: 0.15, shotGlimpse: 0.8, shotDrift: 0.06, cardShots: true, cardDrift: 0.08, card1: 0.6, card2: 0.5, card3: 0.75, flash1: 0.16, flash2: 0.13, flash3: 0.1, beat: 0.45, hold: 1.6,
+  speed: 1, start: 0.35, shots: 6, shotLen: 0.16, shotGap: 0.15, shotGlimpse: 0.8, shotDrift: 0.06, cardShots: true, cardDrift: 0.08, card1: 0.75, card2: 0.65, card3: 0.9, nameZoom: 1.05, flash1: 0.16, flash2: 0.13, flash3: 0.1, beat: 0.45, hold: 1.6,
   push: 0, fill3: false, fillName: true, fillTime: 1, word1: 'Seven films', word2: 'One globe', word3: 'Can you find them all?', name: 'SNOWREEL', sub: 'An unknown Christmas experience', colSub: '#9d978d', subSize: 0.0153, subTrack: 0.24, subGap: 12, subIn: 0.5, subFade: 0.7, whip: true, whipIn: 0, whipFor: 0.9, whipSpeed: 3.6,
   col1: '#f4efe6', col2: '#f4efe6', col3: '#f4efe6', colName: '#f4efe6', size1: 0.029, size2: 0.029, size3: 0.029, size: 0.05, track: 0.22, glimpse: 0.12, flashGlimpse: 0.85, halation: 0.6, grain: 0.06,
 }
@@ -74,6 +74,14 @@ export function openingFrame(t: number) {
     if (f >= c.len && f < c.len + c.flash) return { ...CARD_SHOTS[i * 2 + 1], k: (f - c.len) / c.flash, drift: OPENING.cardDrift * 0.5 }
   }
   return null
+}
+
+/** under the name: the whole picture's zoom at `t` (s, real), from nameZoom when it lands, easing down to 1 by the ink */
+export function openingZoom(t: number) {
+  const O = OPENING, T = timeline(), f = (t * sp() - T.slam) / Math.max(0.01, T.end - T.slam)
+  if (f < 0 || f >= 1 || O.nameZoom <= 1) return 1
+  const e = Math.sin(f * Math.PI / 2) // (gentle all the way: slow, landing soft)
+  return O.nameZoom + (1 - O.nameZoom) * e
 }
 
 /** as the name lands: whether the shake's white ribbons whip round the globe at `t` (s, real) */

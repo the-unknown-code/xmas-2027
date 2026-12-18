@@ -4,7 +4,7 @@ import { ktx } from '../assets/ktx'
 import { OpeningTitle, openingGlimpse } from '../ui/opening-title'
 import {
   dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
-  min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, cos, fract, rtt, renderOutput,
+  min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, cos, fract, rtt, renderOutput, mrt, output,
 } from 'three/tsl'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { QUALITY } from '../core/quality'
@@ -209,6 +209,10 @@ export class Post {
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.Camera, opts: PostOptions) {
     this.renderer = renderer
     const scenePass = pass(scene, camera)
+    // (beside the colour, the collection's pieces write their gold: everything else writes none, covering what it hides)
+    scenePass.setMRT(mrt({ output, gold: vec4(0, 0, 0, 1) }))
+    scenePass.getTexture('gold').type = THREE.UnsignedByteType
+    const goldTex: any = scenePass.getTextureNode('gold')
     const color: any = scenePass.getTextureNode('output')
     this.bare = color // (?nopost: the scene alone, no effects)
 
@@ -242,7 +246,7 @@ export class Post {
 
     // Everything after the scene is drawn is built by this, once for the normal picture and once for
     // the red/cyan 3-D one; `sample` says what the scene looks like at a point of the screen.
-    const build = (sample: (uv: any) => any, lens: boolean, viewZ: any) => {
+    const build = (sample: (uv: any) => any, lens: boolean, viewZ: any, gold: any) => {
       // (the blurs: few reads, their pattern turned by a different amount at every pixel — the speckle that leaves
       //  is lost in the film's grain — so a handful of reads look as smooth as twice as many in a fixed ring)
       const turnBy = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189)).sub(0.5).mul(BLUR.jitter)
@@ -539,7 +543,7 @@ export class Post {
       // open up — which is what the light picture has by nature.
       const dark: any = lens ? graded : pow(mix(shown, shown.pow(0.72).mul(0.82).add(0.18), this.lift3d), vec3(2.2))
       const turned: any = mix(dark, pow(shown.oneMinus(), vec3(2.2)), negative)
-      const toned: any = mix(albumGold.node(this.handColour.node(turned, viewZ, opts.moonSeenAt(screenUV).mul(step(60, viewZ.negate())))).mul(this.trainDim.oneMinus()), vec3(this.blindTone), this.blind)
+      const toned: any = mix(albumGold.node(this.handColour.node(turned, viewZ, opts.moonSeenAt(screenUV).mul(step(60, viewZ.negate()))), gold).mul(this.trainDim.oneMinus()), vec3(this.blindTone), this.blind)
       const v = screenUV.sub(0.5).length()
       // the frame's light gathers on the globe: brighter round it, falling away toward the edges (an ellipse a little
       // wider than tall, as a pool of light on the backdrop would be), so the eye goes to the globe first
@@ -652,7 +656,7 @@ export class Post {
       return { plain, inked }
     }
 
-    this.flat = build((at) => color.sample(at).rgb, true, scenePass.getViewZNode())
+    this.flat = build((at) => color.sample(at).rgb, true, scenePass.getViewZNode(), goldTex.sample(screenUV))
     // Red/cyan 3-D: the scene is drawn twice, from two eyes a little apart, so every piece of snow,
     // every trunk inside the glass and the ground all get their own true depth. The left eye's
     // picture goes to the red channel and the right eye's to green and blue. (Only drawn while it
@@ -666,7 +670,7 @@ export class Post {
       const l = mix(l0, r0, this.swapEyes)
       const r = mix(r0, l0, this.swapEyes)
       return vec3(l, r, r)
-    }, false, leftPass.getViewZNode())
+    }, false, leftPass.getViewZNode(), vec4(0))
     this.show()
   }
 

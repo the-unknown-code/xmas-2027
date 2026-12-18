@@ -9,17 +9,21 @@ import { SIGNS } from './icon-bar'
  * "In silence" it stops still and a stroke crosses it. Picked with sound: it rings out (the gold bursting in the globe),
  * and the globe chimes; in silence: it stays crossed. Then it all goes, and the title begins. Enter picks sound; Escape,
  * silence (their keys shown, faint, under each).
- * below: the whole block, how far under the globe's middle (× its radius; and 24 px more) · mid: the hairlines and bell up (−) or down (+) against the words (px) · gap: the line above the choice
+ * lift: once loaded the globe rises this much (px) and the choice comes in under it, the spacing kept — the whole
+ * block more centred · below: the whole block, how far under the globe's middle (× its radius; and 24 px more) · mid: the hairlines and bell up (−) or down (+) against the words (px) · gap: the line above the choice
  * (px; more: the line higher) · line, yes, no: the words
  */
-export const SOUND_GATE = { on: true, below: 2.3, gap: 26, mid: 0, line: 'Best with sound. Headphones, even better.', yes: 'With sound', no: 'In silence' }
+/** where the choice stands: under the (lifted) globe */
+export const gateTop = () => `calc(50% + ${(SOUND_GATE.below * 0.085).toFixed(4)} * min(100vw, 100vh) + ${24 - SOUND_GATE.lift}px)`
+
+export const SOUND_GATE = { on: true, lift: 24, below: 2.3, gap: 26, mid: 0, line: 'Best with sound. Headphones, even better.', yes: 'With sound', no: 'In silence' }
 
 export class SoundGate {
   /** shown under the globe in `root`; resolves with the choice (`pick` is called in the click itself, so sound may start) */
   ask(root: HTMLElement, pick: (on: boolean) => void): Promise<boolean> {
     if (!document.getElementById('sound-gate-css')) { const s = document.createElement('style'); s.id = 'sound-gate-css'; s.textContent = CSS; document.head.append(s) }
     const el = document.createElement('div'); el.className = 'sgate'
-    el.style.top = `calc(50% + ${(SOUND_GATE.below * 0.085).toFixed(4)} * min(100vw, 100vh) + 24px)` // (the loading globe's radius is 0.085 of the shorter side)
+    el.style.top = gateTop() // (the loading globe's radius is 0.085 of the shorter side)
     const line = document.createElement('p'); line.className = 'sgate__line'
     ;[...SOUND_GATE.line].forEach((ch, i) => { const s = document.createElement('span'); s.textContent = ch; s.style.setProperty('--i', String(i)); line.append(s) })
     el.style.setProperty('--n', String(SOUND_GATE.line.length)); el.style.gap = `${SOUND_GATE.gap}px`; el.style.setProperty('--mid', `${SOUND_GATE.mid}px`)

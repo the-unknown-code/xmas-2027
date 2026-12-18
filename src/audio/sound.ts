@@ -1406,6 +1406,31 @@ export class Sound {
     }
   }
 
+  /** the bell's song: one note of the tune (semitones from C), a celesta-like tine with a shake of sleigh bells; the
+   *  background music steps aside while it plays */
+  carolNote(semi: number, level = 1) {
+    if (!this.ctx || !this.on || !this.room(30)) return
+    const now = this.ctx.currentTime
+    this.tine(523.25 * Math.pow(2, semi / 12), now + 0.005, 0.34 * level * this.mix.clink * 1.4)
+    this.tine(1046.5 * Math.pow(2, semi / 12), now + 0.005, 0.1 * level * this.mix.clink * 1.4)
+    this.hushMusic(0.8)
+  }
+
+  /** the bell in the globe struck by its clapper: one ring, `level` 0 … 1, its pitch a hair different each time */
+  handBell(level: number, pitch = 1318.5) {
+    const ctx = this.ctx
+    if (!ctx || !this.room(40) || !this.spaced('handBell', 0.08)) return
+    const k = Math.min(1, level) * this.mix.clink * 1.6, at = ctx.currentTime, f0 = pitch * (1 + (Math.random() - 0.5) * 0.006)
+    for (const [ratio, a, tau] of [[1, 1, 2.4], [2.32, 0.55, 1.2], [3.98, 0.3, 0.6], [5.4, 0.18, 0.35], [0.5, 0.25, 2.8]] as [number, number, number][]) {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.value = f0 * ratio
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.07 * a * k, at + 0.003); g.gain.setTargetAtTime(0, at + 0.003, tau / 3)
+      o.connect(g).connect(this.bus.events)
+      this.release(o, at + tau * 2, at)
+      o.onended = () => { this.voices--; o.disconnect(); g.disconnect() }
+    }
+  }
+
   /** a short burst of noise around `f` Hz, `len` seconds long: a contact, a crunch, a rattle */
   private grain(level: number, f: number, len: number, pan: number) {
     if (level <= 0.005 || !this.room(64)) return
@@ -2132,6 +2157,19 @@ export class Sound {
     src.start(ctx.currentTime + delay)
   }
 
+  /** a letter typed on the base: note `i` of the Jingle Bells chorus (traditional), a bright tine with a shake of
+   *  sleigh bells over it */
+  typeNote(i: number) {
+    if (!this.room(20) || !this.spaced('typeNote', 0.04)) return
+    const ctx = this.ctx!, now = ctx.currentTime, k = this.mix.tap, tune = CAROLS[0]
+    this.tine(1046.5 * Math.pow(2, tune[Math.max(0, i) % tune.length][0] / 12), now + 0.005, 0.32 * k)
+    for (let b = 0; b < 5; b++) { // (the bells: little high rings, a touch apart)
+      const at = now + b * 0.018 + Math.random() * 0.012, o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.value = 3800 + Math.random() * 2600
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.035 * k, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09 + Math.random() * 0.08)
+      o.connect(g).connect(this.bus.globe); o.start(at); o.stop(at + 0.2)
+    }
+  }
   tap() {
     if (!this.room(20) || !this.spaced('tap', 0.04)) return
     const ctx = this.ctx!, now = ctx.currentTime, k = this.mix.tap

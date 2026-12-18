@@ -22,7 +22,7 @@ export class Preloader {
   /** (only a click on the glass itself, and only the first: one burst, one secret) */
   private stir = (e: PointerEvent) => {
     if (this.stirred) return
-    const W = innerWidth, H = innerHeight, R = Math.min(W, H) * 0.085, cx = W / 2, cy = H / 2 - R * 0.35 // (as preloader-draw.ts places it)
+    const W = innerWidth, H = innerHeight, R = Math.min(W, H) * 0.085, cx = W / 2, cy = H / 2 - R * 0.35 - (this.root.classList.contains('is-lift') ? SOUND_GATE.lift : 0) // (as preloader-draw.ts places it; lifted once loaded)
     if (Math.hypot(e.clientX - cx, e.clientY - cy) > R) return
     this.stirred = true; removeEventListener('pointerdown', this.stir)
     this.worker?.postMessage({ stir: true }); this.drawer?.stir()
@@ -72,6 +72,11 @@ export class Preloader {
     this.drawer?.shake()
     await new Promise((r) => setTimeout(r, 1300))
     // the choice of sound, under the globe (a click is needed before any sound may play: asked, then, not assumed)
+    if (pickSound && !LITE && SOUND_GATE.on) {
+      // the globe rises a little (the choice's own easing), then the choice comes in under it: the whole block centred
+      this.root.style.setProperty('--lift', `${-SOUND_GATE.lift}px`); this.root.classList.add('is-lift')
+      await new Promise((r) => setTimeout(r, 450))
+    }
     if (pickSound && !LITE && SOUND_GATE.on) await new SoundGate().ask(this.root, (on) => { if (on) { this.worker?.postMessage({ gold: true }); this.drawer?.gold() } pickSound(on) }) // (with sound: gold bursts in the globe)
     removeEventListener('pointerdown', this.stir) // (till now, a click on the glass still stirs it: the first secret)
     // the opening title (drawn in the worker; a click or a key cuts it short)
@@ -101,7 +106,8 @@ const CSS = `
 .preloader { position: fixed; inset: 0; z-index: 100; background: #0a0a0a; transition: opacity .9s ease; }
 .preloader canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .preloader.is-done { opacity: 0; pointer-events: none; }
-.preloader canvas { transition: opacity .6s ease; }
+.preloader canvas { transition: opacity .6s ease, transform 1.1s cubic-bezier(.2,.8,.2,1); }
+.preloader.is-lift canvas:not(.preloader__title) { transform: translateY(var(--lift, 0px)); }
 .preloader__title { opacity: 0; }
 .preloader.is-title canvas { opacity: 0; }
 .preloader.is-title .preloader__title { opacity: 1; transition: none; }

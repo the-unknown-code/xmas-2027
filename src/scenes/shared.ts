@@ -70,6 +70,8 @@ export interface SceneFrame {
   look: THREE.Vector3 | null
   /** the pointer's line into the picture (world space), or null when it has not moved for a while */
   ray?: THREE.Ray | null
+  /** how fast the globe is turning (radians a second, + or −) */
+  spin?: number
 }
 
 /** A sheet of fog standing across the globe at depth z: thicker low down, with slow drifting holes. */

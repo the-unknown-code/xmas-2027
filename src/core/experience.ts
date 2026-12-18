@@ -36,7 +36,7 @@ import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
 import { OpeningSound } from '../audio/opening-sound'
-import { openingLength, openingFrame, openingWhip, OPENING } from '../ui/opening-title'
+import { openingLength, openingFrame, openingWhip, openingZoom, OPENING } from '../ui/opening-title'
 import { Tutorial, TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE } from '../ui/tutorial'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
@@ -100,7 +100,7 @@ import { Globe } from '../render/globe'
 import { MoonSpears } from '../render/moon-spears'
 import { MoonCrags } from '../render/moon-crags'
 import { GlassAlbum, ALBUM } from '../render/glass-album'
-import { ROCKET, buildScene, disposeScene, freightScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
+import { ROCKET, buildScene, disposeScene, bellScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
 import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
 import { ShakeInput } from '../physics/shake'
 import { LIGHT } from '../render/materials'
@@ -860,7 +860,7 @@ export class Experience {
     }
   }
   /** where the tornado goes: Oz, or back from it */
-  private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' ? 'emerald' : this.beforeOz }
+  private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' || this.logoMode ? 'emerald' : this.beforeOz } // (from the bell: always to Oz)
   private startTwist(dir: number, globeDir = dir) {
     this.flashFree = true; this.noFlashFor = 0; this.twistT = 0
     if (this.cfg.scene === 'wonka') this.foundSecret('E19') // (a secret: the Oompa-Loompas taken by the wind)
@@ -900,11 +900,11 @@ export class Experience {
       // the wind whirls whenever the globe is turned: louder and higher the faster it goes, and (outside Oz) building
       // further the longer it is kept spinning fast, toward the tornado
       const bySpeed = Math.min(1, Math.abs(rate) / Math.max(0.05, this.twistSpeed * 1.6))
-      const gathering = this.cfg.scene !== 'emerald' ? Math.max(0, (this.spinFastFor - this.whirlFrom) / Math.max(0.1, this.twistAfter - this.whirlFrom)) : 0
+      const gathering = this.cfg.scene !== 'emerald' || this.logoMode ? Math.max(0, (this.spinFastFor - this.whirlFrom) / Math.max(0.1, this.twistAfter - this.whirlFrom)) : 0
       this.whirlK += (Math.max(bySpeed * this.whirlBySpeed, gathering) - this.whirlK) * (1 - Math.exp(-dt * 6))
       this.gather = this.tutorial.active ? 0 : Math.min(1, gathering) // (the globe starts to rise with it: see the anticipation below)
       this.sound.whirl(this.whirlK)
-      if (this.spinFastFor >= this.twistAfter && !this.tutorial.active && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
+      if (this.spinFastFor >= this.twistAfter && !this.tutorial.active && this.phase === 'idle' && (this.cfg.scene !== 'emerald' || this.logoMode) && !this.changing) { // (from the bell too: the tornado takes it to Oz)
         this.ozFound = true
         this.liftCarry = this.preLift; this.preLift = 0; this.liftV = 0 // (the tornado takes the globe up from where the spin had raised it)
         this.startTwist(this.spinDir || 1, this.spinDir || 1) // (the tornado, the globe and the wind after: all the way it was spun)
@@ -972,8 +972,9 @@ export class Experience {
       if (!this.twistSwapped && t > 4.25) {
         this.twistSwapped = true
         const to = this.twistTarget
-        if (to === 'emerald') this.beforeOz = this.cfg.scene
-        const next = { ...this.cfg, scene: to }
+        if (to === 'emerald' && this.cfg.scene !== 'emerald') this.beforeOz = this.cfg.scene
+        // (the bell gives way to it: a new scene clears it; Oz again from a bell over Oz, built anew)
+        const next = { ...this.cfg, scene: to, seed: this.logoMode && to === this.cfg.scene ? this.cfg.seed + 1 : this.cfg.seed }
         this.applyAll(next)
         this.cfg = next
         this.onChange(this.config)
@@ -1672,7 +1673,6 @@ export class Experience {
     for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) far = Math.max(far, Math.min(...spots.map((o) => gap(o, [i / 12, j / 12]))))
     return { spots, far }
   }
-  private get logoTex() { return ktx('sf-logo') }
   private logoMode = false
   private titleMode = false
   /** the title card, made ahead of time (see prepareTitle) so that showing it costs nothing */
@@ -1738,6 +1738,8 @@ export class Experience {
   /** how long the film frame takes to be drawn in (seconds) */
   frameTime = 1.6
   private dramaT = -1
+  /** JINGLE BELLS typed: Santa's line ("late") this long after the bell comes in (s) */
+  lateSayAt = 0.4
   /** camera lunge toward the globe, 1 → 0 */
   private rebuild = false
   private anaglyph = false
@@ -2908,7 +2910,7 @@ export class Experience {
       if (ev.key.length !== 1) return
       const at = this.globe.lightLetter(ev.key.toLowerCase())
       if (at === null) return
-      this.sound.tap()
+      this.sound.typeNote(this.globe.typed - 1) // (each letter the tune's next note: the chorus, a letter at a time)
       // turn the whole globe, the short way round, until that face looks at the viewer
       const TAU = Math.PI * 2
       const d = ((((-at - this.spinTo) % TAU) + TAU + Math.PI) % TAU) - Math.PI
@@ -3100,7 +3102,10 @@ export class Experience {
     }
   }
 
-  /** debug: put the studio's mark in the globe now, without typing the word */
+  /** the bell (JINGLE BELLS typed on the base): its strikes rung on the sound */
+  private bellNow() { const b = bellScene(); b.userData.ring = (lv: number, f: number) => this.sound.handBell(lv, f); b.userData.note = (s: number, lv: number) => this.sound.carolNote(s, lv); return b }
+
+  /** debug: put the bell in the globe now, without typing the word */
   showLogo() {
     this.rebuild = true
     this.applyAll(this.cfg)
@@ -3215,6 +3220,7 @@ export class Experience {
     return p.group
   }
   private applyAll(c: GlobeConfig, instant = false) {
+    const wasBell = this.logoMode && !!this.current
     const prev = this.current ? this.cfg : null
     const changed = !prev || prev.scene !== c.scene || prev.seed !== c.seed || !this.current
     if (changed) this.logoMode = this.titleMode = false // a scene was chosen: the studio's mark (or the film's title) gives way to it
@@ -3239,8 +3245,9 @@ export class Experience {
       if (!this.titleMode && !this.logoMode && this.prepared?.id !== c.scene && KEPT.includes(c.scene) && this.warmed.has(c.scene)) this.prepare(c.scene)
       this.current = this.titleMode
         ? this.titleCard ?? this.buildTitleCard()
-        : this.logoMode ? freightScene(this.logoTex) : this.takePrepared(c) ?? this.takeAhead(c) ?? buildScene(c.scene, c.seed)
+        : this.logoMode ? this.bellNow() : this.takePrepared(c) ?? this.takeAhead(c) ?? buildScene(c.scene, c.seed)
       this.currentIsScene = !this.titleMode && !this.logoMode
+      if (wasBell && !this.logoMode) this.globe.clearLetters() // (out of the bell: the base wiped, the words can be typed again)
       this.beetleDone = false; this.beetleTimes = [] // (a scene come in afresh: he may be called again)
       if (this.stripeSnakes.active) this.sound.snakeEnd()
       if (RACK.on && FOUND_FILMS.includes(c.scene) && !this.titleMode && !this.logoMode) this.rackT = 0 // (a film's scene: the focus pulls in to it)
@@ -3488,6 +3495,8 @@ export class Experience {
         this.shakeNow(1.2)
         navigator.vibrate?.([60, 40, 120])
       }
+      // Santa, late, as his sleigh passes behind and the bell comes in (assets/audio/hints/late.mp3)
+      if (at(SWAP + this.lateSayAt) && HINT_VOICES.late) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.late, true, true) }
       if (t > 4) {
         this.dramaT = -1
         this.cooldown = Math.max(this.cooldown, 2) // (and the stir it left dies down before a shake can swap the mark away)
@@ -3860,6 +3869,7 @@ export class Experience {
       push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
       look,
       ray: look ? this.lookRay.ray : null,
+      spin: ph.spinRate,
     })
     if (this.scene.visible && !TEST.nosnow) this.snow.update(dt, ph)
     // the squall blows on what is outside the globe: the balls on the floor and the hanging ornaments
@@ -4298,7 +4308,6 @@ export class Experience {
       this.stepAcc %= 1 / stepFps
       this.post.gain.value = this.meliesStruck && MELIES_FILM.flicker > 0 ? 1 + (Math.random() - 0.5) * MELIES_FILM.flicker : 1 // (the projector's light, never quite the same twice)
     } else { this.stepAcc = 0; this.post.gain.value = 1 }
-    if (this.album.isOpen) this.album.goldPass(this.renderer, this.camera) // (the gold in the collection's pieces: its mask, before the picture reads it)
     this.post.render()
     this.feedHoloCard() // (the gold card's picture, live: read straight after the frame is drawn)
     // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
@@ -4448,6 +4457,10 @@ export class Experience {
         const right = this.tmpV3.set(0, 1, 0).cross(v).normalize(); v.applyAxisAngle(right, -sh.pitch)
         v.multiplyScalar(sh.dist * (1 - sh.drift * sh.k))
         this.camera.position.copy(look).add(v); this.camera.lookAt(look); if (sh.roll) this.camera.rotateZ(sh.roll)
+      } else if (this.post.titleK.value > 0 && this.post.reveal.value <= 0) {
+        // under the name: the picture comes in a touch close and settles back (the camera nearer along its own line)
+        const z = openingZoom(this.post.titleT.value)
+        if (z > 1) this.camera.position.sub(this.camLook).divideScalar(z).add(this.camLook)
       } }
     if (k > 0.001) this.camera.rotateZ(Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * k)
     // midnight's bell: the stroke knocks the picture over to one side — the camera lurches and rolls back, swinging
@@ -4554,7 +4567,9 @@ export class Experience {
   /** (`into`: a canvas to draw into, kept; `draw`: draw the picture first — off: as last drawn, straight after a frame) */
   globeShot(frame = 1.3, aspect = 1.25, lower = 0.5, into: HTMLCanvasElement | null = null, draw = true) {
     if (!this.globe) return null
-    const g = this.globe.group.position, c = this.tmpV.copy(g).project(this.camera)
+    // (the collection's pieces stand where its own group is — lifted, not always over the globe: centred on them)
+    const g = this.album.isOpen ? this.album.group.getWorldPosition(this.tmpV2) : this.globe.group.position, c = this.tmpV.copy(g).project(this.camera)
+    if (this.album.isOpen) lower = 0
     const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), dist = this.camera.position.distanceTo(g)
     const W = innerWidth, H = innerHeight, rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5 * H
     const w = rim * 2 * frame, h = w * aspect, x = (c.x * 0.5 + 0.5) * W - w / 2, y = (0.5 - c.y * 0.5) * H + rim * lower - h / 2

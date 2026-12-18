@@ -1292,7 +1292,7 @@ export const DEFAULT_SETTINGS: any = {
                 "folders": {
                   "The word rising out of it (a letter at a time: the hint)": {
                     "controllers": {
-                      "word": "STUDIOFREIGHT",
+                      "word": "JINGLEBELLS",
                       "between letters (s)": 0.44,
                       "how fast they rise": 0.14,
                       "letter size": 0.064,
@@ -2829,14 +2829,15 @@ export const DEFAULT_SETTINGS: any = {
             "controllers": {
               "speed (× all its timings)": 1,
               "the first shot of the globe at (s)": 0.35,
-              "card 1 is up for (s)": 0.6,
+              "card 1 is up for (s)": 0.75,
               "card 1, then the globe flashes for (s)": 0.16,
-              "card 2 is up for (s)": 0.5,
+              "card 2 is up for (s)": 0.65,
               "card 2, then the globe flashes for (s)": 0.13,
-              "card 3 is up for (s)": 0.63,
+              "card 3 is up for (s)": 0.78,
               "card 3, then the globe flashes for (s)": 0.1,
               "a beat of black before the slam (s)": 0.71,
               "the name held before the ink (s)": 1.6,
+              "the name: the globe starts this close (× size), settling to 1 by the ink": 1.05,
               "the cards: how much each grows or shrinks while up": 0,
               "the name's spacing (× its height)": 0.22,
               "the globe glimpsed under the cards (0 = black)": 0.12,
@@ -3002,7 +3003,7 @@ export const DEFAULT_SETTINGS: any = {
               "E24 · Nightmare: the spiders (| = new line)": "Tug at the one who spins. She has company.",
               "E25 · Nightmare: the man flies away (| = new line)": "In the Nightmare, spin up a wind. It takes those it likes best.",
               "E26 · Nightmare: the lantern goes out (| = new line)": "When the lamplighter stops, put out his light.",
-              "E27 · Text by keyboard (| = new line)": "Some doors open to the right name, typed on your keyboard.",
+              "E27 · Text by keyboard (| = new line)": "The base wants a song. Type the one that rings all the way.",
               "E28 · 3D (| = new line)": "Shake the window once more, and the world grows a third dimension.",
               "E29 · Home Alone: Santa sneezes (| = new line)": "Feathers in the air and a fan to stir them: even Santa's nose gives in.",
               "E30 · Electrical blackout (| = new line)": "Lightning in a jar is only polite while the jar is whole. Break it.",
