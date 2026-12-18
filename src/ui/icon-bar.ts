@@ -31,7 +31,7 @@ export function fitHint() {
 const NS = 'http://www.w3.org/2000/svg'
 const GLOBE = `<g class="ib__globe"><g class="ib__sign"></g></g>`
 
-const SIGNS = {
+export const SIGNS = {
   // hint: a magnifying glass, a gold glint on its lens; on hover it tips over to look, pressed it jumps
   hint: `
     <g class="ib__mag">
@@ -178,30 +178,8 @@ export class IconBar {
     setTimeout(() => b.classList.remove('is-new'), T * 1000 + 100)
   }
 
-  /** the gold ribbon: strands sweeping in from the bottom-right corner, curling round the icon (wide, as the glasses are), drawing themselves along and gone */
-  private ribbon(b: HTMLElement, T: number) {
-    const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
-    const rx = Math.max(24, r.width * 0.75), ry = Math.max(14, r.height * 0.75)
-    const box = document.createElementNS(NS, 'svg'); box.setAttribute('class', 'ib-ribbon')
-    box.setAttribute('width', String(innerWidth)); box.setAttribute('height', String(innerHeight))
-    const n = Math.max(1, Math.round(NEW_ICON.strands)), dur = Math.min(T, 2.2)
-    for (let k = 0; k < n; k++) {
-      const pts: string[] = [], N = 120, a0 = 0.35 + k * 0.6
-      for (let i = 0; i <= N; i++) {
-        const t = i / N, enter = Math.min(1, t / 0.3), e = enter * enter * (3 - 2 * enter)
-        const ang = a0 - t * NEW_ICON.loops * Math.PI * 2, s = (1 - 0.3 * t) * (1 + k * 0.15), wob = Math.sin(t * 8 + k * 2) * 2
-        const lx = cx + Math.cos(ang) * (rx * s + wob), ly = cy + Math.sin(ang) * (ry * s + wob)
-        const x = innerWidth + 8 + (lx - innerWidth - 8) * e, y = innerHeight + 8 + (ly - innerHeight - 8) * e // (from the corner, eased into the curl)
-        pts.push(`${x.toFixed(1)} ${y.toFixed(1)}`)
-      }
-      const p = document.createElementNS(NS, 'path'); p.setAttribute('class', 'ib-strand'); p.setAttribute('d', `M ${pts.join(' L ')}`)
-      p.style.strokeWidth = `${(1.8 * (1 - k * 0.25)).toFixed(2)}px`; p.style.animationDuration = `${dur}s`; p.style.animationDelay = `${(k * 0.14).toFixed(2)}s`
-      box.append(p)
-    }
-    document.body.append(box)
-    box.querySelectorAll<SVGPathElement>('.ib-strand').forEach((p) => { const L = p.getTotalLength(); p.style.strokeDasharray = `${L * 0.45} ${L * 2}`; p.style.setProperty('--len', `${L}`); p.style.setProperty('--seg', `${L * 0.45}`) })
-    setTimeout(() => box.remove(), (dur + n * 0.14 + 0.4) * 1000)
-  }
+  /** the gold ribbon round it (see goldRibbon) */
+  private ribbon(b: HTMLElement, T: number) { goldRibbon(b, T) }
 
   private tipShow(b: HTMLButtonElement) { tipShow(b) }
   private tipHide() { tipHide() }
@@ -329,6 +307,35 @@ const CSS = `
 @keyframes ib-new-in { 0% { transform: scale(0) rotate(-20deg) } 100% { transform: scale(1) rotate(0) } }
 @keyframes ib-new-glow { 0%,100% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) } 50% { filter: drop-shadow(0 0 8px rgba(227,176,75,.95)) drop-shadow(0 0 16px rgba(227,176,75,.5)) } }
 .ib-spark--gold { background: #e3b04b; box-shadow: 0 0 6px 1px rgba(227,176,75,.85); }
+`
+
+/** the gold ribbon: strands sweeping in from the bottom-right corner, curling round the icon (wide, as the glasses are), drawing themselves along and gone */
+export function goldRibbon(b: Element, T: number, z = 75) {
+if (!document.getElementById('gold-ribbon-css')) { const st = document.createElement('style'); st.id = 'gold-ribbon-css'; st.textContent = RIBBON_CSS; document.head.append(st) }
+  const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2
+  const rx = Math.max(24, r.width * 0.75), ry = Math.max(14, r.height * 0.75)
+  const box = document.createElementNS(NS, 'svg'); box.setAttribute('class', 'ib-ribbon'); box.style.zIndex = String(z)
+  box.setAttribute('width', String(innerWidth)); box.setAttribute('height', String(innerHeight))
+  const n = Math.max(1, Math.round(NEW_ICON.strands)), dur = Math.min(T, 2.2)
+  for (let k = 0; k < n; k++) {
+    const pts: string[] = [], N = 120, a0 = 0.35 + k * 0.6
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, enter = Math.min(1, t / 0.3), e = enter * enter * (3 - 2 * enter)
+      const ang = a0 - t * NEW_ICON.loops * Math.PI * 2, s = (1 - 0.3 * t) * (1 + k * 0.15), wob = Math.sin(t * 8 + k * 2) * 2
+      const lx = cx + Math.cos(ang) * (rx * s + wob), ly = cy + Math.sin(ang) * (ry * s + wob)
+      const x = innerWidth + 8 + (lx - innerWidth - 8) * e, y = innerHeight + 8 + (ly - innerHeight - 8) * e // (from the corner, eased into the curl)
+      pts.push(`${x.toFixed(1)} ${y.toFixed(1)}`)
+    }
+    const p = document.createElementNS(NS, 'path'); p.setAttribute('class', 'ib-strand'); p.setAttribute('d', `M ${pts.join(' L ')}`)
+    p.style.strokeWidth = `${(1.8 * (1 - k * 0.25)).toFixed(2)}px`; p.style.animationDuration = `${dur}s`; p.style.animationDelay = `${(k * 0.14).toFixed(2)}s`
+    box.append(p)
+  }
+  document.body.append(box)
+  box.querySelectorAll<SVGPathElement>('.ib-strand').forEach((p) => { const L = p.getTotalLength(); p.style.strokeDasharray = `${L * 0.45} ${L * 2}`; p.style.setProperty('--len', `${L}`); p.style.setProperty('--seg', `${L * 0.45}`) })
+  setTimeout(() => box.remove(), (dur + n * 0.14 + 0.4) * 1000)
+}
+
+const RIBBON_CSS = `
 .ib-ribbon { position: fixed; left: 0; top: 0; z-index: 75; pointer-events: none; overflow: visible; }
 .ib-strand { fill: none; stroke: #e3b04b; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(227,176,75,.8)); animation: ib-strand 2s cubic-bezier(.3,.6,.2,1) both; }
 @keyframes ib-strand { 0% { stroke-dashoffset: calc(var(--seg) * 1px); opacity: 0 } 10% { opacity: 1 } 75% { opacity: .95 } 100% { stroke-dashoffset: calc(var(--len) * -1px); opacity: 0 } }

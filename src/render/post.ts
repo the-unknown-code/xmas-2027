@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
 import { ktx } from '../assets/ktx'
+import { OpeningTitle, openingGlimpse } from '../ui/opening-title'
 import {
   dot, float, Fn, If, floor, hash, max, mix, pass, pow, screenCoordinate, screenSize, screenUV,
   min, smoothstep, step, texture, time, uint, uniform, vec2, vec3, vec4, sin, cos, fract, rtt, renderOutput,
@@ -178,26 +179,20 @@ export class Post {
   /** the black the ink opens out of (matches the preloader's page, #0a0a0a; in the picture's own, linear, light) */
   readonly inkBlack = uniform(new THREE.Vector3(0, 0, 0)) // (true black: the page's #0a0a0a is laid over it, the same on every screen — ui/tutorial.ts .tu-lift)
   readonly reveal = uniform(0) // (black from the start: nothing of the scene shows before the opening opens it)
-  /** the opening title (SNOWREEL / A Christmas Experiment), drawn in ink on the black before the scene opens: how far
-   *  its ink has soaked in (0 … 1), its own clock, and its height (screen heights) — see titleShow / titleStep */
+  /** the opening title (see ui/opening-title.ts), laid into the black before the scene opens: up (0 / 1), and its own clock */
   readonly titleK = uniform(0)
+  /** how much of the scene shows through the black while the title is up (0 … 1): the globe glimpsed, waiting */
+  readonly glimpse = uniform(0)
+  /** film grain over the title, on the black */
+  readonly titleGrain = uniform(0)
   readonly titleT = uniform(0)
-  readonly titleH = uniform(0.34)
-  /** INK_TITLE's timings and brightness, live (soak, subAfter, subSoak, bright): changed in the panel without rebuilding */
-  readonly titleU = uniform(new THREE.Vector4(2.2, 1.8, 3.4, 1))
-  private titleTex = titleTexture()
-  /** draw the title's letters again (its words or weights changed) */
-  redrawTitle() { const t = titleTexture(); this.titleTex.image = t.image; this.titleTex.needsUpdate = true }
+  readonly opening = new OpeningTitle()
   private titleGoing = false
-  /** INK_TITLE: how long its ink takes to soak in (s), how far the ink bleeds into the black around the letters, how fast its edge crawls, its height (screen heights), how bright */
-  titleShow(on: boolean) { this.titleGoing = on; this.titleK.value = 0; if (on) { this.titleT.value = 0; this.redrawTitle() /* (its words and weight as the panel has them now) */ } else this.titleTex.dispose() } // (its picture let go off the graphics card once done: uploaded again if played again)
-  titleStep(dt: number) {
-    if (!this.titleGoing) return
-    this.titleU.value.set(Math.max(0.05, INK_TITLE.soak), INK_TITLE.subAfter, Math.max(0.05, INK_TITLE.subSoak), INK_TITLE.bright)
-    this.titleT.value += dt
-    this.titleK.value = Math.min(1, this.titleK.value + dt / Math.max(0.1, INK_TITLE.soak))
-    this.titleH.value = Math.min(INK_TITLE.size, ((innerWidth / innerHeight) / 4) * 0.9) * (1 + this.titleT.value * INK_TITLE.drift) // (it creeps toward us, all the while; never wider than a narrow window)
-  }
+  private titleFrom = 0
+  titleShow(on: boolean) { if (!on) this.glimpse.value = 0; this.titleGoing = on; this.titleK.value = on ? 1 : 0; this.titleT.value = 0; this.titleFrom = performance.now(); if (on) { this.opening.start(); this.opening.draw(0) } else this.opening.stop() }
+  titleStep(_dt: number) { if (!this.titleGoing) return; this.titleT.value = (performance.now() - this.titleFrom) / 1000 /* (the wall's clock, not the frames': a slow frame never holds the title back behind the ink's own timer and the score) */
+    { const G = openingGlimpse(this.titleT.value); this.glimpse.value = G.glimpse; this.titleGrain.value = G.grain; if (this.reveal.value <= 0) this.soft.value = G.soft } // (the globe glimpsed, fading up out of the dark, out of focus — the ink's opening shot then pulls it sharp)
+    this.opening.draw(this.titleT.value) }
   /** where on the screen the ink starts, and how far the farthest corner is from there (in screen heights) */
   readonly inkAt = uniform(new THREE.Vector2(0.5, 0.5))
   readonly inkAt2 = uniform(new THREE.Vector2(0.5, 0.5))
@@ -639,23 +634,15 @@ export class Post {
           const rim = eased.mul(this.inkFar).mul(1.72)
           const open = smoothstep(rim, rim.sub(0.012), reach) // hard edge
           const wash = smoothstep(rim.sub(0.16), rim, reach).pow(2).mul(0.45) // diluted ink just inside it
-          v.assign(vec4(mix(this.inkBlack, plain.rgb.mul(wash.oneMinus()), open), float(1))) // (the black before the ink: #0a0a0a, as the preloader)
-          // the title, in pale ink on the black: it soaks in from pools scattered through the letters (never letter by
-          // letter), its edges forever crawling and bleeding a little into the black — and where the scene's ink opens,
-          // it goes with the black (the same mask)
+          // (under the black, while the title is up: the scene itself, glimpsed — dim, soft, only round the globe — waiting for the ink)
+          const spot = smoothstep(0.62, 0.12, screenUV.sub(vec2(0.5, 0.5)).mul(iAsp).length())
+          const under = this.inkBlack.add(plain.rgb.mul(this.glimpse).mul(spot))
+          v.assign(vec4(mix(under, plain.rgb.mul(wash.oneMinus()), open), float(1))) // (the black before the ink: #0a0a0a, as the preloader)
+          // the opening title, on the black (and where the scene's ink opens, it goes with the black: the same mask)
           If(this.titleK.greaterThan(0), () => {
-            const tq = screenUV.sub(vec2(0.5, 0.47)).mul(iAsp).div(vec2(this.titleH.mul(4), this.titleH)).add(0.5)
-            const inside = step(0, tq.x).mul(step(tq.x, 1)).mul(step(0, tq.y)).mul(step(tq.y, 1))
-            const tx = texture(this.titleTex, vec2(tq.x, tq.y.oneMinus()))
-            // the title fades in from its middle out to its ends; then the subtitle, letter by letter from its middle out
-            // (blue: each subtitle letter's place in that order, 0 … 1)
-            const p1 = this.titleT.div(this.titleU.x), d1 = tq.x.sub(0.5).abs().div(0.5).min(1) // (0 in the middle … 1 at the texture's ends: the title reaches nearly to them)
-            const a1 = tx.r.mul(p1.mul(1.45).sub(d1).div(0.45).clamp(0, 1).smoothstep(0, 1))
-            const p2 = this.titleT.sub(this.titleU.y).div(this.titleU.z)
-            const a2 = tx.g.mul(p2.sub(tx.b.mul(0.75)).div(0.25).clamp(0, 1).smoothstep(0, 1))
-            const breathe = sin(this.titleT.mul(1.3)).mul(0.03).add(0.97)
-            const a = a1.max(a2).mul(inside).mul(open.oneMinus()).mul(breathe).mul(this.titleU.w)
-            v.assign(vec4(mix(v.rgb, vec3(0.92, 0.92, 0.9), a), float(1)))
+            const tx = texture(this.opening.tex, vec2(screenUV.x, screenUV.y.oneMinus()))
+            const gr = hash(floor(screenUV.x.mul(1700)).add(floor(screenUV.y.mul(1100)).mul(1789)).add(floor(this.titleT.mul(24)).mul(97.3))).sub(0.5).mul(this.titleGrain)
+            v.assign(vec4(v.rgb.add(tx.rgb.add(gr).max(0).mul(open.oneMinus()).mul(this.titleK)), float(1)))
           })
         })
         return v
@@ -784,42 +771,6 @@ export class Post {
  *  their pattern is turned pixel to pixel (0 = the same everywhere: banded; 1 = smooth, a speckle the grain hides) */
 export const BLUR = { taps: 7, jitter: uniform(1) }
 export const RACK = { on: true, hold: 0.25, pull: 1.3, stay: 1.1, back: 1.4, size: uniform(0.9), bg: uniform(0.55) }
-export const INK_TITLE = { soak: 2.2, subAfter: 1.8, subSoak: 3.4, size: 0.3, drift: 0.012, bright: 1, sub: 'An Unknown Christmas Experiment', subThin: 0 }
-/** the title's letters (red: sharp; green: blurred, for the bleed), white on black, 4:1 */
-function titleTexture() {
-  const W = 2048, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H
-  const g = c.getContext('2d')!
-  g.fillStyle = '#000'; g.fillRect(0, 0, W, H)
-  const font = (px: number) => `400 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, serif`
-  g.globalCompositeOperation = 'lighter'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
-  // red: the title
-  g.fillStyle = '#f00'; g.font = font(250); (g as any).letterSpacing = '40px'; g.fillText('SNOWREEL', W / 2 + 20, 300)
-  // green: the subtitle, same face, capitals, smaller — set letter by letter; blue: behind each letter, its place in the
-  // order they come (from the middle out)
-  // (the subtitle in the corner label's own mono face, as it reads top left in the game)
-  const mono = getComputedStyle(document.documentElement).getPropertyValue('--sf-font-mono').trim() || 'ui-monospace, Menlo, monospace'
-  ;(g as any).letterSpacing = '0px'; g.font = `400 42px ${mono}`; g.textAlign = 'left'
-  const text = INK_TITLE.sub.toUpperCase(), sp = 16
-  const ws = [...text].map((ch) => g.measureText(ch).width), total = ws.reduce((a, b) => a + b + sp, -sp)
-  let x = W / 2 - total / 2
-  const mid = (text.length - 1) / 2
-  // (the letters on their own canvas, white, pared thinner by a black outline, then tinted green and added in)
-  const sc = document.createElement('canvas'); sc.width = W; sc.height = H
-  const sg = sc.getContext('2d')!
-  sg.fillStyle = '#000'; sg.fillRect(0, 0, W, H)
-  sg.font = g.font; sg.textAlign = 'left'; sg.textBaseline = 'alphabetic'; sg.lineJoin = 'round'
-  ;[...text].forEach((ch, i) => {
-    const k = Math.abs(i - mid) / Math.max(1, mid)
-    g.fillStyle = `rgb(0,0,${Math.round(k * 255)})`; g.fillRect(x - sp / 2, 360, ws[i] + sp, 90)
-    sg.fillStyle = '#fff'; sg.fillText(ch, x, 420)
-    if (INK_TITLE.subThin > 0) { sg.strokeStyle = '#000'; sg.lineWidth = INK_TITLE.subThin * 2; sg.strokeText(ch, x, 420) }
-    x += ws[i] + sp
-  })
-  sg.globalCompositeOperation = 'multiply'; sg.fillStyle = '#0f0'; sg.fillRect(0, 0, W, H)
-  g.drawImage(sc, 0, 0)
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter
-  return t
-}
 let dirtTex: THREE.CanvasTexture | null = null
 
 /**

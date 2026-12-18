@@ -35,6 +35,8 @@ import { RABBIT, TREES_DRAUGHT, HOUSE_COLOUR } from '../scenes/classic'
 import { NIGHTMARE } from '../scenes/films/nightmare'
 import { DeadTree } from '../scenes/films/dead-tree'
 import { Lamplighter } from '../scenes/films/lamplighter'
+import { OpeningSound } from '../audio/opening-sound'
+import { openingLength, openingFrame, openingWhip, OPENING } from '../ui/opening-title'
 import { Tutorial, TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE } from '../ui/tutorial'
 import { OutsidePumpkin } from '../scenes/films/nightmare'
 import { HockeyStick } from '../scenes/films/hockey-stick'
@@ -176,8 +178,9 @@ export class Experience {
     menuOpen: () => !!this._menu?.isOpen,
     say: (k) => { const u = HINT_VOICES[k]; if (u) { this.hint.hide(); void this.sound.hintSay(u, true) } },
     reveal: () => this.playIntro(),
-    title: (on) => this.post.titleShow(on),
+    title: (on) => { this.post.titleShow(on); if (on) this.openingSound.play(Math.max(TUTORIAL.ink, openingLength())); else this.openingSound.stop() },
     black: () => { this.inkIn = 0; this.post.reveal.value = 0; this.post.setInk(true); requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('pre-open'))) }, // (shown again two frames later: black by then)
+    titleTime: () => this.post.titleT.value,
     ink: () => ({ k: this.post.reveal.value, spots: [this.post.inkAt.value, this.post.inkAt2.value, this.post.inkAt3.value], far: this.post.inkFar.value }),
     // (emptied again while its blizzard is up — skipped mid-shake: the woods still come in with the snow, not before)
     empty: (on) => { this.sound.lessonMusic(on); if (on || this.phase === 'idle') { this.emptyGlobe = on; this.heroShown(!on) } },
@@ -287,7 +290,7 @@ export class Experience {
   async warmFirsts() {
     const frames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) })
     const post = this.post as unknown as { inkOn: boolean }, inkWas = post.inkOn
-    this.post.setInk(true); this.post.redrawTitle(); await frames(3)
+    this.post.setInk(true); await frames(3)
     this.post.setInk(false); await frames(2) // (both pictures, with the ink and without, built now: a film's title switches between them)
     this.post.setInk(inkWas); await frames(2)
     // the background drawn once with each film's backdrop set: its shader is keyed by the set's texture, and building
@@ -477,6 +480,8 @@ export class Experience {
   private thud = 0
   /** all the sound (sound.ts) */
   readonly sound = new Sound()
+  /** the opening title's score and sounds */
+  readonly openingSound = new OpeningSound(this.sound)
   // Easter egg: spin the globe sideways long enough and a tornado rises in it, and carries the
   // globe to the Emerald City (and, the next time, back again). Oz is the only place in colour.
   /** how long the globe must keep turning fast (s), and how fast is fast (turns a second): the tornado comes from the
@@ -1317,6 +1322,7 @@ export class Experience {
   /** the opening shot: `close` = how near it starts (× the usual distance), `time` = seconds to pull back, `soft` = how out of focus at first */
   readonly opening = { close: 1, time: 4, soft: 0.9 }
   private openT = -1
+  private openSoft = 0
   /** each film's light on arrival (see lightCue) */
   readonly cueTime = 4
   private cueKind: string | null = null
@@ -1544,7 +1550,7 @@ export class Experience {
       // (not over a film or its title card: someone sitting quietly watching one is not idle)
       const watching = !this.idleInFilms && (SECRET_SCENES.includes(this.cfg.scene) || this.titleMode)
       this.idle = watching || this._menu?.isOpen ? 0 : this.idle + dt // (the menu up: the scene is held, nothing comes)
-      if (this.tutorial.active) this.idle = 0 // (no idle scene during the lesson)
+      if (this.tutorial.active || !this.live) this.idle = 0 // (no idle scene during the lesson, nor before the experience is under way: the preloader, the opening title)
       if (!LITE && this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
     } else {
       this.seanceT += dt
@@ -1782,6 +1788,8 @@ export class Experience {
     return this.anaglyph
   }
   private tmpV = new THREE.Vector3()
+  private tmpV2 = new THREE.Vector3()
+  private tmpV3 = new THREE.Vector3()
   private clock = new THREE.Timer()
   private elapsed = 0
   paused = false
@@ -2513,11 +2521,12 @@ export class Experience {
     this.glassBreak = new GlassBreak(this.globe)
     this.scene.add(this.glassBreak.shards)
     // (its own white beads running out of the cracks are not added: the water falls as beads on the lens — post.breakDrops)
-    this.glassBreak.onCrack = (k) => this.sound.glassCrack(k)
+    this.glassBreak.onCrack = (k) => { if (this.live) this.sound.glassCrack(k) }
     this.album.onCrack = (k) => this.sound.glassCrack(k)
     { let hid: THREE.Object3D[] = []; this.album.onSolid = (on) => { for (const m of hid) m.visible = true; hid = []; if (on && this.globe) for (const m of this.globe.group.children) if ((m as THREE.Mesh).isMesh && m.visible && (m as THREE.Mesh).geometry.type === 'SphereGeometry') { m.visible = false; hid.push(m) } } } // (broken: the globe's whole glass and the round shells inside it — its haze, its shade, its mist — are not there behind the pieces)
     this.album.onBurst = () => this.sound.glassShatter() // (the thump and the shatter: a small explosion)
     this.glassBreak.onBurst = () => {
+      if (!this.live) return // (nothing breaks before the experience is under way)
       this.foundSecret(this.cfg.scene === 'plasma' ? 'E30' : this.cfg.scene === 'emerald' ? 'E06' : 'E05')
       this.sound.glassShatter()
       this.post.breakDrops.start() // (its water spills and falls round it, in beads in front of the camera)
@@ -2539,11 +2548,14 @@ export class Experience {
     // the mouse passing over the glass (no button held) leaves fine scratches on it
     addEventListener('pointermove', (e) => {
       const ok = e.pointerType === 'mouse' && e.buttons === 0 && this.phase === 'idle' && !this.changing && !this.logoMode
-      this.globe.scratches.move(ok && !this.tutorial.active ? this.glassPointAt(e.clientX, e.clientY) : null, GLOBE.radius)
+      this.globe.scratches.move(ok && this.live && !this.tutorial.active ? this.glassPointAt(e.clientX, e.clientY) : null, GLOBE.radius)
     })
     setReflections(this.sky.backdropAt) // (what polished metal in a scene shows: the picture around it)
     ;(this as { spectre: Spectre }).spectre = new Spectre(this.globe.group, this.sky.eyeMid, this.sky.eyeRight)
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const) addEventListener(ev, this.stir, { passive: true })
+    // not live yet: no key reaches the globe (Enter and Escape still answer the choice of sound, and Escape the lesson)
+    if (!LITE) { this.shake.locked = true; this.sound.setHeld(true)
+      addEventListener('keydown', (e) => { if (!this.live && e.key !== 'Enter' && e.key !== 'Escape' && !(e.target as HTMLElement)?.closest?.('.lil-gui, input, textarea')) e.stopImmediatePropagation() }, { capture: true }) }
     // the lesson: every other key does nothing (S still shakes; Esc skips it), and no caption or voice but its own
     addEventListener('keydown', (e) => {
       if (!this.tutorial.active || (e.target as HTMLElement)?.closest?.('.lil-gui')) return
@@ -3028,6 +3040,7 @@ export class Experience {
       treeAt: (uv) => this.sky.treeAt(uv),
       moonSeenAt: (uv) => this.sky.moonSeenAt(uv),
     })
+    this.post.opening.at = () => this.globeCircle() // (the opening's words centred on the globe)
     // the film titles are laid over the finished picture by the post (its last step)
     this.post.setOverlay((n) => this.filmTitle.composite(n))
 
@@ -3083,6 +3096,7 @@ export class Experience {
   playIntro() {
     document.body.classList.remove('pre-open')
     this.openT = 0
+    this.openSoft = this.post.titleK.value > 0 ? this.post.soft.value : this.opening.soft
     document.body.classList.add('intro-hold') // (the page's chrome waits for the end of the opening shot)
     this.inkIn = 0.0001
     const ink = this.inkSpots()
@@ -3803,7 +3817,7 @@ export class Experience {
       if (this.houseFor > this.houseHintAfter && !this.houseHinted) { this.houseHinted = true; this.hint.show(this.houseHintText, true, 'house') }
     } else if (this.cfg.scene !== 'cabin') { this.houseFor = 0; this.houseHinted = false }
     // the scene busy — changing, a tornado, a jump through time, the film's title, the intro: the waiting cursor
-    this.cursors.lock(!this.tutorial.active && !this._menu?.isOpen && !this._reel?.isOpen && (!this.handFree || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
+    this.cursors.lock(this.live && !this.tutorial.active && !this._menu?.isOpen && !this._reel?.isOpen && (!this.handFree || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
     {
       const c = this.cursors.state
       if (ph.holding && this.cursors.down && c !== 'pull' && c !== 'moon') this.cursors.set(ph.turbulence > 0.45 ? 'shake' : 'grabbing')
@@ -3821,7 +3835,7 @@ export class Experience {
       look = this.lookRay.ray.at(this.camera.position.distanceTo(g.position) * 0.6, this.lookAt) // (out in front of the glass, toward the viewer)
     }
     this.poolDust.update(dt, ph.turbulence, THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1))
-    IDLE_BUSINESS.hold = this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
+    IDLE_BUSINESS.hold = !this.live || this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
       arriving: this.phase !== 'idle',
@@ -3872,7 +3886,7 @@ export class Experience {
       L.group.visible = on
       if (on) { const g = this.globe.group; L.place(g.position, GLOBE.radius * g.scale.x, this.camera); L.update(dt, this.world.twister.value, this.twistDir) } else L.unplace() }
     this.safe.overlay(this.camera, this.safe.group.visible && !this._menu?.isOpen && !this._reel?.isOpen) // (his silhouette, sharp, over the picture)
-    this.glassBreak.enabled = !this.album.isOpen && !this.tutorial.active && this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
+    this.glassBreak.enabled = this.live && !this.album.isOpen && !this.tutorial.active && this.cfg.scene !== 'wonka' && this.cfg.scene !== 'polar' // (the glass holds in Wonka's and the Polar Express)
     { // the tornado whirls the broken glass up off the floor too (render/glass-break.ts SHARD_WIND)
       const t = this.twistT, e = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
       this.glassBreak.wind = t < 0 ? 0 : e(t / 1.2) * (1 - e((t - 3.8) / 0.6))
@@ -4048,7 +4062,7 @@ export class Experience {
             if (all !== this.allFound) { this.allFound = all; document.body.classList.toggle('all-found', all) }
             if (all) this.legendRiddles = []
           }
-          if (!LITE) this.clockLegend.update(dt, open && m!.sceneEggs.size + m!.sceneFilms.size > 0, quiet && !this.allFound && !this.album.isOpen, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
+          if (!LITE) this.clockLegend.update(dt, this.live && open && m!.sceneEggs.size + m!.sceneFilms.size > 0, this.live && quiet && !this.allFound && !this.album.isOpen, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
         }
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up
           const c = this.globeCircle()
@@ -4232,6 +4246,7 @@ export class Experience {
       this.sky.eyeShift.value = this.far3d / (2 * meet * fovT * this.camera.aspect)
     }
     // ink in water: only once, when the site opens
+    if (!this.live && this.inkIn > 0.05) this.goLive() // (the scene's ink opening: the globe and its world are live)
     if (this.inkIn > 0 && this.inkIn < 1) {
       this.inkIn = Math.min(1, this.inkIn + dt / 3.2)
       if (this.inkIn >= 1) this.post.setInk(false)
@@ -4243,10 +4258,11 @@ export class Experience {
       const gc = this.globeCircle(), ph = this.physics
       const moving = this.phase === 'idle' && !this.changing && !this.logoMode && !this.tutorial.active // (the moves' own soft sounds: not in a change, nor in the lesson)
       this.sound.globeMove(dt, moving ? ph.vel.y : 0, moving ? ph.spinRate / (Math.PI * 2) : 0)
-      if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
+      const whip = this.post.titleK.value > 0 && this.post.reveal.value <= 0 && openingWhip(this.post.titleT.value) // (the title's name landing: the shake's ribbons whip round the globe)
+      if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: whip ? OPENING.whipSpeed : ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
         pull: this.heldOrnament >= 0 && this.heldPull > 0.02 ? (() => { const o = this.sky.ornamentOnScreen(this.heldOrnament); return { x: o.x, y: o.y, r: o.r, k: this.heldPull } })() : null,
         change: !this.logoMode && !this.tutorial.active && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,
-        allowed: this.phase === 'idle' && !this.changing && !this.logoMode && !this.tutorial.active && // (none while the lesson runs)
+        allowed: whip || this.phase === 'idle' && !this.changing && !this.logoMode && !this.tutorial.active && // (none while the lesson runs)
            !this._menu?.isOpen && !this.filmTitle.showing && this.twistT < 0 })
     }
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every
@@ -4356,6 +4372,10 @@ export class Experience {
   private camLook = new THREE.Vector3()
   /** ink reveal on load: 0 → 1 */
   private inkIn = 0
+  /** the experience under way: until the scene's ink opens (the preloader, the choice of sound, the opening title) the
+   *  globe can't be taken hold of, no key turns it, and the world makes no sound */
+  private live = false
+  private goLive() { this.live = true; this.globe?.scratches.clear(); this.glassBreak?.reset(); this.shake.locked = false; this.sound.setHeld(false) }
 
   /**
    * The screen as a window: the camera swings around the globe by a few degrees, following the
@@ -4375,11 +4395,12 @@ export class Experience {
       if (t > end || !RACK.on) { this.rackT = -1; this.post.rack.value = 0 }
     }
     let open = 1
+    if (this.openT < 0 && this.post.titleK.value > 0) open = 0 // (the opening title up: the camera already where the opening shot starts, so the ink opens on it with no jump)
     if (this.openT >= 0) {
       this.openT += dt
       const k = Math.min(1, this.openT / O.time)
       open = k * k * (3 - 2 * k)
-      this.post.soft.value = (1 - Math.min(1, this.openT / (O.time * 0.8))) * O.soft
+      this.post.soft.value = (1 - Math.min(1, this.openT / (O.time * 0.8))) * this.openSoft // (from as soft as it was: no jump in focus as the ink comes)
       if (this.openT >= O.time && document.body.classList.contains('intro-hold')) {
         document.body.classList.remove('intro-hold'); document.body.classList.add('intro-show')
       }
@@ -4397,6 +4418,16 @@ export class Experience {
       this.camera.position.x += Math.sin(t * 0.55 + 1.1) * W.rise * 0.6 * k
     }
     this.camera.lookAt(this.camLook)
+    // the opening title's first shots: the globe close and far, from below, above, at a tilt — hard cuts, each drifting in a little
+    { const sh = this.post.titleK.value > 0 && this.post.reveal.value <= 0 ? openingFrame(this.post.titleT.value) : null
+      if (sh) {
+        const r = GLOBE.radius * this.globe.group.scale.x, look = this.tmpV.copy(this.globe.group.position); look.y += sh.look * r
+        const v = this.camHome.clone().sub(this.camLook)
+        v.applyAxisAngle(this.tmpV2.set(0, 1, 0), sh.yaw)
+        const right = this.tmpV3.set(0, 1, 0).cross(v).normalize(); v.applyAxisAngle(right, -sh.pitch)
+        v.multiplyScalar(sh.dist * (1 - sh.drift * sh.k))
+        this.camera.position.copy(look).add(v); this.camera.lookAt(look); if (sh.roll) this.camera.rotateZ(sh.roll)
+      } }
     if (k > 0.001) this.camera.rotateZ(Math.sin(this.elapsed * W.speed * 0.72 + 0.4) * W.roll * k)
     // midnight's bell: the stroke knocks the picture over to one side — the camera lurches and rolls back, swinging
     // a little past level a couple of times as it settles (the backdrop tilting with it)

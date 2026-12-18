@@ -8,7 +8,7 @@
 import { GlobeDrawer } from './preloader-draw'
 import { LITE } from '../core/lite'
 import { TITLE } from './preloader-title'
-import { PreloaderTips } from './preloader-tips'
+import { SoundGate, SOUND_GATE } from './sound-gate'
 
 export class Preloader {
   private root = document.createElement('div')
@@ -17,7 +17,6 @@ export class Preloader {
   private worker: Worker | null = null
   private drawer: GlobeDrawer | null = null
   private raf = 0
-  private tips: PreloaderTips
   /** the loading globe stirred by a click while it loads (a secret: E01) */
   stirred = false
   /** (only a click on the glass itself, and only the first: one burst, one secret) */
@@ -37,7 +36,6 @@ export class Preloader {
     this.titleCv.className = 'preloader__title'
     this.root.append(this.cv, this.titleCv)
     document.body.append(this.root)
-    this.tips = new PreloaderTips(this.root) // (how to handle the globe, a line at a time under it)
     addEventListener('pointerdown', this.stir) // (a click while it loads stirs its snow)
     const W = innerWidth, H = innerHeight
     // (a phone: the globe drawn sharp — 2 pixels a point)
@@ -47,13 +45,12 @@ export class Preloader {
       const off = this.cv.transferControlToOffscreen(), offT = this.titleCv.transferControlToOffscreen()
       this.worker = new Worker(new URL('./preloader-worker.ts', import.meta.url), { type: 'module' })
       this.worker.postMessage({ canvas: off, titleCanvas: offT, W, H, scale }, [off, offT])
-      this.worker.addEventListener('message', (e) => { if (e.data.drawn) this.tips.begin(); if (e.data.gap) ((window as any).__gaps ??= []).push(e.data.gap) }) // TEMP-GAP
+      this.worker.addEventListener('message', (e) => { if (e.data.gap) ((window as any).__gaps ??= []).push(e.data.gap) }) // TEMP-GAP
       addEventListener('resize', this.resize)
     } catch {
       this.worker = null
       this.drawer = new GlobeDrawer(this.cv.getContext('2d')!)
       this.drawer.scale = scale
-      requestAnimationFrame(() => requestAnimationFrame(() => this.tips.begin())) // (drawn here: on from the next frame)
       const tick = (now: number) => { this.drawer!.W = innerWidth; this.drawer!.H = innerHeight; this.drawer!.frame(now); this.raf = requestAnimationFrame(tick) }
       this.raf = requestAnimationFrame(tick)
     }
@@ -68,14 +65,15 @@ export class Preloader {
   }
 
   /** all in: a gentle shake, the snow lifting and swirling — then the screen fades away */
-  async done() {
-    removeEventListener('pointerdown', this.stir)
+  async done(pickSound?: (on: boolean) => void) {
     this.set(1)
-    this.tips.stop()
     await new Promise((r) => setTimeout(r, 400))
     this.worker?.postMessage({ shake: true })
     this.drawer?.shake()
     await new Promise((r) => setTimeout(r, 1300))
+    // the choice of sound, under the globe (a click is needed before any sound may play: asked, then, not assumed)
+    if (pickSound && !LITE && SOUND_GATE.on) await new SoundGate().ask(this.root, (on) => { if (on) { this.worker?.postMessage({ gold: true }); this.drawer?.gold() } pickSound(on) }) // (with sound: gold bursts in the globe)
+    removeEventListener('pointerdown', this.stir) // (till now, a click on the glass still stirs it: the first secret)
     // the opening title (drawn in the worker; a click or a key cuts it short)
     if (this.worker && TITLE.on) {
       const w = this.worker

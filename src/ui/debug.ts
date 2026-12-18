@@ -7,7 +7,8 @@ import { FLOAT } from '../physics/baubles'
 import { CLOCK_LEGEND } from './clock-legend'
 import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
-import { PRELOADER_TIPS } from './preloader-tips'
+import { SOUND_GATE } from './sound-gate'
+import { OPENING_SOUND } from '../audio/opening-sound'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
 import { MOTION_RIBBON } from './motion-ribbons'
 import { GLOBE_MOVE_SFX } from '../audio/globe-move'
@@ -123,7 +124,8 @@ import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
 import { ALBUM } from '../render/glass-album'
 import { ICONS, applyIcons } from './icon-fit'
 import { VOICE_PULSE, NEW_ICON } from './icon-bar'
-import { INK_TITLE, RACK, BLUR } from '../render/post'
+import { RACK, BLUR } from '../render/post'
+import { OPENING, openingLength } from './opening-title'
 import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN, NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { SPIDER_WEB } from '../scenes/films/dead-tree'
@@ -291,6 +293,14 @@ export function initDebug(xp: Experience, visible = true) {
       fph.add(LITE_VIEW, 'moonX', -0.4, 0.4, 0.01).name('moon: across (screen heights)').onChange(() => dispatchEvent(new Event('resize'))); fph.add(LITE_VIEW, 'moonY', 0.5, 1.1, 0.01).name('moon: height (0 … 1)').onChange(() => dispatchEvent(new Event('resize')))
       fph.add(LITE_HINTS, 'on').name('ribbons now and then (spin, lift)'); fph.add(LITE_HINTS, 'first', 0, 60, 1).name('…first after (s)'); fph.add(LITE_HINTS, 'every', 4, 120, 1).name('…then every (s)'); fph.add(LITE_HINTS, 'calm', 0, 20, 0.5).name('…not within (s) of a touch') }
     const fsn = gui.addFolder('🔊 Sound')
+    { const fo = fsn.addFolder('Opening title: its score and sounds (next showing)'); fo.close()
+      fo.add(OPENING_SOUND, 'on').name('on')
+      fo.add(OPENING_SOUND, 'style', ['dark music box', 'trailer', 'suspense']).name('which score (dark music box · trailer · suspense)')
+      fo.add(OPENING_SOUND, 'level', 0, 2, 0.01).name('all of it')
+      fo.add(OPENING_SOUND, 'drone', 0, 2, 0.01).name('the low drone and the pad')
+      fo.add(OPENING_SOUND, 'fx', 0, 2, 0.01).name('the blows, air, drops and pops')
+      fo.add(OPENING_SOUND, 'notes', 0, 2, 0.01).name('the bells and the music box')
+      fo.add({ go: () => xp.openingSound.play(Math.max(TUTORIAL.ink, openingLength())) }, 'go').name('▶ hear it now (without the picture)') }
     { const fnp = fsn.addFolder('Note chimes come first (the tune)'); fnp.close()
       fnp.add(xp.sound.notePriority, 'dip', 0, 1, 0.01).name('everything else dips to (× its level) as a note rings')
       fnp.add(xp.sound.notePriority, 'hold', 0, 2, 0.05).name('…for (s)')
@@ -2052,14 +2062,15 @@ export function initDebug(xp: Experience, visible = true) {
     fx.add(FILM_EXIT, 'opacity', 0, 1, 0.01).name('opacity')
     fx.addColor(FILM_EXIT, 'colour').name('colour')
     fx.add(FILM_EXIT, 'times', 0, 10, 1).name('not shown again once a film has been shaken out of this many times') }
-  { const fp = gui.addFolder('⏳ Preloader: lines under the globe (next load)'); fp.close()
-    fp.add(PRELOADER_TIPS, 'on').name('on')
-    fp.add(PRELOADER_TIPS, 'delay', 0, 4, 0.1).name('first line after the globe is drawn (s)')
-    fp.add(PRELOADER_TIPS, 'every', 0.8, 5, 0.1).name('each line is up for (s)')
-    fp.add(PRELOADER_TIPS, 'fade', 0.05, 1.5, 0.05).name('fades in / out over (s)')
-    fp.add(PRELOADER_TIPS, 'below', 1, 4, 0.05).name('under the globe (× its radius)')
-    fp.add(PRELOADER_TIPS, 'opacity', 0, 1, 0.01).name('how bright')
-    PRELOADER_TIPS.lines.forEach((_, i) => fp.add(PRELOADER_TIPS.lines, i as any).name(`line ${i + 1}`)) }
+  { const fg = gui.addFolder('⏳ Preloader: the choice of sound, under the globe once loaded (next load)'); fg.close()
+    const gateLive = () => { const g = document.querySelector<HTMLElement>('.sgate'); if (g) { g.style.top = `calc(50% + ${(SOUND_GATE.below * 0.085).toFixed(4)} * min(100vw, 100vh) + 24px)`; g.style.gap = `${SOUND_GATE.gap}px`; g.style.setProperty('--mid', `${SOUND_GATE.mid}px`) } } // (and the one on screen now, if it is)
+    fg.add(SOUND_GATE, 'on').name('on (off: straight in, sound as last time)')
+    fg.add(SOUND_GATE, 'below', 0, 6, 0.01).name('the whole block: under the globe (× its radius)').onChange(gateLive)
+    fg.add(SOUND_GATE, 'gap', -40, 160, 1).name('the line: above the choice (px)').onChange(gateLive)
+    fg.add(SOUND_GATE, 'mid', -20, 20, 0.5).name('the hairlines and bell: up (−) / down (+) against the words (px)').onChange(gateLive)
+    fg.add(SOUND_GATE, 'line').name('the line (the promise)')
+    fg.add(SOUND_GATE, 'yes').name('words: with sound (gold)')
+    fg.add(SOUND_GATE, 'no').name('words: in silence') }
   { const ft = gui.addFolder('🎬 Title card and lesson'); ft.close()
     ft.add(TUTORIAL, 'on').name('on (after the preloader)').onChange((v: boolean) => { if (!v) xp.tutorial.stop() })
     ft.add(TUTORIAL, 'once').name('lesson only the first visit')
@@ -2068,7 +2079,7 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(xp, 'baseSpin', 0.2, 5, 0.05).name('base dragged sideways: how far it turns (× scroll)')
     ft.add(xp, 'invertWheel').name('wheel / sideways scroll: turns the other way')
     ft.add(xp.sound.mix, 'lessonMusic', 0, 1, 0.01).name('music during it (× its level)')
-    ft.add(TUTORIAL, 'ink', 0, 8, 0.1).name('title alone on black, then the ink opens the scene (s)')
+    ft.add(TUTORIAL, 'ink', 0, 12, 0.1).name('the ink opens the scene no sooner than (s; the title is always seen to its end first)')
     ft.add(TUTORIAL, 'lessonAt', 0, 1, 0.01).name('lesson comes in once the ink has opened (0 … 1)')
     ft.add(TUTORIAL, 'fade', 0.1, 3, 0.05).name('fades (s)')
     ft.add(TUTORIAL, 'after', 0, 4, 0.1).name('lesson starts after the title (s)')
@@ -2087,14 +2098,41 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL_RIBBON, 'learn', 1, 10, 0.25).name('step II (the gold ribbon): shown for (s), then on')
     ft.add(TUTORIAL_RIBBON, 'stagger', 0, 1, 0.02).name('step II: one ribbon to each ornament, each this much after the last (s)')
     ft.add(TUTORIAL_RIBBON, 'hintRead', 0.5, 6, 0.25).name('step V: after the press, the riddle read for (s) before step VI')
-    { const fi = ft.addFolder('Title'); fi.close()
-      fi.add(INK_TITLE, 'soak', 0.2, 8, 0.1).name('title fades in, middle to ends (s)')
-      fi.add(INK_TITLE, 'subAfter', 0, 6, 0.1).name('subtitle starts after (s)')
-      fi.add(INK_TITLE, 'subSoak', 0.2, 6, 0.1).name('subtitle letters come over (s)')
-      fi.add(INK_TITLE, 'subThin', 0, 4, 0.1).name('subtitle lighter (px off each stroke)').onFinishChange(() => xp.post.redrawTitle())
-      fi.add(INK_TITLE, 'size', 0.05, 0.8, 0.01).name('height (× screen)')
-      fi.add(INK_TITLE, 'drift', 0, 0.1, 0.001).name('creeps toward us (a second)')
-      fi.add(INK_TITLE, 'bright', 0, 1.5, 0.01).name('brightness') }
+    { const fi = ft.addFolder('Title (the opening, cut like a trailer: three cards quickening, flashes of the globe, the name slammed in)'); fi.close()
+      fi.add(OPENING, 'speed', 0.25, 3, 0.05).name('speed (× all its timings)')
+      fi.add(OPENING, 'start', 0, 2, 0.05).name('the first shot of the globe at (s)')
+      fi.add(OPENING, 'shots', 0, 8, 1).name('the globe first: how many quick shots (0 = none)')
+      fi.add(OPENING, 'shotLen', 0.05, 1.5, 0.01).name('…each shot lasts (s)')
+      fi.add(OPENING, 'shotGap', 0, 2, 0.01).name('…then black before the first card (s)')
+      fi.add(OPENING, 'shotGlimpse', 0, 1.5, 0.01).name('…how bright the globe is in them')
+      fi.add(OPENING, 'shotDrift', 0, 0.3, 0.005).name('…each drifts in this much while up')
+      fi.add(OPENING, 'cardShots').name('cards 1–3: the globe framed anew under each (and cut again at its flash; not under the name)')
+      fi.add(OPENING, 'cardDrift', 0, 0.3, 0.005).name('cards 1–3: each framing drifts in this much')
+      fi.add(OPENING, 'card1', 0.1, 2, 0.01).name('card 1 is up for (s)')
+      fi.add(OPENING, 'flash1', 0, 1, 0.01).name('card 1, then the globe flashes for (s)')
+      fi.add(OPENING, 'card2', 0.1, 2, 0.01).name('card 2 is up for (s)')
+      fi.add(OPENING, 'flash2', 0, 1, 0.01).name('card 2, then the globe flashes for (s)')
+      fi.add(OPENING, 'card3', 0.1, 2, 0.01).name('card 3 is up for (s)')
+      fi.add(OPENING, 'flash3', 0, 1, 0.01).name('card 3, then the globe flashes for (s)')
+      fi.add(OPENING, 'beat', 0, 2, 0.01).name('a beat of black before the slam (s)')
+      fi.add(OPENING, 'hold', 0, 4, 0.05).name('the name held before the ink (s)')
+      fi.add(OPENING, 'push', 0, 0.5, 0.005).name('the cards: how much each grows or shrinks while up')
+      fi.add(OPENING, 'word1').name('card 1 (| = new line)'); fi.addColor(OPENING, 'col1').name('card 1: colour'); fi.add(OPENING, 'size1', 0.005, 0.3, 0.001).name('card 1: size (× screen height)')
+      fi.add(OPENING, 'word2').name('card 2 (| = new line)'); fi.addColor(OPENING, 'col2').name('card 2: colour'); fi.add(OPENING, 'size2', 0.005, 0.3, 0.001).name('card 2: size (× screen height)')
+      fi.add(OPENING, 'word3').name('card 3 (| = new line)'); fi.addColor(OPENING, 'col3').name('card 3: colour'); fi.add(OPENING, 'size3', 0.005, 0.3, 0.001).name('card 3: size (× screen height)')
+      fi.add(OPENING, 'fill3').name('card 3 comes in as ink, soaking into its outline'); fi.add(OPENING, 'fillName').name('the name comes in as ink, too'); fi.add(OPENING, 'fillTime', 0.1, 3, 0.05).name('…the ink soaks in over (s)')
+      fi.add(OPENING, 'name').name('the name (| = new line)'); fi.addColor(OPENING, 'colName').name('the name: colour'); fi.add(OPENING, 'size', 0.005, 0.3, 0.001).name('the name: size (× screen height)')
+      fi.add(OPENING, 'whip').name('as the name lands: the shake\'s white ribbons whip round the globe'); fi.add(OPENING, 'whipIn', 0, 3, 0.05).name('…after the name (s)')
+      fi.add(OPENING, 'whipFor', 0.1, 4, 0.05).name('…for (s)'); fi.add(OPENING, 'whipSpeed', 0.5, 8, 0.1).name('…as hard as a shake this fast (globe units/s; 3 = full)')
+      fi.add(OPENING, 'sub').name('under the name, in mono (empty: none)'); fi.addColor(OPENING, 'colSub').name('under the name: colour')
+      fi.add(OPENING, 'subSize', 0.005, 0.05, 0.0005).name('under the name: size (× screen height)'); fi.add(OPENING, 'subTrack', 0, 1, 0.01).name('under the name: spacing (× its size)')
+      fi.add(OPENING, 'subGap', -20, 80, 0.5).name('under the name: gap below the name (px at 720 high)')
+      fi.add(OPENING, 'subIn', 0, 3, 0.05).name('under the name: comes in after the name (s)'); fi.add(OPENING, 'subFade', 0.05, 3, 0.05).name('under the name: fades in over (s)')
+      fi.add(OPENING, 'track', 0, 1, 0.01).name('the name\'s spacing (× its height)')
+      fi.add(OPENING, 'glimpse', 0, 1, 0.01).name('the globe glimpsed under the cards (0 = black)')
+      fi.add(OPENING, 'flashGlimpse', 0, 1.5, 0.01).name('the globe in a flash: how bright')
+      fi.add(OPENING, 'halation', 0, 1.5, 0.01).name('the red glow round the words (film\'s halation)')
+      fi.add(OPENING, 'grain', 0, 0.2, 0.005).name('film grain on the black') }
     { const fw = ft.addFolder('Step words (| breaks the line)'); fw.close(); STEPS.forEach((s, i) => fw.add(s, 'text').name(`step ${['I: shake', 'II: the gold ribbon', 'III: turn', 'IV: hold', 'V: the hint button', 'VI: drop it three times'][i] ?? i + 1}`)) } // (named by their task: a step put in between does not take another's words)
     ft.add({ go: () => xp.tutorial.play(true) }, 'go').name('▶ play it now')
     ft.add({ go: () => xp.tutorial.stop() }, 'go').name('■ stop it now')
@@ -2479,11 +2517,14 @@ export function initDebug(xp: Experience, visible = true) {
   }
   const store = {
     save: () => {
+      let data = ''
+      try { data = JSON.stringify(gui.save()) } catch (e) { console.error('[save] the panel could not be read:', e); flash(saveCtl, `✗ could not save: ${String((e as Error)?.message ?? e).slice(0, 70)}`, '💾 save'); return } // (a panel fault, not the browser's: two settings of the same name in one folder, say)
       try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(gui.save()))
+        localStorage.setItem(SAVE_KEY, data)
         flash(saveCtl, '✓ saved in this browser', '💾 save')
-      } catch {
-        flash(saveCtl, '✗ could not save (storage blocked)', '💾 save')
+      } catch (e) {
+        console.error('[save] the browser refused it:', e)
+        flash(saveCtl, (e as Error)?.name === 'QuotaExceededError' ? '✗ could not save: this browser\'s storage is full' : '✗ could not save (storage blocked)', '💾 save')
       }
     },
     forget: () => {

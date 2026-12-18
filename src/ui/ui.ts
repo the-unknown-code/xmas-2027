@@ -50,7 +50,7 @@ export class UI {
     const cfg = this.xp.config
     const needsTap = isGift || (ShakeInput.isTouch && ShakeInput.needsMotionPermission)
     if (!needsTap) {
-      if (DEBUG_PAGE || !this.xp.tutorial.play()) this.xp.playIntro() // (the title card opens the scene with the ink, when on; ?debug: no lesson, straight in)
+      if (!this.xp.tutorial.play(false, DEBUG_PAGE)) this.xp.playIntro() // (the title card opens the scene with the ink, when on; ?debug: the title, but no lesson)
       if (ShakeInput.isTouch) this.xp.shake.enableMotion()
       return
     }

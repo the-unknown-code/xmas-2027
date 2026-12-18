@@ -165,7 +165,10 @@ export class ShakeInput {
   /** asked first on every press; return true to take the press (no drag starts) */
   onTap: ((e: PointerEvent) => boolean) | null = null
 
+  /** nothing takes hold of the globe (the preloader and the opening title: it is not live yet) */
+  locked = false
   private onDown = (e: PointerEvent) => {
+    if (this.locked) return
     if (this.onTap?.(e)) return
     if (this.canGrab && !this.canGrab(e)) return // the press was not on the globe
     this.dragging = true
@@ -256,6 +259,7 @@ export class ShakeInput {
 
   private onMotion = (e: DeviceMotionEvent) => {
     this.readGravity(e)
+    if (this.locked) return
     const a = e.acceleration
     if (a && a.x != null) {
       // device axes ≈ world axes while the phone faces the user

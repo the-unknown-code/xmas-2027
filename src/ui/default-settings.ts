@@ -1,4 +1,4 @@
-// The panel's values as exported on 17 December 2026 (22:06): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 18 December 2026 (10:58): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -153,6 +153,17 @@ export const DEFAULT_SETTINGS: any = {
               "spin: how loud (liquid swish)": 0.18,
               "spin: heard from (turns/s)": 0.15,
               "spin: fullest at (turns/s)": 1.5
+            },
+            "folders": {}
+          },
+          "Opening title: its score and sounds (next showing)": {
+            "controllers": {
+              "on": true,
+              "all of it": 0.9,
+              "the low drone and the pad": 1,
+              "the blows, air, drops and pops": 1,
+              "the bells and the music box": 1,
+              "which score (dark music box · trailer · suspense)": "dark music box"
             },
             "folders": {}
           }
@@ -415,7 +426,7 @@ export const DEFAULT_SETTINGS: any = {
         "folders": {
           "Layout and mist": {
             "controllers": {
-              "backdrop seed": 41.97281340722414,
+              "backdrop seed": 68.371997926933,
               "backdrop swap: takes (s)": 3.2,
               "front sequoias: darkness (share of their usual tone)": 0.55,
               "film backdrop pieces: softness (atlas pixels; not ornaments, trees, sequoias)": 2,
@@ -1854,7 +1865,7 @@ export const DEFAULT_SETTINGS: any = {
             "folders": {
               "Smoke": {
                 "controllers": {
-                  "smoke: how much of the glass it covers": 0.91,
+                  "smoke: how much of the glass it covers": 0.691450450365678,
                   "smoke: how far out to the rim": 0.99,
                   "smoke: turns per minute": 3.01,
                   "smoke: light inside it": 1.73
@@ -2662,7 +2673,9 @@ export const DEFAULT_SETTINGS: any = {
               "glass: its broken sides, how bright": 2.86,
               "films: how bright in the glass": 1.12,
               "cracks: width": 0.0017,
-              "hairline cracks round the blow": 0.61
+              "hairline cracks round the blow": 0.61,
+              "secrets round the globe: how far out (× radius)": 1.14,
+              "secrets round the globe: icon size (px; next opening)": 18
             },
             "folders": {}
           }
@@ -2771,33 +2784,6 @@ export const DEFAULT_SETTINGS: any = {
         },
         "folders": {}
       },
-      "⏳ Preloader: lines under the globe (next load)": {
-        "controllers": {
-          "on": true,
-          "first line after the globe is drawn (s)": 0.8,
-          "each line is up for (s)": 1.8,
-          "fades in / out over (s)": 0.35,
-          "under the globe (× its radius)": 1.8,
-          "how bright": 0.55,
-          "line 1": "Shake the globe to change the scene.",
-          "line 2": "Spin it, and see what happens.",
-          "line 3": "Hold it still: the clock tells its secrets.",
-          "line 4": "Lift it, and drop it three times in a row.",
-          "line 5": "Drag sideways to turn the world round.",
-          "line 6": "Pull the ornaments. Some give more than others.",
-          "line 7": "Every film hides a secret or two.",
-          "line 8": "Seven films. Thirty-five secrets.",
-          "line 9": "Scratch the glass… gently.",
-          "line 10": "Click what moves. Things answer back.",
-          "line 11": "Shake the window itself, too.",
-          "line 12": "Be still long enough, and it dreams.",
-          "line 13": "Look into the trees. Someone looks back.",
-          "line 14": "Pull the moon down by its cord.",
-          "line 15": "Sound on: Santa has things to say.",
-          "line 16": "Wrong world? Shake again."
-        },
-        "folders": {}
-      },
       "🎬 Title card and lesson": {
         "controllers": {
           "on (after the preloader)": true,
@@ -2807,7 +2793,7 @@ export const DEFAULT_SETTINGS: any = {
           "base dragged sideways: how far it turns (× scroll)": 3.4,
           "wheel / sideways scroll: turns the other way": true,
           "music during it (× its level)": 0.1,
-          "title alone on black, then the ink opens the scene (s)": 3,
+          "the ink opens the scene no sooner than (s; the title is always seen to its end first)": 0,
           "lesson comes in once the ink has opened (0 … 1)": 0,
           "fades (s)": 0.4,
           "lesson starts after the title (s)": 0.5,
@@ -2828,18 +2814,6 @@ export const DEFAULT_SETTINGS: any = {
           "step V: after the press, the riddle read for (s) before step VI": 4
         },
         "folders": {
-          "Title": {
-            "controllers": {
-              "title fades in, middle to ends (s)": 3,
-              "subtitle starts after (s)": 1.1,
-              "subtitle letters come over (s)": 1.2,
-              "subtitle lighter (px off each stroke)": 0.5,
-              "height (× screen)": 0.2,
-              "creeps toward us (a second)": 0.054,
-              "brightness": 0.48
-            },
-            "folders": {}
-          },
           "Step words (| breaks the line)": {
             "controllers": {
               "step I: shake": "Take hold of the globe,|and shake it",
@@ -2848,6 +2822,47 @@ export const DEFAULT_SETTINGS: any = {
               "step IV: hold": "Hold it still, and the clock|tells its secrets",
               "step V: the hint button": "Lost? The glass below|whispers a hint for this scene",
               "step VI: drop it three times": "Lift the globe, and drop it|three times in a row"
+            },
+            "folders": {}
+          },
+          "Title (the opening, cut like a trailer: three cards quickening, flashes of the globe, the name slammed in)": {
+            "controllers": {
+              "speed (× all its timings)": 1,
+              "the first shot of the globe at (s)": 0.35,
+              "card 1 is up for (s)": 0.6,
+              "card 1, then the globe flashes for (s)": 0.16,
+              "card 2 is up for (s)": 0.5,
+              "card 2, then the globe flashes for (s)": 0.13,
+              "card 3 is up for (s)": 0.63,
+              "card 3, then the globe flashes for (s)": 0.1,
+              "a beat of black before the slam (s)": 0.71,
+              "the name held before the ink (s)": 1.2,
+              "the cards: how much each grows or shrinks while up": 0,
+              "the name's spacing (× its height)": 0.22,
+              "the globe glimpsed under the cards (0 = black)": 0.12,
+              "the globe in a flash: how bright": 0.85,
+              "the red glow round the words (film's halation)": 0,
+              "film grain on the black": 0.05,
+              "card 1 (| = new line)": "Seven films",
+              "card 1: colour": "#f4efe6",
+              "card 1: size (× screen height)": 0.025,
+              "card 2 (| = new line)": "One globe",
+              "card 2: colour": "#f4efe6",
+              "card 2: size (× screen height)": 0.025,
+              "card 3 (| = new line)": "Can you find|them all?",
+              "card 3: colour": "#f4efe6",
+              "card 3: size (× screen height)": 0.025,
+              "the name (| = new line)": "SNOWREEL",
+              "the name: colour": "#f4efe6",
+              "the name: size (× screen height)": 0.05,
+              "the globe first: how many quick shots (0 = none)": 6,
+              "…each shot lasts (s)": 0.16,
+              "…then black before the first card (s)": 0.15,
+              "…how bright the globe is in them": 0.8,
+              "…each drifts in this much while up": 0.06,
+              "card 3 comes in as ink, soaking into its outline": false,
+              "the name comes in as ink, too": true,
+              "…the ink soaks in over (s)": 1
             },
             "folders": {}
           }
@@ -3098,6 +3113,18 @@ export const DEFAULT_SETTINGS: any = {
             }
           }
         }
+      },
+      "⏳ Preloader: the choice of sound, under the globe once loaded (next load)": {
+        "controllers": {
+          "on (off: straight in, sound as last time)": true,
+          "the line (the promise)": "Best with sound. Headphones, even better.",
+          "the whole block: under the globe (× its radius)": 0.96,
+          "the line: above the choice (px)": 4,
+          "the hairlines and bell: up (−) / down (+) against the words (px)": 0,
+          "words: with sound (gold)": "With sound",
+          "words: in silence": "In silence"
+        },
+        "folders": {}
       }
     }
   },
