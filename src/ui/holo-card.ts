@@ -18,6 +18,9 @@ const mono = () => getComputedStyle(document.documentElement).getPropertyValue('
 export class HoloCard {
   private el: HTMLDivElement | null = null
   private base = document.createElement('canvas')
+  /** its paper at the card's own measure, for the page (the twice-as-fine one is for the saved image): kept in step */
+  private base1 = document.createElement('canvas')
+  private syncBase() { const b = this.base1; if (b.width !== CW) { b.width = CW; b.height = CH } const g = b.getContext('2d')!; g.clearRect(0, 0, CW, CH); g.drawImage(this.base, 0, 0, CW, CH) }
   private cv!: HTMLCanvasElement
   private raf = 0
   private tx = 0; private ty = 0; private wantX = 0; private wantY = 0; private hover = false
@@ -29,7 +32,7 @@ export class HoloCard {
 
   open(shot: HTMLCanvasElement | null, st: HoloStats) {
     if (this.el) return
-    this.paintBase(shot, st)
+    this.paintBase(shot, st); this.syncBase()
     this.glints = Array.from({ length: HOLO_CARD.glints }, () => ({ x: Math.random() * CW, y: Math.random() * CH, ph: Math.random() * 6.28, s: 0.6 + Math.random() * 1.6 }))
     const el = (this.el = document.createElement('div')); el.className = 'hc'
     el.innerHTML = `<div class="hc__back"></div><div class="hc__stage"><canvas class="hc__card" width="${CW}" height="${CH}"></canvas></div>
@@ -59,7 +62,7 @@ export class HoloCard {
   /** the globe as it is now, live: its picture on the card redrawn (and sent on to the film, while it is made) */
   feed(img: HTMLCanvasElement) {
     if (!this.el) return
-    const g = this.base.getContext('2d')!; g.setTransform(2, 0, 0, 2, 0, 0); drawPicture(g, img, img.width, img.height)
+    const g = this.base.getContext('2d')!; g.setTransform(2, 0, 0, 2, 0, 0); drawPicture(g, img, img.width, img.height); this.syncBase()
   }
 
   close() {
@@ -100,7 +103,7 @@ export class HoloCard {
   }
 
   /** the card at a tilt: its paper, and the foil over it catching the light (holo-draw.ts) */
-  private draw(g: CanvasRenderingContext2D, tx: number, ty: number, t: number) { drawFoil(g, this.base, tx, ty, t, this.glints, HOLO_CARD) }
+  private draw(g: CanvasRenderingContext2D, tx: number, ty: number, t: number) { drawFoil(g, this.base1, tx, ty, t, this.glints, HOLO_CARD) }
 
   /** the card as an image (PNG): flat, at the tilt it has now (its foil as it catches the light), its corners rounded */
   private save(btn: HTMLButtonElement) {
