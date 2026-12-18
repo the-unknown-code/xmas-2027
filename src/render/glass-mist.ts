@@ -48,7 +48,11 @@ export class GlassMist {
     this.text.value.z = aspect
     if (t === this.src && t.version === this.srcVer) return
     this.src = t; this.srcVer = t.version
-    const o = this.own; o.image = t.image; o.colorSpace = t.colorSpace; o.flipY = t.flipY; o.needsUpdate = true
+    const o = this.own, im = t.image as { width: number; height: number }, was = o.image as { width: number; height: number } | null
+    // (a picture of another size — a film's title after the lesson's words: the old one let go first, or the new one is
+    //  squeezed into the old one's size and comes out stretched)
+    if (was && (was.width !== im.width || was.height !== im.height)) o.dispose()
+    o.image = t.image; o.colorSpace = t.colorSpace; o.flipY = t.flipY; o.needsUpdate = true
   }
 
   /** where on screen (NDC, into `out`) the lettering's point (u, v) is: the same mapping as node() */
