@@ -1153,14 +1153,6 @@ export const DEFAULT_SETTINGS: any = {
               }
             }
           },
-          "🐺 Wolf howl": {
-            "controllers": {
-              "how loud": 0.41,
-              "how far off (duller)": 0,
-              "waver": 0
-            },
-            "folders": {}
-          },
           "🎥 Rack focus (a film's scene comes in)": {
             "controllers": {
               "on": true,
@@ -3106,7 +3098,6 @@ export const DEFAULT_SETTINGS: any = {
               "contrast": 1.23,
               "grain": 0.06,
               "vignette": 1,
-              "bloom": 0,
               "grain animation (changes per second)": 0,
               "dither: smooths banding in dark gradients (grey levels, 0 = off)": 1
             },

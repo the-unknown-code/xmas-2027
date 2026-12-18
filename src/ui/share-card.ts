@@ -24,6 +24,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 export let shareCard: ShareCard | null = null
 let openCard: ShareCard | null = null
+/** a postcard is up over the page (the globe keeps still meanwhile: no idling, no ribbons) */
+export const postcardOpen = () => !!openCard
 // (while the card is up nothing reaches the scene: caught here, first of all — registered on import, before the scene's own)
 for (const t of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'touchstart', 'touchmove', 'keydown'] as const)
   addEventListener(t, (e) => {

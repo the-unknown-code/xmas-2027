@@ -69,6 +69,9 @@ function build() {
 }
 const SONG = build()
 
+/** the words as drawn (one byte a pixel), and for which layout: kept for the visit */
+const WORDS_PX = { key: '', glyph: new Uint8Array(4096 * 1536), id: new Uint8Array(1024 * 384), first: new Map<number, number>() }
+
 export class BellSong {
   readonly group = new THREE.Group()
   /** a note to play (semitones from C, loudness): the experience plays it */
@@ -77,16 +80,18 @@ export class BellSong {
   private lit = uniform(-1); private dim = uniform(BELL_SONG.dim)
   private first = new Map<number, number>() // (each word's first place round the glass, 0 … 1: what the turning brings to the front)
   private mesh: THREE.Mesh
-  private glyphs: THREE.CanvasTexture; private ids: THREE.CanvasTexture
+  // (one channel each on the graphics card, not four: the words 4096 × 1536 at 8 bits with their mip levels, about 8 MB,
+  //  and their numbers 1024 × 384 — drawn on canvases for the moment of drawing only, then let go)
+  //  (the words' bytes kept between visits, in memory: drawn once — ahead, when the bell's shaders are made after load —
+  //  so the bell coming in only sends them up)
+  private glyphs = new THREE.DataTexture(WORDS_PX.glyph, 4096, 1536, THREE.RedFormat, THREE.UnsignedByteType)
+  private ids = new THREE.DataTexture(WORDS_PX.id, 1024, 384, THREE.RedFormat, THREE.UnsignedByteType)
   private built = ''
   private t = 0; private i = 0; private beat0 = 0; private turnNow = 0
 
   constructor() {
-    const gc = document.createElement('canvas'); gc.width = 4096; gc.height = 1536
-    const ic = document.createElement('canvas'); ic.width = 1024; ic.height = 384
-    this.glyphs = new THREE.CanvasTexture(gc); this.glyphs.colorSpace = THREE.NoColorSpace; this.glyphs.anisotropy = 8
-    this.ids = new THREE.CanvasTexture(ic); this.ids.colorSpace = THREE.NoColorSpace
-    this.ids.magFilter = this.ids.minFilter = THREE.NearestFilter; this.ids.generateMipmaps = false
+    const G = this.glyphs; G.generateMipmaps = true; G.minFilter = THREE.LinearMipmapLinearFilter; G.magFilter = THREE.LinearFilter; G.anisotropy = 8
+    const I = this.ids; I.magFilter = I.minFilter = THREE.NearestFilter; I.generateMipmaps = false
     // (cut-out letters, not see-through: the globe's contents are drawn solid. In ink, as its other dark shapes, read
     //  against its light; the word sung now full ink wherever it is printed, the rest paled toward white; from behind,
     //  through the glass, paler still)
@@ -107,30 +112,42 @@ export class BellSong {
     const S = BELL_SONG, key = [S.radius, S.rows, S.from, S.to, S.size].join()
     if (key === this.built) return
     this.built = key
-    const gc = this.glyphs.image as HTMLCanvasElement, ic = this.ids.image as HTMLCanvasElement
-    const g = gc.getContext('2d')!, d = ic.getContext('2d')!, W = gc.width, H = gc.height, k = ic.width / W
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H); d.fillStyle = '#000'; d.fillRect(0, 0, ic.width, ic.height)
-    const rows = Math.max(2, Math.round(S.rows)), rowH = H / rows, lat = (r: number) => THREE.MathUtils.degToRad(S.to - ((r + 0.5) / rows) * (S.to - S.from))
-    const font = (px: number) => `400 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, serif`
-    // (down the picture spans (to − from)°, across it 360°: the letters drawn wider or narrower to make up the
-    //  difference, and wider still toward the top, so on the sphere they stand as they should)
-    const fix = ((S.to - S.from) / H) / (360 / W), px = rowH * S.size
-    const order = SONG.flow.flat()
-    let n = 0
-    this.first.clear()
-    for (let r = 0; r < rows; r++) {
-      const stretch = fix / Math.max(0.25, Math.cos(lat(r))), y = (r + 0.55) * rowH
-      g.font = font(px); const gap = g.measureText(' ').width * stretch
-      let x = 8
-      for (;;) {
-        const w = order[n % order.length], word = SONG.words[w], ww = g.measureText(word).width * stretch
-        if (x + ww > W - 8) break
-        g.save(); g.translate(x, y); g.scale(stretch, 1); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(word, 0, 0); g.restore()
-        const v = (w + 1) / 255; d.fillStyle = `rgb(${Math.round(v * 255)},0,0)`; d.fillRect(Math.floor(x * k) - 1, Math.floor((y - px * 0.62) * k), Math.ceil(ww * k) + 2, Math.ceil(px * 1.24 * k))
-        if (!this.first.has(w)) this.first.set(w, (x + ww / 2) / W)
-        x += ww + gap * (/[.;!,]$/.test(word) ? 2.2 : 1); n++
+    const fresh = WORDS_PX.key !== key
+    if (fresh) {
+      const gc = document.createElement('canvas'); gc.width = 4096; gc.height = 1536
+      const ic = document.createElement('canvas'); ic.width = 1024; ic.height = 384
+      const g = gc.getContext('2d')!, d = ic.getContext('2d')!, W = gc.width, H = gc.height, k = ic.width / W
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H); d.fillStyle = '#000'; d.fillRect(0, 0, ic.width, ic.height)
+      const rows = Math.max(2, Math.round(S.rows)), rowH = H / rows, lat = (r: number) => THREE.MathUtils.degToRad(S.to - ((r + 0.5) / rows) * (S.to - S.from))
+      const font = (px: number) => `400 ${px}px Didot, "Bodoni 72", "Playfair Display", Georgia, serif`
+      // (down the picture spans (to − from)°, across it 360°: the letters drawn wider or narrower to make up the
+      //  difference, and wider still toward the top, so on the sphere they stand as they should)
+      const fix = ((S.to - S.from) / H) / (360 / W), px = rowH * S.size
+      const order = SONG.flow.flat()
+      let n = 0
+      this.first.clear()
+      for (let r = 0; r < rows; r++) {
+        const stretch = fix / Math.max(0.25, Math.cos(lat(r))), y = (r + 0.55) * rowH
+        g.font = font(px); const gap = g.measureText(' ').width * stretch
+        let x = 8
+        for (;;) {
+          const w = order[n % order.length], word = SONG.words[w], ww = g.measureText(word).width * stretch
+          if (x + ww > W - 8) break
+          g.save(); g.translate(x, y); g.scale(stretch, 1); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(word, 0, 0); g.restore()
+          const v = (w + 1) / 255; d.fillStyle = `rgb(${Math.round(v * 255)},0,0)`; d.fillRect(Math.floor(x * k) - 1, Math.floor((y - px * 0.62) * k), Math.ceil(ww * k) + 2, Math.ceil(px * 1.24 * k))
+          if (!this.first.has(w)) this.first.set(w, (x + ww / 2) / W)
+          x += ww + gap * (/[.;!,]$/.test(word) ? 2.2 : 1); n++
+        }
       }
-    }
+      // (only their red kept, and the rows turned over: a texture's first row is its bottom, a canvas's its top)
+      const red = (cv: HTMLCanvasElement, out: Uint8Array) => {
+        const w = cv.width, h = cv.height, px = cv.getContext('2d')!.getImageData(0, 0, w, h).data
+        for (let y = 0; y < h; y++) { const src = (h - 1 - y) * w * 4, dst = y * w; for (let x = 0; x < w; x++) out[dst + x] = px[src + x * 4] }
+      }
+      red(gc, this.glyphs.image.data as Uint8Array); red(ic, this.ids.image.data as Uint8Array)
+      gc.width = gc.height = ic.width = ic.height = 1 // (the canvases let go)
+      WORDS_PX.key = key; WORDS_PX.first = new Map(this.first)
+    } else this.first = new Map(WORDS_PX.first)
     this.glyphs.needsUpdate = true; this.ids.needsUpdate = true
     // the sphere they are printed on: only the band of latitudes they fill
     const a0 = THREE.MathUtils.degToRad(90 - S.to), a1 = THREE.MathUtils.degToRad(90 - S.from)
@@ -162,5 +179,6 @@ export class BellSong {
     }
   }
 
-  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.glyphs.dispose(); this.ids.dispose() }
+  /** its drawn pictures (the words, their numbers): let go with the scene (disposeScene) — 35 MB on the graphics card */
+  get textures() { return [this.glyphs, this.ids] }
 }
