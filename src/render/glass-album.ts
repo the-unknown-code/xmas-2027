@@ -267,6 +267,18 @@ export class GlassAlbum {
     setTimeout(more, 3000)
   }
 
+  /** drawn for a moment too small to see, inside the picture, while the preloader is up: its shaders made as they are
+   *  really drawn — with the gold beside the colour (compiled ahead, apart from the picture, that shader cannot be made) */
+  peek(on: boolean) {
+    if (on) {
+      this.prepare(); if (!this.pieces[0].geometry.getAttribute('position')) { const was = this.last; this.use(Math.max(0, PATTERNS.indexOf(this.pat))); this.last = was } // (its pieces given their glass; the next break still chosen as before)
+      this.peekScale = this.group.scale.x; this.group.scale.setScalar(1e-5)
+      this.group.visible = true; this.pieces.forEach((m) => (m.visible = true))
+    } else if (this.state === 'closed') {
+      this.group.visible = false; this.group.scale.setScalar(this.peekScale); this.pieces.forEach((m) => (m.visible = false))
+    }
+  }
+  private peekScale = 1
   private cut(P: Pattern) { if (P.geo && this.cutThick === ALBUM.thick) return; P.geo?.forEach((g) => g.dispose()); P.geo = cutPieces(P, ALBUM.thick) }
   /** a break put in play: its pieces on the meshes, its lines in the shaders */
   private use(k: number) {

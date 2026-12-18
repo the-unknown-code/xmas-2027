@@ -3219,6 +3219,8 @@ export const DEFAULT_SETTINGS: any = {
           "Chromatic aberration (menu click, shake, lift)": {
             "controllers": {
               "on": true,
+              "only on the globe": true,
+              "only on the globe: its edge softened (of its radius)": 0.08,
               "menu opening: split along its ring (screen heights)": 0.005,
               "menu opening: lasts (s)": 0.55,
               "shake: split at the edge (screen heights)": 0.005,

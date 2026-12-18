@@ -2550,6 +2550,8 @@ export function initDebug(xp: Experience, visible = true) {
   f4p.add(xp.post.brushDarks, 'value', 0, 1, 0.01).name('brush strokes: whole scene … only darks')
   { const fc = f4.addFolder('Chromatic aberration (menu click, shake, lift)'); fc.close()
     fc.add(CHROMA, 'on').name('on')
+    fc.add(CHROMA, 'only').name('only on the globe')
+    fc.add(CHROMA, 'soft', 0, 0.4, 0.005).name('only on the globe: its edge softened (of its radius)')
     fc.add(CHROMA, 'menu', 0, 0.05, 0.0005).name('menu opening: split along its ring (screen heights)')
     fc.add(CHROMA, 'menuOver', 0.1, 4, 0.05).name('menu opening: lasts (s)')
     fc.add(CHROMA, 'shake', 0, 0.08, 0.0005).name('shake: split at the edge (screen heights)')
