@@ -2891,6 +2891,8 @@ export const DEFAULT_SETTINGS: any = {
           "lesson card: in the globe, its lower part (off: at the foot)": true,
           "lesson card: below the glass middle (× its radius)": 0.38,
           "lesson card: up by (px)": 15,
+          "skip button: below the glass's middle (× its radius; on the base)": 1.08,
+          "skip button: then up by (px)": 20,
           "lesson over: its smoke thins away in (s)": 2.2,
           "lesson: black smoke in the glass behind it (0 none … 1 full)": 0.8,
           "gold ribbon at steps II (round a secret), III (round the base), V (round the hint button) and VI (up round the globe)": true,

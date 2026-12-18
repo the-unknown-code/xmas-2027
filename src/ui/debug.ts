@@ -2150,6 +2150,8 @@ export function initDebug(xp: Experience, visible = true) {
     ft.add(TUTORIAL_PLACE, 'inGlobe').name('lesson card: in the globe, its lower part (off: at the foot)')
     ft.add(TUTORIAL_PLACE, 'down', -0.6, 0.9, 0.01).name('lesson card: below the glass middle (× its radius)')
     ft.add(TUTORIAL_PLACE, 'lift', -60, 60, 1).name('lesson card: up by (px)')
+    ft.add(TUTORIAL_PLACE, 'skipDown', 0.8, 1.6, 0.005).name("skip button: below the glass's middle (× its radius; on the base)")
+    ft.add(TUTORIAL_PLACE, 'skipLift', -60, 80, 1).name('skip button: then up by (px)')
     ft.add(TUTORIAL_PLACE, 'clear', 0.3, 6, 0.1).name('lesson over: its smoke thins away in (s)')
     ft.add(TUTORIAL_PLACE, 'smoke', 0, 1, 0.01).name('lesson: black smoke in the glass behind it (0 none … 1 full)')
     ft.add(TUTORIAL_RIBBON, 'on').name('gold ribbon at steps II (round a secret), III (round the base), V (round the hint button) and VI (up round the globe)')

@@ -1642,6 +1642,7 @@ export class Experience {
         sp.amount.value = this.lessonAmount * (1 - this.lessonClear) ** 1.4
         if (this.lessonClear >= 1) { this.lessonSmokeK = 0; sp.amount.value = this.lessonAmount; this.lessonClear = -1 }
       }
+      if (this.tutorial.active) { const c = this.globeCircle(); if (c) { const r = document.documentElement.style; r.setProperty('--tu-bx', `${c.x.toFixed(1)}px`); r.setProperty('--tu-by', `${(c.y + c.r * TUTORIAL_PLACE.skipDown - TUTORIAL_PLACE.skipLift).toFixed(1)}px`) } } // (the skip button sits on the globe's base)
       const inGlobe = on && TUTORIAL_PLACE.inGlobe
       if (inGlobe !== this.lessonInGlobe) { this.lessonInGlobe = inGlobe; document.body.classList.toggle('tu-in-globe', inGlobe) }
       if (inGlobe) { const c = this.globeCircle(); if (c) { const r = document.documentElement.style; r.setProperty('--tu-x', `${c.x.toFixed(1)}px`); r.setProperty('--tu-y', `${(c.y + c.r * TUTORIAL_PLACE.down - TUTORIAL_PLACE.lift).toFixed(1)}px`); r.setProperty('--tu-w', `${(c.r * 1.5).toFixed(0)}px`) } }
