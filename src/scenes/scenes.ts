@@ -65,6 +65,7 @@ export function disposeScene(g: THREE.Object3D) {
 // what the rest of the experience uses from here
 export { type SceneFrame, setReflections, TIN } from './shared'
 export { freightScene, titleCardScene, TITLE_CARD } from './title-card'
+export { bellScene, BELL } from './bell-scene'
 export { ROCKET, placeRocket } from './films/rocket'
 export { MUSIC_BOX, type MusicBoxControl } from './music-box'
 export { witchHat } from './films/oz'

@@ -100,7 +100,7 @@ import { Globe } from '../render/globe'
 import { MoonSpears } from '../render/moon-spears'
 import { MoonCrags } from '../render/moon-crags'
 import { GlassAlbum, ALBUM } from '../render/glass-album'
-import { ROCKET, buildScene, disposeScene, freightScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
+import { ROCKET, buildScene, disposeScene, bellScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
 import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
 import { ShakeInput } from '../physics/shake'
 import { LIGHT } from '../render/materials'
@@ -860,7 +860,7 @@ export class Experience {
     }
   }
   /** where the tornado goes: Oz, or back from it */
-  private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' ? 'emerald' : this.beforeOz }
+  private get twistTarget(): SceneId { return this.cfg.scene !== 'emerald' || this.logoMode ? 'emerald' : this.beforeOz } // (from the bell: always to Oz)
   private startTwist(dir: number, globeDir = dir) {
     this.flashFree = true; this.noFlashFor = 0; this.twistT = 0
     if (this.cfg.scene === 'wonka') this.foundSecret('E19') // (a secret: the Oompa-Loompas taken by the wind)
@@ -900,11 +900,11 @@ export class Experience {
       // the wind whirls whenever the globe is turned: louder and higher the faster it goes, and (outside Oz) building
       // further the longer it is kept spinning fast, toward the tornado
       const bySpeed = Math.min(1, Math.abs(rate) / Math.max(0.05, this.twistSpeed * 1.6))
-      const gathering = this.cfg.scene !== 'emerald' ? Math.max(0, (this.spinFastFor - this.whirlFrom) / Math.max(0.1, this.twistAfter - this.whirlFrom)) : 0
+      const gathering = this.cfg.scene !== 'emerald' || this.logoMode ? Math.max(0, (this.spinFastFor - this.whirlFrom) / Math.max(0.1, this.twistAfter - this.whirlFrom)) : 0
       this.whirlK += (Math.max(bySpeed * this.whirlBySpeed, gathering) - this.whirlK) * (1 - Math.exp(-dt * 6))
       this.gather = this.tutorial.active ? 0 : Math.min(1, gathering) // (the globe starts to rise with it: see the anticipation below)
       this.sound.whirl(this.whirlK)
-      if (this.spinFastFor >= this.twistAfter && !this.tutorial.active && this.phase === 'idle' && !this.logoMode && this.cfg.scene !== 'emerald' && !this.changing) {
+      if (this.spinFastFor >= this.twistAfter && !this.tutorial.active && this.phase === 'idle' && (this.cfg.scene !== 'emerald' || this.logoMode) && !this.changing) { // (from the bell too: the tornado takes it to Oz)
         this.ozFound = true
         this.liftCarry = this.preLift; this.preLift = 0; this.liftV = 0 // (the tornado takes the globe up from where the spin had raised it)
         this.startTwist(this.spinDir || 1, this.spinDir || 1) // (the tornado, the globe and the wind after: all the way it was spun)
@@ -972,8 +972,9 @@ export class Experience {
       if (!this.twistSwapped && t > 4.25) {
         this.twistSwapped = true
         const to = this.twistTarget
-        if (to === 'emerald') this.beforeOz = this.cfg.scene
-        const next = { ...this.cfg, scene: to }
+        if (to === 'emerald' && this.cfg.scene !== 'emerald') this.beforeOz = this.cfg.scene
+        // (the bell gives way to it: a new scene clears it; Oz again from a bell over Oz, built anew)
+        const next = { ...this.cfg, scene: to, seed: this.logoMode && to === this.cfg.scene ? this.cfg.seed + 1 : this.cfg.seed }
         this.applyAll(next)
         this.cfg = next
         this.onChange(this.config)
@@ -1672,7 +1673,6 @@ export class Experience {
     for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) far = Math.max(far, Math.min(...spots.map((o) => gap(o, [i / 12, j / 12]))))
     return { spots, far }
   }
-  private get logoTex() { return ktx('sf-logo') }
   private logoMode = false
   private titleMode = false
   /** the title card, made ahead of time (see prepareTitle) so that showing it costs nothing */
@@ -1738,6 +1738,8 @@ export class Experience {
   /** how long the film frame takes to be drawn in (seconds) */
   frameTime = 1.6
   private dramaT = -1
+  /** JINGLE BELLS typed: Santa's line ("late") this long after the bell comes in (s) */
+  lateSayAt = 0.4
   /** camera lunge toward the globe, 1 → 0 */
   private rebuild = false
   private anaglyph = false
@@ -2908,7 +2910,7 @@ export class Experience {
       if (ev.key.length !== 1) return
       const at = this.globe.lightLetter(ev.key.toLowerCase())
       if (at === null) return
-      this.sound.tap()
+      this.sound.typeNote(this.globe.typed - 1) // (each letter the tune's next note: the chorus, a letter at a time)
       // turn the whole globe, the short way round, until that face looks at the viewer
       const TAU = Math.PI * 2
       const d = ((((-at - this.spinTo) % TAU) + TAU + Math.PI) % TAU) - Math.PI
@@ -3100,7 +3102,10 @@ export class Experience {
     }
   }
 
-  /** debug: put the studio's mark in the globe now, without typing the word */
+  /** the bell (JINGLE BELLS typed on the base): its strikes rung on the sound */
+  private bellNow() { const b = bellScene(); b.userData.ring = (lv: number, f: number) => this.sound.handBell(lv, f); b.userData.note = (s: number, lv: number) => this.sound.carolNote(s, lv); return b }
+
+  /** debug: put the bell in the globe now, without typing the word */
   showLogo() {
     this.rebuild = true
     this.applyAll(this.cfg)
@@ -3215,6 +3220,7 @@ export class Experience {
     return p.group
   }
   private applyAll(c: GlobeConfig, instant = false) {
+    const wasBell = this.logoMode && !!this.current
     const prev = this.current ? this.cfg : null
     const changed = !prev || prev.scene !== c.scene || prev.seed !== c.seed || !this.current
     if (changed) this.logoMode = this.titleMode = false // a scene was chosen: the studio's mark (or the film's title) gives way to it
@@ -3239,8 +3245,9 @@ export class Experience {
       if (!this.titleMode && !this.logoMode && this.prepared?.id !== c.scene && KEPT.includes(c.scene) && this.warmed.has(c.scene)) this.prepare(c.scene)
       this.current = this.titleMode
         ? this.titleCard ?? this.buildTitleCard()
-        : this.logoMode ? freightScene(this.logoTex) : this.takePrepared(c) ?? this.takeAhead(c) ?? buildScene(c.scene, c.seed)
+        : this.logoMode ? this.bellNow() : this.takePrepared(c) ?? this.takeAhead(c) ?? buildScene(c.scene, c.seed)
       this.currentIsScene = !this.titleMode && !this.logoMode
+      if (wasBell && !this.logoMode) this.globe.clearLetters() // (out of the bell: the base wiped, the words can be typed again)
       this.beetleDone = false; this.beetleTimes = [] // (a scene come in afresh: he may be called again)
       if (this.stripeSnakes.active) this.sound.snakeEnd()
       if (RACK.on && FOUND_FILMS.includes(c.scene) && !this.titleMode && !this.logoMode) this.rackT = 0 // (a film's scene: the focus pulls in to it)
@@ -3488,6 +3495,8 @@ export class Experience {
         this.shakeNow(1.2)
         navigator.vibrate?.([60, 40, 120])
       }
+      // Santa, late, as his sleigh passes behind and the bell comes in (assets/audio/hints/late.mp3)
+      if (at(SWAP + this.lateSayAt) && HINT_VOICES.late) { this.hint.hide(); void this.sound.hintSay(HINT_VOICES.late, true, true) }
       if (t > 4) {
         this.dramaT = -1
         this.cooldown = Math.max(this.cooldown, 2) // (and the stir it left dies down before a shake can swap the mark away)
@@ -3860,6 +3869,7 @@ export class Experience {
       push: THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1),
       look,
       ray: look ? this.lookRay.ray : null,
+      spin: ph.spinRate,
     })
     if (this.scene.visible && !TEST.nosnow) this.snow.update(dt, ph)
     // the squall blows on what is outside the globe: the balls on the floor and the hanging ornaments

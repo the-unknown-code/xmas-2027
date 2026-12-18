@@ -7,7 +7,7 @@ import { FLOAT } from '../physics/baubles'
 import { CLOCK_LEGEND } from './clock-legend'
 import { PERF_PROBE } from '../core/perf-probe'
 import { FILM_EXIT } from './film-exit-hint'
-import { SOUND_GATE } from './sound-gate'
+import { SOUND_GATE, gateTop } from './sound-gate'
 import { OPENING_SOUND } from '../audio/opening-sound'
 import { RAIN_RIPPLES } from '../scenes/films/rain-ripples'
 import { MOTION_RIBBON } from './motion-ribbons'
@@ -57,6 +57,8 @@ import { CLICK_SPARKS } from './click-sparks'
 import { BREAK_DROPS } from '../render/break-drops'
 import { INFINITY, FOG_SIGN } from './infinity'
 import { POPUP, POPUP_WORD, POPUP_PRINT } from '../scenes/films/popup-book'
+import { BELL } from '../scenes/bell-scene'
+import { BELL_SONG } from '../scenes/bell-song'
 import { LIBRARY, CASES, LADDER, CANDLE_SMOKE, LIB_HOP } from '../scenes/films/library'
 import { HOURGLASS, NEVER_COLOUR } from '../scenes/films/hourglass'
 import { FROG } from '../scenes/films/origami-frog'
@@ -729,7 +731,33 @@ export function initDebug(xp: Experience, visible = true) {
   fev.add(xp, 'filmExitOut', 0.05, 3, 0.05).name('Shake out of a film: white clears in (s)')
   const fgo = fev.addFolder('Go to a scene')
   for (const id of SCENES) fgo.add({ go: () => xp.set({ scene: id }) }, 'go').name(SCENE_LABEL[id])
-  fgo.add({ go: () => xp.showLogo() }, 'go').name('logo mark')
+  fgo.add({ go: () => xp.showLogo() }, 'go').name('the bell (JINGLE BELLS typed)')
+  fev.add(xp, 'lateSayAt', 0, 6, 0.1).name("JINGLE BELLS typed: Santa's line (late.mp3) this long after the bell comes (s)")
+  { const fb = fev.addFolder('The bell (JINGLE BELLS typed on the base: it hangs in the globe, swung by a shake or a spin)'); fb.close()
+    fb.add(BELL, 'size', 0.2, 0.9, 0.01).name('size (× the glass; next time it comes)')
+    fb.add(BELL, 'drop', 0.2, 0.9, 0.01).name('hangs this far below the top of the glass')
+    fb.add(BELL, 'period', 0.3, 2.5, 0.01).name("the bell's own swing (s, one there and back)")
+    fb.add(BELL, 'ratio', 0.5, 4, 0.05).name('Lb / Lc: bell length over clapper length (above 1: the clapper swings faster, strikes more)')
+    fb.add(BELL, 'offset', 0, 1.5, 0.01).name("r / Lc: the clapper's pivot below the bell's")
+    fb.add(BELL, 'lip', 5, 40, 0.5).name('the clapper meets the lip at (° from the bell)')
+    fb.add(BELL, 'bounce', 0, 0.9, 0.01).name('bounce off the lip (restitution: 0.05–0.2 real; higher = more rings per strike)')
+    fb.add(BELL, 'water', 0, 5, 0.05).name("water's drag on the bell (1/s)")
+    fb.add(BELL, 'clapperWater', 0, 5, 0.05).name("water's drag on the clapper (1/s)")
+    fb.add(BELL, 'realSize', 0.005, 0.3, 0.005).name("the globe's real radius (m): larger = its shakes push harder")
+    fb.add(BELL, 'twist', 1, 60, 0.5).name("spin: the cord's spring (twisting back)")
+    fb.add(BELL, 'twistDrag', 0, 10, 0.1).name("spin: the water's grip (twisting it round)")
+    fb.add(BELL, 'ringAt', 0, 5, 0.05).name('rings when the clapper strikes faster than (rad/s)')
+    fb.add(BELL, 'ringFull', 0.5, 20, 0.1).name('rings full at (rad/s)')
+    fb.add(BELL, 'pitch', 400, 3000, 1).name('its note (Hz)')
+    { const fs = fb.addFolder('Its song (all of Jingle Bells: its words all over the glass, the sung word lit)'); fs.close()
+      fs.add(BELL_SONG, 'after', 0, 15, 0.1).name('begins this long after the bell comes (s)');
+      fs.add(BELL_SONG, 'on').name('on'); fs.add(BELL_SONG, 'bpm', 60, 260, 1).name('tempo (beats a minute)'); fs.add(BELL_SONG, 'loud', 0, 2, 0.05).name('how loud')
+      fs.add(BELL_SONG, 'rest', 0, 15, 0.1).name('rest between rounds (s)')
+      fs.add(BELL_SONG, 'radius', 0.5, 1, 0.01).name('the words: how far out (× the glass)'); fs.add(BELL_SONG, 'rows', 3, 24, 1).name('the words: lines, top to bottom')
+      fs.add(BELL_SONG, 'from', -60, 0, 1).name('the words: lowest line at (°)'); fs.add(BELL_SONG, 'to', 10, 85, 1).name('the words: highest line at (°)')
+      fs.add(BELL_SONG, 'size', 0.2, 1, 0.01).name('the words: letter size (× a line)'); fs.add(BELL_SONG, 'dim', 0, 1, 0.01).name('the words not being sung: how pale (0 = as dark as the sung one)')
+      fs.add(BELL_SONG, 'follow').name('turn the sung word round to the front'); fs.add(BELL_SONG, 'turn', 0.1, 8, 0.1).name('…how quickly'); fs.addColor(BELL_SONG, 'ink').name('the words: colour') }
+    fb.add(BELL, 'loud', 0, 2, 0.05).name('how loud') }
 
   // one volume for every film scene's song (the same as in 🔊 Sound)
   // each film's scene, everything for it in one place (its trigger, what is in it, what happens round it)
@@ -1416,6 +1444,7 @@ export function initDebug(xp: Experience, visible = true) {
     fPop.add(POPUP, 'stand', 0.5, 1.6, 0.01).name('paper world: how tall it stands')
     const fWord = fPop.addFolder('The word rising out of it (a letter at a time: the hint)')
     fWord.add(POPUP_WORD, 'word').name('word')
+    fWord.add(POPUP_WORD, 'scramble').name('its letters scrambled (a new order each time round)')
     fWord.add(POPUP_WORD, 'gap', 0.05, 2, 0.01).name('between letters (s)')
     fWord.add(POPUP_WORD, 'speed', 0.01, 0.3, 0.005).name('how fast they rise')
     fWord.add(POPUP_WORD, 'size', 0.01, 0.08, 0.001).name('letter size')
@@ -2066,8 +2095,9 @@ export function initDebug(xp: Experience, visible = true) {
     fx.addColor(FILM_EXIT, 'colour').name('colour')
     fx.add(FILM_EXIT, 'times', 0, 10, 1).name('not shown again once a film has been shaken out of this many times') }
   { const fg = gui.addFolder('⏳ Preloader: the choice of sound, under the globe once loaded (next load)'); fg.close()
-    const gateLive = () => { const g = document.querySelector<HTMLElement>('.sgate'); if (g) { g.style.top = `calc(50% + ${(SOUND_GATE.below * 0.085).toFixed(4)} * min(100vw, 100vh) + 24px)`; g.style.gap = `${SOUND_GATE.gap}px`; g.style.setProperty('--mid', `${SOUND_GATE.mid}px`) } } // (and the one on screen now, if it is)
+    const gateLive = () => { const g = document.querySelector<HTMLElement>('.sgate'); if (g) { g.style.top = gateTop(); const pl = document.querySelector<HTMLElement>('.preloader'); pl?.style.setProperty('--lift', `${-SOUND_GATE.lift}px`); g.style.gap = `${SOUND_GATE.gap}px`; g.style.setProperty('--mid', `${SOUND_GATE.mid}px`) } } // (and the one on screen now, if it is)
     fg.add(SOUND_GATE, 'on').name('on (off: straight in, sound as last time)')
+    fg.add(SOUND_GATE, 'lift', 0, 80, 1).name('once loaded: the globe rises (px), the choice with it').onChange(gateLive)
     fg.add(SOUND_GATE, 'below', 0, 6, 0.01).name('the whole block: under the globe (× its radius)').onChange(gateLive)
     fg.add(SOUND_GATE, 'gap', -40, 160, 1).name('the line: above the choice (px)').onChange(gateLive)
     fg.add(SOUND_GATE, 'mid', -20, 20, 0.5).name('the hairlines and bell: up (−) / down (+) against the words (px)').onChange(gateLive)
@@ -2581,6 +2611,8 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216b', ['ribbon: first after the step comes (s)', 'starts once the ribbon touches it, + this (s)']],
       ['snowreel-migrate-1216c', ['step V: after the press, the riddle read for (s) before step VI']],
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
+      ['snowreel-migrate-1218w2', ['word', 'E27 · Text by keyboard (| = new line)']],
+      ['snowreel-migrate-1218w4', ['word']],
       ['snowreel-migrate-1218t', ['card 1 is up for (s)', 'card 2 is up for (s)', 'card 3 is up for (s)']],
       ['snowreel-migrate-1217t', ['Title style']], // (the films' titles breathed on the glass now)
       ['snowreel-migrate-1216l', ['Méliès: still frame, edges closing in like an iris']], // (a round iris now, corners black)

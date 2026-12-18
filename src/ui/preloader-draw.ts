@@ -91,29 +91,39 @@ export class GlobeDrawer {
     c.lineWidth = 1; c.strokeStyle = line; c.lineCap = 'round'; c.lineJoin = 'round'
 
     // inside the glass
-    c.save(); c.beginPath(); c.arc(0, 0, R - 1.5, 0, Math.PI * 2); c.clip()
+    // (the glass is cut where it sits in the base, as the real one: its contents too)
+    const by = R * 0.7 // (where the glass sinks into the collar)
+    c.save(); c.beginPath(); c.arc(0, 0, R - 1.5, 0, Math.PI * 2); c.clip() // (the whole sphere: its snow fills it to the bottom, the base drawn over its foot)
     c.globalAlpha = seg(0.25, 0.8)
     // a faint glow, as if lit from within
     const glow = c.createRadialGradient(0, R * 0.2, 0, 0, 0, R)
     glow.addColorStop(0, 'rgba(255,248,235,.07)'); glow.addColorStop(1, 'rgba(255,248,235,0)')
     c.fillStyle = glow; c.fillRect(-R, -R, R * 2, R * 2)
     // the drift: rising as loading goes on (lifted away in the shake), its top softly uneven
-    const level = 0.94 - this.shown * 0.5 + (st >= 0 ? Math.min(0.5, st * 0.9) : 0)
+    const level = 0.7 - this.shown * 0.24 + (st >= 0 ? Math.min(0.24, st * 0.4) : 0) // (between the glass's cut and the trees' feet)
     c.fillStyle = 'rgba(240,236,228,.9)'
     const inA = seg(0.25, 0.8)
     c.globalAlpha = inA
     c.beginPath(); c.moveTo(-R, R)
     for (let i = 0; i <= 40; i++) { const x = -1 + (i / 40) * 2; c.lineTo(x * R, (level + 0.025 * Math.sin(x * 5 + 1.3) + 0.015 * Math.sin(x * 11)) * R) }
     c.lineTo(R, R); c.fill()
-    // a tiny tree standing in it, in one fine line, a warm star on top
-    const ty = 0.5 * R
-    c.globalAlpha = 1; draw(R * 2.2, seg(0.45, 0.95))
-    c.beginPath(); c.moveTo(0, ty - R * 0.62); c.lineTo(-R * 0.2, ty); c.lineTo(R * 0.2, ty); c.closePath()
-    c.moveTo(-R * 0.13, ty - R * 0.2); c.lineTo(0, ty - R * 0.3); c.lineTo(R * 0.13, ty - R * 0.2)
-    c.moveTo(0, ty); c.lineTo(0, ty + R * 0.1)
+    // the forest standing in it, as in the globe: tall ragged pines, the tallest in the middle with a warm star on top
+    const ty = 0.5 * R // (their feet on the drift once it has risen)
+    const pine = (x: number, h: number, w: number) => { // (one fine line: up one ragged side, down the other, its trunk)
+      const top = ty - h * R, n = 5
+      c.moveTo(x * R, top)
+      for (let i = 1; i <= n; i++) { const k = i / n, y = top + (ty - top) * k; c.lineTo((x - w * k) * R, y); if (i < n) c.lineTo((x - w * k * 0.45) * R, y) }
+      c.lineTo((x + w) * R, ty)
+      for (let i = n - 1; i >= 0; i--) { const k = i / n, y = top + (ty - top) * k; if (i > 0) { c.lineTo((x + w * k * 0.45) * R, y); c.lineTo((x + w * k) * R, y) } else c.lineTo(x * R, top) }
+      c.moveTo(x * R, ty); c.lineTo(x * R, ty + R * 0.06)
+    }
+    c.globalAlpha = 1; draw(R * 9, seg(0.45, 0.95))
+    c.beginPath()
+    pine(0, 0.86, 0.2); pine(-0.3, 0.58, 0.15); pine(0.3, 0.62, 0.15); pine(-0.55, 0.36, 0.11); pine(0.56, 0.4, 0.11)
     c.stroke()
     c.setLineDash([]); c.globalAlpha = seg(0.9, 1)
-    c.fillStyle = 'rgba(255,236,196,.95)'; c.beginPath(); c.arc(0, ty - R * 0.66, Math.max(1.4, R / 60), 0, Math.PI * 2); c.fill()
+    c.fillStyle = 'rgba(255,236,196,.95)'
+    { const sy = ty - R * 0.9, r1 = Math.max(2.2, R / 24), r2 = r1 * 0.45; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? r2 : r1; c.lineTo(Math.cos(a) * r, sy + Math.sin(a) * r) } c.closePath(); c.fill() }
     // the snow: drifting down slowly, swaying, settling into the drift (and new flakes coming from above)
     if (this.goldT >= 0) { // (the gold burst's bloom: a warm glow in the glass, gone in a second)
       this.goldT += dt; const g = Math.exp(-this.goldT * 3) * inA
@@ -128,7 +138,7 @@ export class GlobeDrawer {
       f.x += f.vx * dt; f.y += f.vy * dt
       const d = f.x * f.x + f.y * f.y
       if (d > 0.9) { const k = Math.sqrt(0.9 / d); f.x *= k; f.y *= k; f.vx *= -0.3 }
-      if (st >= 1.2 && f.y > 0.72 && f.vy > 0) { if (f.burst || this.flakes.length > 100) { this.flakes.splice(fi, 1); continue } Object.assign(f, this.newFlake()) } // (after the shake, the snow keeps on falling: it comes again from the top — the lifted extra thinned back out)
+      if (st >= 1.2 && f.y > 0.66 && f.vy > 0) { if (f.burst || this.flakes.length > 100) { this.flakes.splice(fi, 1); continue } Object.assign(f, this.newFlake()) } // (after the shake, the snow keeps on falling: it comes again from the top — the lifted extra thinned back out)
       if (st < 0 && f.y > level && f.vy > 0) { if (f.burst) { this.flakes.splice(fi, 1); continue } Object.assign(f, this.newFlake()) } // (a burst flake settles back into the drift: gone)
       c.fillStyle = f.burst ? '#e3b04b' : 'rgba(250,247,240,1)' // (the burst a click throws up: gold, as the secrets are)
       c.globalAlpha = (f.life !== undefined ? Math.min(1, f.life / 0.6) : 0.45 + 0.55 * Math.sin(t * 2 + f.ph) ** 2) * inA
@@ -143,20 +153,46 @@ export class GlobeDrawer {
     c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5
     draw(R * 0.8, seg(0.75, 1))
     c.beginPath(); c.arc(0, 0, R * 0.84, Math.PI * 1.08, Math.PI * 1.36); c.stroke()
-    // the base: a turned plinth, in outline
+    // the base, as in the globe: under the glass a narrow collar of two turned rings, then a low, broad band with
+    // rounded, bulging sides (its thirteen faces turning slowly round), seen a little from above
     c.strokeStyle = line; c.lineWidth = 1
-    const by = R * 0.86
-    c.save(); c.beginPath(); c.rect(-R * 2, -R * 2, R * 4, R * 4); c.arc(0, 0, R, 0, Math.PI * 2, true); c.clip() // (none of it shows through the glass)
-    draw(R * 4.6, seg(0.3, 0.85))
+    const turn = t * 0.35, ry = R * 0.1
+    const cw = R * 0.75, c1 = by + R * 0.045, c2 = by + R * 0.09 // (the collar: its two rings)
+    const bt = by + R * 0.1, bb = bt + R * 0.26, bw0 = R * 0.84, bwM = R * 0.92, bw1 = R * 0.86 // (the band: top, foot; its widths)
+    const bwAt = (u: number) => (1 - u) * (1 - u) * bw0 + 2 * u * (1 - u) * bwM * 1.04 + u * u * bw1 // (its bulge, top to foot)
+    const shape = () => { // (the base's outline, for its dark fill)
+      c.beginPath(); c.moveTo(cw, by); c.ellipse(0, by, cw, ry * 0.8, 0, 0, Math.PI); c.lineTo(-cw, bt); c.lineTo(-bw0, bt) // (its top: the collar's rim in front, the glass's foot sunk in it)
+      for (let i = 1; i <= 8; i++) { const u = i / 8; c.lineTo(-bwAt(u), bt + (bb - bt) * u) }
+      c.ellipse(0, bb, bw1, ry, 0, Math.PI, 0, true)
+      for (let i = 7; i >= 0; i--) { const u = i / 8; c.lineTo(bwAt(u), bt + (bb - bt) * u) }
+      c.lineTo(cw, bt); c.lineTo(cw, by); c.closePath()
+    }
+    c.save()
+    c.globalAlpha = seg(0.3, 0.85); c.fillStyle = '#101010'; shape(); c.fill(); c.globalAlpha = 1
+    draw(R * 10, seg(0.3, 0.85))
     c.beginPath()
-    c.moveTo(-R * 0.62, by); c.bezierCurveTo(-R * 0.66, by + R * 0.12, -R * 0.78, by + R * 0.18, -R * 0.8, by + R * 0.32)
-    c.moveTo(R * 0.62, by); c.bezierCurveTo(R * 0.66, by + R * 0.12, R * 0.78, by + R * 0.18, R * 0.8, by + R * 0.32)
-    c.moveTo(-R * 0.86, by + R * 0.32); c.lineTo(R * 0.86, by + R * 0.32); c.lineTo(R * 0.86, by + R * 0.4); c.lineTo(-R * 0.86, by + R * 0.4); c.closePath()
-    c.stroke()
-    // the loading bar: the plinth's band filling from left to right
-    c.setLineDash([]); c.globalAlpha = seg(0.3, 0.85) * 0.9
-    c.fillStyle = 'rgba(240,236,228,1)'
-    c.fillRect(-R * 0.86, by + R * 0.32, R * 1.72 * this.shown, R * 0.08)
+    for (const [y, w] of [[by, cw], [c1, cw * 1.02], [c2, cw * 1.03]] as [number, number][]) { c.moveTo(w, y); c.ellipse(0, y, w, ry * 0.8, 0, 0, Math.PI) } // (the collar's rings, in front)
+    c.moveTo(-cw, by); c.lineTo(-cw * 1.03, c2); c.moveTo(cw, by); c.lineTo(cw * 1.03, c2)
+    c.moveTo(bw0, bt); c.ellipse(0, bt, bw0, ry, 0, 0, Math.PI) // (the band's top edge, in front)
+    c.moveTo(-bw0, bt); for (let i = 1; i <= 8; i++) { const u = i / 8; c.lineTo(-bwAt(u), bt + (bb - bt) * u) } // (its rounded sides)
+    c.moveTo(bw0, bt); for (let i = 1; i <= 8; i++) { const u = i / 8; c.lineTo(bwAt(u), bt + (bb - bt) * u) }
+    c.moveTo(bw1, bb); c.ellipse(0, bb, bw1, ry, 0, 0, Math.PI) // (its foot)
+    c.stroke(); c.setLineDash([])
+    const edgesA = seg(0.3, 0.85)
+    for (let i = 0; i < 13; i++) { // (the thirteen faces turning round: the edges on the near side, following the bulge, fading as they turn away)
+      const a = ((i + 0.5) / 13) * Math.PI * 2 + turn, x = Math.sin(a), z = Math.cos(a)
+      if (z <= 0.02) continue
+      c.globalAlpha = edgesA * Math.min(1, z * 2.5) * 0.85
+      c.beginPath()
+      for (let k = 0; k <= 8; k++) { const u = k / 8, px = x * bwAt(u), py = bt + (bb - bt) * u + z * ry; if (k) c.lineTo(px, py); else c.moveTo(px, py) }
+      c.stroke()
+    }
+    // the loading bar: a thick line along the band's foot, round the front from left to right (a faint track ahead of it)
+    { const A = seg(0.3, 0.85), k = Math.min(1, this.shown)
+      c.globalAlpha = A * 0.25; c.strokeStyle = line; c.lineWidth = 5
+      c.beginPath(); c.ellipse(0, bb, bw1, ry, 0, Math.PI, 0, true); c.stroke() // (the track)
+      if (k > 0.002) { c.globalAlpha = A; c.strokeStyle = 'rgba(244,240,232,1)'; c.beginPath(); c.ellipse(0, bb, bw1, ry, 0, Math.PI, Math.PI - Math.PI * k, true); c.stroke() }
+      c.lineWidth = 1; c.strokeStyle = line; c.globalAlpha = 1 }
     c.globalAlpha = 1
     c.restore()
     c.restore()

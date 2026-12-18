@@ -90,8 +90,8 @@ export function drawnReflection(ring: any, rim2: any, t: any, turn: any, grime: 
 }
 
 
-/** the word spelt round the base, one letter to a side */
-const WORD = 'studiofreight'
+/** the words spelt round the base, one letter to a side; • is a circle, cut in by itself once the word before it is typed */
+const WORD = 'jingle•bells•'
 /** the base is a prism with this many sides */
 const BASE_SIDES = WORD.length
 /** widened so the flat faces, not just the corners, reach the round glass */
@@ -613,17 +613,19 @@ export class Globe {
         // is in shadow, and the far lip on the lower right catches a line of light.
         const glyph = WORD[i].toUpperCase()
         const CUT = 4
+        // (a letter, or the circle between the words: a ring the letters' weight)
+        const cut = (x: number, y: number) => { if (glyph !== '•') { ctx.fillText(glyph, x, y); return } ctx.beginPath(); ctx.arc(x, y - 4, 19, 0, Math.PI * 2); ctx.arc(x, y - 4, 11, 0, Math.PI * 2, true); ctx.fill() }
         ctx.fillStyle = '#f4f4f4'
-        ctx.fillText(glyph, 80, 86)
+        cut(80, 86)
         ctx.globalCompositeOperation = 'source-atop' // from here on, only inside the letter
         ctx.fillStyle = '#1c1c1c'
         ctx.fillRect(0, 0, 160, 160)
         ctx.fillStyle = '#f4f4f4'
-        ctx.fillText(glyph, 80 + CUT, 86 + CUT) // the floor, leaving the shadowed wall along the upper left
+        cut(80 + CUT, 86 + CUT) // the floor, leaving the shadowed wall along the upper left
         ctx.globalCompositeOperation = 'destination-over' // and behind it
         ctx.globalAlpha = 0.6
         ctx.fillStyle = '#ffffff'
-        ctx.fillText(glyph, 80 + CUT * 0.6, 86 + CUT * 0.6) // the lit lip
+        cut(80 + CUT * 0.6, 86 + CUT * 0.6) // the lit lip
         ctx.globalAlpha = 1
         ctx.globalCompositeOperation = 'source-over'
         const tex = new THREE.CanvasTexture(cv)
@@ -731,8 +733,26 @@ export class Globe {
     if (!this.letters[next].want) this.letters[next].age = 0
     this.letters[next].want = 1
     this.lastLit = next
+    this.ringCircles()
     return this.letters[next].angle
   }
+
+  /** each word typed in full: the circles after it cut in by themselves */
+  private ringCircles() {
+    let from = 0
+    for (let i = 0; i < WORD.length; i++) {
+      if (WORD[i] !== '•') continue
+      const done = i > from ? this.letters.slice(from, i).every((l) => l.want === 1) : this.letters[i - 1]?.want === 1
+      if (done && !this.letters[i].want) { this.letters[i].want = 1; this.letters[i].age = 0 }
+      if (i > from) from = i + 1; else from++
+    }
+  }
+
+  /** how many letters are lit (the circles not counted): the tune's next note */
+  get typed() { return this.letters.filter((l, i) => l.want === 1 && WORD[i] !== '•').length }
+
+  /** the base wiped clean: every letter gone again, ready to be typed anew */
+  clearLetters() { for (const l of this.letters) { l.want = 0; l.age = 0; l.level.value = 0 } this.lastLit = -1 }
 
   /** has every letter of the word been lit? */
   get wordDone() {

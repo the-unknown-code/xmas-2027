@@ -12,7 +12,7 @@ import { PaperDragon } from './paper-dragon'
 export const POPUP = { pages: uniform(color('#ffffff')), paper: uniform(color('#ffffff')), size: 1.5, lean: 10, turn: 0, x: 0, z: 0.05, delay: 1.2, open: 6, stand: 1 }
 /** the word rising out of the open book, a letter at a time, in order, left to right (the hint: what to type): the word,
  *  seconds between its letters, how fast they rise, their size, and the rest (s) before it comes again */
-export const POPUP_WORD = { word: 'STUDIOFREIGHT', gap: 0.3, speed: 0.06, size: 0.034, rest: 2 }
+export const POPUP_WORD = { word: 'JINGLEBELLS', scramble: true, gap: 0.3, speed: 0.06, size: 0.034, rest: 2 }
 /** the book printed as an old illustrated book: its pages and paper world engraved in fine lines, thicker where darker,
  *  crossed in the deepest shade — how much (0 = off), lines per unit of the book (more = finer), ink darkness */
 export const POPUP_PRINT = { amount: uniform(0.75), lines: uniform(110), ink: uniform(0.3) }
@@ -346,15 +346,24 @@ export class PopupBook {
   }
   /** the word rises out of the open book a letter at a time, in order — each from its own place along the page, left
    *  to right — so the letters stand in a rising line that reads as the word; when the last has gone, a rest, and again */
+  /** the word's letters in an order of their own (never the word itself): a riddle to unscramble */
+  private order: string[] = []
+  private shuffled(word: string) {
+    const a = [...word]
+    for (let tries = 0; tries < 6; tries++) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } if (a.join('') !== word) break }
+    return a
+  }
   private updateLetters(dt: number) {
     const W8 = POPUP_WORD, word = (W8.word || '').toUpperCase().slice(0, 64)
-    if (word !== this.word) { this.word = word; this.drawSheet(word); this.wordT = 0 }
+    if (word !== this.word) { this.word = word; this.drawSheet(word); this.wordT = 0; this.order = this.shuffled(word) }
     this.letterSize.value = W8.size
     const open = this.state === 'open' || (this.state === 'opening' && this.openK > 0.7) // (none out of a shut book)
-    const chars = [...word], n = chars.length
+    const chars = W8.scramble ? this.order : [...word], n = chars.length
     if (!open || !n) { this.letters.count = 0; this.wordT = 0; return }
     const speed = Math.max(0.005, W8.speed), rise = 0.62 / speed, cycle = W8.gap * (n - 1) + rise + Math.max(0, W8.rest)
+    const before = this.wordT
     this.wordT = (this.wordT + dt) % cycle
+    if (this.wordT < before && W8.scramble) this.order = this.shuffled(word) // (each time round, its letters in a new order)
     const a = this.letterAt.array as Float32Array, step = Math.min(W8.size * 1.25, (W * 1.8) / Math.max(1, n - 1))
     let k = 0
     chars.forEach((ch, i) => {
