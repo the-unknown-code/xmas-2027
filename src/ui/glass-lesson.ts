@@ -39,7 +39,7 @@ export class GlassLesson {
     const late = icons.filter((i) => !i.img.complete)
     if (late.length) void Promise.all(late.map((i) => i.img.decode().catch(() => {}))).then(() => { if (this.text === text && this.icons === icons) this.paint(text) })
     if (!this.active || this.outT >= 0) { this.breathT = 0; this.outT = -1; this.active = true; this.writeFrom = GLASS_LESSON.mistIn * 0.6 } else this.writeFrom = 0
-    this.writeT = 0; this.eraseT = -1
+    this.writeT = 0; this.eraseT = -1; this.outAfterWipe = false
   }
   /** the step done: its words fade back into the mist */
   wipe() { if (this.active && this.eraseT < 0) this.eraseT = 0 }
@@ -69,8 +69,13 @@ export class GlassLesson {
   scale = 1
   private awayK = 0
   private released = false
-  /** the lesson over: the breath dries away */
-  out() { if (this.active && this.outT < 0) this.outT = 0 }
+  /** the lesson over: the breath dries away — `wipeFirst`: its words fade back into the mist first (the about sign), not
+   *  left standing on the glass to vanish all at once as it dries */
+  out(wipeFirst = false) {
+    if (!this.active || this.outT >= 0) return
+    if (wipeFirst && this.written > 0.01) { this.wipe(); this.outAfterWipe = true } else this.outT = 0
+  }
+  private outAfterWipe = false
 
   /** each frame: the glass's mist set to where the words are */
   update(dt: number, m: GlassMist) {
@@ -79,7 +84,7 @@ export class GlassLesson {
     this.breathT += dt; this.writeT += dt
     const form = ease(this.breathT / Math.max(0.05, G.mistIn))
     let write = Math.min(1, Math.max(0, (this.writeT - this.writeFrom) / Math.max(0.05, G.write)))
-    if (this.eraseT >= 0) { this.eraseT += dt; write = this.written * (1 - ease(this.eraseT / Math.max(0.05, G.wipe))) } else this.written = write
+    if (this.eraseT >= 0) { this.eraseT += dt; write = this.written * (1 - ease(this.eraseT / Math.max(0.05, G.wipe))); if (this.outAfterWipe && this.eraseT >= G.wipe) { this.outAfterWipe = false; this.outT = 0 } } else this.written = write
     let dry = 0
     if (this.outT >= 0) { this.outT += dt; dry = ease(this.outT / Math.max(0.05, G.out)) }
     this.awayK += ((this.awayOn ? 1 : 0) - this.awayK) * (1 - Math.exp(-dt * (this.awayOn ? 9 : 3)))
