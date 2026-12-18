@@ -22,6 +22,7 @@ import { EGG_SHOT } from './egg-shot'
 import { MIDNIGHT_BATS } from '../scenes/films/midnight-bats'
 import { SWIRL_IN } from '../render/swirl-in'
 import { SHOCKWAVE } from '../render/shockwave'
+import { CHROMA } from '../render/chroma'
 import { STUCK_BUBBLES } from '../render/stuck-bubbles'
 import { IDLE_BUSINESS } from '../scenes/idle-business'
 import { POOL_DUST } from '../backdrop/pool-dust'
@@ -39,7 +40,8 @@ import { FEATHERS } from '../scenes/films/feather-fan'
 import { BATTLE_MAP } from '../scenes/films/battle-map'
 import { ShakeInput } from '../physics/shake'
 import { HINT } from './hint'
-import { SMOKE_WORDS } from './smoke-words'
+import { ABOUT_SIGN } from './about-sign'
+import { ABOUT_LINKS } from './about-links'
 import { CAPTION_PLACE } from './sparkle-caption'
 import { TICKET, TICKET_GOLD } from '../scenes/films/polar'
 import { HOUSE, HOME_SHADOWS, HOUSE_LIGHTS, HOUSE_REACT, SNOWMAN_RIM, RABBIT, SNOWMAN_LOOK, SNOWMAN_REACT, TREES_SETTLE , TREES_DRAUGHT, HOUSE_COLOUR } from '../scenes/classic'
@@ -523,6 +525,7 @@ export function initDebug(xp: Experience, visible = true) {
   fbl.add(xp.baubles, 'nudge', 0, 3, 0.01).name('floor balls: follow the pointer')
   fbl.add(xp.baubles, 'gravity', 2, 40, 0.1).name('floor balls: how hard they fall')
   fbl.add(xp.baubles, 'drag', 0.1, 5, 0.01).name('floor balls: how soon they stop')
+  fbl.add(xp.baubles, 'lean', 0, 3, 0.01).name('floor balls: roll downhill in a tilted film (Nightmare)')
 
   // ── the world around the globe ──
   const fwo = gui.addFolder('🌲 Backdrop')
@@ -1863,9 +1866,15 @@ export function initDebug(xp: Experience, visible = true) {
   fCap.add(HINT, 'rippleSize', 0, 1, 0.01).name('hint: line ripple size')
   fCap.add({ go: () => xp.hint.show(xp.loopHintText, true) }, 'go').name('▶ show a hint now')
   fCap.add(xp.sound.mix, 'hintVoice', 0, 2, 0.01).name('recorded hint voices: volume')
-  SMOKE_WORDS.lines.forEach((_, i) => fCap.add(SMOKE_WORDS.lines as unknown as Record<string, string>, String(i)).name(`about sign: line ${i + 1}`))
-  fCap.add(SMOKE_WORDS, 'size', 0.5, 2, 0.05).name('about sign: text size')
+  ABOUT_SIGN.lines.forEach((_, i) => fCap.add(ABOUT_SIGN.lines as unknown as Record<string, string>, String(i)).name(`about sign: line ${i + 1}`))
+  fCap.add(ABOUT_SIGN, 'size', 0.4, 1.6, 0.01).name('about sign: text size').onChange((v: number) => { if (xp.infoShown) xp.glassLesson.scale = v })
   fCap.add(xp, 'infoDark', 0, 1, 0.01).name('about sign: room round the globe goes dark')
+  fCap.add(ABOUT_LINKS, 'linkedin').name('about links: LinkedIn')
+  fCap.add(ABOUT_LINKS, 'x').name('about links: X')
+  fCap.add(ABOUT_LINKS, 'muzli').name('about links: Muzli')
+  fCap.add(ABOUT_LINKS, 'size', 0.2, 1.5, 0.01).name('about links: icon size (× letter size; next opening)')
+  fCap.add(ABOUT_LINKS, 'gap', 0, 2, 0.01).name('about links: gap between (× letter size; next opening)')
+  fCap.add(ABOUT_LINKS, 'above', 0, 2, 0.01).name('about links: space above them (× letter size; next opening)')
   { const fb = gui.addFolder('💥 Broken glass (scratch it enough)'); fb.close()
     fb.add(xp, 'glassSayAfter', 0, 5, 0.1).name('Santa speaks after (s) — hints/glass-careful, glass-oz, glass-lights-off')
     fb.add(BREAK, 'on').name('on')
@@ -2078,6 +2087,7 @@ export function initDebug(xp: Experience, visible = true) {
     ff.add(HINT_DOCK, 'scale', 1, 4, 0.05).name('hint button (bottom middle): size (× the other icons)').onChange(fitHint)
     ff.add(HINT_DOCK, 'gap', 0, 40, 1).name('hint button: room above it for the gold words (px)').onChange(fitHint)
     ff.add(ICONS, 'gap', 0, 40, 1).name('all bottom icons: gap between (px)').onChange(applyIcons)
+    ff.add(ICONS, 'hit', 0, 30, 1).name('all bottom icons: extra click area round each (px)').onChange(applyIcons)
     ff.add(ICONS, 'side', 0, 80, 1).name('all bottom icons: distance from the sides (px)').onChange(applyIcons)
     ff.add(ICONS, 'bottom', 0, 80, 1).name('all bottom icons: distance from the bottom (px)').onChange(applyIcons)
     ff.addColor(ICONS, 'markColor').name('top-left line: colour').onChange(applyIcons)
@@ -2538,6 +2548,20 @@ export function initDebug(xp: Experience, visible = true) {
   const f4p = f4.addFolder('Painted look')
   f4p.add(xp.post.brush, 'value', 0, 2.5, 0.01).name('brush strokes (painted look)')
   f4p.add(xp.post.brushDarks, 'value', 0, 1, 0.01).name('brush strokes: whole scene … only darks')
+  { const fc = f4.addFolder('Chromatic aberration (menu click, shake, lift)'); fc.close()
+    fc.add(CHROMA, 'on').name('on')
+    fc.add(CHROMA, 'menu', 0, 0.05, 0.0005).name('menu opening: split along its ring (screen heights)')
+    fc.add(CHROMA, 'menuOver', 0.1, 4, 0.05).name('menu opening: lasts (s)')
+    fc.add(CHROMA, 'shake', 0, 0.08, 0.0005).name('shake: split at the edge (screen heights)')
+    fc.add(CHROMA, 'shakeFrom', 0, 6, 0.05).name('shake: from (speed)')
+    fc.add(CHROMA, 'shakeFull', 0.2, 12, 0.1).name('shake: full at (speed)')
+    fc.add(CHROMA, 'lift', 0, 0.08, 0.0005).name('lift: split up and down (screen heights)')
+    fc.add(CHROMA, 'liftFrom', 0, 3, 0.05).name('lift: from (up speed)')
+    fc.add(CHROMA, 'liftFull', 0.1, 5, 0.05).name('lift: full at (up speed)')
+    fc.add(CHROMA, 'rise', 1, 30, 0.5).name('comes in (faster →)')
+    fc.add(CHROMA, 'fall', 0.5, 20, 0.5).name('goes (faster →)')
+    fc.addColor(CHROMA, 'colA').name('colour one way')
+    fc.addColor(CHROMA, 'colB').name('colour the other way') }
   const f4d = f4.addFolder('Film dirt')
   f4d.add(xp.dirtBase, 'dirt', 0, 2, 0.01).name('dirt: specks and hairs')
   f4d.add(xp.dirtBase, 'smudge', 0, 1.5, 0.01).name('dirt: smudged tone')
@@ -2613,6 +2637,10 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
       ['snowreel-migrate-1218w2', ['word', 'E27 · Text by keyboard (| = new line)']],
       ['snowreel-migrate-1218w4', ['word']],
+      ['snowreel-migrate-1218rd2', ['E01 · Preloader shake (| = new line)', 'E02 · Window shake (| = new line)', 'E03 · Pulling the moon (| = new line)', 'E04 · Pulling the baubles (| = new line)', 'E05 · Breaking the glass (| = new line)', 'E06 · Oz witch dissolve (| = new line)', 'E07 · The frog goes to Oz (| = new line)', 'E08 · Lighthouse pirates (| = new line)', 'E09 · Owl (| = new line)', 'E10 · Ballerina (| = new line)', 'E11 · Back to the future (| = new line)', 'E12 · Snowman magic (| = new line)', 'E13 · Snowman sleep (| = new line)', 'E14 · Where is Ms Claus (| = new line)', 'E15 · Polar Express: believe (| = new line)', 'E16 · Polar Express: walnut (| = new line)', 'E17 · Polar Express: conductor whistle (| = new line)', 'E18 · Home Alone: paint (| = new line)', 'E19 · Willy Wonka tornado (| = new line)', 'E20 · Willy Wonka lock combination (| = new line)', 'E21 · NeverEnding: books fall (| = new line)', 'E22 · NeverEnding: the hourglass ends (| = new line)', 'E23 · Nightmare: the web breaks (| = new line)', 'E24 · Nightmare: the spiders (| = new line)', 'E25 · Nightmare: the man flies away (| = new line)', 'E26 · Nightmare: the lantern goes out (| = new line)', 'E27 · Text by keyboard (| = new line)', 'E28 · 3D (| = new line)', 'E29 · Home Alone: Santa sneezes (| = new line)', 'E30 · Electrical blackout (| = new line)', 'E31 · I wanna be rich (| = new line)', 'E32 · Beetlejuice: three knocks (| = new line)', 'E33 · The paper frog croaks (| = new line)', 'E34 · Lighthouse: the baubles float (| = new line)', 'E35 · Méliès: the print coloured by hand (| = new line)', 'riddle 1 (written in the glass)', 'riddle 2 (written in the glass)', 'riddle 3 (written in the glass)', 'riddle 4 (written in the glass)', 'riddle 5 (written in the glass)', 'riddle 6 (written in the glass)', 'riddle 7 (written in the glass)', 'word', 'card 1 is up for (s)', 'card 2 is up for (s)', 'card 3 is up for (s)']],
+      ['snowreel-migrate-1218rd', ['E01 · Preloader shake (| = new line)', 'E02 · Window shake (| = new line)', 'E03 · Pulling the moon (| = new line)', 'E04 · Pulling the baubles (| = new line)', 'E05 · Breaking the glass (| = new line)', 'E06 · Oz witch dissolve (| = new line)', 'E07 · The frog goes to Oz (| = new line)', 'E08 · Lighthouse pirates (| = new line)', 'E09 · Owl (| = new line)', 'E10 · Ballerina (| = new line)', 'E11 · Back to the future (| = new line)', 'E12 · Snowman magic (| = new line)', 'E13 · Snowman sleep (| = new line)', 'E14 · Where is Ms Claus (| = new line)', 'E15 · Polar Express: believe (| = new line)', 'E16 · Polar Express: walnut (| = new line)', 'E17 · Polar Express: conductor whistle (| = new line)', 'E18 · Home Alone: paint (| = new line)', 'E19 · Willy Wonka tornado (| = new line)', 'E20 · Willy Wonka lock combination (| = new line)', 'E21 · NeverEnding: books fall (| = new line)', 'E22 · NeverEnding: the hourglass ends (| = new line)', 'E23 · Nightmare: the web breaks (| = new line)', 'E24 · Nightmare: the spiders (| = new line)', 'E25 · Nightmare: the man flies away (| = new line)', 'E26 · Nightmare: the lantern goes out (| = new line)', 'E27 · Text by keyboard (| = new line)', 'E28 · 3D (| = new line)', 'E29 · Home Alone: Santa sneezes (| = new line)', 'E30 · Electrical blackout (| = new line)', 'E31 · I wanna be rich (| = new line)', 'E32 · Beetlejuice: three knocks (| = new line)', 'E33 · The paper frog croaks (| = new line)', 'E34 · Lighthouse: the baubles float (| = new line)', 'E35 · Méliès: the print coloured by hand (| = new line)', 'riddle 1 (written in the glass)', 'riddle 2 (written in the glass)', 'riddle 3 (written in the glass)', 'riddle 4 (written in the glass)', 'riddle 5 (written in the glass)', 'riddle 6 (written in the glass)', 'riddle 7 (written in the glass)', 'word', 'card 1 is up for (s)', 'card 2 is up for (s)', 'card 3 is up for (s)']],
+      ['snowreel-migrate-1218lens', ['backdrop refraction', 'backdrop: lens strength (n−1)']],
+      ['snowreel-migrate-1218ca', ['shake: split at the edge (screen heights)', 'lift: split up and down (screen heights)', 'menu opening: split along its ring (screen heights)']],
       ['snowreel-migrate-1218t', ['card 1 is up for (s)', 'card 2 is up for (s)', 'card 3 is up for (s)']],
       ['snowreel-migrate-1217t', ['Title style']], // (the films' titles breathed on the glass now)
       ['snowreel-migrate-1216l', ['Méliès: still frame, edges closing in like an iris']], // (a round iris now, corners black)

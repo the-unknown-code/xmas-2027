@@ -94,7 +94,9 @@ const HINT_VOICES: Record<string, string> = Object.fromEntries(
 )
 /** the menu's riddles, each spoken by Santa from its recording: hints/riddle-<key> */
 const RIDDLE_KEYS = ['oz', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare', 'moon']
-import { SmokeWords } from '../ui/smoke-words'
+import { ABOUT_SIGN } from '../ui/about-sign'
+import { aboutIcons } from '../ui/about-links'
+import { Chroma } from '../render/chroma'
 import { QUALITY } from './quality'
 import { Globe } from '../render/globe'
 import { MoonSpears } from '../render/moon-spears'
@@ -558,6 +560,7 @@ export class Experience {
   readonly hintRibbon = new HintRibbon()
   /** ribbons going with the globe's moves: round its base as it spins, up the glass as it rises, trailing a shake (ui/motion-ribbons.ts) */
   readonly motionRibbons = new MotionRibbons()
+  private chroma = new Chroma()
   private ribbonAt = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
   private ribbonSize = new THREE.Vector3()
   private ribbonBox = new THREE.Box3()
@@ -1137,13 +1140,13 @@ export class Experience {
   private lessonAmount = 0.75
   /** how dark the room round the globe goes while the about sign is open (0 = not at all … 1 = as dark as when the eyes are caught) */
   infoDark = 1
-  private smokeWords = new SmokeWords(() => this.globeCircle())
   /** open or close the about sign; returns whether it is open */
   toggleInfo(open = !this.infoOpen) {
     if (open === this.infoOpen) return open
     if (open && this.tutorial.active) return this.infoOpen // (the lesson: nothing but it)
     this.infoOpen = open
-    if (open) this.smokeWords.show(0.9); else this.smokeWords.hide()
+    // (written in breath on the glass, as the lesson's words are; dried away again when it closes)
+    if (open) this.glassLesson.show(ABOUT_SIGN.lines.join('|'), ABOUT_SIGN.size, aboutIcons()); else this.glassLesson.out()
     return open
   }
   get infoShown() { return this.infoOpen }
@@ -1538,9 +1541,10 @@ export class Experience {
       }
     }
     // (the about sign: the room round the globe goes dark too, as when the eyes are caught)
-    const openK = Math.max(this.infoK, this._reel?.k ?? 0)
+    // (its words are written in breath on the glass, as the lesson's: the room only as dark as the lesson's, or they could not be read)
+    const sm = (k: number) => k * k * (3 - 2 * k), ik = this.infoK, rk = this._reel?.k ?? 0
     const mk = this._menu?.k ?? 0
-    const info = Math.max(openK * openK * (3 - 2 * openK) * this.infoDark, mk * mk * (3 - 2 * mk) * (SECRET_SCENES.includes(this.cfg.scene) ? HOUR_MENU.filmDark : HOUR_MENU.dark)) // (the menu: the room darker still)
+    const info = Math.max(sm(ik) * this.infoDark * TUTORIAL.dark * GLASS_LESSON.room, sm(rk) * this.infoDark, mk * mk * (3 - 2 * mk) * (SECRET_SCENES.includes(this.cfg.scene) ? HOUR_MENU.filmDark : HOUR_MENU.dark)) // (the menu: the room darker still)
     // (the plasma lamp gone out — its glass broken: it was what lit the room, and the room goes dark with it)
     { const ps = this.cfg.scene === 'plasma' ? this.current?.userData.sound as { on: number } | undefined : undefined
       const want = ps && this.glassBreak.level !== null ? (1 - Math.min(1, ps.on)) * this.plasmaOffDark : 0
@@ -1644,7 +1648,7 @@ export class Experience {
       const want = held ? 0 : mk
       this.menuSmokeK = want < this.menuSmokeK ? want : Math.min(want, this.menuSmokeK + dt / Math.max(0.05, HOUR_MENU.smokeIn))
     }
-    const darkK = Math.max(this.infoK, this.lessonSmokeK, this._reel?.k ?? 0, this.menuSmokeK) // (the about sign, or the reel of films: the glass fills with black smoke)
+    const darkK = Math.max(this.lessonSmokeK, this._reel?.k ?? 0, this.menuSmokeK) // (the about sign, or the reel of films: the glass fills with black smoke)
     if (darkK > 0.002) {
       const e = darkK * darkK * (3 - 2 * darkK)
       sp.smoke.value = Math.max(sp.smoke.value, e)
@@ -2067,6 +2071,19 @@ export class Experience {
     }, opts)
     const end = (ev: PointerEvent) => { if (this.safeDragY === null) return; ev.stopImmediatePropagation(); this.safeDragY = null }
     addEventListener('pointerup', end, opts); addEventListener('pointercancel', end, opts)
+  }
+  /** the about sign's links, breathed on the glass under its words: a press on one opens it (taken before anything
+   *  else sees it, so the sign does not close and the globe is not grabbed); the pointer a hand over one */
+  private aboutLinkPress() {
+    const at = (e: PointerEvent) => this.infoOpen ? this.glassLesson.linkAt(e.clientX, e.clientY, this.globe.mist, this.camera, GLOBE.radius, this.renderer.domElement) : null
+    addEventListener('pointerdown', (e) => {
+      const href = at(e)
+      if (!href) return
+      e.stopImmediatePropagation(); e.preventDefault()
+      window.open(href, '_blank', 'noopener')
+    }, { capture: true })
+    let hand = false
+    addEventListener('pointermove', (e) => { const on = !!at(e); if (on !== hand) { hand = on; if (on) document.body.dataset.link = ''; else delete document.body.dataset.link } }, { passive: true })
   }
   /** the Christmas balls have rained down (it happens once) */
   private ballsFell = false
@@ -2740,6 +2757,7 @@ export class Experience {
     this.scene.add(this.safe.group, this.lollipops.group)
     this.lollipops.onLand = (k) => this.sound.knock(0.25 + 0.45 * k) // (each one sticking in the floor: a thunk)
     this.safeDrag()
+    this.aboutLinkPress()
     this.emeralds.onShower = () => { this.foundSecret('E31'); this.sound.gemClink(1, 0); if (HINT_VOICES.riches) void this.sound.hintSay(HINT_VOICES.riches) } // (ten different stones taken up: twenty more fall, and Santa speaks — hints/riches)
     for (const o of [this.nutcracker.group, this.gifts.group, this.emeralds.group]) { o.visible = false; this.scene.add(o) }
     this.baubles.onClink = (s, size, pan, on, key, size2) => {
@@ -3891,6 +3909,7 @@ export class Experience {
     // the squall blows on what is outside the globe: the balls on the floor and the hanging ornaments
     const push = this.world.squallPush
     this.baubles.blow(push, dt)
+    this.baubles.slope(this.filmCam.roll, this.camera, dt) // (the Nightmare's tilted world: they roll slowly downhill, to the right)
     this.sky.windPush = push
     if (this.library) this.library.solids(this.baubles.solids); else this.baubles.solids.length = 0 // (the book stacks, in the NeverEnding room: the balls knock against them)
     this.baubles.update(dt, this.camera, g.position)
@@ -4087,7 +4106,7 @@ export class Experience {
           { const g = this.menuGold(); this.menu.sceneEggs = g.eggs; this.menu.sceneFilms = g.films } // (what can still be found from here: gold in the clock — the lesson's too; only the gold words at the foot wait for it to end)
           this.menu.open(this.filmsFound)
           this.menuOpenedAt = performance.now()
-          { const c = this.globeCircle(); this.shockwave.start(c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
+          { const c = this.globeCircle(); this.shockwave.start(c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null); this.chroma.menu() }
         }
         // (while it is held, before it opens, the dark gathers with the hold)
         if (HOUR_MENU.enabled) this.sound.warmOpen() // (fetched once the sound is on, so the first hold already has it)
@@ -4304,6 +4323,7 @@ export class Experience {
       const moving = this.phase === 'idle' && !this.changing && !this.logoMode && !this.quietPage // (the moves' own soft sounds: not in a change, nor in the lesson)
       this.sound.globeMove(dt, moving ? ph.vel.y : 0, moving ? ph.spinRate / (Math.PI * 2) : 0)
       const whip = this.post.titleK.value > 0 && this.post.reveal.value <= 0 && openingWhip(this.post.titleT.value) // (the title's name landing: the shake's ribbons whip round the globe)
+      this.chroma.update(dt, Math.hypot(ph.vel.x, ph.vel.z), ph.vel.y, gc ? { x: gc.x / innerWidth, y: gc.y / innerHeight } : null, this.phase === 'idle' && !this.changing && !this.quietPage) // (red and blue split a little as it is shaken or lifted; along the menu's ring as it opens)
       if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: whip ? OPENING.whipSpeed : ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
         pull: this.heldOrnament >= 0 && this.heldPull > 0.02 ? (() => { const o = this.sky.ornamentOnScreen(this.heldOrnament); return { x: o.x, y: o.y, r: o.r, k: this.heldPull } })() : null,
         change: !this.logoMode && !this.tutorial.active && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,

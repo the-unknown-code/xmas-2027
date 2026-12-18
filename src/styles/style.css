@@ -91,6 +91,10 @@ body[data-cursor='wait'] .lil-gui, body[data-cursor='wait'] .lil-gui * { cursor:
 /* (the menu up: anywhere a cross — a press puts it away; over a marker the pointing hand) */
 body[data-menu='close'][data-cursor] #webgl, body[data-menu='close'] { cursor: url('../assets/cursors/close.svg') 20 20, pointer !important; }
 body[data-menu='point'][data-cursor] #webgl, body[data-menu='point'] { cursor: url('../assets/cursors/point.svg') 17 4, pointer !important; }
+/* (the bottom icons: the pointing hand — and on their wider click area) */
+.ib, .ib * { cursor: url('../assets/cursors/point.svg') 17 4, pointer !important; }
+/* (over a link breathed on the glass — the about sign's icons: the pointing hand, whatever the globe would show) */
+body[data-link][data-cursor] #webgl, body[data-link] { cursor: url('../assets/cursors/point.svg') 17 4, pointer !important; }
 
 /* (the debug panel's "Hide UI around the globe") */
 body.hide-ui .ui, body.hide-ui .orn-debug, body.hide-ui .nes-hud { display: none !important; }

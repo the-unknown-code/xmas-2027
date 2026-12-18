@@ -443,6 +443,25 @@ export class Baubles {
     }
   }
 
+  /** how much a leaning film (the Nightmare's tilted world) rolls the balls resting on the floor downhill (× gravity × the lean) */
+  lean = 0.4
+  private camRight = new THREE.Vector3()
+  /** the world leaning by `roll` (rad, the camera's: + = the right side lower): balls resting on the floor roll slowly
+   *  down to the right of the screen, and gather at its edge */
+  slope(roll: number, camera: THREE.PerspectiveCamera, dt: number) {
+    if (!this.dropped || !roll || !this.lean) return
+    const h = Math.min(dt, 1 / 30), a = this.gravity * Math.sin(roll) * this.lean * h
+    const r = this.camRight.setFromMatrixColumn(camera.matrixWorld, 0).setY(0)
+    if (r.lengthSq() < 1e-6) return
+    r.normalize()
+    for (const b of this.balls) {
+      if (!b.on || b === this.held || b.float !== undefined || b.y > b.rest + 0.05) continue
+      const edge = this.side(camera, b.z) - b.r * 1.5 // (they gather at the screen's edge: not rolled out of the picture)
+      if (Math.sign(a) * b.x > edge) { if (Math.sign(b.vx) === Math.sign(a)) b.vx *= 0.8; continue }
+      b.vx += r.x * a; b.vz += r.z * a
+    }
+  }
+
   /** warming up (see Experience.warmUp): drawn for a frame or two, everything out of sight, so its shaders are ready */
   peek(on: boolean) { this.group.visible = on || this.dropped }
   update(dt: number, camera: THREE.PerspectiveCamera, globe: THREE.Vector3) {

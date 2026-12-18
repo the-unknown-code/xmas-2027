@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import type { GlassMist } from '../render/glass-mist'
+import { ABOUT_LINKS } from './about-links'
 
 /**
  * The lesson's words, written on the glass: as it starts, the globe mists over as if breathed on, and each step is
@@ -32,8 +33,11 @@ export class GlassLesson {
   get on() { return this.active }
 
   /** a step's words (| = a new line): written in the breath (the glass breathed on first, if it is not yet) */
-  show(text: string) {
+  show(text: string, scale = 1, icons: Icon[] = []) {
+    this.scale = scale; this.icons = icons; this.text = text
     this.paint(text)
+    const late = icons.filter((i) => !i.img.complete)
+    if (late.length) void Promise.all(late.map((i) => i.img.decode().catch(() => {}))).then(() => { if (this.text === text && this.icons === icons) this.paint(text) })
     if (!this.active || this.outT >= 0) { this.breathT = 0; this.outT = -1; this.active = true; this.writeFrom = GLASS_LESSON.mistIn * 0.6 } else this.writeFrom = 0
     this.writeT = 0; this.eraseT = -1
   }
@@ -43,6 +47,26 @@ export class GlassLesson {
    *  comes back when it closes */
   away(on: boolean) { this.awayOn = on; if (on) this.wipe() } // (its words wiped meanwhile: the next step's come with the breath)
   private awayOn = false
+  /** clickable icons under the words (the about sign's links), and where they were painted (u, v, radius in u) */
+  private icons: Icon[] = []
+  private spots: { u: number; v: number; ru: number; href: string }[] = []
+  private text = ''
+  private p0 = new THREE.Vector3()
+  private p1 = new THREE.Vector3()
+  /** the link under the screen point (x, y: client px), once the icons are written; null if none */
+  linkAt(x: number, y: number, m: GlassMist, camera: THREE.Camera, radius: number, el: HTMLElement) {
+    if (!this.active || !this.spots.length || this.outT >= 0 || this.eraseT >= 0 || this.written < 0.95) return null
+    const b = el.getBoundingClientRect(), sx = (n: THREE.Vector3) => b.left + (n.x + 1) / 2 * b.width, sy = (n: THREE.Vector3) => b.top + (1 - n.y) / 2 * b.height
+    for (const s of this.spots) {
+      const c = m.screenOf(s.u, s.v, camera, radius, this.p0), e = m.screenOf(s.u + s.ru, s.v, camera, radius, this.p1)
+      if (!c || !e) return null
+      const r = Math.hypot(sx(e) - sx(c), sy(e) - sy(c))
+      if (Math.hypot(x - sx(c), y - sy(c)) < r * 1.15) return s.href
+    }
+    return null
+  }
+  /** this text's size (× GLASS_LESSON's) */
+  scale = 1
   private awayK = 0
   private released = false
   /** the lesson over: the breath dries away */
@@ -65,7 +89,7 @@ export class GlassLesson {
     m.form.value = form; m.dry.value = dry; m.write.value = write
     m.setText(this.tex, CW / CH)
     m.opacity.value = G.mist; m.tint.value.set(G.tint); m.through.value = G.through; m.inkCol.value.set(G.inkCol); m.ink.value = 1; m.clear.value = 0.95; m.centre.value = G.centre; m.patchy.value = G.patchy
-    m.size.value.set(1.4 * G.size, 1.1 * G.size); m.text.value.x = G.wide; m.text.value.y = G.up
+    m.size.value.set(1.4 * G.size * this.scale, 1.1 * G.size * this.scale); m.text.value.x = G.wide * this.scale; m.text.value.y = G.up
     if (this.outT >= 0 && dry >= 1) { this.active = false; this.idle(m) }
   }
   /** the glass's mist as the films' titles want it, none on it */
@@ -75,16 +99,18 @@ export class GlassLesson {
   private paint(text: string) {
     const g = this.cv.getContext('2d')!, lines = text.split('|').map((l) => l.trim()).filter(Boolean)
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, CW, CH)
+    const I = this.icons.length ? ABOUT_LINKS.above + ABOUT_LINKS.size : 0 // (the icons' row, × the letter size)
     let px = 120
     g.font = FONT(px)
     const widest = Math.max(...lines.map((l) => g.measureText(l).width))
     if (widest > CW * 0.94) px *= (CW * 0.94) / widest
-    if (px * 1.15 * lines.length > CH * 0.92) px *= (CH * 0.92) / (px * 1.15 * lines.length)
+    if (px * (1.15 * lines.length + I) > CH * 0.92) px *= (CH * 0.92) / (px * (1.15 * lines.length + I))
+    const top = CH / 2 - (px * (1.15 * lines.length + I)) / 2
     g.font = FONT(px); g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = px * 0.07
     const total = lines.reduce((n, l) => n + l.length, 0)
     let at = 0
     lines.forEach((l, i) => {
-      const y = CH / 2 + (i - (lines.length - 1) / 2) * px * 1.15
+      const y = top + (i + 0.5) * px * 1.15
       let x = CW / 2 - g.measureText(l).width / 2
       for (const ch of l) {
         const w = g.measureText(ch).width, o = Math.round((at / Math.max(1, total)) * 230)
@@ -93,6 +119,25 @@ export class GlassLesson {
         x += w; at++
       }
     })
+    // the icons: a row under the words, written last (r: each mark, white)
+    this.spots = []
+    if (this.icons.length) {
+      const s = Math.round(px * ABOUT_LINKS.size), gap = px * ABOUT_LINKS.gap, n = this.icons.length
+      const cy = top + px * (1.15 * lines.length + ABOUT_LINKS.above) + s / 2
+      const t = document.createElement('canvas'); t.width = t.height = s
+      const tg = t.getContext('2d', { willReadFrequently: true })!
+      this.icons.forEach((ic, i) => {
+        const cx = CW / 2 + (i - (n - 1) / 2) * (s + gap)
+        if (ic.img.complete && ic.img.naturalWidth) {
+          tg.clearRect(0, 0, s, s); tg.drawImage(ic.img, 0, 0, s, s)
+          const d = tg.getImageData(0, 0, s, s), p = d.data
+          for (let k = 0; k < p.length; k += 4) { p[k] = (p[k] * p[k + 3]) / 255; p[k + 1] = 235; p[k + 2] = 0; p[k + 3] = 255 }
+          g.putImageData(d, Math.round(cx - s / 2), Math.round(cy - s / 2))
+        }
+        this.spots.push({ u: cx / CW, v: 1 - cy / CH, ru: s / 2 / CW, href: ic.href })
+      })
+    }
     this.tex.needsUpdate = true
   }
 }
+type Icon = { img: HTMLImageElement; href: string }

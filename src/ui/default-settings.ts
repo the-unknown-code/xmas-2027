@@ -1,4 +1,4 @@
-// The panel's values as exported on 18 December 2026 (12:39): the built-in defaults, applied on every visit — with
+// The panel's values as exported on 18 December 2026 (21:30): the built-in defaults, applied on every visit — with
 // or without ?debug, so production looks the same — before anything saved in this browser (which then overrides them).
 // (The mood exported with them is applied through the mood preset: see backdrop/mood.ts.)
 /* eslint-disable */
@@ -14,22 +14,22 @@ export const DEFAULT_SETTINGS: any = {
       },
       "⏱ Performance": {
         "controllers": {
-          "frames per second": 120,
+          "frames per second": 121,
           "resolution scale": "100% · pixel ratio 1.00",
           "quality tier": "WebGPU · 90k snow",
           "adaptive resolution": true,
-          "adaptive: raised again no sooner than (s after lowering)": 30,
-          "pixel budget (megapixels; bigger windows drawn smaller)": 4,
-          "stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)": 0,
           "backdrop: repainted every Nth frame": 3,
           "test: act as a slow machine (ms of extra work a frame; ?slow=N)": 0,
           "slow machine check in the preloader (on next load)": true,
           "slow machine check: below this frame rate → low setting": 40,
           "slow machine check: frames it times": 90,
           "slow machine check: first seconds not counted": 1,
+          "adaptive: raised again no sooner than (s after lowering)": 30,
           "adaptive: lowered once slow for (s)": 3,
           "adaptive: raised once fast for (s)": 5,
-          "adaptive: most changes in a visit (then left as it is)": 4
+          "adaptive: most changes in a visit (then left as it is)": 4,
+          "pixel budget (megapixels; bigger windows drawn smaller)": 4,
+          "stepped down past lowest resolution (0 none · 1 backdrop ½ · 2 backdrop ⅓ + fewer flakes)": 0
         },
         "folders": {}
       },
@@ -42,10 +42,10 @@ export const DEFAULT_SETTINGS: any = {
           "curl / whip (0 = none)": 0.12,
           "taper to the tail": 1.5,
           "opacity": 0.67,
+          "colour (gold, as the ribbons)": "#e3b04b",
           "draw a line on the globe": false,
           "globe line: lasts (s, part 1)": 0.4,
-          "globe line: lasts (s, part 2)": 0.45,
-          "colour (gold, as the ribbons)": "#e3b04b"
+          "globe line: lasts (s, part 2)": 0.45
         },
         "folders": {
           "Sparks where a click is let go": {
@@ -74,6 +74,53 @@ export const DEFAULT_SETTINGS: any = {
           "Oz music: which piece": "ballad"
         },
         "folders": {
+          "Opening title: its score and sounds (next showing)": {
+            "controllers": {
+              "on": true,
+              "which score (dark music box · trailer · suspense)": "dark music box",
+              "all of it": 0.9,
+              "the low drone and the pad": 1,
+              "the blows, air, drops and pops": 1,
+              "the bells and the music box": 1
+            },
+            "folders": {}
+          },
+          "Note chimes come first (the tune)": {
+            "controllers": {
+              "everything else dips to (× its level) as a note rings": 0.45,
+              "…for (s)": 0.35,
+              "…and comes back over (s)": 0.3
+            },
+            "folders": {}
+          },
+          "Music memory": {
+            "controllers": {
+              "pieces kept opened (≈25 MB each)": 2,
+              "Safari: keep them all (its opening is slow)": true,
+              "films' music: fetched in the background from (s after the page opens)": 20
+            },
+            "folders": {}
+          },
+          "NeverEnding: candle 'pouff'": {
+            "controllers": {
+              "how loud (0 = none)": 0.9,
+              "how long (s)": 0.45,
+              "how bright (Hz)": 900
+            },
+            "folders": {}
+          },
+          "Globe moves (lift, spin): soft sounds": {
+            "controllers": {
+              "on": true,
+              "lift: how loud (air rising)": 0.22,
+              "lift: heard from (up speed)": 0.12,
+              "lift: fullest at (up speed)": 1.2,
+              "spin: how loud (liquid swish)": 0.18,
+              "spin: heard from (turns/s)": 0.15,
+              "spin: fullest at (turns/s)": 1.5
+            },
+            "folders": {}
+          },
           "Mix: volume by kind": {
             "controllers": {
               "mix: music": 1,
@@ -119,53 +166,6 @@ export const DEFAULT_SETTINGS: any = {
               "letters stamped": 0.83
             },
             "folders": {}
-          },
-          "Note chimes come first (the tune)": {
-            "controllers": {
-              "everything else dips to (× its level) as a note rings": 0.45,
-              "…for (s)": 0.35,
-              "…and comes back over (s)": 0.3
-            },
-            "folders": {}
-          },
-          "Music memory": {
-            "controllers": {
-              "pieces kept opened (≈25 MB each)": 2,
-              "Safari: keep them all (its opening is slow)": true,
-              "films' music: fetched in the background from (s after the page opens)": 20
-            },
-            "folders": {}
-          },
-          "NeverEnding: candle 'pouff'": {
-            "controllers": {
-              "how loud (0 = none)": 0.9,
-              "how long (s)": 0.45,
-              "how bright (Hz)": 900
-            },
-            "folders": {}
-          },
-          "Globe moves (lift, spin): soft sounds": {
-            "controllers": {
-              "on": true,
-              "lift: how loud (air rising)": 0.22,
-              "lift: heard from (up speed)": 0.12,
-              "lift: fullest at (up speed)": 1.2,
-              "spin: how loud (liquid swish)": 0.18,
-              "spin: heard from (turns/s)": 0.15,
-              "spin: fullest at (turns/s)": 1.5
-            },
-            "folders": {}
-          },
-          "Opening title: its score and sounds (next showing)": {
-            "controllers": {
-              "on": true,
-              "all of it": 0.9,
-              "the low drone and the pad": 1,
-              "the blows, air, drops and pops": 1,
-              "the bells and the music box": 1,
-              "which score (dark music box · trailer · suspense)": "dark music box"
-            },
-            "folders": {}
           }
         }
       },
@@ -185,12 +185,12 @@ export const DEFAULT_SETTINGS: any = {
               "window shake toggles it: turns it takes": 4,
               "window shake: each swing at least (px)": 40,
               "window shake: within (s)": 1.2,
+              "window shake: back to normal after (s, 0 = stays)": 2,
               "3D glasses: depth strength": 0.4,
               "3D: lift the darks (dark picture)": 0,
               "3D: invert shift (swap red and cyan)": false,
               "3D glasses: what sits on the screen (− nearer, + further)": -0.6,
-              "3D glasses: backdrop distance": 0.32,
-              "window shake: back to normal after (s, 0 = stays)": 2
+              "3D glasses: backdrop distance": 0.32
             },
             "folders": {
               "Brave: shake the frame (drag the dark round the globe)": {
@@ -211,6 +211,17 @@ export const DEFAULT_SETTINGS: any = {
       "🔮 Globe": {
         "controllers": {},
         "folders": {
+          "Fingerprints (where the globe is taken hold of)": {
+            "controllers": {
+              "on": true,
+              "how much they show": 0.09,
+              "one fingertip: size (of the radius)": 0.08,
+              "the hand: middle fingertip from the point (of the radius)": 0.36,
+              "ridges: finer →": 2.35,
+              "gone after (s)": 5
+            },
+            "folders": {}
+          },
           "Glass scratches (mouse over the globe)": {
             "controllers": {
               "scratches on": true,
@@ -301,6 +312,16 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "folders": {}
               },
+              "Puff on landing (the bed kicks up)": {
+                "controllers": {
+                  "on": true,
+                  "from how hard a landing (0 … 1)": 0.34,
+                  "share of the bed thrown up (hardest landing)": 0.21,
+                  "how high": 1,
+                  "flung out toward the glass": 0.15
+                },
+                "folders": {}
+              },
               "Motion": {
                 "controllers": {
                   "flutter": 0.66,
@@ -311,16 +332,6 @@ export const DEFAULT_SETTINGS: any = {
                   "lift off the bed": 1.15,
                   "shake moves all pieces together": 0.79,
                   "stick to glass": 0.175
-                },
-                "folders": {}
-              },
-              "Puff on landing (the bed kicks up)": {
-                "controllers": {
-                  "on": true,
-                  "from how hard a landing (0 … 1)": 0.34,
-                  "share of the bed thrown up (hardest landing)": 0.21,
-                  "how high": 1,
-                  "flung out toward the glass": 0.15
                 },
                 "folders": {}
               }
@@ -362,7 +373,7 @@ export const DEFAULT_SETTINGS: any = {
                   "glass refraction (n−1)": 0.035,
                   "glass refraction: extra at the rim": 0.19,
                   "glass refraction: furthest it bends (of the screen)": 0.04,
-                  "backdrop refraction": 0.3,
+                  "backdrop refraction": 1,
                   "backdrop distance": 7.4,
                   "backdrop: lens strength (n−1)": 0.195
                 },
@@ -404,18 +415,8 @@ export const DEFAULT_SETTINGS: any = {
               "floor balls: line on the edges": 0,
               "floor balls: follow the pointer": 0.98,
               "floor balls: how hard they fall": 14.1,
-              "floor balls: how soon they stop": 1.32
-            },
-            "folders": {}
-          },
-          "Fingerprints (where the globe is taken hold of)": {
-            "controllers": {
-              "on": true,
-              "how much they show": 0.09,
-              "one fingertip: size (of the radius)": 0.08,
-              "the hand: middle fingertip from the point (of the radius)": 0.36,
-              "ridges: finer →": 2.35,
-              "gone after (s)": 5
+              "floor balls: how soon they stop": 1.32,
+              "floor balls: roll downhill in a tilted film (Nightmare)": 0.4
             },
             "folders": {}
           }
@@ -424,6 +425,21 @@ export const DEFAULT_SETTINGS: any = {
       "🌲 Backdrop": {
         "controllers": {},
         "folders": {
+          "Dust in the light pool (behind the globe)": {
+            "controllers": {
+              "on": true,
+              "how many motes": 17,
+              "mote size": 0.035,
+              "how bright": 0.51,
+              "drift (how fast they wander)": 0.065,
+              "a shake blows them out from the globe (×)": 1,
+              "pool: height": 0.18,
+              "pool: how far behind the globe": -1.51,
+              "pool: how far round the light falls": 1.35,
+              "pool: kept clear round the middle (hidden by the globe)": 0.85
+            },
+            "folders": {}
+          },
           "Layout and mist": {
             "controllers": {
               "backdrop seed": 44.38672901748575,
@@ -493,16 +509,16 @@ export const DEFAULT_SETTINGS: any = {
           "Animals": {
             "controllers": {
               "animals: how often (0 = never)": 1,
+              "train going by: the animals out run off or hide": true,
+              "train going by: they go this much faster (×)": 2.6,
+              "train going by: the owl flies off too": true,
               "owl clicked: crouch before it goes (s)": 0.3,
               "owl clicked: wingbeats a second": 4.5,
               "owl clicked: how high it flies": 0.45,
               "owl clicked: how far out it flies": 0.6,
               "owl clicked: fade time (s)": 1.6,
               "animals: size (smaller = further off)": 0.82,
-              "animals: out of focus": 0.005,
-              "train going by: the animals out run off or hide": true,
-              "train going by: they go this much faster (×)": 2.6,
-              "train going by: the owl flies off too": true
+              "animals: out of focus": 0.005
             },
             "folders": {}
           },
@@ -534,21 +550,6 @@ export const DEFAULT_SETTINGS: any = {
               "sleigh: seconds the smoke lasts": 2.6,
               "sleigh: seconds to cross": 6,
               "sleigh: strides per second": 2.65
-            },
-            "folders": {}
-          },
-          "Dust in the light pool (behind the globe)": {
-            "controllers": {
-              "on": true,
-              "how many motes": 17,
-              "mote size": 0.035,
-              "how bright": 0.51,
-              "drift (how fast they wander)": 0.065,
-              "a shake blows them out from the globe (×)": 1,
-              "pool: height": 0.18,
-              "pool: how far behind the globe": -1.51,
-              "pool: how far round the light falls": 1.35,
-              "pool: kept clear round the middle (hidden by the globe)": 0.85
             },
             "folders": {}
           }
@@ -607,15 +608,32 @@ export const DEFAULT_SETTINGS: any = {
       },
       "✨ Scenes and events": {
         "controllers": {
+          "🏆 reveal everything: all films, all secrets, max points": false,
           "Shake out of a film: each swing at least (px)": 30,
           "Shake out of a film: swings back and forth": 2,
           "Shake out of a film: within (s)": 1.2,
+          "Shake out of a film: each swing at least this fast (px/s)": 700,
           "Shake out of a film: white comes up in (s)": 0.08,
           "Shake out of a film: white clears in (s)": 0.7,
-          "🏆 reveal everything: all films, all secrets, max points": false,
-          "Shake out of a film: each swing at least this fast (px/s)": 700
+          "JINGLE BELLS typed: Santa's line (late.mp3) this long after the bell comes (s)": 0.4
         },
         "folders": {
+          "🫖 Idle habits (left alone, each scene does a small thing now and then)": {
+            "controllers": {
+              "on": true,
+              "every (s) — from": 10,
+              "every (s) — to": 15,
+              "only after the globe is left alone for (s)": 3,
+              "how big (1 = as designed)": 1,
+              "lighthouse: the keeper walks past the lamp": true,
+              "igloo: someone moves past the lamp inside": true,
+              "music box: the dancer shifts her pose": true,
+              "crooked clock: the tower creaks and rocks back": true,
+              "model house: a curtain twitches in a window": true,
+              "plasma: a filament reaches out on its own": true
+            },
+            "folders": {}
+          },
           "Méliès: the print coloured by hand (E35)": {
             "controllers": {
               "how much colour": 0.75,
@@ -626,10 +644,10 @@ export const DEFAULT_SETTINGS: any = {
               "the moon: how yellow": 0.8,
               "blots creep": 0.03,
               "wet edges: darker": 0.6,
-              "moon ornament → palette (live)": 0,
               "printed in dots: smooth wash … halftone": 1,
               "halftone: dot size (px)": 7,
-              "halftone: angle of the screen (°)": 15
+              "halftone: angle of the screen (°)": 15,
+              "moon ornament → palette (live)": 0
             },
             "folders": {}
           },
@@ -690,9 +708,52 @@ export const DEFAULT_SETTINGS: any = {
             "controllers": {},
             "folders": {}
           },
+          "The bell (JINGLE BELLS typed on the base: it hangs in the globe, swung by a shake or a spin)": {
+            "controllers": {
+              "size (× the glass; next time it comes)": 0.73,
+              "hangs this far below the top of the glass": 0.45,
+              "the bell's own swing (s, one there and back)": 0.9,
+              "Lb / Lc: bell length over clapper length (above 1: the clapper swings faster, strikes more)": 2.4,
+              "r / Lc: the clapper's pivot below the bell's": 0.45,
+              "the clapper meets the lip at (° from the bell)": 28,
+              "bounce off the lip (restitution: 0.05–0.2 real; higher = more rings per strike)": 0.15,
+              "water's drag on the bell (1/s)": 0.8,
+              "water's drag on the clapper (1/s)": 0.5,
+              "the globe's real radius (m): larger = its shakes push harder": 0.12,
+              "spin: the cord's spring (twisting back)": 14,
+              "spin: the water's grip (twisting it round)": 2.5,
+              "rings when the clapper strikes faster than (rad/s)": 0.6,
+              "rings full at (rad/s)": 6,
+              "its note (Hz)": 1318,
+              "how loud": 0.65
+            },
+            "folders": {
+              "Its song (all of Jingle Bells: its words all over the glass, the sung word lit)": {
+                "controllers": {
+                  "begins this long after the bell comes (s)": 5.2,
+                  "on": true,
+                  "tempo (beats a minute)": 160,
+                  "how loud": 0.3,
+                  "rest between rounds (s)": 2.7,
+                  "the words: how far out (× the glass)": 0.94,
+                  "the words: lines, top to bottom": 10,
+                  "the words: lowest line at (°)": -41,
+                  "the words: highest line at (°)": 62,
+                  "the words: letter size (× a line)": 0.83,
+                  "the words not being sung: how pale (0 = as dark as the sung one)": 0.84,
+                  "turn the sung word round to the front": true,
+                  "…how quickly": 1.1,
+                  "the words: colour": "#080808"
+                },
+                "folders": {}
+              }
+            }
+          },
           "🎬 Film titles (first time a film scene is found)": {
             "controllers": {
               "Title style": "glass",
+              "Each film's own font (off = the house serif)": true,
+              "Its own font in capitals": false,
               "Every time a scene comes (not only the first)": false,
               "Shrinks from start to end (of its size)": 0.22,
               "Letters imperfect (0 clean … 3 rough)": 0.3,
@@ -703,11 +764,27 @@ export const DEFAULT_SETTINGS: any = {
               "Goes over (s)": 2.45,
               "Size (of the screen)": 0.085,
               "Up from the bottom": 0.125,
-              "Sparks a second": 305,
-              "Each film's own font (off = the house serif)": true,
-              "Its own font in capitals": false
+              "Sparks a second": 305
             },
             "folders": {
+              "Glass style (breath on the glass)": {
+                "controllers": {
+                  "the breath comes over (s)": 1.35,
+                  "the title is written over (s)": 1.4,
+                  "then held (s)": 1.8,
+                  "the mist dries away over (s)": 2.1,
+                  "mist: opacity": 0.91,
+                  "mist: width round the ball (×1.5 rad)": 0.95,
+                  "mist: height round the ball (×1.5 rad)": 0.7,
+                  "letters wipe the mist clean (0 … 1)": 0.83,
+                  "mist: thicker in the middle (0 even … 1)": 0.74,
+                  "mist: blotchy (0 even … 1)": 1,
+                  "year: size (× the reveal style's)": 1.7,
+                  "title: half-width round the ball (rad)": 1.08,
+                  "title: above the ball's middle (rad)": 0.09
+                },
+                "folders": {}
+              },
               "Reveal style (black → title → ink)": {
                 "controllers": {
                   "flash: its white fades to black over (s, the title comes in meanwhile)": 0.8,
@@ -725,6 +802,9 @@ export const DEFAULT_SETTINGS: any = {
                   "jingle: bells": 1,
                   "jingle: warm chord under them": 0.6,
                   "jingle: shimmer on top": 0.5,
+                  "jingle: fairy dust (tiny glints)": 0.7,
+                  "jingle: how many glints": 70,
+                  "jingle: air rising with the sweep": 0.35,
                   "film music: louder under the title (×)": 4,
                   "film music: back to its own level over (s, once the scene is there)": 3,
                   "jingle: the film's music held back under it for (s)": 1.2,
@@ -733,10 +813,7 @@ export const DEFAULT_SETTINGS: any = {
                   "icon flare: blooms at (s after the title starts)": 0.25,
                   "icon flare: lasts (s)": 1.8,
                   "title: goes over (s, as the ink opens)": 1,
-                  "title: starts going once the ink is this far open (0 … 1)": 0.35,
-                  "jingle: fairy dust (tiny glints)": 0.7,
-                  "jingle: how many glints": 70,
-                  "jingle: air rising with the sweep": 0.35
+                  "title: starts going once the ink is this far open (0 … 1)": 0.35
                 },
                 "folders": {
                   "Ghost title (huge, faint, behind)": {
@@ -745,26 +822,13 @@ export const DEFAULT_SETTINGS: any = {
                       "letters' height (of the screen: 1 = top to bottom)": 1,
                       "blur (of the screen height)": 0.009,
                       "how visible": 0.02,
-                      "fades in over (s)": 0.9,
                       "grows (bigger by this much a second: 0.06 = 6%)": 0.06,
-                      "fades as it grows (1 = gone once twice its size)": 1.6
+                      "fades as it grows (1 = gone once twice its size)": 1.6,
+                      "fades in over (s)": 0.9
                     },
                     "folders": {}
                   }
                 }
-              },
-              "Title frame": {
-                "controllers": {
-                  "Page frame: width at rest (px)": 12,
-                  "Page frame: width while the bands are in (px)": 12,
-                  "Page frame: inner corners rounded (px)": 12,
-                  "Bars: height (of the screen)": 0.13,
-                  "Bars: come in over (s)": 0.45,
-                  "Silent beat before the title (s)": 0.5,
-                  "Bars: go over (s)": 0.7,
-                  "Picture dimmed while it is up": 0.35
-                },
-                "folders": {}
               },
               "Gold dust behind the title (on the black)": {
                 "controllers": {
@@ -777,21 +841,16 @@ export const DEFAULT_SETTINGS: any = {
                 },
                 "folders": {}
               },
-              "Glass style (breath on the glass)": {
+              "Title frame": {
                 "controllers": {
-                  "the breath comes over (s)": 1.35,
-                  "the title is written over (s)": 1.4,
-                  "then held (s)": 1.8,
-                  "the mist dries away over (s)": 2.1,
-                  "mist: opacity": 0.91,
-                  "mist: width round the ball (×1.5 rad)": 0.95,
-                  "mist: height round the ball (×1.5 rad)": 0.7,
-                  "letters wipe the mist clean (0 … 1)": 0.83,
-                  "mist: thicker in the middle (0 even … 1)": 0.74,
-                  "mist: blotchy (0 even … 1)": 1,
-                  "year: size (× the reveal style's)": 1.7,
-                  "title: half-width round the ball (rad)": 1.08,
-                  "title: above the ball's middle (rad)": 0.09
+                  "Page frame: width at rest (px)": 12,
+                  "Page frame: width while the bands are in (px)": 12,
+                  "Page frame: inner corners rounded (px)": 12,
+                  "Bars: height (of the screen)": 0.13,
+                  "Bars: come in over (s)": 0.45,
+                  "Silent beat before the title (s)": 0.5,
+                  "Bars: go over (s)": 0.7,
+                  "Picture dimmed while it is up": 0.35
                 },
                 "folders": {}
               }
@@ -969,6 +1028,8 @@ export const DEFAULT_SETTINGS: any = {
                   "Santa, as he appears: text": "Hello, my friend… the snow tastes of sugar in here.",
                   "sweets: size (× a snow scrap)": 4.5,
                   "sweets: how many (share of the snow)": 0.07,
+                  "sweets: kept afloat, going round (0 = they settle)": 1,
+                  "sweets: how fast they go round": 0.22,
                   "silhouette: height (doorway = 0.86)": 0.675,
                   "silhouette: across": 0.002,
                   "silhouette: up": 0.042,
@@ -982,9 +1043,7 @@ export const DEFAULT_SETTINGS: any = {
                   "colour: dial marks and numbers": "#ffffff",
                   "colour: number in the middle": "#828282",
                   "colour: light when it opens": "#ffffff",
-                  "dial: rest on a number to take it (s)": 0.75,
-                  "sweets: kept afloat, going round (0 = they settle)": 1,
-                  "sweets: how fast they go round": 0.22
+                  "dial: rest on a number to take it (s)": 0.75
                 },
                 "folders": {}
               },
@@ -1099,8 +1158,8 @@ export const DEFAULT_SETTINGS: any = {
                   "shiver": 0.012,
                   "leans back": 0.06,
                   "band: stripes creep a second": 1.4,
-                  "lights back, door slams (s)": 6,
-                  "band: black and white swap (times a second, 0 = off)": 10
+                  "band: black and white swap (times a second, 0 = off)": 10,
+                  "lights back, door slams (s)": 6
                 },
                 "folders": {}
               },
@@ -1125,6 +1184,7 @@ export const DEFAULT_SETTINGS: any = {
                   "room: darkening in and out (s)": 0.5,
                   "picture: trembles while they are out (px)": 4,
                   "balls on the floor: leap with fright (m/s)": 3.2,
+                  "balls on the floor: tremble while they are out (0 = still)": 0.45,
                   "each one's trip (s)": 4.2,
                   "seconds between them": 0.35,
                   "how far round the glass": 1.16,
@@ -1146,12 +1206,145 @@ export const DEFAULT_SETTINGS: any = {
                   "sound: silence after (s)": 1.4,
                   "holes left in the table": true,
                   "holes: size": 2.6,
-                  "holes: breaking open (s)": 0.22,
-                  "balls on the floor: tremble while they are out (0 = still)": 0.45
+                  "holes: breaking open (s)": 0.22
                 },
                 "folders": {}
               }
             }
+          },
+          "🎀 Ribbons with the globe's moves (spin, lift, shake)": {
+            "controllers": {
+              "on": true,
+              "colour": "#c7c7c7",
+              "how bright (all)": 1,
+              "thickness (px)": 3.1,
+              "glow": 0.99,
+              "turns over along its length (a band)": 0.6,
+              "trails behind the globe by (s)": 0.22,
+              "grows in over (s)": 0.2,
+              "dies away over (s)": 0.5,
+              "spin: shows from (turns/s)": 0.25,
+              "spin: full at (turns/s)": 1.2,
+              "spin: ring size (× the base)": 1.3,
+              "spin: the base's middle (below the glass, × its radius)": 1.08,
+              "spin: the base's half-width (× the glass)": 0.82,
+              "spin: length (of a turn)": 0.75,
+              "spin faster: most rings stacked": 5,
+              "spin faster: all rings at (turns/s)": 1.6,
+              "spin faster: gap between rings (× the glass)": 0.16,
+              "lift: shows from (up speed)": 0.15,
+              "lift: full at (up speed)": 1.2,
+              "lift: turns round the glass on the way up": 1.6,
+              "lift: a wave takes (s) from the base to off the top": 1.25,
+              "lift: a new wave every (s) while it rises": 0.9,
+              "lift: ribbons in a wave": 3,
+              "lift: thickness (× the thickness)": 1.7,
+              "shake: shows from (speed)": 1.05,
+              "shake: full at (speed)": 2.2,
+              "shake: length (of a turn)": 0.6,
+              "round the glass at (× the glass)": 1.1,
+              "set down: rings across the floor": true,
+              "set down: from how hard (0 … 1)": 0.12,
+              "set down: how far they spread (× the base)": 2.2,
+              "set down: they last (s)": 1.1,
+              "set down: rings": 2,
+              "knocks: rings snap out round the glass": true,
+              "knocks: they last (s)": 0.35,
+              "knocks: how far out (× the glass)": 0.05,
+              "knocks: how much they ring": 0.035,
+              "scene change: bands wrap the globe": false,
+              "scene change: bands": 4,
+              "scene change: how much each leans": 0.68,
+              "taken hold of: rings close in round the glass": true,
+              "taken hold of: they start at (× the glass)": 1.26,
+              "taken hold of: they take (s)": 0.7,
+              "taken hold of: rings": 2,
+              "ornament pulled: a ribbon winds up its thread": true,
+              "ornament pulled: climbing speed": 1.1,
+              "ornament pulled: how wide round the thread (px)": 7,
+              "ornament pulled: coils on the way up": 9,
+              "let go: it falls back and rings (s)": 0.6
+            },
+            "folders": {
+              "Opacity of each": {
+                "controllers": {
+                  "spin: round the base": 0.51,
+                  "lift: up the glass": 0.52,
+                  "shake: round the glass": 0.48,
+                  "set down: rings on the floor": 0.18,
+                  "knocks: rings round the glass": 0.2,
+                  "scene change: bands wrapping the globe": 0.29,
+                  "taken hold of: rings closing in": 0.17,
+                  "ornament pulled / let go": 0.6
+                },
+                "folders": {}
+              }
+            }
+          },
+          "Near misses (almost right: the world shows it noticed)": {
+            "controllers": {
+              "on": true,
+              "Polar knocks short: the ground trembles (× the landing shake)": 0.5,
+              "one knock short: the train whistle far off (volume)": 0.3,
+              "Oz spin let go short: a gust of the tornado outside": 0.8,
+              "…dies away over (s)": 2.2,
+              "…and whirls the snow inside the globe (×)": 0.6,
+              "Wonka chimes: each right note lit and kept lit (how bright)": 1.2,
+              "scratching the glass: a hairline crack at this share of the way": 0.5,
+              "…and another at": 0.75,
+              "…its little tink (volume)": 0.15,
+              "88: spun close, sparks crackle over the glass (how much)": 1,
+              "…from this speed (mph)": 60,
+              "window shaken not quite enough: the picture jolts (×)": 0.6,
+              "…and the dark frame almost tips (degrees)": 1.2
+            },
+            "folders": {}
+          },
+          "🎥 Each film its own camera": {
+            "controllers": {
+              "on": true,
+              "how much, all of it (×)": 1,
+              "eases in / out over (s)": 1.5,
+              "Nightmare: the world tilted (rad)": 0.04,
+              "Wonka, NeverEnding: floating drift (rad)": 0.006,
+              "Polar: push in toward the train (0.12 = 12%)": 0.03,
+              "Polar: …over (s)": 10,
+              "Oz: looking up at the city (rad)": 0.014,
+              "Oz: crane shot, starts this much lower and closer": 0.004,
+              "Oz: …rises to its view over (s)": 2.5,
+              "Méliès: still frame, edges closing in like an iris": 0.71
+            },
+            "folders": {}
+          },
+          "Méliès shot as old film (frames a second, flicker)": {
+            "controllers": {
+              "frames a second (0 = smooth)": 16,
+              "the projector's light flickers": 0.18
+            },
+            "folders": {}
+          },
+          "Cuts on the beat (scene changes land on the music)": {
+            "controllers": {
+              "on": true,
+              "waits at most (s)": 0.3
+            },
+            "folders": {}
+          },
+          "Lens breathing (the picture grows a little as the focus racks)": {
+            "controllers": {
+              "on": true,
+              "at the most (0.035 = 3.5%)": 0.018
+            },
+            "folders": {}
+          },
+          "Startle (the scene inside jumps when the globe is set down hard)": {
+            "controllers": {
+              "on": true,
+              "how high": 0.035,
+              "how quick": 15,
+              "how soon it settles": 0.32
+            },
+            "folders": {}
           },
           "🎥 Rack focus (a film's scene comes in)": {
             "controllers": {
@@ -1159,22 +1352,18 @@ export const DEFAULT_SETTINGS: any = {
               "the picture starts this much closer": 0.15,
               "…and eases back over (s)": 2.5,
               "how soft, at most": 0.9,
+              "blur reads (focus; lens rain and tornado: 2 fewer; next visit)": 7,
+              "blur pattern turned pixel to pixel (0 = banded)": 1,
               "room: how soft once the focus is on the globe": 0.55,
               "globe soft before the pull (s)": 0.25,
               "the pull (s)": 1.3,
               "room stays soft (s)": 1.1,
-              "room sharpens again (s)": 1.4,
-              "blur reads (focus; lens rain and tornado: 2 fewer; next visit)": 7,
-              "blur pattern turned pixel to pixel (0 = banded)": 1
+              "room sharpens again (s)": 1.4
             },
             "folders": {}
           },
           "🎀 Hint ribbon (round what can be touched)": {
             "controllers": {
-              "break the glass (E05, E06, E30): zig-zag over the globe — strokes": 12,
-              "zig-zag: slant of each stroke": 0.45,
-              "zig-zag: size (× the glass)": 1.03,
-              "zig-zag: takes (s)": 4,
               "on": true,
               "every (s) — from": 5.4,
               "every (s) — to": 8.5,
@@ -1183,18 +1372,6 @@ export const DEFAULT_SETTINGS: any = {
               "size (× the thing)": 2,
               "times round": 2.65,
               "curl: flat … round": 0.74,
-              "flight: comes from / goes to this far off (× size)": 9,
-              "flight: share spent coming in (and going out)": 0.32,
-              "flight: how wide it bows": 1.59,
-              "fades in along the way in, out along the way out (of the way)": 0.9,
-              "thin at its far ends (× its thickness round the thing)": 0.15,
-              "strands": 2,
-              "delay between strands (s)": 0.45,
-              "lit at once (of each strand)": 0.38,
-              "thickness round the thing (px)": 2,
-              "glow behind": 1.05,
-              "sound: how loud": 0.8,
-              "sound: how high it glitters": 1.96,
               "round the base (Oz, the lesson's turn): ring flat … round": 0.2,
               "round the base: ring size (× the base)": 1.95,
               "round the base: shows behind the base (0 hidden … 1 all)": 0.08,
@@ -1208,6 +1385,10 @@ export const DEFAULT_SETTINGS: any = {
               "window edges: the picture shakes with it (px, 0 = still)": 7,
               "window edges: shakes for (s)": 1.4,
               "window edges: shake starts after (s)": 0.4,
+              "break the glass (E05, E06, E30): zig-zag over the globe — strokes": 12,
+              "zig-zag: slant of each stroke": 0.45,
+              "zig-zag: size (× the glass)": 1.03,
+              "zig-zag: takes (s)": 4,
               "lighthouse pirates (E08): across the globe, left to right — its wave (px)": 18,
               "across the globe: takes (s)": 2.4,
               "across the globe: the globe jolts (globe units)": 0.03,
@@ -1215,8 +1396,20 @@ export const DEFAULT_SETTINGS: any = {
               "emeralds (Oz): hop from stone to stone — leap height (px)": 90,
               "emeralds: curl round each stone (× the stone)": 2.2,
               "emeralds: whole hop takes (s)": 3.4,
+              "flight: comes from / goes to this far off (× size)": 9,
+              "flight: share spent coming in (and going out)": 0.32,
+              "flight: how wide it bows": 1.59,
+              "fades in along the way in, out along the way out (of the way)": 0.9,
+              "thin at its far ends (× its thickness round the thing)": 0.15,
+              "strands": 2,
+              "delay between strands (s)": 0.45,
+              "lit at once (of each strand)": 0.38,
+              "thickness round the thing (px)": 2,
+              "glow behind": 1.05,
               "colour (gold, as the clock’s)": "#e3b04b",
-              "also on its own, at random (off: only with the riddle at the foot)": false
+              "also on its own, at random (off: only with the riddle at the foot)": false,
+              "sound: how loud": 0.8,
+              "sound: how high it glitters": 1.96
             },
             "folders": {
               "The globe answers it (seen only, silent)": {
@@ -1285,6 +1478,7 @@ export const DEFAULT_SETTINGS: any = {
                   "The word rising out of it (a letter at a time: the hint)": {
                     "controllers": {
                       "word": "JINGLEBELLS",
+                      "its letters scrambled (a new order each time round)": true,
                       "between letters (s)": 0.44,
                       "how fast they rise": 0.14,
                       "letter size": 0.064,
@@ -1533,11 +1727,11 @@ export const DEFAULT_SETTINGS: any = {
                   "tornado: carried up from (s)": 2.4,
                   "tornado: spin for (s)": 2.5,
                   "tornado: at least this fast (turns a second)": 0.6,
+                  "tornado: turns the globe round (turns a second, at its height)": 0.9,
                   "globe turning now": "0.00 turns/s · fast for 0.0 s",
                   "tornado: settle after (s)": 2.6,
                   "tornado: how hard things fall": 7,
-                  "tornado: globe bounce": 0.3,
-                  "tornado: turns the globe round (turns a second, at its height)": 0.9
+                  "tornado: globe bounce": 0.3
                 },
                 "folders": {
                   "Tornado: the broken glass on the floor": {
@@ -1870,156 +2064,6 @@ export const DEFAULT_SETTINGS: any = {
                   "3D word: size (smaller number = bigger)": 2.6,
                   "3D word: how much the ball bends it": 0.8,
                   "3D word: depth (0 middle, 1 glass front, more = pops out)": 0.13
-                },
-                "folders": {}
-              }
-            }
-          },
-          "🫖 Idle habits (left alone, each scene does a small thing now and then)": {
-            "controllers": {
-              "on": true,
-              "every (s) — from": 10,
-              "every (s) — to": 15,
-              "only after the globe is left alone for (s)": 3,
-              "how big (1 = as designed)": 1,
-              "lighthouse: the keeper walks past the lamp": true,
-              "igloo: someone moves past the lamp inside": true,
-              "music box: the dancer shifts her pose": true,
-              "crooked clock: the tower creaks and rocks back": true,
-              "model house: a curtain twitches in a window": true,
-              "plasma: a filament reaches out on its own": true
-            },
-            "folders": {}
-          },
-          "🎥 Each film its own camera": {
-            "controllers": {
-              "on": true,
-              "how much, all of it (×)": 1,
-              "eases in / out over (s)": 1.5,
-              "Nightmare: the world tilted (rad)": 0.04,
-              "Wonka, NeverEnding: floating drift (rad)": 0.006,
-              "Polar: push in toward the train (0.12 = 12%)": 0.03,
-              "Polar: …over (s)": 10,
-              "Oz: looking up at the city (rad)": 0.014,
-              "Oz: crane shot, starts this much lower and closer": 0.004,
-              "Oz: …rises to its view over (s)": 2.5,
-              "Méliès: still frame, edges closing in like an iris": 0.71
-            },
-            "folders": {}
-          },
-          "Lens breathing (the picture grows a little as the focus racks)": {
-            "controllers": {
-              "on": true,
-              "at the most (0.035 = 3.5%)": 0.018
-            },
-            "folders": {}
-          },
-          "Startle (the scene inside jumps when the globe is set down hard)": {
-            "controllers": {
-              "on": true,
-              "how high": 0.035,
-              "how quick": 15,
-              "how soon it settles": 0.32
-            },
-            "folders": {}
-          },
-          "Near misses (almost right: the world shows it noticed)": {
-            "controllers": {
-              "…from this speed (mph)": 60,
-              "on": true,
-              "Polar knocks short: the ground trembles (× the landing shake)": 0.5,
-              "one knock short: the train whistle far off (volume)": 0.3,
-              "Oz spin let go short: a gust of the tornado outside": 0.8,
-              "…dies away over (s)": 2.2,
-              "…and whirls the snow inside the globe (×)": 0.6,
-              "Wonka chimes: each right note lit and kept lit (how bright)": 1.2,
-              "scratching the glass: a hairline crack at this share of the way": 0.5,
-              "…and another at": 0.75,
-              "…its little tink (volume)": 0.15,
-              "88: spun close, sparks crackle over the glass (how much)": 1,
-              "window shaken not quite enough: the picture jolts (×)": 0.6,
-              "…and the dark frame almost tips (degrees)": 1.2
-            },
-            "folders": {}
-          },
-          "Méliès shot as old film (frames a second, flicker)": {
-            "controllers": {
-              "frames a second (0 = smooth)": 16,
-              "the projector's light flickers": 0.18
-            },
-            "folders": {}
-          },
-          "Cuts on the beat (scene changes land on the music)": {
-            "controllers": {
-              "on": true,
-              "waits at most (s)": 0.3
-            },
-            "folders": {}
-          },
-          "🎀 Ribbons with the globe's moves (spin, lift, shake)": {
-            "controllers": {
-              "on": true,
-              "colour": "#c7c7c7",
-              "how bright (all)": 1,
-              "thickness (px)": 3.1,
-              "glow": 0.99,
-              "turns over along its length (a band)": 0.6,
-              "trails behind the globe by (s)": 0.22,
-              "grows in over (s)": 0.2,
-              "dies away over (s)": 0.5,
-              "spin: shows from (turns/s)": 0.25,
-              "spin: full at (turns/s)": 1.2,
-              "spin: ring size (× the base)": 1.3,
-              "spin: the base's middle (below the glass, × its radius)": 1.08,
-              "spin: the base's half-width (× the glass)": 0.82,
-              "spin: length (of a turn)": 0.75,
-              "lift: shows from (up speed)": 0.15,
-              "lift: full at (up speed)": 1.2,
-              "lift: turns round the glass on the way up": 1.6,
-              "lift: a wave takes (s) from the base to off the top": 1.25,
-              "lift: a new wave every (s) while it rises": 0.9,
-              "lift: ribbons in a wave": 3,
-              "lift: thickness (× the thickness)": 1.7,
-              "shake: shows from (speed)": 1.05,
-              "shake: full at (speed)": 2.2,
-              "shake: length (of a turn)": 0.6,
-              "round the glass at (× the glass)": 1.1,
-              "set down: rings across the floor": true,
-              "set down: from how hard (0 … 1)": 0.12,
-              "set down: how far they spread (× the base)": 2.2,
-              "set down: they last (s)": 1.1,
-              "set down: rings": 2,
-              "knocks: rings snap out round the glass": true,
-              "knocks: they last (s)": 0.35,
-              "knocks: how far out (× the glass)": 0.05,
-              "knocks: how much they ring": 0.035,
-              "scene change: bands wrap the globe": false,
-              "scene change: bands": 4,
-              "scene change: how much each leans": 0.68,
-              "taken hold of: rings close in round the glass": true,
-              "taken hold of: they start at (× the glass)": 1.26,
-              "taken hold of: they take (s)": 0.7,
-              "taken hold of: rings": 2,
-              "ornament pulled: a ribbon winds up its thread": true,
-              "ornament pulled: climbing speed": 1.1,
-              "ornament pulled: how wide round the thread (px)": 7,
-              "ornament pulled: coils on the way up": 9,
-              "let go: it falls back and rings (s)": 0.6,
-              "spin faster: most rings stacked": 5,
-              "spin faster: all rings at (turns/s)": 1.6,
-              "spin faster: gap between rings (× the glass)": 0.16
-            },
-            "folders": {
-              "Opacity of each": {
-                "controllers": {
-                  "spin: round the base": 0.51,
-                  "lift: up the glass": 0.52,
-                  "shake: round the glass": 0.48,
-                  "set down: rings on the floor": 0.18,
-                  "knocks: rings round the glass": 0.2,
-                  "scene change: bands wrapping the globe": 0.29,
-                  "taken hold of: rings closing in": 0.17,
-                  "ornament pulled / let go": 0.6
                 },
                 "folders": {}
               }
@@ -2357,17 +2401,17 @@ export const DEFAULT_SETTINGS: any = {
           "Oz: its brightness": 0.68,
           "Polar: ticket width (next visit)": 1.5,
           "Polar: ticket turns to and fro (rad)": 0.32,
+          "Polar: ticket lags in the glycerine (s, 0 = none)": 0.6,
+          "Polar: BELIEVE hole rims (0 = black, 1 = white)": 0,
+          "Polar: how far the shaken ticket may reach (1 = the glass)": 0.9,
+          "Polar: ticket bends as the globe is spun (0 = flat)": 0.5,
           "Polar: ticket brightness": 1.4,
           "Polar: BELIEVE on the ticket, down from the middle (next visit)": 0,
           "Polar: BELIEVE size (next visit)": 1.3,
           "Polar: BELIEVE turned (°, next visit)": -7,
           "Polar: BELIEVE punched-hole size (next visit)": 1,
           "Polar: BELIEVE punched in over (s)": 2.4,
-          "idle smoke may come over a film": false,
-          "Polar: ticket lags in the glycerine (s, 0 = none)": 0.6,
-          "Polar: BELIEVE hole rims (0 = black, 1 = white)": 0,
-          "Polar: how far the shaken ticket may reach (1 = the glass)": 0.9,
-          "Polar: ticket bends as the globe is spun (0 = flat)": 0.5
+          "idle smoke may come over a film": false
         },
         "folders": {}
       },
@@ -2407,14 +2451,20 @@ export const DEFAULT_SETTINGS: any = {
           "hint: line ripple speed": 10.1,
           "hint: line ripple size": 0.58,
           "recorded hint voices: volume": 1,
-          "about sign: line 1": "Snowreel",
+          "about sign: line 1": "SNOWREEL",
           "about sign: line 2": "A snow globe that dreams in films.",
           "about sign: line 3": "Shake it. Spin it. Hold it still.",
           "about sign: line 4": "Seven films, thirty-five secrets.",
           "about sign: line 5": "Pull, knock, play — shake the world.",
-          "about sign: line 6": "An Unknown Christmas Experiment",
-          "about sign: text size": 1,
-          "about sign: room round the globe goes dark": 1
+          "about sign: line 6": "",
+          "about sign: text size": 1.43,
+          "about sign: room round the globe goes dark": 1,
+          "about links: LinkedIn": "https://www.linkedin.com/in/andreagiuffrida",
+          "about links: X": "https://x.com/unkn0wn_coder",
+          "about links: Muzli": "https://me.muz.li/unknown",
+          "about links: icon size (× letter size; next opening)": 0.75,
+          "about links: gap between (× letter size; next opening)": 0.7,
+          "about links: space above them (× letter size; next opening)": 0.35
         },
         "folders": {}
       },
@@ -2432,6 +2482,7 @@ export const DEFAULT_SETTINGS: any = {
           "how jagged the broken rim (× radius)": 0.14,
           "glass thickness (× radius)": 0.029,
           "shards (about 2× this)": 10,
+          "tiny crumbs from where it gave": 40,
           "burst force": 2.95,
           "shards tumble": 10,
           "slow motion at the burst (× speed)": 0.69,
@@ -2440,10 +2491,25 @@ export const DEFAULT_SETTINGS: any = {
           "bounce off the floor": 0.3,
           "broken glass brightness": 1.31,
           "picture jolts at the burst (px)": 7,
-          "sound: cracks and shatter (volume)": 0.8,
-          "tiny crumbs from where it gave": 40
+          "sound: cracks and shatter (volume)": 0.8
         },
         "folders": {
+          "Water running down the glass (beads on the lens)": {
+            "controllers": {
+              "on": true,
+              "how many at the break": 0.75,
+              "size (× a bead)": 0.6,
+              "grip: how heavy a bead must be to slide": 0.9,
+              "slide speed": 0.5,
+              "wanders left and right": 0,
+              "specks hold it (stop-start)": 0.6,
+              "leaves tiny beads behind": 0.5,
+              "how much each bends the picture": 0.22,
+              "water keeps seeping for (s)": 6,
+              "then dries over (s)": 10
+            },
+            "folders": {}
+          },
           "Oz: the witch's hat melts": {
             "controllers": {
               "on": true,
@@ -2464,22 +2530,6 @@ export const DEFAULT_SETTINGS: any = {
               "melt: wobble": 1,
               "pool darkness": 0.04,
               "steam": 1.8
-            },
-            "folders": {}
-          },
-          "Water running down the glass (beads on the lens)": {
-            "controllers": {
-              "on": true,
-              "how many at the break": 0.75,
-              "size (× a bead)": 0.6,
-              "grip: how heavy a bead must be to slide": 0.9,
-              "slide speed": 0.5,
-              "wanders left and right": 0,
-              "specks hold it (stop-start)": 0.6,
-              "leaves tiny beads behind": 0.5,
-              "how much each bends the picture": 0.22,
-              "water keeps seeping for (s)": 6,
-              "then dries over (s)": 10
             },
             "folders": {}
           }
@@ -2528,17 +2578,6 @@ export const DEFAULT_SETTINGS: any = {
           "midnight bell: how soon it settles": 1.1
         },
         "folders": {
-          "Midnight: bats loose in the room": {
-            "controllers": {
-              "on": true,
-              "how many": 41,
-              "size (× the globe)": 0.42,
-              "speed": 1.4,
-              "they come out over (s)": 1.45,
-              "wing poses a second": 11
-            },
-            "folders": {}
-          },
           "Clockwork inside (going train, strike)": {
             "controllers": {
               "size of the whole movement (rebuilds the scene)": 1.33,
@@ -2595,6 +2634,17 @@ export const DEFAULT_SETTINGS: any = {
               "how quickly they come back to the front": 0.9
             },
             "folders": {}
+          },
+          "Midnight: bats loose in the room": {
+            "controllers": {
+              "on": true,
+              "how many": 41,
+              "size (× the globe)": 0.42,
+              "speed": 1.4,
+              "they come out over (s)": 1.45,
+              "wing poses a second": 11
+            },
+            "folders": {}
           }
         }
       },
@@ -2619,6 +2669,32 @@ export const DEFAULT_SETTINGS: any = {
           "the room behind: blur (px)": 6
         },
         "folders": {
+          "Glass collection (the share button: the globe cracks in seven)": {
+            "controllers": {
+              "which break (0 = a different one each time)": 0,
+              "slow motion (× the timing; more = slower)": 0.45,
+              "glass thickness (× radius; cut anew on next opening)": 0.075,
+              "pieces: how far they slide apart": 0.005,
+              "pieces: pushed out from the middle": 0.004,
+              "pieces: lift clear of the base once burst (× radius)": 0.12,
+              "pieces: how far each tips (its sides show)": 0.08,
+              "pieces: how far each turns (rad)": 0.055,
+              "pieces: drifting once parted (0 = still)": 1,
+              "the burst: flash, ring of light, jolt": 1.05,
+              "closes up again (s)": 0.6,
+              "the room goes this dark (over 1: toward black)": 1.17,
+              "\"Make my postcard\": how far below the globe's middle (× radius; about 0.9 = on the base)": 1,
+              "secrets round the globe: how far out (× radius)": 1.14,
+              "secrets round the globe: icon size (px; next opening)": 18,
+              "glass: bends what is behind it": 0.08,
+              "glass: the room reflected in it": 1.8,
+              "glass: its broken sides, how bright": 2.86,
+              "films: how bright in the glass": 1.12,
+              "cracks: width": 0.0017,
+              "hairline cracks round the blow": 0.61
+            },
+            "folders": {}
+          },
           "Ranks (by points)": {
             "controllers": {
               "1: name": "Snowflake",
@@ -2641,33 +2717,10 @@ export const DEFAULT_SETTINGS: any = {
               "6: Santa's line": "Steady hands. The night is yours.",
               "7: name": "Santa Claus",
               "7: from points": 150,
-              "7: Santa's line": "Ho. You have seen it all."
-            },
-            "folders": {}
-          },
-          "Glass collection (the share button: the globe cracks in seven)": {
-            "controllers": {
-              "which break (0 = a different one each time)": 0,
-              "slow motion (× the timing; more = slower)": 0.45,
-              "glass thickness (× radius; cut anew on next opening)": 0.075,
-              "pieces: how far they slide apart": 0.005,
-              "pieces: pushed out from the middle": 0.004,
-              "pieces: lift clear of the base once burst (× radius)": 0.32,
-              "pieces: how far each tips (its sides show)": 0.08,
-              "pieces: how far each turns (rad)": 0.055,
-              "pieces: drifting once parted (0 = still)": 1,
-              "the burst: flash, ring of light, jolt": 1.05,
-              "closes up again (s)": 0.6,
-              "the room goes this dark (over 1: toward black)": 1.17,
-              "\"Make my postcard\": how far below the globe's middle (× radius; about 0.9 = on the base)": 1,
-              "glass: bends what is behind it": 0.08,
-              "glass: the room reflected in it": 1.8,
-              "glass: its broken sides, how bright": 2.86,
-              "films: how bright in the glass": 1.12,
-              "cracks: width": 0.0017,
-              "hairline cracks round the blow": 0.61,
-              "secrets round the globe: how far out (× radius)": 1.14,
-              "secrets round the globe: icon size (px; next opening)": 18
+              "7: Santa's line": "Ho. You have seen it all.",
+              "8: name": "Christmas Legend",
+              "8: from points": 200,
+              "8: Santa's line": "They will tell stories of you."
             },
             "folders": {}
           }
@@ -2675,6 +2728,9 @@ export const DEFAULT_SETTINGS: any = {
       },
       "🔎 Bottom icons and found counter": {
         "controllers": {
+          "a new icon (3D glasses): celebrated for (s)": 2.5,
+          "a new icon: gold ribbon, times round it": 1.3,
+          "a new icon: gold ribbon, strands": 2,
           "shown": true,
           "score so far (not shown yet)": 0,
           "score: points a film": 10,
@@ -2685,17 +2741,15 @@ export const DEFAULT_SETTINGS: any = {
           "found: how far the burst flies": 1.3,
           "all bottom icons: height (px)": 16,
           "wide icons drawn shorter, to look even (0 = same height)": 1,
+          "hint button (bottom middle): size (× the other icons)": 2,
+          "hint button: room above it for the gold words (px)": 10,
           "all bottom icons: gap between (px)": 24,
+          "all bottom icons: extra click area round each (px)": 10,
           "all bottom icons: distance from the sides (px)": 32,
           "all bottom icons: distance from the bottom (px)": 22,
           "top-left line: colour": "#b5b5b5",
           "top-left line: opacity": 0.75,
-          "secrets: out of": 35,
-          "hint button (bottom middle): size (× the other icons)": 2,
-          "hint button: room above it for the gold words (px)": 10,
-          "a new icon (3D glasses): celebrated for (s)": 2.5,
-          "a new icon: gold ribbon, times round it": 1.3,
-          "a new icon: gold ribbon, strands": 2
+          "secrets: out of": 35
         },
         "folders": {
           "Secrets: points": {
@@ -2776,6 +2830,47 @@ export const DEFAULT_SETTINGS: any = {
         },
         "folders": {}
       },
+      "⏳ Preloader: the choice of sound, under the globe once loaded (next load)": {
+        "controllers": {
+          "on (off: straight in, sound as last time)": true,
+          "once loaded: the globe rises (px), the choice with it": 24,
+          "the whole block: under the globe (× its radius)": 0.96,
+          "the line: above the choice (px)": 4,
+          "the hairlines and bell: up (−) / down (+) against the words (px)": 0,
+          "the line (the promise)": "Best with sound. Headphones, even better.",
+          "words: with sound (gold)": "With sound",
+          "words: in silence": "In silence"
+        },
+        "folders": {}
+      },
+      "🌐 Everything found: the collection opens, its share the holographic gold card": {
+        "controllers": {},
+        "folders": {
+          "Gold in the collection's broken sides (the glass's thickness)": {
+            "controllers": {
+              "on": true,
+              "how gold": 1,
+              "gold where lit": "#f0c46a",
+              "gold in shade": "#b07a22",
+              "the found films' pictures gold too": true,
+              "…how gold": 0.85
+            },
+            "folders": {}
+          },
+          "The holographic card": {
+            "controllers": {
+              "gold foil bands: strength": 0.42,
+              "fine grating lines": 0.1,
+              "glare where the light falls": 0.4,
+              "glints (next opening)": 60,
+              "how far it tilts (°)": 14,
+              "its title (next opening)": "Merry Christmas!",
+              "its line at the foot (next opening)": "Snowreel — An Unknown Christmas Experiment"
+            },
+            "folders": {}
+          }
+        }
+      },
       "🎬 Title card and lesson": {
         "controllers": {
           "on (after the preloader)": true,
@@ -2806,76 +2901,10 @@ export const DEFAULT_SETTINGS: any = {
           "step V: after the press, the riddle read for (s) before step VI": 4
         },
         "folders": {
-          "Step words (| breaks the line)": {
-            "controllers": {
-              "step I: shake": "Take hold of the globe,|and shake it",
-              "step II: the gold ribbon": "Where a gold ribbon curls,|something is hidden",
-              "step III: turn": "Drag or scroll sideways|to turn it round",
-              "step IV: hold": "Hold it still, and the clock|tells its secrets",
-              "step V: the hint button": "Lost? The glass below|whispers a hint for this scene",
-              "step VI: drop it three times": "Lift the globe, and drop it|three times in a row"
-            },
-            "folders": {}
-          },
-          "Title (the opening, cut like a trailer: three cards quickening, flashes of the globe, the name slammed in)": {
-            "controllers": {
-              "speed (× all its timings)": 1,
-              "the first shot of the globe at (s)": 0.35,
-              "card 1 is up for (s)": 0.75,
-              "card 1, then the globe flashes for (s)": 0.16,
-              "card 2 is up for (s)": 0.65,
-              "card 2, then the globe flashes for (s)": 0.13,
-              "card 3 is up for (s)": 0.78,
-              "card 3, then the globe flashes for (s)": 0.1,
-              "a beat of black before the slam (s)": 0.71,
-              "the name held before the ink (s)": 1.6,
-              "the name: the globe starts this close (× size), settling to 1 by the ink": 1.05,
-              "the cards: how much each grows or shrinks while up": 0,
-              "the name's spacing (× its height)": 0.22,
-              "the globe glimpsed under the cards (0 = black)": 0.12,
-              "the globe in a flash: how bright": 0.85,
-              "the red glow round the words (film's halation)": 0,
-              "film grain on the black": 0.05,
-              "card 1 (| = new line)": "Seven films",
-              "card 1: colour": "#f4efe6",
-              "card 1: size (× screen height)": 0.025,
-              "card 2 (| = new line)": "One globe",
-              "card 2: colour": "#f4efe6",
-              "card 2: size (× screen height)": 0.025,
-              "card 3 (| = new line)": "Can you find|them all?",
-              "card 3: colour": "#f4efe6",
-              "card 3: size (× screen height)": 0.025,
-              "the name (| = new line)": "SNOWREEL",
-              "the name: colour": "#f4efe6",
-              "the name: size (× screen height)": 0.05,
-              "the globe first: how many quick shots (0 = none)": 6,
-              "…each shot lasts (s)": 0.16,
-              "…then black before the first card (s)": 0.15,
-              "…how bright the globe is in them": 0.8,
-              "…each drifts in this much while up": 0.06,
-              "card 3 comes in as ink, soaking into its outline": false,
-              "the name comes in as ink, too": true,
-              "…the ink soaks in over (s)": 1,
-              "cards 1–3: the globe framed anew under each (and cut again at its flash; not under the name)": true,
-              "cards 1–3: each framing drifts in this much": 0.08,
-              "as the name lands: the shake's white ribbons whip round the globe": true,
-              "…after the name (s)": 0,
-              "…for (s)": 0.9,
-              "…as hard as a shake this fast (globe units/s; 3 = full)": 3.6,
-              "under the name, in mono (empty: none)": "An unknown Christmas experience",
-              "under the name: colour": "#9d978d",
-              "under the name: size (× screen height)": 0.012,
-              "under the name: spacing (× its size)": 0.08,
-              "under the name: gap below the name (px at 720 high)": 8,
-              "under the name: comes in after the name (s)": 0.25,
-              "under the name: fades in over (s)": 1.2
-            },
-            "folders": {}
-          },
           "Lesson: its words written in breath on the glass (the breath stays; done, they fade back into it)": {
             "controllers": {
               "on (off: the words on the card)": true,
-              "the breath spreads over (s)": 1.8,
+              "the breath spreads over (s)": 0.6,
               "the words written over (s)": 1.3,
               "a step done: its words fade back into the mist over (s)": 0.6,
               "the end: the breath dries away over (s)": 1.2,
@@ -2890,6 +2919,72 @@ export const DEFAULT_SETTINGS: any = {
               "black smoke in the glass behind the words": 0.16,
               "the room's dark meanwhile (× the lesson's)": 0.35,
               "the breath: size": 2
+            },
+            "folders": {}
+          },
+          "Title (the opening, cut like a trailer: three cards quickening, flashes of the globe, the name slammed in)": {
+            "controllers": {
+              "speed (× all its timings)": 1,
+              "the first shot of the globe at (s)": 0.35,
+              "the globe first: how many quick shots (0 = none)": 6,
+              "…each shot lasts (s)": 0.16,
+              "…then black before the first card (s)": 0.15,
+              "…how bright the globe is in them": 0.8,
+              "…each drifts in this much while up": 0.06,
+              "cards 1–3: the globe framed anew under each (and cut again at its flash; not under the name)": true,
+              "cards 1–3: each framing drifts in this much": 0.08,
+              "card 1 is up for (s)": 0.75,
+              "card 1, then the globe flashes for (s)": 0.16,
+              "card 2 is up for (s)": 0.65,
+              "card 2, then the globe flashes for (s)": 0.13,
+              "card 3 is up for (s)": 0.78,
+              "card 3, then the globe flashes for (s)": 0.1,
+              "a beat of black before the slam (s)": 0.71,
+              "the name held before the ink (s)": 1.6,
+              "the name: the globe starts this close (× size), settling to 1 by the ink": 1.05,
+              "the cards: how much each grows or shrinks while up": 0,
+              "card 1 (| = new line)": "Seven films",
+              "card 1: colour": "#f4efe6",
+              "card 1: size (× screen height)": 0.025,
+              "card 2 (| = new line)": "One globe",
+              "card 2: colour": "#f4efe6",
+              "card 2: size (× screen height)": 0.025,
+              "card 3 (| = new line)": "Can you find|them all?",
+              "card 3: colour": "#f4efe6",
+              "card 3: size (× screen height)": 0.025,
+              "card 3 comes in as ink, soaking into its outline": false,
+              "the name comes in as ink, too": true,
+              "…the ink soaks in over (s)": 1,
+              "the name (| = new line)": "SNOWREEL",
+              "the name: colour": "#f4efe6",
+              "the name: size (× screen height)": 0.05,
+              "as the name lands: the shake's white ribbons whip round the globe": true,
+              "…after the name (s)": 0,
+              "…for (s)": 0.9,
+              "…as hard as a shake this fast (globe units/s; 3 = full)": 3.6,
+              "under the name, in mono (empty: none)": "An unknown Christmas experience",
+              "under the name: colour": "#9d978d",
+              "under the name: size (× screen height)": 0.012,
+              "under the name: spacing (× its size)": 0.08,
+              "under the name: gap below the name (px at 720 high)": 8,
+              "under the name: comes in after the name (s)": 0.25,
+              "under the name: fades in over (s)": 1.2,
+              "the name's spacing (× its height)": 0.22,
+              "the globe glimpsed under the cards (0 = black)": 0.12,
+              "the globe in a flash: how bright": 0.85,
+              "the red glow round the words (film's halation)": 0,
+              "film grain on the black": 0.05
+            },
+            "folders": {}
+          },
+          "Step words (| breaks the line)": {
+            "controllers": {
+              "step I: shake": "Take hold of the globe,|and shake it",
+              "step II: the gold ribbon": "Where a gold ribbon curls,|something is hidden",
+              "step III: turn": "Drag or scroll sideways|to turn it round",
+              "step IV: hold": "Hold it still, and the clock|tells its secrets",
+              "step V: the hint button": "Lost? The glass below|whispers a hint for this scene",
+              "step VI: drop it three times": "Lift the globe, and drop it|three times in a row"
             },
             "folders": {}
           }
@@ -2914,8 +3009,19 @@ export const DEFAULT_SETTINGS: any = {
           "room goes this dark (1 = as the about sign)": 1.11,
           "…and inside a film's scene, this dark": 1.65,
           "secrets found: icon colour": "#ffffff",
+          "this scene's secrets: gold (marker, icon, riddle)": "#e3b04b",
+          "this scene's secrets: marker and icon paler (the grade deepens their gold)": 0.35,
+          "this scene's secrets: marker longer (×)": 1.6,
+          "this scene's secrets: marker bolder (×)": 2.5,
+          "clock's words: clean letters (0 rusty edge … 1 clean)": 1,
+          "clock's words: brightness (×)": 1.6,
+          "clock's words: edge softness (smooth, not stepped)": 0.16,
+          "clock's words: keep their size (no slow shrink)": true,
+          "words drawn small (low resolution): keep thin strokes": 0.09,
           "secrets found: icon opacity": 1,
           "smoke in the glass: how much it shows through the dark (×)": 1,
+          "smoke in the glass: held back after it opens (s, the shockwave first)": 0,
+          "smoke in the glass: then fills in over (s)": 1.2,
           "music drops to (× while open)": 0.82,
           "sound: opening — breath and bell (volume)": 0.7,
           "tick: big markers (volume, 0 = silent)": 0,
@@ -2934,18 +3040,7 @@ export const DEFAULT_SETTINGS: any = {
           "hints: letter size (all hints and the opening line)": 175,
           "hints: letter size of the films' riddles": 200,
           "secrets: show their icons at the small markers (off: ?)": false,
-          "secrets' icons at the small markers: height (px)": 32,
-          "this scene's secrets: gold (marker, icon, riddle)": "#e3b04b",
-          "this scene's secrets: marker and icon paler (the grade deepens their gold)": 0.35,
-          "this scene's secrets: marker longer (×)": 1.6,
-          "this scene's secrets: marker bolder (×)": 2.5,
-          "clock's words: clean letters (0 rusty edge … 1 clean)": 1,
-          "clock's words: brightness (×)": 1.6,
-          "clock's words: edge softness (smooth, not stepped)": 0.16,
-          "clock's words: keep their size (no slow shrink)": true,
-          "words drawn small (low resolution): keep thin strokes": 0.09,
-          "smoke in the glass: held back after it opens (s, the shockwave first)": 0,
-          "smoke in the glass: then fills in over (s)": 1.2
+          "secrets' icons at the small markers: height (px)": 32
         },
         "folders": {
           "Secrets found: their picture in the glass": {
@@ -2964,6 +3059,39 @@ export const DEFAULT_SETTINGS: any = {
               "contrast": 1.15,
               "size (× the glass)": 1,
               "fades in and out (s)": 0.7
+            },
+            "folders": {}
+          },
+          "Shockwave as it opens": {
+            "controllers": {
+              "on": true,
+              "ring shoves the picture (screen heights)": 0.011,
+              "radial blur behind the ring (screen heights)": 0.036,
+              "whole picture blurred toward the globe at first": 0.018,
+              "ring thickness (screen heights)": 0.26,
+              "how far it runs (screen heights)": 0.75,
+              "how long (s)": 2.45
+            },
+            "folders": {}
+          },
+          "Legend at the foot (what gold means)": {
+            "controllers": {
+              "show it": true,
+              "words (| or / = new line)": "Hidden in this scene/Click a gold hand to know more",
+              "comes in after the clock opens (s)": 0.6,
+              "fade (s)": 0.6,
+              "opacity": 0.95,
+              "now and then outside the clock: a riddle of something hidden here": true,
+              "hint button: its riddle stays up for (s)": 4,
+              "hint button: when nothing is left here, it says": "Everything in this scene has been discovered",
+              "reminder: first after a scene comes (s)": 3,
+              "reminder: then every (s)": 5,
+              "reminder: stays up (s)": 3,
+              "reminder: not until this long after the clock closes (s)": 2,
+              "riddle: its soft sparkle sound (0 = none)": 0.05,
+              "gold sparks popping up off the words (0 = none)": 16,
+              "sparks: how high (px)": 46,
+              "sparks: last (s)": 1.3
             },
             "folders": {}
           },
@@ -3004,39 +3132,6 @@ export const DEFAULT_SETTINGS: any = {
               "E33 · The paper frog croaks (| = new line)": "Folded paper has a voice too. Give the frog a poke.",
               "E34 · Lighthouse: the baubles float (| = new line)": "When the sea comes ashore, drop a bauble into it.",
               "E35 · Méliès: the print coloured by hand (| = new line)": "Once the rocket is in the moon's eye, pull the moon's cord for paint."
-            },
-            "folders": {}
-          },
-          "Shockwave as it opens": {
-            "controllers": {
-              "on": true,
-              "ring shoves the picture (screen heights)": 0.011,
-              "radial blur behind the ring (screen heights)": 0.036,
-              "whole picture blurred toward the globe at first": 0.018,
-              "ring thickness (screen heights)": 0.26,
-              "how far it runs (screen heights)": 0.75,
-              "how long (s)": 2.45
-            },
-            "folders": {}
-          },
-          "Legend at the foot (what gold means)": {
-            "controllers": {
-              "show it": true,
-              "words (| or / = new line)": "Hidden in this scene/Click a gold hand to know more",
-              "comes in after the clock opens (s)": 0.6,
-              "fade (s)": 0.6,
-              "opacity": 0.95,
-              "now and then outside the clock: a riddle of something hidden here": true,
-              "hint button: its riddle stays up for (s)": 4,
-              "hint button: when nothing is left here, it says": "Everything in this scene has been discovered",
-              "reminder: first after a scene comes (s)": 3,
-              "reminder: then every (s)": 5,
-              "reminder: stays up (s)": 3,
-              "reminder: not until this long after the clock closes (s)": 2,
-              "riddle: its soft sparkle sound (0 = none)": 0.05,
-              "gold sparks popping up off the words (0 = none)": 16,
-              "sparks: how high (px)": 46,
-              "sparks: last (s)": 1.3
             },
             "folders": {}
           }
@@ -3121,6 +3216,24 @@ export const DEFAULT_SETTINGS: any = {
             },
             "folders": {}
           },
+          "Chromatic aberration (menu click, shake, lift)": {
+            "controllers": {
+              "on": true,
+              "menu opening: split along its ring (screen heights)": 0.005,
+              "menu opening: lasts (s)": 0.55,
+              "shake: split at the edge (screen heights)": 0.005,
+              "shake: from (speed)": 0.25,
+              "shake: full at (speed)": 2.4,
+              "lift: split up and down (screen heights)": 0.005,
+              "lift: from (up speed)": 0.45,
+              "lift: full at (up speed)": 1.15,
+              "comes in (faster →)": 3.5,
+              "goes (faster →)": 3,
+              "colour one way": "#621fff",
+              "colour the other way": "#ff1fb8"
+            },
+            "folders": {}
+          },
           "Film dirt": {
             "controllers": {
               "dirt: specks and hairs": 0.23,
@@ -3139,18 +3252,6 @@ export const DEFAULT_SETTINGS: any = {
             }
           }
         }
-      },
-      "⏳ Preloader: the choice of sound, under the globe once loaded (next load)": {
-        "controllers": {
-          "on (off: straight in, sound as last time)": true,
-          "the line (the promise)": "Best with sound. Headphones, even better.",
-          "the whole block: under the globe (× its radius)": 0.96,
-          "the line: above the choice (px)": 4,
-          "the hairlines and bell: up (−) / down (+) against the words (px)": 0,
-          "words: with sound (gold)": "With sound",
-          "words: in silence": "In silence"
-        },
-        "folders": {}
       }
     }
   },
@@ -3169,7 +3270,6 @@ export const DEFAULT_SETTINGS: any = {
     "rim": "#000000",
     "snow": "#000000",
     "interior": "#ffffff",
-    "bloom": 0,
     "sat": 0,
     "grain": 0.06,
     "vig": 1,
@@ -3180,7 +3280,6 @@ export const DEFAULT_SETTINGS: any = {
     "fog": 0.3,
     "bank": 0.5,
     "spot": 0.25,
-    "blur": 0,
     "flake": "#e9e9e9"
   }
 }
