@@ -25,6 +25,8 @@ export class PaintCans {
   private lastClash = -1
   private cans: Can[] = []
   private state: 'up' | 'swinging' = 'up'
+  /** let go already, this visit (a window shake is free again for the other things it does: the 3-D) */
+  get down() { return this.state === 'swinging' }
   private aimed = false
   private seen = -1e9
   private t = 0

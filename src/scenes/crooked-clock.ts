@@ -7,7 +7,7 @@ import { mergeByMaterial } from '../render/merge-by-material'
 
 /** the crooked clock (the home scene): how many degrees of spin move a hand one step, how long midnight holds before the
  *  Nightmare comes (s), the bats that burst out at midnight */
-export const CROOKED = { step: 50, stepsPerSecond: 3, batBurst: 1, bats: 120, midnight: 2, dark: 1.15, hold: 0.6 }
+export const CROOKED = { step: 50, stepsPerSecond: 1.4, batBurst: 1, bats: 120, midnight: 2, dark: 1.15, hold: 0.6 }
 /** the clockwork inside: pendulum beats a second, seconds a blow when it strikes the hour, how bright its iron, how
  *  dramatic its light (0: soft from above … 1: hard, from low down), the cold glow behind it */
 export const CLOCK_GEARS = {

@@ -2564,7 +2564,7 @@ export const DEFAULT_SETTINGS: any = {
       "🏚 Crooked clock tower (home scene)": {
         "controllers": {
           "degrees of spin per step of a hand": 5,
-          "hands: most steps a second": 2.4,
+          "hands: most steps a second": 1.4,
           "midnight: how hard the bats burst out": 0.8,
           "midnight: goes dark over (s)": 1.85,
           "midnight: how dark the room goes (over 1: toward black)": 1.5,
@@ -3082,7 +3082,7 @@ export const DEFAULT_SETTINGS: any = {
               "fade (s)": 0.6,
               "opacity": 0.95,
               "now and then outside the clock: a riddle of something hidden here": true,
-              "hint button: its riddle stays up for (s)": 4,
+              "hint button: its riddle stays up for (s)": 6,
               "hint button: when nothing is left here, it says": "Everything in this scene has been discovered",
               "reminder: first after a scene comes (s)": 3,
               "reminder: then every (s)": 5,
