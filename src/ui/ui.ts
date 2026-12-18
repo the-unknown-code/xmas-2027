@@ -131,7 +131,7 @@ export class UI {
       if (this.xp.tutorial.active) return // (the lesson: shaking the window does nothing)
       const now = performance.now() / 1000
       this.xp.windowShookAt = now
-      if (this.xp.cans.group.visible) return
+      if (this.xp.cans.group.visible && !this.xp.cans.down) return // (the cans still up: this shake is theirs)
       if (!this.xp.sky.allRevealed) { if (this.xp.sky.dropHidden()) { fellAt = now; this.xp.ropesFell() } return }
       if (now - fellAt < 2.5) return // (the same shake, still going: it brought the ornaments down, it does not also turn on the 3-D)
       deep.click()
@@ -141,8 +141,8 @@ export class UI {
     new FrameShake((x, y) => { const c = this.xp.globeCircle(); return !!c && Math.hypot(x - c.x, y - c.y) < c.r * 1.05 }, this.xp.renderer.domElement).start()
     for (const ax of ['x', 'y'] as const) { const w = new WindowShake(ax).start(); w.onShake = windowShaken; w.onAlmost = (k) => this.xp.windowAlmost(k) } // (and a shake short of it: the picture jolts, the frame almost tips)
     // in Home Alone a small shake of the window, either way, lets the paint cans go
-    new WindowShake('x', CAN_SHAKE).start().onShake = () => this.xp.dropCans()
-    new WindowShake('y', CAN_SHAKE).start().onShake = () => this.xp.dropCans()
+    new WindowShake('x', CAN_SHAKE).start().onShake = () => { if (this.xp.dropCans()) fellAt = performance.now() / 1000 } // (the same shake does not also turn on the 3-D)
+    new WindowShake('y', CAN_SHAKE).start().onShake = () => { if (this.xp.dropCans()) fellAt = performance.now() / 1000 } // (the same shake does not also turn on the 3-D)
     const sound = h('button', { class: 'btn' + (this.xp.sound.enabled ? ' btn--solid' : ''), 'aria-pressed': String(this.xp.sound.enabled), title: 'Sound on / off' }, 'Sound')
     sound.addEventListener('click', () => {
       const on = !this.xp.sound.enabled

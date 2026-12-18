@@ -578,7 +578,10 @@ export class Experience {
     // (the Nightmare, from the crooked clock: up round the clock face itself, from below to above — wind it on)
     if (film === 'nightmare' && this.cfg.scene === 'crooked') return { key: 'film-nightmare', flow: 'up', get: () => { const clk = this.current?.userData.clock as { faceAt?: (v: THREE.Vector3) => number } | undefined; if (!clk?.faceAt) return null; const r = clk.faceAt(this.ribbonAt[0]); return { at: this.ribbonAt[0], size: r * 1.3 } } }
     // (Méliès: the moon's ornament — pulled down or not yet: it is the moon the rocket is sent into)
-    if (film === 'rocket') return { key: 'film-rocket', flow: 'down', get: () => { const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } }
+    if (film === 'rocket') return { key: 'film-rocket', flow: 'down', get: () => {
+      // (the moon already pulled down and out: the ribbon goes round the moon itself — hold it to launch — not its ornament)
+      if (this.sky.moonOut.value >= 0.7) { const mo = this.sky.moonAt.value; return { screen: { x: (0.5 + mo.x / (innerWidth / innerHeight)) * innerWidth, y: (1 - mo.y) * innerHeight, r: mo.z * innerHeight * 1.15 } } }
+      const m = this.sky.moonCordOnScreen(); if (!m) return null; return m.down ? { screen: { x: m.ballX, y: m.ballY, r: m.r * 1.1 } } : { screen: { x: m.tieX, y: Math.max(40, m.tieY * 0.5), r: 26 } } } }
     if (film === 'polar') return { key: 'film-polar', flow: 'up', get: () => { const g = this.globe.group; return { at: this.ribbonAt[0].copy(g.position), size: GLOBE.radius * g.scale.x * 0.75 } } } // (lift it, drop it: in from below, round the globe, away upward)
     if (film === 'emerald') return { key: 'film-oz', flow: 'lr', get: () => { const g = this.globe.group, s = g.scale.x; return { at: this.ribbonAt[0].set(g.position.x, g.position.y + (BASE_BOTTOM + BASE_HEIGHT * 0.5) * s, g.position.z), size: GLOBE.radius * s * 0.45 } } }
     return undefined
@@ -3254,6 +3257,9 @@ export class Experience {
     return p.group
   }
   private applyAll(c: GlobeConfig, instant = false) {
+    // (the floor balls all carried off by a tornado before the lighthouse's sea could float them: the ornament that
+    //  brings them is hung again, so E34 stays within reach)
+    if (this.ballsFell && this.baubles.count === 0 && !this.secretsFound.has('E34')) { this.ballsFell = false; this.sky.unretire() }
     const wasBell = this.logoMode && !!this.current
     const prev = this.current ? this.cfg : null
     const changed = !prev || prev.scene !== c.scene || prev.seed !== c.seed || !this.current

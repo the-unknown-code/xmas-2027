@@ -430,6 +430,9 @@ export class MoodController {
     this.retiring[i] = 0
     if (i === this.secret) this.secretGone = true
   }
+  /** the balls' ornament hung again (its balls all carried off — by a tornado — before the sea could take them: E34
+   *  would be out of reach for good); it shows from the next hanging */
+  unretire() { if (this.secret >= 0) this.retiring[this.secret] = -1; this.secretGone = false }
   /** for each ornament: −1, or how long it has been drawn up and away (s) */
   private retiring = new Array<number>(BALLS).fill(-1)
   private retireR = new Array<number>(BALLS).fill(0)

@@ -123,6 +123,8 @@ export class Baubles {
   /** a ring spreads from a floating ball (where, how big) */
   onRipple: ((x: number, z: number, r: number) => void) | null = null
   /** the floor has turned to water: every ball lying on it settles into it and floats, one after another; says how many */
+  /** how many balls are on the floor (gobstoppers not counted) */
+  get count() { let n = 0; for (const b of this.balls) if (b.on && !b.gob) n++; return n }
   floatAll() {
     let n = 0
     for (const b of this.balls) if (b.on && !b.gob && b.float === undefined && b.away < 0 && b !== this.held) { b.float = -Math.random() * 1.2; n++ }
