@@ -8,10 +8,14 @@ import { HOUR_MENU } from './hour-menu'
 
 export const CLOCK_LEGEND = {
   on: true, text: 'Hidden in this scene/Click a gold hand to know more', after: 0.6, fade: 0.6, opacity: 0.95,
+  /** the words' size (px), and whether they are set in the house serif, italic (off: small mono capitals) */
+  size: 32, serif: true,
+  /** line height (× the size), and how far up from where they sit (px; − down) */
+  lineH: 0.92, up: 24,
   /** now and then, outside the clock, the riddle of something still hidden here: first after (s, from a scene's coming), then every (s), up for (s) */
-  hint: true, hintFirst: 10, hintEvery: 15, hintStay: 3, afterClock: 2,
+  hint: true, hintFirst: 10, hintEvery: 15, hintStay: 6, afterClock: 2,
   /** asked for (the hint button, bottom right): how long it stays up (s), and what it says when nothing is left to find here */
-  askStay: 6, none: 'Everything in this scene has been discovered',
+  askStay: 4, none: 'Everything in this scene has been discovered',
   /** the soft sparkle sound it comes with (0 = none) */
   sparkle: 0.05,
   /** gold sparks popping up off the words as they come: how many, how high (px), for how long (s) */
@@ -140,7 +144,7 @@ export class ClockLegend {
     if (on === was) return
     if (on) {
       const L = CLOCK_LEGEND
-      this.el.style.setProperty('--f', `${L.fade}s`); this.el.style.setProperty('--o', String(L.opacity))
+      this.el.style.setProperty('--f', `${L.fade}s`); this.el.style.setProperty('--o', String(L.opacity)); this.el.style.setProperty('--cl-size', `${L.size}px`); this.el.classList.toggle('clock-legend--serif', L.serif); this.el.style.setProperty('--cl-lh', String(L.lineH)); this.el.style.setProperty('--cl-up', `${L.up}px`)
       this.el.style.color = '#' + HOUR_MENU.gold.value.getHexString()
       // (the captions kept above it while it is up)
       const r = this.el.getBoundingClientRect()
@@ -169,9 +173,11 @@ function twoLines(t: string) {
 }
 
 const CSS = `
-.clock-legend { position: fixed; left: 50%; bottom: calc(var(--ic-bottom, 14px) + var(--hint-h, 0px)); min-height: 34px; display: flex; align-items: center; justify-content: center; text-align: center; transform: translate(-50%, 4px); z-index: 9100; pointer-events: none;
-  white-space: nowrap; font: 400 var(--sf-text-xs, 11px)/1 var(--sf-font-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase;
+.clock-legend { position: fixed; left: 50%; bottom: calc(var(--ic-bottom, 14px) + var(--hint-h, 0px) + var(--cl-up, 0px)); min-height: 34px; display: flex; align-items: center; justify-content: center; text-align: center; transform: translate(-50%, 4px); z-index: 9100; pointer-events: none;
+  white-space: nowrap; font: 400 var(--cl-size, 16px)/1.15 var(--sf-font-mono, ui-monospace, monospace); letter-spacing: .18em; text-transform: uppercase;
   text-shadow: 0 1px 3px rgba(0,0,0,.6); opacity: 0; filter: blur(3px); transition: opacity var(--f, .6s) ease, filter var(--f, .6s) ease, transform var(--f, .6s) cubic-bezier(.16,1,.3,1); }
+.clock-legend--serif { font: italic 400 var(--cl-size, 32px)/var(--cl-lh, 1.2) Didot, 'Bodoni 72', 'Bodoni Moda', Georgia, serif; letter-spacing: .01em; text-transform: none; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 18px rgba(0,0,0,.75); } /* (elegant and big, read at a glance: the lesson's own letters) */
+.clock-legend--serif > span { gap: 0; }
 .clock-legend > span { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; } /* (centred, line under line) */
 .clock-legend.is-on { opacity: var(--o, .95); filter: blur(0); transform: translate(-50%, 0); }
 .cl-spark { position: fixed; z-index: 9101; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px 1px currentColor; pointer-events: none; opacity: 0; animation: cl-spark var(--d, 1.2s) cubic-bezier(.2,.7,.3,1) both; }
