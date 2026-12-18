@@ -99,6 +99,9 @@ const isGift = !!fromUrl && !!(fromUrl.from || fromUrl.message)
 const cfg = isGift ? fromUrl! : defaultConfig()
 if (location.hash) history.replaceState(null, '', location.pathname + location.search) // (no id left in the address)
 
+// __PROF_START (temporary: ?prof — where the preloader stalls)
+if (new URLSearchParams(location.search).has('prof')) { const P: any = ((window as any).__prof = { t0: Date.now(), lt: [], gaps: [], marks: [] }); try { new PerformanceObserver((l) => { for (const e of l.getEntries()) P.lt.push([Math.round(performance.timeOrigin + e.startTime - P.t0), Math.round(e.duration)]) }).observe({ type: 'longtask', buffered: true }) } catch {} }
+// __PROF_END
 const preloader = new Preloader()
 consoleLogo() // (Santa's face in the console, for whoever looks there)
 const trail = LITE ? null : new MouseTrail() // (a phone: no trail)
@@ -127,7 +130,7 @@ if (trail) {
   trail.onStroke = (s) => xp.drawnOnGlass(s) // (an ∞ drawn on the glass: The NeverEnding Story)
   trail.onSmear = (v, pan) => xp.sound.smear(v, pan) // (and the finger squeaks on it)
 }
-xp.onProgress = (k, what) => preloader.set(k, what)
+xp.onProgress = (k, what) => { const P = (window as any).__prof; if (P) P.marks.push([Date.now() - P.t0, +k.toFixed(3), what]); preloader.set(k, what) } // __PROF
 try {
   await xp.init()
   // the panel's values (the defaults exported from it, then anything saved in this browser) applied NOW — before any
@@ -145,7 +148,7 @@ try {
   // (every scene built and compiled while the preloader holds the screen, and Santa's lines fetched — in production the
   // loader waits for all of it, so nothing compiles or loads mid-play; in dev it gives up after 5 s)
   // (lite, on a phone: only the scene in view is built; the others come when shaken to)
-  if (!LITE) await Promise.all([xp.warmAll(import.meta.env.PROD ? 90 : 5), audioReady])
+  if (!LITE) await Promise.all([xp.warmAll(import.meta.env.PROD || (window as any).__prof ? 90 : 5) /* __PROF */, audioReady])
   if (IS_SAFARI && !LITE) void FilmFonts.load().then(() => xp.filmTitle.preload(xp.renderer)) // (once each film's font is in) // (Safari only: every film's title uploaded now, not when it comes)
   if (IS_SAFARI && !LITE) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
   if (!LITE) await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
