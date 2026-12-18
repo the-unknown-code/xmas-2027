@@ -196,7 +196,8 @@ export class IconBar {
     svg.innerHTML = GLOBE
     svg.querySelector('.ib__sign')!.innerHTML = SIGNS[id]
     if (id === 'deep') svg.dataset.wide = '1' // (the glasses: as tall as the others, however wide — see fitIcon)
-    b.append(svg)
+    const hit = document.createElement('span'); hit.className = 'ib__hit' // (a bigger place to click than the icon itself: ICONS.hit)
+    b.append(hit, svg)
     b.addEventListener('click', (e) => {
       e.stopPropagation()
       b.classList.remove('is-pressed'); void b.offsetWidth; b.classList.add('is-pressed')
@@ -224,6 +225,7 @@ const CSS = `
 .icon-bar { position: fixed; right: var(--ic-side, 18px); bottom: var(--ic-bottom, 14px); z-index: 70; display: flex; gap: var(--ic-gap, 12px); } /* (ICONS in ui/icon-fit.ts) */
 .ib { height: ${ICON_BAR.size}px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; cursor: pointer; opacity: .82; transition: opacity .25s ease; -webkit-tap-highlight-color: transparent; }
 .ib:hover { opacity: 1; }
+.ib { position: relative; } .ib__hit { position: absolute; inset: calc(-1 * var(--ic-hit, 10px)) calc(-1 * min(var(--ic-hit, 10px), var(--ic-gap, 12px) / 2)); } /* (a bigger place to click than the icon itself: ICONS.hit) */
 .ib__shard { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .55s cubic-bezier(.3,1.6,.5,1); }
 .ib__shard .ib__line { stroke-width: 11; }
 body.all-found .ib--share .ib__line { stroke: #e3b04b; } body.all-found .ib--share .ib__glint { stroke: #fff3c9; } body.all-found .ib--share svg { filter: drop-shadow(0 0 6px rgba(227,176,75,.55)); } /* (everything found: the shard turns gold — its share the gold card) */

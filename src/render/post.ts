@@ -13,6 +13,7 @@ import { drawDirt } from './dirt-draw'
 import { albumGold } from './album-gold'
 import { TU } from './twist-cam'
 import { SH } from './shockwave'
+import { CA } from './chroma'
 import { SI } from './swirl-in'
 import { HandColour } from './hand-colour'
 import { LITE } from '../core/lite'
@@ -530,7 +531,24 @@ export class Post {
         })
         return satHere
       })()
-      const sat = lens ? mix(vec3(lum(lit)), lit, satHere) : lit
+      // (chromatic aberration: red and blue pulled apart from the globe outward — along the menu's shockwave ring, and
+      //  toward the edges while the globe is shaken or lifted: render/chroma.ts. Added after the grey grade, so it is
+      //  seen in colour; three reads, only while it shows; not in the 3-D glasses' picture)
+      const fringe = Fn(() => {
+        const f = vec3(0).toVar()
+        If(CA.k.add(CA.ring).add(CA.v).greaterThan(0.00002), () => {
+          const asp = screenSize.x.div(screenSize.y), A = vec2(asp, 1)
+          const p = screenUV.sub(CA.at).mul(A)
+          const r = max(p.length(), 0.0001)
+          const d = r.sub(SH.R).div(SH.width)
+          const amt = CA.k.mul(r).add(CA.ring.div(d.mul(d).mul(4).add(1)))
+          const off = p.div(r).mul(amt).div(A).add(vec2(0, CA.v)) // (outward from the globe; up and down as it is lifted)
+          const c = lum(sample(screenUV))
+          f.assign(vec3(CA.colA as any).mul(max(lum(sample(screenUV.sub(off))).sub(c), 0)).add(vec3(CA.colB as any).mul(max(lum(sample(screenUV.add(off))).sub(c), 0)))) // (only where light is pulled over: the two colours, nothing else) // (one colour where the picture is pulled one way, the other where it is pulled the other)
+        })
+        return f
+      })()
+      const sat = lens ? mix(vec3(lum(lit)), lit, satHere).add(fringe) : lit
       // high contrast: crush the darks to black, push the lit fog toward white
       const graded = mix(sat, pow(max(sat, 0), vec3(1.6)).mul(1.35), this.contrast)
       // flipped already, or the wave has passed — not both; and a strobe can throw the whole picture

@@ -32,14 +32,36 @@ export class GlassMist {
   readonly text = uniform(new THREE.Vector3(0.8, 0.05, 4))
   /** which way the camera is, in the glass's own coordinates (the breath's middle faces it) */
   private toCam = uniform(new THREE.Vector3(0, 0, 1))
-  private tex = texture(new THREE.Texture())
+  // (one texture of its own, bound once: what is set is copied into it — swapping the bound texture for another after
+  //  the glass's shader is made did not reach it, and the letters never showed)
+  private own = new THREE.Texture()
+  private tex = texture(this.own)
+  private src: THREE.Texture | null = null
+  private srcVer = -1
   /** the glass mesh (to find the camera in its coordinates) */
   mesh: THREE.Object3D | null = null
   private v = new THREE.Vector3()
   get on() { return this.form.value > 0.001 && this.dry.value < 0.999 }
 
   /** the lettering's picture (r: the letters, g: when each comes), and the picture's width / height */
-  setText(t: THREE.Texture, aspect: number) { this.tex.value = t; this.text.value.z = aspect }
+  setText(t: THREE.Texture, aspect: number) {
+    this.text.value.z = aspect
+    if (t === this.src && t.version === this.srcVer) return
+    this.src = t; this.srcVer = t.version
+    const o = this.own; o.image = t.image; o.colorSpace = t.colorSpace; o.flipY = t.flipY; o.needsUpdate = true
+  }
+
+  /** where on screen (NDC, into `out`) the lettering's point (u, v) is: the same mapping as node() */
+  screenOf(u: number, v: number, camera: THREE.Camera, radius: number, out: THREE.Vector3) {
+    if (!this.mesh) return null
+    const T = this.text.value, F = this.toCam.value, R = this.r.set(0, 1, 0).cross(F).normalize(), U = this.u.copy(F).cross(R)
+    const lon = (u - 0.5) * 2 * T.x, lat = T.y + (v - 0.5) * (2 * T.x) / T.z, cl = Math.cos(lat)
+    out.copy(F).multiplyScalar(cl * Math.cos(lon)).addScaledVector(R, cl * Math.sin(lon)).addScaledVector(U, Math.sin(lat)).multiplyScalar(radius)
+    this.mesh.updateWorldMatrix(true, false)
+    return this.mesh.localToWorld(out).project(camera)
+  }
+  private r = new THREE.Vector3()
+  private u = new THREE.Vector3()
 
   private live = uniform(0)
   update(camera: THREE.Camera) {

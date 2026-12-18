@@ -3,12 +3,13 @@
  * (its strokes included, its off-stroke not) and its picture framed to it.
  */
 /** the icons along the bottom: their height (px), the gap between them (px), how far in from the sides and up from the bottom (px) */
-export const ICONS = { h: 15, gap: 12, side: 18, bottom: 14, markColor: '#ececec', markOpacity: 0.7, optical: 1 }
+export const ICONS = { h: 15, gap: 12, side: 18, bottom: 14, hit: 10, markColor: '#ececec', markOpacity: 0.7, optical: 1 }
+/** (hit: px of extra clickable area round each bottom icon, above and below; sideways up to half the gap) */
 /** (optical: a wide icon — the 3-D glasses — is drawn a little shorter, so it weighs the same to the eye as the others: 0 = all the same height, 1 = evened by area) */
 /** put ICONS into effect: the spacing (CSS variables) and every icon framed to the height again */
 export function applyIcons() {
   const r = document.documentElement.style
-  r.setProperty('--ic-gap', `${ICONS.gap}px`); r.setProperty('--ic-side', `${ICONS.side}px`); r.setProperty('--ic-bottom', `${ICONS.bottom}px`); r.setProperty('--mark-color', ICONS.markColor); r.setProperty('--mark-opacity', String(ICONS.markOpacity))
+  r.setProperty('--ic-gap', `${ICONS.gap}px`); r.setProperty('--ic-side', `${ICONS.side}px`); r.setProperty('--ic-bottom', `${ICONS.bottom}px`); r.setProperty('--ic-hit', `${ICONS.hit}px`); r.setProperty('--mark-color', ICONS.markColor); r.setProperty('--mark-opacity', String(ICONS.markOpacity))
   document.querySelectorAll<SVGSVGElement>('.ib svg, .fc svg').forEach((v) => fitIcon(v, ICONS.h * Number(v.dataset.scale ?? 1))) // (data-scale: drawn bigger — the hint button)
 }
 

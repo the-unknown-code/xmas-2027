@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import {
   abs, atan, cos, floor, step, screenSize, screenUV, sin, time, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, color, float, max, mix, normalView, normalWorld,
   pmremTexture, positionLocal, positionViewDirection, positionWorld, reflect, reflectVector, refract, smoothstep, uniform, vec2, vec3,
-  fwidth, texture, transformNormalToView, uv, vec4, viewportTexture, Fn, If, Discard, fract, materialColor,
+  fwidth, texture, transformNormalToView, uv, vec4, viewportTexture, viewportDepthTexture, Fn, If, Discard, fract, materialColor,
 } from 'three/tsl'
 import { fineEnough, noise3, texNoise } from './noise'
 import { GlassScratches } from './glass-scratches'
@@ -398,9 +398,9 @@ export class Globe {
       const clipF = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(F, 1))
       const uvFar = vec2(clipF.x.div(clipF.w).mul(0.5).add(0.5), clipF.y.div(clipF.w).mul(-0.5).add(0.5))
       const uvMid = lookup(ior)
-      const open = step(behindTex.sample(uvMid).a, 0.02) // 1 where only backdrop is behind (it is drawn with alpha 0: render/post.ts, backdrop/mood.ts)
+      const open = step(0.99999, viewportDepthTexture(uvMid).r) // 1 where nothing solid is behind, only the backdrop (the far plane's depth: the picture's alpha cannot tell — the room's see-through layers write it)
       // (only the liquid acts as a lens on the backdrop; through the air it is seen straight)
-      const swap = backdropAt(uvFar).sub(backdropAt(uvMid)).mul(open).mul(this.backdropRefract).mul(float(1).sub(inAir))
+      const swap = backdropAt(uvFar).sub(backdropAt(uvMid)).mul(open).mul(this.backdropRefract).mul(float(1).sub(inAir)).mul(float(1).sub(this.drawn.mul(this.inkDark))) // (as dark as the inside's own darkness)
       seen = max(behind.add(swap), 0)
     }
     const frosted = mix(seen, seen.mul(0.85).add(0.12), this.frost.mul(edge.pow(1.5)))
