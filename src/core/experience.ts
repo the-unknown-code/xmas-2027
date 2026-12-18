@@ -113,7 +113,7 @@ import { LITE, LITE_VIEW } from './lite'
 import { TEST } from './test-switches'
 import { GlassLesson, GLASS_LESSON } from '../ui/glass-lesson'
 import { HoloCard } from '../ui/holo-card'
-import { RANKS, rankOf } from '../ui/share-card'
+import { RANKS, rankOf, postcardOpen } from '../ui/share-card'
 /** Safari: the scenes rehearsed with a real scene change while loading (their first coming still held the picture up) */
 const REHEARSE_REAL: SceneId[] = ['cabin', 'polar', 'nightmare']
 
@@ -425,6 +425,7 @@ export class Experience {
     const l = new ClockLegend()
     // (a riddle up at the foot: its ting, and the ribbon flies to the thing it is about, if it has one in sight)
     l.onRiddle = (r) => {
+      if (this.quietPage) return // (not while a page is over the globe, the lesson runs or it is still loading)
       this.sound.goldSparkle(CLOCK_LEGEND.sparkle)
       // (the riddles that ask for the window to be shaken: the ribbon runs round the window's own edges — the moon's only
       //  while its ornaments are still hidden above; the paint's only in Home Alone)
@@ -783,7 +784,7 @@ export class Experience {
   // The secret scenes (Oz, the Polar Express, Willy Wonka) are warmed one after another: each built when the
   // browser is idle, its shaders compiled off the frame, then drawn tiny for a few frames, and kept — ready — until
   // its trigger takes it. Oz's hat and the blizzard's white-out are warmed with the first.
-  private warm = { queue: ['cabin', 'emerald', 'polar', 'wonka', 'neverending', 'homealone', 'snowman', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'nightmare', 'scrooge', 'rocket'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
+  private warm = { queue: ['cabin', 'emerald', 'polar', 'wonka', 'neverending', 'homealone', 'snowman', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'nightmare', 'crooked', 'scrooge', 'rocket'] as SceneId[], cur: null as null | { id: SceneId; seed: number; group: THREE.Group; ready: boolean; frames: number; hidden: THREE.Object3D[] }, holder: new THREE.Group(), hats: false, waitUntil: 3.5 }
   private warmed = new Map<SceneId, { seed: number; group: THREE.Group }>()
   private extrasWarm = false
   private ribbonPrime = 0
@@ -1568,7 +1569,7 @@ export class Experience {
       // (not over a film or its title card: someone sitting quietly watching one is not idle)
       const watching = !this.idleInFilms && (SECRET_SCENES.includes(this.cfg.scene) || this.titleMode)
       this.idle = watching || this._menu?.isOpen ? 0 : this.idle + dt // (the menu up: the scene is held, nothing comes)
-      if (this.tutorial.active || !this.live || this.album.isOpen) this.idle = 0 // (no idle scene during the lesson, nor before the experience is under way: the preloader, the opening title)
+      if (this.quietPage) this.idle = 0 // (no idle scene during the lesson, nor before the experience is under way: the preloader, the opening title)
       if (!LITE && this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
     } else {
       this.seanceT += dt
@@ -1738,6 +1739,9 @@ export class Experience {
   /** how long the film frame takes to be drawn in (seconds) */
   frameTime = 1.6
   private dramaT = -1
+  /** a page is over the globe, or it is not under way yet: still loading (the preloader), the opening title, the lesson,
+   *  the collection, a card — no idling, no ribbons, no glass sounds of its moves, no riddles until it is done */
+  get quietPage() { return !this.live || this.post.titleK.value > 0 || this.tutorial.active || this.album.isOpen || !!this.holoCard?.isOpen || postcardOpen() }
   /** JINGLE BELLS typed: Santa's line ("late") this long after the bell comes in (s) */
   lateSayAt = 0.4
   /** camera lunge toward the globe, 1 → 0 */
@@ -1899,7 +1903,7 @@ export class Experience {
     if (now - last < 0.25) return true
     this.polarTimes = this.polarTimes.filter((t) => now - t < this.polarWindow)
     this.polarTimes.push(now)
-    if (this.phase === 'idle' && !this.logoMode && !LITE && !this.tutorial.active) this.motionRibbons.knock(this.polarTimes.length, this.polarHits) // (rings round the glass, one more for each knock in the run)
+    if (this.phase === 'idle' && !this.logoMode && !LITE && !this.quietPage) this.motionRibbons.knock(this.polarTimes.length, this.polarHits) // (rings round the glass, one more for each knock in the run)
     // the glass rings as it is knocked down: the hint waits — said only if no second knock comes in time
     if (!this.polarFound && this.polarTimes.length === 1) this.knockHintAt = now + this.polarWindow
     else if (this.polarTimes.length >= 2) this.knockHintAt = -1
@@ -2074,7 +2078,7 @@ export class Experience {
     const stamp = ++this.noteStamp
     // the right note: a ribbon at once round the next one in the tune (its ball, or its rope while it still hangs hidden),
     // until Wonka has been found
-    if (this.wonkaSeq >= 1 && this.wonkaSeq <= 2 && !this.filmsFound.has('wonka') && this.cfg.scene !== 'wonka') {
+    if (this.wonkaSeq >= 1 && this.wonkaSeq <= 2 && !this.filmsFound.has('wonka') && this.cfg.scene !== 'wonka' && !this.quietPage) {
       const next = this.wonkaSeq, at = this.sky.noteCue(next)
       if (at) this.hintRibbon.ring(at.x, at.y, at.r, () => { const p = this.sky.noteCue(next); return p ? { x: p.x, y: p.y } : null })
     }
@@ -2756,6 +2760,7 @@ export class Experience {
     this.scene.add(this.world.group)
     this.scene.add(this.moonSpears.group, this.moonCrags.group, this.album.group)
     setTimeout(() => { this.album.prepare(); this.compileAll(this.album.group).catch(() => {}) }, 4000) // (its pieces cut and shader made ahead, in a quiet moment)
+    setTimeout(() => { if (LITE) return; const b = bellScene(); this.compileAll(b).catch(() => {}).finally(() => disposeScene(b)) }, 6000) // (the bell's shaders too, so JINGLE BELLS shows it without a stop)
     this.snow = new Snow(this.renderer, this.isWebGPU)
     this.snowCount = this.snow.count
     this.globe.group.add(this.snow.object)
@@ -2932,7 +2937,7 @@ export class Experience {
       let fired = false
       let pullK = 0
       let loop = -1
-      this.shake.onGrab = () => { if (this.phase === 'idle' && !this.logoMode && !LITE && !this.tutorial.active) this.motionRibbons.grab() } // (taken hold of: a ring tightens round the glass)
+      this.shake.onGrab = () => { if (this.phase === 'idle' && !this.logoMode && !LITE && !this.quietPage) this.motionRibbons.grab() } // (taken hold of: a ring tightens round the glass)
       this.shake.onTap = (ev) => {
         if (this.tutorial.active) return false // (the lesson: nothing but the globe meanwhile)
         // a Christmas ball on the floor can be picked up and dragged about
@@ -3704,7 +3709,7 @@ export class Experience {
     // flexing more than the glass — a cartoon thud without a cartoon look. (Squashed from the bottom, so it stays put.)
     {
       const L = this.landSquash
-      if (ph.landed > 0) { this.squashV -= ph.landed * L.amount * 40; this.startle.knock(ph.landed); this.snow.puff(ph.landed); if (this.phase === 'idle' && !this.logoMode && !this.tutorial.active) this.motionRibbons.land(ph.landed) } // (and the scene inside takes a fright)
+      if (ph.landed > 0) { this.squashV -= ph.landed * L.amount * 40; this.startle.knock(ph.landed); this.snow.puff(ph.landed); if (this.phase === 'idle' && !this.logoMode && !this.quietPage) this.motionRibbons.land(ph.landed) } // (and the scene inside takes a fright)
       this.squashV += (-L.spring * L.spring * this.squash - 2 * L.spring * L.damp * this.squashV) * Math.min(dt, 1 / 30)
       this.squash += this.squashV * Math.min(dt, 1 / 30)
       // (only the base squashes: the glass stays round — its refraction is worked out for a sphere, and a squashed one
@@ -3861,7 +3866,7 @@ export class Experience {
       look = this.lookRay.ray.at(this.camera.position.distanceTo(g.position) * 0.6, this.lookAt) // (out in front of the glass, toward the viewer)
     }
     this.poolDust.update(dt, ph.turbulence, THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1))
-    IDLE_BUSINESS.hold = !this.live || this.album.isOpen || this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
+    IDLE_BUSINESS.hold = this.quietPage || this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
       arriving: this.phase !== 'idle',
@@ -4285,13 +4290,13 @@ export class Experience {
     if ((this.filmTitle.revealingNow || this.noFlashFor > 0) && !this.flashFree) this.post.blind.value = 0 // (a new change begun since — its own flash is shown) // (a film's own arrival flash, still running under its title: the ink opens onto the scene, not onto white)
     if (!LITE && this.globe) { // (ribbons with the globe's moves, round the glass as it is about to be drawn)
       const gc = this.globeCircle(), ph = this.physics
-      const moving = this.phase === 'idle' && !this.changing && !this.logoMode && !this.tutorial.active // (the moves' own soft sounds: not in a change, nor in the lesson)
+      const moving = this.phase === 'idle' && !this.changing && !this.logoMode && !this.quietPage // (the moves' own soft sounds: not in a change, nor in the lesson)
       this.sound.globeMove(dt, moving ? ph.vel.y : 0, moving ? ph.spinRate / (Math.PI * 2) : 0)
       const whip = this.post.titleK.value > 0 && this.post.reveal.value <= 0 && openingWhip(this.post.titleT.value) // (the title's name landing: the shake's ribbons whip round the globe)
       if (gc) this.motionRibbons.update(dt, { glass: gc, spin: ph.spinRate, vx: whip ? OPENING.whipSpeed : ph.vel.x, vy: ph.vel.y, vz: ph.vel.z,
         pull: this.heldOrnament >= 0 && this.heldPull > 0.02 ? (() => { const o = this.sky.ornamentOnScreen(this.heldOrnament); return { x: o.x, y: o.y, r: o.r, k: this.heldPull } })() : null,
         change: !this.logoMode && !this.tutorial.active && (this.phase === 'rising' || this.phase === 'settling') ? { k: this.storm, out: this.phase === 'settling' } : null,
-        allowed: whip || this.phase === 'idle' && !this.changing && !this.logoMode && !this.tutorial.active && // (none while the lesson runs)
+        allowed: whip || this.phase === 'idle' && !this.changing && !this.logoMode && !this.quietPage && // (none while the lesson runs, a page is over it, or it is still loading)
            !this._menu?.isOpen && !this.filmTitle.showing && this.twistT < 0 })
     }
     // the Nightmare scene is shot like stop-motion: the picture only changes NIGHTMARE.fps times a second (0 = every

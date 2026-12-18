@@ -57,6 +57,7 @@ export function bellScene() {
   // its song: the words round it on a ribbon, the tune playing, the sung word lit
   const song = new BellSong(); song.onNote = (semi, lv) => (g.userData.note as ((s: number, l: number) => void) | undefined)?.(semi, lv)
   g.add(song.group)
+  g.userData.textures = song.textures // (freed when the bell goes: see disposeScene)
 
   // the double pendulum, each way (across: x, toward the viewer: z), and the bell's twist on its cord
   const th = [0, 0], om = [0, 0], ps = [0, 0], pw = [0, 0]
