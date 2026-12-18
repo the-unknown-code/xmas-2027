@@ -1,55 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as THREE from 'three/webgpu'
 import {
-  float, frontFacing, hash, mix, select, smoothstep, step, texture, time, uniform, uv, vec2, vec3, userData,
+  float, hash, mix, select, smoothstep, step, texture, time, uv, vec2, vec3, userData,
 } from 'three/tsl'
 import { GLOBE } from '../core/dims'
 import { texNoise } from '../render/noise'
 import { meliesCutouts } from './films/melies-cutouts'
-
-/**
- * The studio's mark, standing in the globe as a black paper cut-out a few sheets thick. It is not
- * there at first: it comes up out of the snow while ink soaks outward through it from the middle,
- * so the horse, the pole and the letter appear as a spreading blot rather than all at once.
- */
-/** A flat mark standing in the snow: the studio's (square, black) by default, or any other picture with transparency — given its size, its grey, and how high its foot stands. */
-export function freightScene(logo: THREE.Texture, look: { width?: number; height?: number; tone?: number; foot?: number } = {}) {
-  const g = new THREE.Group()
-  const soak = uniform(0)
-  const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.5 })
-  // seen from behind, the picture is flipped back so the letter never reads mirrored
-  const at = vec2(select(frontFacing, uv().x, uv().x.oneMinus()), uv().y)
-  const q = at.sub(0.5).mul(2)
-  const rag = texNoise(vec3(q.x.mul(4), q.y.mul(4), 2.0)).mul(0.26).add(texNoise(vec3(q.x.mul(13), q.y.mul(13), 5.0)).mul(0.1))
-  const soaked = smoothstep(0, 0.05, soak.mul(2.3).sub(0.4).sub(q.length().add(rag)))
-  mat.colorNode = vec3(look.tone ?? 0.004)
-  mat.opacityNode = texture(logo, at).a.mul(soaked)
-  mat.fog = false
-  const H = look.height ?? 1.14
-  const stand = new THREE.Group()
-  const sheet = new THREE.PlaneGeometry(look.width ?? H, H)
-  for (let k = 0; k < 6; k++) {
-    const m = new THREE.Mesh(sheet, mat)
-    m.position.z = (k - 2.5) * 0.012
-    stand.add(m)
-  }
-  const restY = GLOBE.groundY + H / 2 + (look.foot ?? -H * 0.04) // the mark's feet are 3.5% above the bottom of the picture
-  stand.position.y = restY
-  g.add(stand)
-
-  let t = 0
-  g.userData.update = (dt: number) => {
-    t += dt
-    // up out of the snow, overshooting a little and settling
-    const k = Math.min(1, t / 1.3)
-    const back = 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2
-    stand.position.y = restY - 0.55 * (1 - back)
-    const s = Math.min(1, Math.max(0, (t - 0.1) / 1.9))
-    soak.value = 1 - (1 - s) ** 2
-  }
-  g.userData.update(0)
-  return g
-}
 
 /**
  * The title card of "Le Voyage dans la Lune", standing inside the globe: a sheet as wide and tall

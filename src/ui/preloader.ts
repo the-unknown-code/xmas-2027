@@ -45,7 +45,6 @@ export class Preloader {
       const off = this.cv.transferControlToOffscreen(), offT = this.titleCv.transferControlToOffscreen()
       this.worker = new Worker(new URL('./preloader-worker.ts', import.meta.url), { type: 'module' })
       this.worker.postMessage({ canvas: off, titleCanvas: offT, W, H, scale }, [off, offT])
-      this.worker.addEventListener('message', (e) => { if (e.data.gap) ((window as any).__gaps ??= []).push(e.data.gap) }) // TEMP-GAP
       addEventListener('resize', this.resize)
     } catch {
       this.worker = null

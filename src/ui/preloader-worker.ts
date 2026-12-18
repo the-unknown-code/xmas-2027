@@ -16,7 +16,6 @@ self.onmessage = (e: MessageEvent) => {
     drawer.W = m.W; drawer.H = m.H; drawer.scale = m.scale ?? 1
     if (m.titleCanvas) { title = new TitleCard(m.titleCanvas); title.onDone = () => self.postMessage({ introDone: true }) }
     const tick = (now: number) => {
-      if (last && now - last > 40) self.postMessage({ gap: [Math.round(now), Math.round(now - last)] }) // TEMP-GAP
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now
       if (!titleOn) drawer!.frame(now) // (once the title is up, the globe is no longer drawn)
       if (!drawnSaid) { drawnSaid = true; self.postMessage({ drawn: true }) } // (the globe is on screen: the lines under it may start)
