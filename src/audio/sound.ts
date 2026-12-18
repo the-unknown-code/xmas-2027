@@ -74,6 +74,10 @@ export class Sound {
   private duck!: GainNode
   /** the notes' way out (past the ducking under Santa), and the dip of everything else as one rings — the notes come first */
   private notesOut!: GainNode
+  /** the last gate before the speakers: shut whenever the sound is off (nothing gets past it, whatever way it took) */
+  private outGate!: GainNode
+  /** the opening title's own way in (ui/opening-title.ts, audio/opening-sound.ts): clear, past the room's muffle */
+  openingIn: GainNode | null = null
   private noteDip!: GainNode
   private musicNoteDip!: GainNode
   /** a note ringing: everything else dips to `dip` (× its level) for `hold` s, and comes back over `back` s */
@@ -106,6 +110,11 @@ export class Sound {
   private t = 0
 
   get enabled() { return this.on }
+  /** the world's sounds held silent (the air, the globe, the things in the room, the events) until the experience is live: the preloader and the opening title are the score's alone */
+  private held = false
+  setHeld(on: boolean) { this.held = on; if (this.ctx) this.applyMix() }
+  /** the audio context, once built (null before the first click, or with no audio) */
+  get context() { return this.ctx }
   private meter: AnalyserNode | null = null
   private meterBuf = new Uint8Array(128)
   /** how loud the output is now (0 … 1), and its five bands (bass … treble): the sound icon's bars */
@@ -215,7 +224,9 @@ export class Sound {
       ceiling.curve = c
       ceiling.oversample = '2x'
     }
-    limit.connect(makeup).connect(ceiling).connect(ctx.destination)
+    this.outGate = ctx.createGain(); this.outGate.gain.value = this.on ? 1 : 0
+    this.openingIn = ctx.createGain(); this.openingIn.connect(limit)
+    limit.connect(makeup).connect(ceiling).connect(this.outGate).connect(ctx.destination)
     // (what goes out, read for the sound icon's level bars: a small analyser, off the path)
     this.meter = ctx.createAnalyser(); this.meter.fftSize = 256; this.meter.smoothingTimeConstant = 0.6; ceiling.connect(this.meter)
 
@@ -485,13 +496,15 @@ export class Sound {
     if (!this.ctx) return
     const now = this.ctx.currentTime
     this.master.gain.setTargetAtTime(this.on ? this.mix.master : 0, now, 0.1)
+    this.outGate.gain.setTargetAtTime(this.on ? 1 : 0, now, 0.05)
+    this.openingIn?.gain.setTargetAtTime(this.mix.master, now, 0.1)
     this.muffle.frequency.setTargetAtTime(18000 * Math.pow(1200 / 18000, this.mix.muffle), now, 0.1)
     this.wet.gain.setTargetAtTime(this.mix.room, now, 0.1)
     this.farLP.frequency.setTargetAtTime(9000 * Math.pow(500 / 9000, this.mix.farCut), now, 0.1)
     this.farSend.gain.setTargetAtTime(this.mix.farRoom, now, 0.1)
     this.voiceOut.gain.setTargetAtTime(this.on ? this.mix.master : 0, now, 0.1)
     this.musicDuck.gain.setTargetAtTime(this.musicLevel(), now, 0.1)
-    for (const [k, v] of Object.entries(this.groups)) this.bus[k as keyof Sound['groups']].gain.setTargetAtTime(v, now, 0.05)
+    for (const [k, v] of Object.entries(this.groups)) this.bus[k as keyof Sound['groups']].gain.setTargetAtTime(this.held && k !== 'music' && k !== 'cues' ? 0 : v, now, this.held ? 0.05 : 0.8) // (let go of: the world fades in under the ink)
   }
 
   private follow(p: AudioParam, v: number, tc = 0.12) {

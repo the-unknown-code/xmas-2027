@@ -1,3 +1,4 @@
+import { openingLength } from './opening-title'
 import { cursorUrl } from './cursor-urls'
 /**
  * The opening and the lesson: after the preloader, the title card — SNOWREEL, "A Christmas Experiment" — then a short
@@ -18,9 +19,9 @@ import { cursorUrl } from './cursor-urls'
  *  the steps are up: 0 none … 1 full — at full the scene inside is hidden) */
 export const TUTORIAL_PLACE = { inGlobe: true, down: 0.38, lift: 15, smoke: 0.8, clear: 2.2 } // (clear: s the smoke takes to thin away at the end) // (lift: px higher still)
 export const TUTORIAL_RIBBON = { on: true, ribbonAt: 0, ribbonEvery: 5, hintRead: 4, learn: 4.5, stagger: 0.18 }
-export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 5.8, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3, spinSound: 2.5 }
+export const TUTORIAL = { on: true, once: true, dark: 0.85, lightsUp: 3, ink: 0, lessonAt: 0.29, fade: 1.2, after: 0, min: 1.2, spin: 0.5, done: 1.3, spinSound: 2.5 }
 
-export type TutorialProbe = { ribbon: (what: 'spin' | 'hint' | 'knock' | 'ribbon') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
+export type TutorialProbe = { ribbon: (what: 'spin' | 'hint' | 'knock' | 'ribbon') => void; hints: () => number; shook: () => boolean; knocks: () => number; train: () => boolean; spinRate: () => number; menuOpen: () => boolean; say: (key: string) => void; reveal: () => void; titleTime: () => number; ink: () => { k: number; spots: { x: number; y: number }[]; far: number }; title: (on: boolean) => void; black: () => void; empty: (on: boolean) => void; fill: () => void; shake: () => void; spun: (dir: number, loud: number) => void }
 
 const KEY = 'snowreel-lesson-seen'
 /** the lesson played to its end at least once in this browser: only then can it be skipped */
@@ -92,21 +93,21 @@ export class Tutorial {
 
   /** the title card, then the lesson (if on, and — when `once` — not seen before); `force` plays it regardless */
   /** returns false when off (then the caller opens the scene itself) */
-  play(force = false) {
+  play(force = false, titleOnly = false) {
     if (this.alive) this.stop()
     if (!force && !TUTORIAL.on) return false
     this.alive = true
     document.body.dataset.lesson = '1' // (the 3-D and about buttons stand aside: style.css)
-    void this.run(force)
+    void this.run(force, titleOnly)
     return true
   }
-  private async run(force: boolean) {
+  private async run(force: boolean, titleOnly = false) {
     const el = this.build()
     this.probe.black() // (black again — played a second time, the scene is already open)
     this.probe.empty(true) // (the globe empty: the first shake brings the woods in)
     await this.titleCard(el)
     if (!this.alive) return
-    if (!force && TUTORIAL.once && this.seen()) { this.stop(); return }
+    if (titleOnly || (!force && TUTORIAL.once && this.seen())) { await new Promise<void>((r) => { const w = () => (!this.alive || this.probe.ink().k >= 0.999 ? r() : requestAnimationFrame(w)); w() }); if (this.alive) this.stop(); return } // (the title alone, no lesson: kept until the ink has taken it)
     await this.wait(TUTORIAL.after)
     this.stepping = true
     for (let i = 0; i < this.steps.length && this.alive; i++) await this.step(el, i)
@@ -156,11 +157,12 @@ export class Tutorial {
 
   private wait(s: number) { return new Promise<void>((r) => setTimeout(r, s * 1000)) }
 
-  /** the title, in ink on the black (drawn in the picture itself: see post.ts INK_TITLE), always moving while it is up —
+  /** the title, in ink on the black (drawn in the picture itself: see ui/opening-title.ts), always moving while it is up —
    *  then the scene's ink opens, and takes the title away with the black as it spreads */
   private async titleCard(_el: HTMLElement) {
     await this.wait(0.05); this.probe.title(true)
-    await this.wait(TUTORIAL.ink)
+    // (the ink waits for the whole title — its dare written out and held — or longer, if TUTORIAL.ink says so; timed on the title's own clock)
+    await new Promise<void>((r) => { const w = () => (!this.alive || this.probe.titleTime() >= Math.max(TUTORIAL.ink, openingLength()) ? r() : requestAnimationFrame(w)); w() })
     if (!this.alive) return
     this.reveal()
     await new Promise<void>((done) => {

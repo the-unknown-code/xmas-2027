@@ -5,7 +5,7 @@
  * (Shared: run in a worker on its own canvas, so the main thread being busy loading never makes it stutter — or, where
  * a worker can't draw, on the page itself.)
  */
-interface Flake { x: number; y: number; vx: number; vy: number; r: number; ph: number; burst?: boolean }
+interface Flake { x: number; y: number; vx: number; vy: number; r: number; ph: number; burst?: boolean; life?: number }
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 export class GlobeDrawer {
@@ -39,6 +39,15 @@ export class GlobeDrawer {
     }
   }
   private stirT = -1
+  /** sound chosen: a burst of gold sparks from the middle of the globe, blooming out against the glass and fading */
+  gold() {
+    this.goldT = 0
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * Math.PI * 2, v = 0.8 + Math.random() * 2.6
+      this.flakes.push({ x: 0, y: 0.05, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.5 + Math.random() * 1.4, ph: Math.random() * 6, burst: true, life: 0.9 + Math.random() * 0.9 })
+    }
+  }
+  private goldT = -1
   /** the gentle shake at the end: the settled snow lifted into the water */
   shake() {
     this.set(1)
@@ -106,17 +115,23 @@ export class GlobeDrawer {
     c.setLineDash([]); c.globalAlpha = seg(0.9, 1)
     c.fillStyle = 'rgba(255,236,196,.95)'; c.beginPath(); c.arc(0, ty - R * 0.66, Math.max(1.4, R / 60), 0, Math.PI * 2); c.fill()
     // the snow: drifting down slowly, swaying, settling into the drift (and new flakes coming from above)
+    if (this.goldT >= 0) { // (the gold burst's bloom: a warm glow in the glass, gone in a second)
+      this.goldT += dt; const g = Math.exp(-this.goldT * 3) * inA
+      if (g > 0.01) { const gr = c.createRadialGradient(0, 0, 0, 0, 0, R); gr.addColorStop(0, `rgba(243,201,106,${0.55 * g})`); gr.addColorStop(1, 'rgba(227,176,75,0)'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill() }
+    }
     const swirl = (st >= 0 ? Math.exp(-st * 1.2) : 0) + (sr >= 0 ? 0.6 * Math.exp(-sr * 1.5) : 0)
     for (let fi = this.flakes.length - 1; fi >= 0; fi--) {
       const f = this.flakes[fi]
       f.vx += (Math.sin(t * 0.8 + f.ph) * 0.05 - f.vx) * dt * 2 + swirl * Math.sin(t * 3 + f.ph) * dt * 2
       f.vy += (0.08 + f.r * 0.04 - f.vy) * dt * (st >= 0 || f.burst ? 1.2 : 3)
+      if (f.life !== undefined) { f.life -= dt; if (f.life <= 0) { this.flakes.splice(fi, 1); continue } }
       f.x += f.vx * dt; f.y += f.vy * dt
       const d = f.x * f.x + f.y * f.y
       if (d > 0.9) { const k = Math.sqrt(0.9 / d); f.x *= k; f.y *= k; f.vx *= -0.3 }
+      if (st >= 1.2 && f.y > 0.72 && f.vy > 0) { if (f.burst || this.flakes.length > 100) { this.flakes.splice(fi, 1); continue } Object.assign(f, this.newFlake()) } // (after the shake, the snow keeps on falling: it comes again from the top — the lifted extra thinned back out)
       if (st < 0 && f.y > level && f.vy > 0) { if (f.burst) { this.flakes.splice(fi, 1); continue } Object.assign(f, this.newFlake()) } // (a burst flake settles back into the drift: gone)
       c.fillStyle = f.burst ? '#e3b04b' : 'rgba(250,247,240,1)' // (the burst a click throws up: gold, as the secrets are)
-      c.globalAlpha = (0.45 + 0.55 * Math.sin(t * 2 + f.ph) ** 2) * inA
+      c.globalAlpha = (f.life !== undefined ? Math.min(1, f.life / 0.6) : 0.45 + 0.55 * Math.sin(t * 2 + f.ph) ** 2) * inA
       c.beginPath(); c.arc(f.x * R, f.y * R, f.r * (R / 90), 0, Math.PI * 2); c.fill()
     }
     c.globalAlpha = 1

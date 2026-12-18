@@ -1,5 +1,6 @@
 // (debug aid: the last errors and warnings, readable from the console as window.__logs)
 { const logs: string[] = ((window as any).__logs = []); for (const k of ['error', 'warn'] as const) { const f = console[k].bind(console); console[k] = (...a: unknown[]) => { logs.push(k + ': ' + a.map(String).join(' ').slice(0, 600)); if (logs.length > 40) logs.shift(); f(...a) } } }
+import '@fontsource/bodoni-moda/latin-400.css' // (Bodoni Moda, OFL: the opening title's words where there is no Didot)
 import '@fontsource/fragment-mono/latin-400.css' // (Fragment Mono, OFL: the small top-left line)
 import { FilmFonts } from './ui/film-fonts'
 import './styles/style.css'
@@ -149,7 +150,7 @@ try {
   if (IS_SAFARI && !LITE) await xp.rehearse(['cabin', 'snowman', 'rocket', 'musicbox', 'lighthouse', 'clocktower', 'igloo', 'emerald', 'scrooge', 'polar', 'homealone', 'wonka', 'neverending', 'nightmare']) // (Safari only: see rehearse())
   if (!LITE) await xp.warmFirsts() // (the title's ink and the clock menu: compiled now, not when first seen)
   probe.stop() // (not finished by now — the tab hidden while it loaded, say: no reload once the experience is on screen)
-  await preloader.done()
+  await preloader.done((on) => { xp.sound.setEnabled(on); if (on) xp.openingSound.welcome() }) // (with the choice of sound under the globe)
   if (preloader.stirred) xp.secretsFound.add('E01') // (a secret: the loading globe stirred before the world was built)
   if (!LITE) xp.filmTitle.warm() // (every film's title painted ahead, while idle: none stops the picture when it comes)
 } catch (err) {
