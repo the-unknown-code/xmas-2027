@@ -2138,7 +2138,7 @@ export class Experience {
   /** the rocket has struck the moon: Méliès' own picture, Le Voyage dans la Lune (the palette ornament, E35, only now) */
   get meliesStruck() { return this.cfg.scene === 'rocket' && this.sky.struckFor >= 0 }
   /** the Méliès title card in the globe is not the scene being busy: the hand is free */
-  private get handFree() { return this.phase === 'idle' && !this.changing && !this.logoMode && this.filmTitle.settled && !this.filmOwed }
+  private get handFree() { return this.phase === 'idle' && !this.changing && this.filmTitle.settled && !this.filmOwed } // (the bell's scene — logoMode — is a scene like any other: no waiting cursor in it)
   /** Oz: the emeralds washed green (a colour the moon's cord gives once E35 is found), for as long as the scene is up */
   gemsGreen = false
   /** the Polar Express: the ticket washed gold (the same, once E35 is found), for as long as the scene is up */
