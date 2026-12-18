@@ -306,7 +306,7 @@ export class Experience {
   async warmFirsts() {
     const frames = (n: number) => new Promise<void>((r) => { const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) })
     // (the loading bar goes on filling meanwhile, 0.88 → 1: no full bar standing still)
-    const sets = Object.keys(SPRITE_SETS).length, steps = sets + 4; let step = 0
+    const sets = Object.keys(SPRITE_SETS).length, steps = sets + 5; let step = 0
     const tick = () => this.onProgress?.(0.88 + 0.12 * Math.min(1, ++step / steps), '')
     const post = this.post as unknown as { inkOn: boolean }, inkWas = post.inkOn
     this.post.setInk(true); await frames(3); tick()
@@ -317,6 +317,7 @@ export class Experience {
     const setWas = this.sky.spriteSet
     for (const name of Object.keys(SPRITE_SETS) as SpriteSetName[]) { this.sky.spriteShuffle(name); await frames(2); tick() }
     this.sky.spriteShuffle(setWas); await frames(1)
+    this.album.peek(true); await frames(2); this.album.peek(false); tick() // (the collection's pieces: drawn, too small to see, so their shader is made as it is drawn — gold and all)
     if (!HOUR_MENU.enabled) { this.onProgress?.(1, ''); return }
     const m = this.menu, onOpen = m.onOpen, onClose = m.onClose
     m.onOpen = m.onClose = undefined as never // (no sound, no hints)
@@ -2786,7 +2787,7 @@ export class Experience {
     this.world = new World()
     this.scene.add(this.world.group)
     this.scene.add(this.moonSpears.group, this.moonCrags.group, this.album.group)
-    setTimeout(() => { this.album.prepare(); this.compileAll(this.album.group).catch(() => {}) }, 4000) // (its pieces cut and shader made ahead, in a quiet moment)
+    setTimeout(() => this.album.prepare(), 4000) // (its pieces cut ahead, in a quiet moment; its shaders are made in warmFirsts, drawn)
     setTimeout(() => { if (LITE) return; const b = bellScene(); this.compileAll(b).catch(() => {}).finally(() => disposeScene(b)) }, 6000) // (the bell's shaders too, so JINGLE BELLS shows it without a stop)
     this.snow = new Snow(this.renderer, this.isWebGPU)
     this.snowCount = this.snow.count
