@@ -1147,7 +1147,7 @@ export class Experience {
     if (open && this.tutorial.active) return this.infoOpen // (the lesson: nothing but it)
     this.infoOpen = open
     // (written in breath on the glass, as the lesson's words are; dried away again when it closes)
-    if (open) this.glassLesson.show(ABOUT_SIGN.lines.join('|'), ABOUT_SIGN.size, aboutIcons()); else this.glassLesson.out()
+    if (open) this.glassLesson.show(ABOUT_SIGN.lines.join('|'), ABOUT_SIGN.size, aboutIcons()); else this.glassLesson.out(true) // (its words fade back into the breath, then it dries)
     return open
   }
   get infoShown() { return this.infoOpen }
