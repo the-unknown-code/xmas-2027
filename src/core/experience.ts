@@ -99,7 +99,7 @@ import { QUALITY } from './quality'
 import { Globe } from '../render/globe'
 import { MoonSpears } from '../render/moon-spears'
 import { MoonCrags } from '../render/moon-crags'
-import { GlassAlbum } from '../render/glass-album'
+import { GlassAlbum, ALBUM } from '../render/glass-album'
 import { ROCKET, buildScene, disposeScene, freightScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
 import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
 import { ShakeInput } from '../physics/shake'
@@ -112,6 +112,8 @@ import { IS_SAFARI } from './util'
 import { LITE, LITE_VIEW } from './lite'
 import { TEST } from './test-switches'
 import { GlassLesson, GLASS_LESSON } from '../ui/glass-lesson'
+import { HoloCard } from '../ui/holo-card'
+import { RANKS, rankOf } from '../ui/share-card'
 /** Safari: the scenes rehearsed with a real scene change while loading (their first coming still held the picture up) */
 const REHEARSE_REAL: SceneId[] = ['cabin', 'polar', 'nightmare']
 
@@ -155,6 +157,12 @@ export class Experience {
   readonly physics = new GlobePhysics()
   /** the opening title card and the lesson (after the preloader) */
   readonly glassLesson = new GlassLesson()
+  /** the final secret, once everything is found: the last words on the glass (ui/final-scene.ts) */
+  /** the holographic gold card, the share once everything is found (ui/holo-card.ts) */
+  openHoloCard() {
+    const shot = this.globeShot(1.3, 470 / 508, this.album.isOpen ? -ALBUM.rise : 0) // (the card's picture: 508 × 470; the collection's pieces stand lifted clear of the base)
+    this.holoCard.open(shot?.img ?? null, { rank: RANKS[rankOf(this.score)].name, films: FOUND_FILMS.filter((f) => this.filmsFound.has(f)).length, filmsOf: FOUND_FILMS.length, secrets: this.secretsFound.size, secretsOf: EGG_ICONS.length, points: this.score }) }
+  readonly holoCard = new HoloCard(() => {})
   readonly tutorial = new Tutorial({
     glass: (text) => { if (text) this.glassLesson.show(text); else this.glassLesson.out() },
     glassWipe: () => this.glassLesson.wipe(),
@@ -444,7 +452,10 @@ export class Experience {
   })()
   private legendCheck = 0
   /** every film and every secret found: the hints are done with */
-  private allFound = false
+  /** every film and every secret found */
+  allFound = false
+  private albumOpenedForAll = false
+  private albumHeld = false
   private legendRiddles: Riddle[] = []
 
   private cfg: GlobeConfig
@@ -1556,7 +1567,7 @@ export class Experience {
       // (not over a film or its title card: someone sitting quietly watching one is not idle)
       const watching = !this.idleInFilms && (SECRET_SCENES.includes(this.cfg.scene) || this.titleMode)
       this.idle = watching || this._menu?.isOpen ? 0 : this.idle + dt // (the menu up: the scene is held, nothing comes)
-      if (this.tutorial.active || !this.live) this.idle = 0 // (no idle scene during the lesson, nor before the experience is under way: the preloader, the opening title)
+      if (this.tutorial.active || !this.live || this.album.isOpen) this.idle = 0 // (no idle scene during the lesson, nor before the experience is under way: the preloader, the opening title)
       if (!LITE && this.idle > this.idleWait && this.dramaT < 0 && this.caughtT < 0 && !this.physics.holding) this.playSeance()
     } else {
       this.seanceT += dt
@@ -3841,7 +3852,7 @@ export class Experience {
       look = this.lookRay.ray.at(this.camera.position.distanceTo(g.position) * 0.6, this.lookAt) // (out in front of the glass, toward the viewer)
     }
     this.poolDust.update(dt, ph.turbulence, THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1))
-    IDLE_BUSINESS.hold = !this.live || this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
+    IDLE_BUSINESS.hold = !this.live || this.album.isOpen || this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,
       arriving: this.phase !== 'idle',
@@ -3923,6 +3934,7 @@ export class Experience {
     if (this.snakeK > 0.02 && this.snakeRumble > 0) this.baubles.rumble(this.snakeK * this.snakeRumble, dt) // (the balls on the floor tremble while the snakes are out)
     if (this.polarT < 0) this.post.trainDim.value = Math.max(this.snakeDark * this.snakeK * this.snakeK * (3 - 2 * this.snakeK), this.cfg.scene === 'neverending' && this.library ? (1 - Math.pow(1 - LIBRARY.dark, 2.2)) * (this.library.candlesOut ? 1 : 0) : 0) // (and the library, its candles out: darker — at once, as the flames go)
     this.post.handColour.update(dt)
+    { const hold = this.album.settled; if (hold !== this.albumHeld) { this.albumHeld = hold; this.sound.setHeld(hold || !this.live) } } // (the collection standing open: the world's sounds — the glass, the moves, the ribbons — hushed; its own music and cues go on)
     { // the emeralds green: only in Oz, coming in slowly; gone with the scene
       if (this.cfg.scene !== 'emerald') this.gemsGreen = false
       const G = GEM_GREEN, to = this.gemsGreen ? G.strength : 0
@@ -4066,7 +4078,7 @@ export class Experience {
             this.legendRiddles = this.sceneRiddles()
             // (everything found — every film, every secret: no more hints, and the hint button goes)
             const all = REEL_FILMS.every((f) => this.filmsFound.has(f.scene)) && EGG_ICONS.every((e) => this.secretsFound.has(e.id))
-            if (all !== this.allFound) { this.allFound = all; document.body.classList.toggle('all-found', all) }
+            if (all !== this.allFound) { this.allFound = all; document.body.classList.toggle('all-found', all); if (all && this.live && !this.albumOpenedForAll) { this.albumOpenedForAll = true; setTimeout(() => this.openAlbum(), 3000) } } // (all found: the collection opens by itself — its share is the gold card now)
             if (all) this.legendRiddles = []
           }
           if (!LITE) this.clockLegend.update(dt, this.live && open && m!.sceneEggs.size + m!.sceneFilms.size > 0, this.live && quiet && !this.allFound && !this.album.isOpen, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
@@ -4287,6 +4299,7 @@ export class Experience {
       this.post.gain.value = this.meliesStruck && MELIES_FILM.flicker > 0 ? 1 + (Math.random() - 0.5) * MELIES_FILM.flicker : 1 // (the projector's light, never quite the same twice)
     } else { this.stepAcc = 0; this.post.gain.value = 1 }
     this.post.render()
+    this.feedHoloCard() // (the gold card's picture, live: read straight after the frame is drawn)
     // ?gputime only: read back the GPU time of the passes just rendered (ms, a frame or two late)
     // (a read-back covers every frame since the last one: one at a time, divided by the frames it covers)
     if (GPU_TIME) {
@@ -4527,20 +4540,36 @@ export class Experience {
   }
   private lastOnBase = false
   /** the globe as it is this frame, cut out where it sits on screen (`frame` × its width, `aspect` tall; `lower`: the cut sits that many radii below its middle, leaving room under it) — for the share card */
-  globeShot(frame = 1.3, aspect = 1.25, lower = 0.5) {
+  /** the gold card's picture kept live while it is up: the globe as drawn this frame (no extra drawing), every other frame */
+  private liveShot: HTMLCanvasElement | null = null
+  private liveTick = 0
+  private feedHoloCard() {
+    if (!this.holoCard.isOpen || (this.liveTick++ & 1)) return
+    const s = this.globeShot(1.3, 470 / 508, this.album.isOpen ? -ALBUM.rise : 0, this.liveShot, false)
+    if (!s) return
+    this.liveShot = s.img
+    this.holoCard.feed(s.img)
+  }
+  /** (`into`: a canvas to draw into, kept; `draw`: draw the picture first — off: as last drawn, straight after a frame) */
+  globeShot(frame = 1.3, aspect = 1.25, lower = 0.5, into: HTMLCanvasElement | null = null, draw = true) {
     if (!this.globe) return null
     const g = this.globe.group.position, c = this.tmpV.copy(g).project(this.camera)
     const fovT = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), dist = this.camera.position.distanceTo(g)
     const W = innerWidth, H = innerHeight, rim = (1 / Math.sqrt(Math.max(1.01, dist * dist - 1)) / fovT) * 0.5 * H
     const w = rim * 2 * frame, h = w * aspect, x = (c.x * 0.5 + 0.5) * W - w / 2, y = (0.5 - c.y * 0.5) * H + rim * lower - h / 2
-    this.post.render() // (read straight after drawing, in the same task)
-    const k = this.canvas.width / W, out = document.createElement('canvas')
-    out.width = Math.round(w * k); out.height = Math.round(h * k)
+    if (draw) this.post.render() // (read straight after drawing, in the same task)
+    const k = this.canvas.width / W, out = into ?? document.createElement('canvas')
+    const ow = Math.round(w * k), oh = Math.round(h * k); if (out.width !== ow || out.height !== oh) { out.width = ow; out.height = oh }
     const ctx = out.getContext('2d')!; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, out.width, out.height)
     // (the part of the cut that is on the canvas — Safari draws nothing for a source rectangle past its edge)
     const sx = Math.max(0, x), sy = Math.max(0, y), sw = Math.min(W, x + w) - sx, sh = Math.min(H, y + h) - sy
     if (sw > 0 && sh > 0) ctx.drawImage(this.canvas, sx * k, sy * k, sw * k, sh * k, (sx - x) * k, (sy - y) * k, sw * k, sh * k)
-    if (this.album.isOpen) this.album.stampGems(ctx, x, y, k) // (the collection's secrets round the globe are on the page, not the canvas: drawn in)
+    if (this.album.isOpen) {
+      // (the gold in the collection's glass — its broken sides, the found films — is laid over the picture on the page, in the colour blend: laid in here the same way)
+      const gold = document.querySelector<HTMLCanvasElement>('canvas.album-gold')
+      if (gold && gold.width && sw > 0 && sh > 0) { ctx.globalCompositeOperation = 'color'; ctx.drawImage(gold, sx * (gold.width / W), sy * (gold.height / H), sw * (gold.width / W), sh * (gold.height / H), (sx - x) * k, (sy - y) * k, sw * k, sh * k); ctx.globalCompositeOperation = 'source-over' }
+      this.album.stampGems(ctx, x, y, k) // (the collection's secrets round the globe are on the page, not the canvas: drawn in)
+    }
     return { img: out, x, y, w, h }
   }
   /** over the globe's base (below the glass)? */

@@ -226,6 +226,7 @@ const CSS = `
 .ib:hover { opacity: 1; }
 .ib__shard { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .55s cubic-bezier(.3,1.6,.5,1); }
 .ib__shard .ib__line { stroke-width: 11; }
+body.all-found .ib--share .ib__line { stroke: #e3b04b; } body.all-found .ib--share .ib__glint { stroke: #fff3c9; } body.all-found .ib--share svg { filter: drop-shadow(0 0 6px rgba(227,176,75,.55)); } /* (everything found: the shard turns gold — its share the gold card) */
 .ib__shard .ib__crack { stroke-width: 7.5; }
 .ib__shard .ib__glint { stroke-width: 8; }
 .ib--share:hover .ib__shard { transform: translateY(-6px) rotate(-14deg); }

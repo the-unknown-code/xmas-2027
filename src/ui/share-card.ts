@@ -14,6 +14,7 @@ export const RANKS = [
   { name: 'Reindeer Keeper', from: 85, say: 'They only follow those who listen.' },
   { name: 'Sleigh Pilot', from: 115, say: 'Steady hands. The night is yours.' },
   { name: 'Santa Claus', from: 150, say: 'Ho. You have seen it all.' },
+  { name: 'Christmas Legend', from: 200, say: 'They will tell stories of you.' }, // (everything found: every film, every secret)
 ]
 export const rankOf = (p: number) => RANKS.reduce((i, r, k) => (p >= r.from ? k : i), 0)
 
@@ -46,7 +47,7 @@ export class ShareCard {
     const fl = document.createElement('div'); fl.className = 'sc-flash'; document.body.append(fl)
     fl.animate([{ opacity: 0 }, { opacity: SHARE.flash, offset: 0.15 }, { opacity: 0 }], { duration: 560, easing: 'ease-out' }).onfinish = () => fl.remove()
 
-    stripes = r === RANKS.length - 1 ? SHARE_STRIPES.santa : SHARE_STRIPES.plain
+    stripes = r >= RANKS.findIndex((k) => k.name === "Santa Claus") ? SHARE_STRIPES.santa : SHARE_STRIPES.plain // (Santa Claus, and the Christmas Legend above him: red and green)
     const name = [...rank.name], mid = (name.length - 1) / 2
     const el = (this.el = document.createElement('div')); el.className = 'sc'
     const t = (k: number) => `${(L * k).toFixed(2)}s`

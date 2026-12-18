@@ -130,6 +130,8 @@ import { PUMPKIN_OUT } from '../scenes/films/nightmare'
 import { COFFIN, NIGHT_COLOUR } from '../scenes/films/coffin-gift'
 import { SPIDER_WEB } from '../scenes/films/dead-tree'
 import { GLASS_LESSON } from './glass-lesson'
+import { HOLO_CARD } from './holo-card'
+import { ALBUM_GOLD } from '../render/album-gold'
 
 /** Tuning panel: open the page with ?debug */
 /** Where the Save button keeps your settings (this browser only). */
@@ -2072,6 +2074,17 @@ export function initDebug(xp: Experience, visible = true) {
     fg.add(SOUND_GATE, 'line').name('the line (the promise)')
     fg.add(SOUND_GATE, 'yes').name('words: with sound (gold)')
     fg.add(SOUND_GATE, 'no').name('words: in silence') }
+  { const ff = gui.addFolder('🌐 Everything found: the collection opens, its share the holographic gold card'); ff.close()
+    ff.add({ go: () => xp.openHoloCard() }, 'go').name('▶ open the gold card now')
+    { const fg = ff.addFolder('Gold in the collection\'s broken sides (the glass\'s thickness)'); fg.close()
+      fg.add(ALBUM_GOLD, 'on').name('on'); fg.add(ALBUM_GOLD, 'amount', 0, 1, 0.01).name('how gold')
+      fg.addColor(ALBUM_GOLD, 'colour').name('gold where lit'); fg.addColor(ALBUM_GOLD, 'deep').name('gold in shade')
+      fg.add(ALBUM_GOLD, 'films').name('the found films\' pictures gold too'); fg.add(ALBUM_GOLD, 'filmAmount', 0, 1, 0.01).name('…how gold') }
+    { const fh = ff.addFolder('The holographic card'); fh.close()
+      fh.add(HOLO_CARD, 'holo', 0, 1, 0.01).name('gold foil bands: strength'); fh.add(HOLO_CARD, 'grating', 0, 0.5, 0.005).name('fine grating lines')
+      fh.add(HOLO_CARD, 'glare', 0, 1, 0.01).name('glare where the light falls'); fh.add(HOLO_CARD, 'glints', 0, 200, 1).name('glints (next opening)')
+      fh.add(HOLO_CARD, 'tilt', 0, 30, 0.5).name('how far it tilts (°)');
+      fh.add(HOLO_CARD, 'title').name('its title (next opening)'); fh.add(HOLO_CARD, 'brand').name('its line at the foot (next opening)') } }
   { const ft = gui.addFolder('🎬 Title card and lesson'); ft.close()
     ft.add(TUTORIAL, 'on').name('on (after the preloader)').onChange((v: boolean) => { if (!v) xp.tutorial.stop() })
     ft.add(TUTORIAL, 'once').name('lesson only the first visit')
