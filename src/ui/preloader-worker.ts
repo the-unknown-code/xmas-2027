@@ -31,6 +31,7 @@ self.onmessage = (e: MessageEvent) => {
   if (m.shake) drawer.shake()
   if (m.stir) drawer.stir()
   if (m.gold) drawer.gold()
+  if (m.ribbon) drawer.ribbon()
   if (m.intro) { if (title) { titleOn = true; title.start(m.W, m.H) } else self.postMessage({ introDone: true }) }
   if (m.skip) title?.skip()
   if (m.stop) cancelAnimationFrame(raf)

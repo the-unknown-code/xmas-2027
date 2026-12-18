@@ -1741,6 +1741,8 @@ export class Experience {
   private dramaT = -1
   /** a page is over the globe, or it is not under way yet: still loading (the preloader), the opening title, the lesson,
    *  the collection, a card — no idling, no ribbons, no glass sounds of its moves, no riddles until it is done */
+  /** a page laid over the globe (the opening title, the collection, the gold card, a postcard): no key, no turn, no shake reaches the globe */
+  get pageOpen() { return this.post.titleK.value > 0 || this.album.isOpen || !!this.holoCard?.isOpen || postcardOpen() }
   get quietPage() { return !this.live || this.post.titleK.value > 0 || this.tutorial.active || this.album.isOpen || !!this.holoCard?.isOpen || postcardOpen() }
   /** JINGLE BELLS typed: Santa's line ("late") this long after the bell comes in (s) */
   lateSayAt = 0.4
@@ -2579,6 +2581,8 @@ export class Experience {
     // not live yet: no key reaches the globe (Enter and Escape still answer the choice of sound, and Escape the lesson)
     if (!LITE) { this.shake.locked = true; this.sound.setHeld(true)
       addEventListener('keydown', (e) => { if (!this.live && e.key !== 'Enter' && e.key !== 'Escape' && !(e.target as HTMLElement)?.closest?.('.lil-gui, input, textarea')) e.stopImmediatePropagation() }, { capture: true }) }
+    // a page over the globe: no key reaches it but Escape (which closes the page)
+    addEventListener('keydown', (e) => { if (this.live && this.pageOpen && e.key !== 'Escape' && !(e.target as HTMLElement)?.closest?.('.lil-gui, input, textarea')) e.stopImmediatePropagation() }, { capture: true })
     // the lesson: every other key does nothing (S still shakes; Esc skips it), and no caption or voice but its own
     addEventListener('keydown', (e) => {
       if (!this.tutorial.active || (e.target as HTMLElement)?.closest?.('.lil-gui')) return
@@ -2591,6 +2595,7 @@ export class Experience {
     {
       let lastX = -1, id = -1
       addEventListener('pointerdown', (e) => {
+        if (this.pageOpen) return // (a page over the globe: its base does not turn)
         // (a phone: dragged anywhere but on the glass it turns — the base is small there; the glass itself is taken and shaken)
         const noSpin = LITE ? (this.overGlobe(e.clientX, e.clientY) && !this.lastOnBase) || !!(e.target as HTMLElement | null)?.closest?.('button') : !this.overBase(e.clientX, e.clientY)
         if (e.button !== 0 || this._menu?.isOpen || this._reel?.isOpen || noSpin || this.thingAt(e.clientX, e.clientY)) return // (a ball, a gift, an emerald in front of the base: that is taken, not the base)
@@ -2884,6 +2889,7 @@ export class Experience {
     // Scrolling sideways (two fingers on a trackpad, or shift + wheel) turns the globe round
     addEventListener('wheel', (ev) => {
       if ((ev.target as HTMLElement).closest?.('.panel, .lil-gui, input, textarea')) return
+      if (this.pageOpen) return // (a page over the globe: it does not turn)
       // Wonka: scrolling up and down over the safe-door's dial turns it (sideways still turns the globe)
       if (this.cfg.scene === 'wonka' && Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && this.safe.over(ev.clientX, ev.clientY, this.camera)) { ev.preventDefault(); this.safe.scroll(ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY); return }
       // (any sideways push the other way breaks the run — even one that is mostly vertical or off the globe)
@@ -3866,6 +3872,7 @@ export class Experience {
       look = this.lookRay.ray.at(this.camera.position.distanceTo(g.position) * 0.6, this.lookAt) // (out in front of the glass, toward the viewer)
     }
     this.poolDust.update(dt, ph.turbulence, THREE.MathUtils.clamp(ph.slosh.x * 4, -1, 1))
+    if (!LITE && this.live) this.shake.locked = this.pageOpen // (a page over it: the globe cannot be taken hold of, nor shaken)
     IDLE_BUSINESS.hold = this.quietPage || this.phase !== 'idle' || this.changing || !!this._menu?.isOpen || this.titleMode || this.logoMode || this.flashToT >= 0 || this.twistT >= 0 || this.polarT >= 0 // (the scenes' idle habits wait while anything else is happening)
     ;(this.current?.userData.update as ((dt: number, f: SceneFrame) => void) | undefined)?.(dt, {
       turbulence: ph.turbulence,

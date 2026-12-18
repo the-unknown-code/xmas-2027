@@ -75,6 +75,7 @@ export class Preloader {
     if (pickSound && !LITE && SOUND_GATE.on) {
       // the globe rises a little (the choice's own easing), then the choice comes in under it: the whole block centred
       this.root.style.setProperty('--lift', `${-SOUND_GATE.lift}px`); this.root.classList.add('is-lift')
+      this.worker?.postMessage({ ribbon: true }); this.drawer?.ribbon() // (and the game's white ribbons whip round it as it rises)
       await new Promise((r) => setTimeout(r, 450))
     }
     if (pickSound && !LITE && SOUND_GATE.on) await new SoundGate().ask(this.root, (on) => { if (on) { this.worker?.postMessage({ gold: true }); this.drawer?.gold() } pickSound(on) }) // (with sound: gold bursts in the globe)

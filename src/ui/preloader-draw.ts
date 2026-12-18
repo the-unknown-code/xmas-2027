@@ -48,6 +48,9 @@ export class GlobeDrawer {
     }
   }
   private goldT = -1
+  /** as the globe lifts once loaded: the game's white ribbons whipped round it, as a shake makes them (s since, −1 none) */
+  private ribT = -1
+  ribbon() { this.ribT = 0 }
   /** the gentle shake at the end: the settled snow lifted into the water */
   shake() {
     this.set(1)
@@ -195,6 +198,30 @@ export class GlobeDrawer {
       c.lineWidth = 1; c.strokeStyle = line; c.globalAlpha = 1 }
     c.globalAlpha = 1
     c.restore()
+    if (this.ribT >= 0) this.drawRibbons(c, R, dt)
     c.restore()
+  }
+
+  /** two white ribbons whipping round the globe on tilted paths, as the game's do when it is shaken: each a tapered band
+   *  whose head races ahead and whose tail catches up, fainter where it passes behind the glass; gone in about 1.3 s */
+  private drawRibbons(c: Ctx, R: number, dt: number) {
+    const T = (this.ribT += dt), LONG = 1.3
+    if (T > LONG) { this.ribT = -1; return }
+    const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3
+    for (const [tilt, rx, ry, a0, dir, lag] of [[-0.32, 1.28, 0.36, -2.4, 1, 0], [0.22, 1.2, 0.3, 0.9, 1, 0.08]] as const) {
+      const kk = (T - lag) / (LONG - lag); if (kk <= 0) continue
+      const head = a0 + dir * ease(kk * 1.15) * Math.PI * 2.1, tail = a0 + dir * ease(kk * 1.15 - 0.42) * Math.PI * 2.1
+      const fade = Math.min(1, kk * 6) * (1 - ease((kk - 0.7) / 0.3))
+      const N = 48
+      for (let i = 0; i < N; i++) {
+        const u0 = i / N, u1 = (i + 1) / N, a = tail + (head - tail) * u0, b = tail + (head - tail) * u1
+        const p = (t: number) => { const x = Math.cos(t) * rx * R, y = Math.sin(t) * ry * R; return [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt) - R * 0.05] }
+        const [x0, y0] = p(a), [x1, y1] = p(b), front = Math.sin((a + b) / 2) > 0 // (the near half of the path: over the glass)
+        c.globalAlpha = fade * (front ? 0.95 : 0.3) * Math.sin(Math.PI * u0) ** 0.6
+        c.strokeStyle = '#fbf8f2'; c.lineCap = 'round'; c.lineWidth = Math.max(0.6, R * 0.05 * Math.sin(Math.PI * u0) ** 1.2)
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke()
+      }
+    }
+    c.globalAlpha = 1; c.lineWidth = 1
   }
 }
