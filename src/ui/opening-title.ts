@@ -219,8 +219,13 @@ export class OpeningTitle {
         MONO ??= (getComputedStyle(document.documentElement).getPropertyValue('--sf-font-mono').trim() || 'ui-monospace, Menlo, monospace')
         g.save(); g.globalAlpha = e; g.fillStyle = O.colSub; g.font = `400 ${Math.max(6, Math.round(px))}px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'top'; ;(g as any).letterSpacing = `${tr.toFixed(1)}px`
         let w = g.measureText(O.sub.toUpperCase()).width; if (w > W * 0.92) { g.font = `400 ${Math.max(6, Math.round(px * W * 0.92 / w))}px ${MONO}` }
-        g.fillText(O.sub.toUpperCase(), Math.round(cx + tr / 2), Math.round(cy + low + O.subGap * k)) // (still, where the name settles to; whole pixels, and no rise: small text moved by fractions of a pixel steps and shimmers)
-        ;(g as any).letterSpacing = '0px'; g.restore()
+        // (letter by letter, each on a whole pixel: spaced by fractions of a pixel, some letters fell sharp and others
+        // blurred across two, so a word looked set in another face)
+        const txt = O.sub.toUpperCase(), y = Math.round(cy + low + O.subGap * k)
+        ;(g as any).letterSpacing = '0px'; g.textAlign = 'left'
+        const adv = g.measureText('M').width + tr, x0 = cx - (txt.length * adv - tr) / 2
+        for (let i = 0; i < txt.length; i++) if (txt[i] !== ' ') g.fillText(txt[i], Math.round(x0 + i * adv), y)
+        g.restore()
       }
       const f = Math.exp(-s * 10); if (f > 0.01) { g.globalAlpha = f * 0.45; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
     }
