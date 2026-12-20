@@ -1,5 +1,5 @@
 import { defineConfig, type PluginOption } from 'vite'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, watchFile } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, watchFile, writeFileSync } from 'node:fs'
 import { scrambleStrings } from './scramble-strings.ts'
 
 // iPhones only give a page access to the motion sensors over HTTPS. If the self-signed certificate
@@ -15,6 +15,14 @@ export default defineConfig(async () => {
     // …and reports/browser-cmd.json, when it changes, is passed to those pages as a command (a scene tour)
     watchFile('reports/browser-cmd.json', { interval: 500 }, () => { try { server.ws.send({ type: 'custom', event: 'report-cmd', data: JSON.parse(readFileSync('reports/browser-cmd.json', 'utf8')) }) } catch { /* half-written */ } })
     server.ws.on('browser-report', (data) => { mkdirSync('reports', { recursive: true }); appendFileSync('reports/browser-logs.jsonl', JSON.stringify({ at: new Date().toISOString(), ...data }) + '\n') })
+  } })
+  // __TEASER (temporary, dev only): frames of the teaser video posted by the page, saved as _teaser/frames/fNNNN.jpg
+  plugins.push({ name: 'teaser-frames', apply: 'serve', configureServer(server) {
+    server.middlewares.use('/__teaser/frame', (req, res) => {
+      const n = new URL(req.url ?? '', 'http://x').searchParams.get('n') ?? '0', chunks: Buffer[] = []
+      req.on('data', (c: Buffer) => chunks.push(c))
+      req.on('end', () => { mkdirSync('_teaser/frames', { recursive: true }); writeFileSync(`_teaser/frames/f${n.padStart(4, '0')}.jpg`, Buffer.concat(chunks)); res.end('ok') })
+    })
   } })
   // `npm run dev:http` (NO_HTTPS=1) skips the certificate and serves plain HTTP
   // a locally trusted certificate (mkcert → certs/localhost.pem + certs/localhost-key.pem) wins over the self-signed one

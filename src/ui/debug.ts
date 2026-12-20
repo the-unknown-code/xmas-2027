@@ -124,6 +124,7 @@ import { FRAME } from './film-title'
 import { LAMPLIGHTER } from '../scenes/films/lamplighter'
 import { TUTORIAL, TUTORIAL_RIBBON, TUTORIAL_PLACE, STEPS } from './tutorial'
 import { FOUND, SCORE, FOUND_RIBBON, foundCounter, SANTA_GOLD } from './found-counter'
+import { SECRET_FOUND, SECRET_NAMES } from './secret-found'
 import { SHARE, SHARE_STRIPES, RANKS, shareCard } from './share-card'
 import { ALBUM } from '../render/glass-album'
 import { ICONS, applyIcons } from './icon-fit'
@@ -2093,6 +2094,27 @@ export function initDebug(xp: Experience, visible = true) {
     ff.addColor(ICONS, 'markColor').name('top-left line: colour').onChange(applyIcons)
     ff.add(ICONS, 'markOpacity', 0, 1, 0.01).name('top-left line: opacity').onChange(applyIcons)
     ff.add(FOUND, 'secrets', 1, 60, 1).name('secrets: out of')
+    { const fs = ff.addFolder('Found: a secret — its name in the globe, the ribbon down to the counter'); fs.close()
+      fs.add(SECRET_FOUND, 'on').name('show it')
+      fs.add(SECRET_FOUND, 'stay', 1, 8, 0.1).name('name stays up (s)')
+      fs.add(SECRET_FOUND, 'ribbonAt', 0, 3, 0.05).name('ribbon sets off after (s)')
+      fs.add(SECRET_FOUND, 'ringSize', 0.15, 1, 0.01).name('ribbon round the name: size (× its width)')
+      fs.add(SECRET_FOUND, 'iconSize', 20, 120, 1).name('icon size (px)')
+      fs.add(SECRET_FOUND, 'iconGap', 0, 40, 1).name('icon: gap above the name (px)')
+      fs.add(SECRET_FOUND, 'dark', 0, 1, 0.01).name('glass darkens behind it (0 … 1)')
+      fs.add(SECRET_FOUND, 'black', 1, 12, 0.1).name('…how black the smoke is (×)')
+      fs.add(SECRET_FOUND, 'shake', 0, 0.1, 0.001).name('globe jolt as it comes (globe units)')
+      fs.add(SECRET_FOUND, 'shakeTime', 0.05, 1.5, 0.01).name('…jolt lasts (s)')
+      fs.add(SECRET_FOUND, 'shakeHz', 10, 120, 1).name('…jolt speed')
+      fs.add(SECRET_FOUND, 'split', 0, 0.1, 0.001).name('colour split with it (amount)')
+      fs.add(SECRET_FOUND, 'splitOver', 0.05, 1.5, 0.01).name('…colour split fades over (s)')
+      fs.add(SECRET_FOUND, 'darkIn', 0.3, 8, 0.1).name('…how fast it darkens and clears')
+      fs.add(SECRET_FOUND, 'down', -0.8, 0.8, 0.01).name('name: below the globe\'s middle (× radius)')
+      fs.add(SECRET_FOUND, 'chime', 0, 2, 0.01).name('chime (volume, 0 = silent)')
+      fs.add(SECRET_FOUND, 'wait', 5, 60, 1).name('waits for its turn at most (s)')
+      fs.add({ go: () => xp.secretFound.add('E09') }, 'go').name('▶ try it (E09)')
+      { const fn = fs.addFolder('Names (what is written when each is found)'); fn.close()
+        for (const e of EGG_ICONS) fn.add(SECRET_NAMES, e.id).name(`${e.id}: name when found`) } } // (labelled by id only: in the build the secrets' own names are gone, and the label must match)
     ff.add({ go: () => { for (let i = 1; i <= 3; i++) (xp as any).secretsFound.add('TEST' + Math.random()) } }, 'go').name('▶ find 3 secrets (test)')
     ff.add({ go: () => { for (const k of ['snowreel-found-secrets', 'snowreel-found-films', 'snowreel-3d']) try { localStorage.removeItem(k) } catch { /* */ } xp.secretsFound.clear(); xp.filmsFound.clear(); xp.deepFound = false } }, 'go').name('▶ forget saved progress (secrets, films, 3D) in this browser') }
   { const fx = gui.addFolder('🚪 Inside a film: how to leave (foot of the picture)'); fx.close()
@@ -2645,6 +2667,7 @@ export function initDebug(xp: Experience, visible = true) {
       ['snowreel-migrate-1216d', ['E03 · Pulling the moon (| = new line)']],
       ['snowreel-migrate-1218w2', ['word', 'E27 · Text by keyboard (| = new line)']],
       ['snowreel-migrate-1218w4', ['word']],
+      ['snowreel-migrate-1220word', ['word', 'its letters scrambled (a new order each time round)']],
       ['snowreel-migrate-1218rd2', ['E01 · Preloader shake (| = new line)', 'E02 · Window shake (| = new line)', 'E03 · Pulling the moon (| = new line)', 'E04 · Pulling the baubles (| = new line)', 'E05 · Breaking the glass (| = new line)', 'E06 · Oz witch dissolve (| = new line)', 'E07 · The frog goes to Oz (| = new line)', 'E08 · Lighthouse pirates (| = new line)', 'E09 · Owl (| = new line)', 'E10 · Ballerina (| = new line)', 'E11 · Back to the future (| = new line)', 'E12 · Snowman magic (| = new line)', 'E13 · Snowman sleep (| = new line)', 'E14 · Where is Ms Claus (| = new line)', 'E15 · Polar Express: believe (| = new line)', 'E16 · Polar Express: walnut (| = new line)', 'E17 · Polar Express: conductor whistle (| = new line)', 'E18 · Home Alone: paint (| = new line)', 'E19 · Willy Wonka tornado (| = new line)', 'E20 · Willy Wonka lock combination (| = new line)', 'E21 · NeverEnding: books fall (| = new line)', 'E22 · NeverEnding: the hourglass ends (| = new line)', 'E23 · Nightmare: the web breaks (| = new line)', 'E24 · Nightmare: the spiders (| = new line)', 'E25 · Nightmare: the man flies away (| = new line)', 'E26 · Nightmare: the lantern goes out (| = new line)', 'E27 · Text by keyboard (| = new line)', 'E28 · 3D (| = new line)', 'E29 · Home Alone: Santa sneezes (| = new line)', 'E30 · Electrical blackout (| = new line)', 'E31 · I wanna be rich (| = new line)', 'E32 · Beetlejuice: three knocks (| = new line)', 'E33 · The paper frog croaks (| = new line)', 'E34 · Lighthouse: the baubles float (| = new line)', 'E35 · Méliès: the print coloured by hand (| = new line)', 'riddle 1 (written in the glass)', 'riddle 2 (written in the glass)', 'riddle 3 (written in the glass)', 'riddle 4 (written in the glass)', 'riddle 5 (written in the glass)', 'riddle 6 (written in the glass)', 'riddle 7 (written in the glass)', 'word', 'card 1 is up for (s)', 'card 2 is up for (s)', 'card 3 is up for (s)']],
       ['snowreel-migrate-1218rd', ['E01 · Preloader shake (| = new line)', 'E02 · Window shake (| = new line)', 'E03 · Pulling the moon (| = new line)', 'E04 · Pulling the baubles (| = new line)', 'E05 · Breaking the glass (| = new line)', 'E06 · Oz witch dissolve (| = new line)', 'E07 · The frog goes to Oz (| = new line)', 'E08 · Lighthouse pirates (| = new line)', 'E09 · Owl (| = new line)', 'E10 · Ballerina (| = new line)', 'E11 · Back to the future (| = new line)', 'E12 · Snowman magic (| = new line)', 'E13 · Snowman sleep (| = new line)', 'E14 · Where is Ms Claus (| = new line)', 'E15 · Polar Express: believe (| = new line)', 'E16 · Polar Express: walnut (| = new line)', 'E17 · Polar Express: conductor whistle (| = new line)', 'E18 · Home Alone: paint (| = new line)', 'E19 · Willy Wonka tornado (| = new line)', 'E20 · Willy Wonka lock combination (| = new line)', 'E21 · NeverEnding: books fall (| = new line)', 'E22 · NeverEnding: the hourglass ends (| = new line)', 'E23 · Nightmare: the web breaks (| = new line)', 'E24 · Nightmare: the spiders (| = new line)', 'E25 · Nightmare: the man flies away (| = new line)', 'E26 · Nightmare: the lantern goes out (| = new line)', 'E27 · Text by keyboard (| = new line)', 'E28 · 3D (| = new line)', 'E29 · Home Alone: Santa sneezes (| = new line)', 'E30 · Electrical blackout (| = new line)', 'E31 · I wanna be rich (| = new line)', 'E32 · Beetlejuice: three knocks (| = new line)', 'E33 · The paper frog croaks (| = new line)', 'E34 · Lighthouse: the baubles float (| = new line)', 'E35 · Méliès: the print coloured by hand (| = new line)', 'riddle 1 (written in the glass)', 'riddle 2 (written in the glass)', 'riddle 3 (written in the glass)', 'riddle 4 (written in the glass)', 'riddle 5 (written in the glass)', 'riddle 6 (written in the glass)', 'riddle 7 (written in the glass)', 'word', 'card 1 is up for (s)', 'card 2 is up for (s)', 'card 3 is up for (s)']],
       ['snowreel-migrate-1218box', ['Santa pleased: at least … beats a second', 'Santa pleased: at most … beats a second']],

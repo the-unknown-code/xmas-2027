@@ -170,7 +170,8 @@ export class HintRibbon {
 
   /** hop along these points on screen, left to right (px): in from the left, a curl round each, a leap to the next,
    *  away to the right. One strand and a thinner one a beat behind. */
-  hop(pts: { x: number; y: number; r: number }[], inOrder = false) {
+  /** (`land`: it ends round the last, not away past it — a secret's name, down to its counter) */
+  hop(pts: { x: number; y: number; r: number }[], inOrder = false, land = false) {
     if (!HINT_RIBBON.on || pts.length < 2) return false
     const R = HINT_RIBBON, H = HOP_RIBBON, P = inOrder ? [...pts] : [...pts].sort((a, b) => a.x - b.x) // (inOrder: as given — the tune's notes — not left to right)
     const lead = Math.max(160, innerWidth * 0.18)
@@ -188,7 +189,7 @@ export class HintRibbon {
         curl(p, 48)
         const next = P[i + 1]
         if (next) arc(p.x - p.r * H.curl, p.y, next.x - next.r * H.curl, next.y, H.height, 50)
-        else arc(p.x - p.r * H.curl, p.y, p.x + lead, p.y - H.height * 1.4, H.height * 0.3, 40)
+        else if (!land) arc(p.x - p.r * H.curl, p.y, p.x + lead, p.y - H.height * 1.4, H.height * 0.3, 40)
       })
       return Float32Array.from(out)
     }
@@ -233,7 +234,7 @@ export class HintRibbon {
   }
 
   /** ring a point on screen (px), `r` px round */
-  ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr' | 'down', start?: { x: number; y: number }) {
+  ring(cx0: number, cy0: number, r: number, follow: (() => { x: number; y: number } | null) | null = null, flow?: 'up' | 'lr' | 'down', start?: { x: number; y: number }, end?: { x: number; y: number }) {
     const cx = 0, cy = 0 // (built round its middle; drawn where the thing is, each frame)
     const R = HINT_RIBBON, flat = flow === 'lr' // (round a base: a flat ring lying round it, its far side behind it)
     const helix = flow === 'up' // (rising: round the sphere, from its foot to its top)
@@ -258,7 +259,7 @@ export class HintRibbon {
       const heading = (a: number) => [-Math.sin(a) * dir, Math.cos(a) * dir * SQ] // (the curl's way at an angle)
       const vy = flow === 'up' || flow === 'down' ? 1 : 0.6 // ('down': from the top of the picture, as a cord is pulled, and on down past it) // (rising: the full way down and up, not flattened)
       const sx = start ? start.x - cx0 : cx + Math.cos(inA) * far, sy = start ? start.y - cy0 : cy + Math.sin(inA) * far * vy
-      const ox = cx + Math.cos(outA) * far, oy = cy + Math.sin(outA) * far * vy
+      const ox = end ? end.x - cx0 : cx + Math.cos(outA) * far, oy = end ? end.y - cy0 : cy + Math.sin(outA) * far * vy // (`end`: it leaves to that point (px), not far off — a secret's name, down to its counter)
       const [ex, ey] = ringAt(a0, 0), [qx, qy] = ringAt(a1, 1), [hx, hy] = heading(a0), [gx, gy] = heading(a1)
       const bow = (x0: number, y0: number, x1: number, y1: number) => { const nx = -(y1 - y0), ny = x1 - x0, l = Math.hypot(nx, ny) || 1; return [nx / l * R.swoop * far * 0.4 * dir, ny / l * R.swoop * far * 0.4 * dir] }
       const [b1x, b1y] = bow(sx, sy, ex, ey), [b2x, b2y] = bow(qx, qy, ox, oy)
