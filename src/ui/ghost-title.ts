@@ -22,6 +22,7 @@ export class GhostTitle {
 
   constructor() {
     this.canvas.width = 4; this.canvas.height = 4
+    this.canvas.getContext('2d') // (a 2D context from the start: a canvas without one is not a picture the GPU can take, and WebGPU skips the upload with a warning)
     this.tex = new THREE.CanvasTexture(this.canvas)
     this.tex.colorSpace = THREE.NoColorSpace
     this.tex.generateMipmaps = false
