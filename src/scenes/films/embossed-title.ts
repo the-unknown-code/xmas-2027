@@ -41,6 +41,7 @@ export class EmbossedTitle {
     mat.alphaTest = 0.5
     mat.fog = false
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(EmbossedTitle.W, EmbossedTitle.H).rotateX(-Math.PI / 2), mat)
+    this.mesh.userData.textures = [...(((this.mesh.userData.textures as THREE.Texture[] | undefined) ?? [])), this.tex] // (freed with the scene: see disposeScene)
     this.draw()
     EmbossedTitle.all.add(this)
   }
