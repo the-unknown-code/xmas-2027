@@ -79,6 +79,7 @@ import { GLOBE } from './dims'
 import { Cursors } from '../ui/cursors'
 import { Hint } from '../ui/hint'
 import { SparkleCaption } from '../ui/sparkle-caption'
+import { SecretFound, SECRET_FOUND } from '../ui/secret-found'
 import { MUSIC_BOX, type MusicBoxControl } from '../scenes/music-box'
 import { Ribbon } from '../render/ribbon'
 import { SpeedReadout } from '../render/speed-readout'
@@ -491,6 +492,8 @@ export class Experience {
   private ribbonSpinT = NaN
   /** the globe jolted side to side by a ribbon sweeping across it (s; < 0 waiting; NaN none) — seen only */
   private ribbonShakeT = NaN
+  /** a secret found: the globe's quick jolt (s since; NaN none) — seen only */
+  private secretShakeT = NaN
   private spinTo = 0
   /** the scene the globe was last turned to face front for */
   private spinScene = ''
@@ -559,6 +562,14 @@ export class Experience {
   readonly twistCam = new TwistCam()
   /** a ribbon of light round what can be touched in a scene, now and then (ui/hint-ribbon.ts) */
   readonly hintRibbon = new HintRibbon()
+  /** a secret found: its name and icon at the foot, a ribbon round it and on down to the counter (ui/secret-found.ts) */
+  readonly secretFound = (() => {
+    const s = new SecretFound()
+    s.onShow = () => { this.secretShakeT = 0; this.chroma.pulse(SECRET_FOUND.split, SECRET_FOUND.splitOver) }
+    s.hop = (pts) => this.hintRibbon.hop(pts, true, true) // (as for the tune's notes: round the name, a leap down to the counter, and it stays there)
+    s.chime = (level) => { if (level <= 0) return; this.sound.goldSparkle(CLOCK_LEGEND.sparkle); [1, 2, 0].forEach((n, i) => setTimeout(() => this.sound.chime(n, (i - 1) * 0.4, level, true), i * 130)) } // (three bells, rising)
+    return s
+  })()
   /** ribbons going with the globe's moves: round its base as it spins, up the glass as it rises, trailing a shake (ui/motion-ribbons.ts) */
   readonly motionRibbons = new MotionRibbons()
   private chroma = new Chroma()
@@ -1138,6 +1149,7 @@ export class Experience {
   private infoK = 0
   /** the lesson's smoke in the glass (0 … TUTORIAL_PLACE.smoke), and whether its card is placed in the globe */
   private lessonSmokeK = 0
+  private secretSmokeK = 0
   private lessonInGlobe = false
   /** the lesson's smoke thinning away (0 … 1; −1 not), and the smoke's own coverage to give back after */
   private lessonClear = -1
@@ -1653,12 +1665,14 @@ export class Experience {
       const want = held ? 0 : mk
       this.menuSmokeK = want < this.menuSmokeK ? want : Math.min(want, this.menuSmokeK + dt / Math.max(0.05, HOUR_MENU.smokeIn))
     }
-    const darkK = Math.max(this.lessonSmokeK, this._reel?.k ?? 0, this.menuSmokeK) // (the about sign, or the reel of films: the glass fills with black smoke)
+    { const want = this.secretFound.showing ? SECRET_FOUND.dark : 0; this.secretSmokeK += (want - this.secretSmokeK) * (1 - Math.exp(-dt * SECRET_FOUND.darkIn)) } // (a secret's name in the glass: it darkens a little behind it)
+    const darkK = Math.max(this.lessonSmokeK, this._reel?.k ?? 0, this.menuSmokeK, this.secretSmokeK) // (the about sign, or the reel of films: the glass fills with black smoke)
     if (darkK > 0.002) {
       const e = darkK * darkK * (3 - 2 * darkK)
       sp.smoke.value = Math.max(sp.smoke.value, e)
       sp.lit.value = 1; sp.burst = 0; sp.night.value = 1; sp.eyes.value = 0
       sp.dim.value = Math.max(0.02, 1 - this.post.dusk.value * (1 - Math.max(0.05, this.post.duskLeft.value))) / Math.max(0.05, HOUR_MENU.smokeSeen) // (the smoke and its words kept clear of the dimming: divided by just what the picture is dimmed by — never under its floor, 0.02, or past full dark in a film's scene it came out white; × HOUR_MENU.smokeSeen)
+      if (this.secretSmokeK >= darkK - 1e-6) sp.dim.value *= SECRET_FOUND.black // (a secret's name: blacker smoke behind it than the menu's)
     } else sp.eyes.value = 1
     // while the smoke fills the glass there is nothing else in it: the scene, the snow and the
     // bubbles are put away (the smoke hides the moment they go and the moment they come back)
@@ -1777,7 +1791,7 @@ export class Experience {
   /** the rack focus as a film's scene comes in: its clock (s; < 0 none) */
   private rackT = -1
   readonly filmsFound = new SavedSet('films')
-  foundSecret(id: string) { if (!this.tutorial.active && !LITE) { this.secretsFound.add(id); this.legendCheck = 0 } } // (and the riddles at the foot looked at again at once: one up for it goes)
+  foundSecret(id: string) { if (!this.tutorial.active && !LITE) { if (!this.secretsFound.has(id)) this.secretFound.add(id); this.secretsFound.add(id); this.legendCheck = 0 } } // (and the riddles at the foot looked at again at once: one up for it goes)
   /** debug: every film and every secret found at once (the most points there are) — and, turned off, back to what was
    *  found before (on the ?debug page nothing of it is kept for the next visit) */
   get revealAll() { return !!this.revealWas }
@@ -3671,6 +3685,13 @@ export class Experience {
       if (u >= 1) this.ribbonShakeT = NaN
       else if (u > 0) g.position.x += Math.sin(this.ribbonShakeT * 42) * SWEEP_RIBBON.shake * g.scale.x * (1 - u)
     }
+    if (!Number.isNaN(this.secretShakeT)) {
+      // (a secret found: a very short, fast jolt, dying away — only drawn)
+      this.secretShakeT += dt
+      const S = SECRET_FOUND, u = this.secretShakeT / Math.max(0.05, S.shakeTime)
+      if (u >= 1) this.secretShakeT = NaN
+      else { const d = S.shake * g.scale.x * (1 - u) ** 2, w = this.secretShakeT * S.shakeHz; g.position.x += Math.sin(w) * d; g.position.y += Math.sin(w * 1.3 + 1) * d * 0.5 }
+    }
     if (!Number.isNaN(this.ribbonHopT)) {
       // (the globe answering a ribbon from below: a little hop and a smaller one — only drawn, never a landing or a knock)
       this.ribbonHopT += dt
@@ -4134,6 +4155,7 @@ export class Experience {
             if (all !== this.allFound) { this.allFound = all; document.body.classList.toggle('all-found', all); if (all && this.live && !this.albumOpenedForAll) { this.albumOpenedForAll = true; setTimeout(() => this.openAlbum(), 3000) } } // (all found: the collection opens by itself — its share is the gold card now)
             if (all) this.legendRiddles = []
           }
+          if (!LITE) this.secretFound.update(dt, this.live && !this.quietPage && !open && !this.album.isOpen, this.globeCircle())
           if (!LITE) this.clockLegend.update(dt, this.live && open && m!.sceneEggs.size + m!.sceneFilms.size > 0, this.live && quiet && !this.allFound && !this.album.isOpen, this.cfg.scene, this.legendRiddles) // (the key shows in the lesson's clock too; the riddles wait for the lesson to end)
         }
         { // the menu's line, lettered in the glass as a film's title is, and held while the menu is up

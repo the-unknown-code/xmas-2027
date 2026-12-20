@@ -20,6 +20,11 @@ export class Chroma {
   private k = 0
   private v = 0
   private menuT = -1
+  private pulseT = -1
+  private pulseK = 0
+  private pulseOver = 0.4
+  /** a short split all round the globe's middle, dying away over `over` s (a secret found) */
+  pulse(k: number, over: number) { this.pulseT = 0; this.pulseK = k; this.pulseOver = Math.max(0.05, over) }
   /** the menu opened (its shockwave fired): the split runs along its ring for CHROMA.menuOver s */
   menu() { this.menuT = 0 }
   /** each frame: the globe's speed sideways and up (units/s), and where its middle is (uv: 0 … 1, y down) */
@@ -28,6 +33,7 @@ export class Chroma {
     const ease = (x: number, want: number) => x + (want - x) * (1 - Math.exp(-dt * (want > x ? C.rise : C.fall)))
     this.k = ease(this.k, ok ? C.shake * ramp(speed, C.shakeFrom, C.shakeFull) : 0)
     this.v = ease(this.v, ok ? C.lift * ramp(up, C.liftFrom, C.liftFull) : 0)
+    if (this.pulseT >= 0) { this.pulseT += dt; const u = this.pulseT / this.pulseOver; if (u >= 1) this.pulseT = -1; else if (C.on) this.k = Math.max(this.k, this.pulseK * Math.pow(1 - u, 2)) }
     if (this.k < 1e-5) this.k = 0
     if (this.v < 1e-5) this.v = 0
     CA.k.value = this.k; CA.v.value = this.v

@@ -157,9 +157,10 @@ export class ClockLegend {
 
 /** something else is up where the riddle would go, or the page is busy: the film-exit line, Santa's words, the waiting
  *  cursor, the opening (preloader, title card, lesson) */
+export function legendBusy() { return busy() }
 function busy() {
   const b = document.body
-  return SparkleCaption.showing || !!document.querySelector('.film-exit.is-on') || b.dataset.cursor === 'wait' // (a caption up — Santa's, Willy Wonka's — or still fading: never under it)
+  return 'secret' in b.dataset || SparkleCaption.showing || !!document.querySelector('.film-exit.is-on') || b.dataset.cursor === 'wait' // (a caption up — Santa's, Willy Wonka's — or still fading: never under it)
     || 'lesson' in b.dataset || b.classList.contains('intro-hold') || b.classList.contains('pre-open')
 }
 

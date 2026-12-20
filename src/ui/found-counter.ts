@@ -34,6 +34,8 @@ export class FoundCounter {
   private secrets: HTMLElement
   private points: HTMLElement
   private last = [-1, -1]
+  /** (performance.now ms) until then the count is held: a secret's ribbon is on its way to it */
+  hold = 0
 
   constructor(private read: () => { films: number; secrets: number; points: number }) {
     if (!document.getElementById('found-css')) { const s = document.createElement('style'); s.id = 'found-css'; s.textContent = CSS; document.head.append(s) }
@@ -99,6 +101,7 @@ export class FoundCounter {
 
   private update() {
     this.el.hidden = !FOUND.on
+    if (performance.now() < this.hold) return
     const n = this.read(), now = [n.films, n.secrets]
     const set = (box: HTMLElement, v: number, of: number, k: number) => {
       box.querySelector('span')!.textContent = `${v}/${of}`

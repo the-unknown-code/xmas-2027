@@ -2814,6 +2814,69 @@ export const DEFAULT_SETTINGS: any = {
               "hat wobbles while he talks (degrees)": 7
             },
             "folders": {}
+          },
+          "Found: a secret — its name in the globe, the ribbon down to the counter": {
+            "controllers": {
+              "show it": true,
+              "name stays up (s)": 2.1,
+              "ribbon sets off after (s)": 0.45,
+              "ribbon round the name: size (× its width)": 0.26,
+              "icon size (px)": 83,
+              "icon: gap above the name (px)": 12,
+              "glass darkens behind it (0 … 1)": 0.8,
+              "…how black the smoke is (×)": 4,
+              "globe jolt as it comes (globe units)": 0.03,
+              "…jolt lasts (s)": 0.32,
+              "…jolt speed": 60,
+              "colour split with it (amount)": 0.03,
+              "…colour split fades over (s)": 0.4,
+              "…how fast it darkens and clears": 2.5,
+              "name: below the globe's middle (× radius)": 0,
+              "chime (volume, 0 = silent)": 0.8,
+              "waits for its turn at most (s)": 25
+            },
+            "folders": {
+              "Names (what is written when each is found)": {
+                "controllers": {
+                  "E01: name when found": "Too eager to wait",
+                  "E02: name when found": "The whole world trembles",
+                  "E03: name when found": "You caught the moon",
+                  "E04: name when found": "Ornaments set free",
+                  "E05: name when found": "The glass gave in",
+                  "E06: name when found": "Melted away",
+                  "E07: name when found": "A frog over the rainbow",
+                  "E08: name when found": "Pirates at the lighthouse",
+                  "E09: name when found": "Someone is watching",
+                  "E10: name when found": "She danced for you",
+                  "E11: name when found": "Back in time",
+                  "E12: name when found": "The snowman wakes",
+                  "E13: name when found": "Sweet dreams, snowman",
+                  "E14: name when found": "Mrs Claus, found",
+                  "E15: name when found": "You believe",
+                  "E16: name when found": "A nut well cracked",
+                  "E17: name when found": "All aboard",
+                  "E18: name when found": "Paint from above",
+                  "E19: name when found": "A sweet storm",
+                  "E20: name when found": "The secret combination",
+                  "E21: name when found": "The books came down",
+                  "E22: name when found": "Time ran out",
+                  "E23: name when found": "The web is torn",
+                  "E24: name when found": "Eight legs, many friends",
+                  "E25: name when found": "He flew away",
+                  "E26: name when found": "Lights out",
+                  "E27: name when found": "You wrote to the globe",
+                  "E28: name when found": "A new dimension",
+                  "E29: name when found": "Bless you, Santa",
+                  "E30: name when found": "The power's out",
+                  "E31: name when found": "Money on your mind",
+                  "E32: name when found": "Third knock's the charm",
+                  "E33: name when found": "The paper frog sings",
+                  "E34: name when found": "The ornaments float",
+                  "E35: name when found": "Painted by hand"
+                },
+                "folders": {}
+              }
+            }
           }
         }
       },

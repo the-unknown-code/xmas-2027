@@ -1995,12 +1995,13 @@ export class Sound {
     })
   }
   private arriveN = 0
-  chime(note: number, pan: number, loud = 1) {
-    this.interruptVoice()
+  /** (`keep`: played over everything else as it is — no voice cut short, nothing dipped under it: a secret's name) */
+  chime(note: number, pan: number, loud = 1, keep = false) {
+    if (!keep) this.interruptVoice()
     // (a note is never dropped for want of room, nor lost under anything else: it has its own way out, and the rest dips)
     if (!this.ctx || this.ctx.state !== 'running' || !this.spaced('chime' + note, 0.05)) return
     const ctx = this.ctx!, now = ctx.currentTime, k = this.mix.clink * this.bus.objects.gain.value
-    { const P = this.notePriority
+    if (!keep) { const P = this.notePriority
       for (const d of [this.noteDip, this.musicNoteDip]) { d.gain.cancelScheduledValues(now); d.gain.setValueAtTime(d.gain.value, now); d.gain.linearRampToValueAtTime(P.dip, now + 0.03); d.gain.setTargetAtTime(1, now + P.hold, P.back / 3) } }
     const f0 = [1881, 879, 938][note] ?? 938
     const out = ctx.createGain(), p = ctx.createStereoPanner()
