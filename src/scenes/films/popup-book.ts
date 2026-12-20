@@ -314,6 +314,7 @@ export class PopupBook {
   private wordT = 0
   private buildLetters() {
     this.sheet = document.createElement('canvas'); this.sheet.width = this.sheet.height = 512
+    this.sheet.getContext('2d') // (a 2D context from the start: a canvas without one is not a picture the GPU can take, and WebGPU skips the upload with a warning)
     this.sheetTex = new THREE.CanvasTexture(this.sheet)
     this.sheetTex.colorSpace = THREE.NoColorSpace
     this.group.userData.textures = [...(((this.group.userData.textures as THREE.Texture[] | undefined) ?? [])), this.sheetTex] // (freed with the scene: see disposeScene)

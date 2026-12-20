@@ -58,7 +58,7 @@ export async function preloadTextures(renderer: THREE.WebGPURenderer, onEach?: (
 
 export function ktx(name: string): THREE.Texture {
   const t = loaded.get(name)
-  if (!t && LITE) { if (!blank) { const c = document.createElement('canvas'); c.width = c.height = 4; blank = new THREE.CanvasTexture(c); blank.colorSpace = THREE.NoColorSpace } return blank } // (lite: a film's picture, never seen — an empty one, sampled like any other)
+  if (!t && LITE) { if (!blank) { const c = document.createElement('canvas'); c.width = c.height = 4; c.getContext('2d'); blank = new THREE.CanvasTexture(c); blank.colorSpace = THREE.NoColorSpace } return blank } // (lite: a film's picture, never seen — an empty one, sampled like any other)
   if (!t) throw new Error(`texture "${name}" asked for before preloadTextures()`)
   return t
 }
