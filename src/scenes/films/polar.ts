@@ -231,6 +231,7 @@ export function polar(_r: Rand) {
   const Wt = TICKET.width, Ht = Wt * (353 / 958)
   const ticket = new THREE.Group()
   const word = believeWord(Wt, Ht) // (BELIEVE: punched right through both faces, its rims on the front)
+  g.userData.textures = [...(((g.userData.textures as THREE.Texture[] | undefined) ?? [])), word.holes.tex] // (freed with the scene: see disposeScene)
   const front = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 1, word.holes)) // (strips across: it can bend as it is turned)
   const back = new THREE.Mesh(new THREE.PlaneGeometry(Wt, Ht, 24, 1), foilMaterial(tex, 0, { ...word.holes, flip: true }))
   back.rotation.y = Math.PI

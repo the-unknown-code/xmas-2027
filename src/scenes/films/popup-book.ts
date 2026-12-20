@@ -316,6 +316,7 @@ export class PopupBook {
     this.sheet = document.createElement('canvas'); this.sheet.width = this.sheet.height = 512
     this.sheetTex = new THREE.CanvasTexture(this.sheet)
     this.sheetTex.colorSpace = THREE.NoColorSpace
+    this.group.userData.textures = [...(((this.group.userData.textures as THREE.Texture[] | undefined) ?? [])), this.sheetTex] // (freed with the scene: see disposeScene)
     const N = 64
     this.letterAt = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4)
     const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false })

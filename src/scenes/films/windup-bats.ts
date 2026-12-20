@@ -57,6 +57,7 @@ export class WindupBats {
 
   constructor() {
     const { tex, aspect } = batSheet()
+    this.group.userData.textures = [...(((this.group.userData.textures as THREE.Texture[] | undefined) ?? [])), tex] // (freed with the scene: see disposeScene)
     const geo = new THREE.PlaneGeometry(0.2 * aspect / 1.6, 0.2 / 1.6)
     for (let i = 0; i < 4; i++) { // (made for up to four; `count` says how many show)
       const frame = uniform(0)

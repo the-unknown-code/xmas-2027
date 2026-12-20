@@ -41,6 +41,7 @@ export class SnowmanSleep {
   constructor(private headG: THREE.Object3D, private eyes: THREE.Object3D[], private zFrom: THREE.Object3D, private arms: THREE.Object3D[] = []) {
     this.zMat = new THREE.MeshBasicNodeMaterial({ alphaTest: 0.5, side: THREE.DoubleSide })
     const zt = zTexture()
+    zFrom.userData.textures = [...(((zFrom.userData.textures as THREE.Texture[] | undefined) ?? [])), zt] // (freed with the scene: see disposeScene)
     zt.anisotropy = 4
     this.zMat.colorNode = vec3(1.7)
     this.zMat.opacityNode = (texture as any)(zt, uv()).r
