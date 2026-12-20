@@ -3905,7 +3905,7 @@ export class Experience {
       if (this.houseFor > this.houseHintAfter && !this.houseHinted) { this.houseHinted = true; this.hint.show(this.houseHintText, true, 'house') }
     } else if (this.cfg.scene !== 'cabin') { this.houseFor = 0; this.houseHinted = false }
     // the scene busy — changing, a tornado, a jump through time, the film's title, the intro: the waiting cursor
-    this.cursors.lock(this.live && !this.tutorial.active && !this._menu?.isOpen && !this._reel?.isOpen && (!this.handFree || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
+    this.cursors.lock((this.post.titleK.value > 0 && this.post.reveal.value < 0.999) /* (the opening title: the waiting cursor, until its ink has opened the scene) */ || this.live && !this.tutorial.active && !this._menu?.isOpen && !this._reel?.isOpen && (!this.handFree || this.twistT >= 0 || this.jumpT >= 0 || this.midnightT >= 0 || this.flashToT >= 0 || this.wonkaT >= 0)) // (not with the menu or the reel up: they are their own)
     {
       const c = this.cursors.state
       if (ph.holding && this.cursors.down && c !== 'pull' && c !== 'moon') this.cursors.set(ph.turbulence > 0.45 ? 'shake' : 'grabbing')
