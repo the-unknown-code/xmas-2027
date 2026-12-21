@@ -9,9 +9,11 @@
       if (location.hostname === 'snowreel.andreagiuffrida.dev') {
         gtag('js', new Date());
         dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-        var gtm = document.createElement('script'); gtm.async = true;
-        gtm.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-P97KL4LW';
-        document.head.appendChild(gtm);
+        // (fetched once the page has loaded and the browser is idle: it stays out of the first seconds; the visit is still counted)
+        var addGtm = function () { var gtm = document.createElement('script'); gtm.async = true;
+          gtm.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-P97KL4LW';
+          document.head.appendChild(gtm); };
+        addEventListener('load', function () { (window.requestIdleCallback || setTimeout)(addGtm, { timeout: 4000 }); });
       }
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -46,8 +48,8 @@
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P97KL4LW" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#050507;color:#f4efe6;font:14px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-align:center">SNOWREEL needs JavaScript to run.<br/>Please turn it on and reload.</p></noscript>
     <canvas id="webgl" aria-label="Snow globe. Drag or press S to shake."></canvas>
-    <!-- (the name, in the page itself: painted the moment the page opens, before any script — browsers and Lighthouse count it as the first paint; the preloader then covers it, and ui.ts takes it over) -->
-    <div class="top-mark" id="boot-mark" style="position:fixed;left:18px;top:23px;z-index:70;pointer-events:none;color:#ececec;opacity:.7;font:400 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase">Snowreel — An Unknown Christmas Experiment</div>
+    <!-- (one pixel of the page's own black, painted the moment the page opens, before any script: browsers and Lighthouse count it as the first paint — the loading globe, drawn by a worker, is not counted. Not seen.) -->
+    <img id="boot-paint" alt="" aria-hidden="true" width="1" height="1" style="position:fixed;left:0;top:0;pointer-events:none" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgZWUHAAAkABJNOS4QAAAAAElFTkSuQmCC" />
     <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

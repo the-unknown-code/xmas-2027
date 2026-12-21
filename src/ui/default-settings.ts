@@ -70,8 +70,7 @@ export const DEFAULT_SETTINGS: any = {
           "sound on": true,
           "volume": 0.9,
           "Music layer: volume (the films' songs)": 0.1,
-          "Music layer: while an ornament is pulled, drops to": 0.06,
-          "Oz music: which piece": "ballad"
+          "Music layer: while an ornament is pulled, drops to": 0.06
         },
         "folders": {
           "Opening title: its score and sounds (next showing)": {
