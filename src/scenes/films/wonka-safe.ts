@@ -157,8 +157,10 @@ export class WonkaSafe {
     const stone = tint(NeverBook.look(0.4, 0.5, 0.08, 0.16), L.stone), brass = tint(NeverBook.look(0.55, 0.8, 0.01, 0.42), L.brass)
     const add = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.z = rz; to.add(o); return o }
     // two steps
-    add(this.group, new THREE.BoxGeometry(0.6, 0.05, 0.3), stone, 0, 0.025, 0.05)
-    add(this.group, new THREE.BoxGeometry(0.48, 0.05, 0.2), stone, 0, 0.075, 0.01)
+    // (no two faces in one plane, or they flicker: the upper step a little wider than the frame's foot, which runs down
+    // into it, and sunk a hair into the lower; the lower lifted a hair off the floor)
+    add(this.group, new THREE.BoxGeometry(0.6, 0.05, 0.3), stone, 0, 0.026, 0.05)
+    add(this.group, new THREE.BoxGeometry(0.5, 0.054, 0.2), stone, 0, 0.073, 0.01)
     const Y = 0.1
     // the frame: the outline grown all round with the doorway cut out of it, bevelled; rivets round it
     const fs = doorShape(0.06); fs.holes.push(new THREE.Path(doorShape(0).getPoints(48)))

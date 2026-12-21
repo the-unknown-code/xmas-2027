@@ -57,7 +57,7 @@ import { GiftDrop } from '../scenes/films/gift-drop'
 import { WonkaSafe, SAFE } from '../scenes/films/wonka-safe'
 import { Lollipops, LOLLIPOPS } from '../scenes/films/lollipops'
 import { EmeraldDrop, GEM_GREEN } from '../scenes/films/emerald-drop'
-import { FilmTitle, FILM_TITLES, GLASS_TITLE, REVEAL } from '../ui/film-title'
+import { FilmTitle, FILM_TITLE, FILM_TITLES, GLASS_TITLE, REVEAL } from '../ui/film-title'
 import { CinemaTitle } from '../ui/cinema-title'
 import { Sound } from '../audio/sound'
 import { WonkaCue, WONKA_CUE, voiceUrl } from '../ui/wonka-cue'
@@ -103,7 +103,7 @@ import { Globe } from '../render/globe'
 import { MoonSpears } from '../render/moon-spears'
 import { MoonCrags } from '../render/moon-crags'
 import { GlassAlbum, ALBUM } from '../render/glass-album'
-import { ROCKET, buildScene, disposeScene, bellScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, type SceneFrame } from '../scenes/scenes'
+import { ROCKET, buildScene, disposeScene, bellScene, setReflections, titleCardScene, witchHat, conductorCap, wonkaHat, OOMPA_TWIST, WONKA_BAR, WONKA_BAR_HOLD, type SceneFrame } from '../scenes/scenes'
 import { GlobePhysics, LIQUID_GLYCERIN } from '../physics/physics'
 import { ShakeInput } from '../physics/shake'
 import { LIGHT } from '../render/materials'
@@ -280,7 +280,7 @@ export class Experience {
   /** the Tin Man (Oz) scene's emeralds, raining down round the globe */
   emeralds!: EmeraldDrop
   /** the film's title, struck in the first time its scene is found */
-  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); f.globeAt = () => this.globeCircle(); f.onGlass = (form, dry, write, tex, aspect) => { const m = this.globe.mist, G = GLASS_TITLE; m.form.value = form; m.dry.value = dry; m.write.value = write; m.setText(tex, aspect); m.opacity.value = G.mist; m.clear.value = G.clear; m.centre.value = G.centre; m.patchy.value = G.patchy; m.size.value.set(G.mistW * 1.5, G.mistH * 1.5); m.text.value.x = G.wide; m.text.value.y = G.up }; f.onJingle = () => { this.sound.hushMusic(this.jingleHush); this.sound.filmJingle() }; f.onInk = () => { if (!this.titleMode && !this.logoMode) { this.filmInT = 0; if (RACK.on) this.rackT = 0 } }; return f })()
+  readonly filmTitle = (() => { const f = new FilmTitle(), c = new CinemaTitle(); c.hush = (s) => this.sound.hushMusic(s); f.cinema = c; f.onFound = (s) => this.filmsFound.add(s); f.globeAt = () => this.globeCircle(); f.onGlass = (form, dry, write, tex, aspect) => { const m = this.globe.mist, G = GLASS_TITLE; m.form.value = form; m.dry.value = dry; m.write.value = write; m.setText(tex, aspect); m.opacity.value = G.mist; m.clear.value = G.clear; m.ink.value = G.ink * form * Math.max(0, 1 - dry * 2.5); /* (the darkened letters go with the mist as it dries: none left behind) */ m.inkCol.value.setRGB(0.02, 0.02, 0.02); m.centre.value = G.centre; m.patchy.value = G.patchy; m.size.value.set(G.mistW * 1.5, G.mistH * 1.5); m.text.value.x = G.wide; m.text.value.y = G.up }; f.onJingle = () => { this.sound.hushMusic(this.jingleHush); this.sound.filmJingle() }; f.onInk = () => { if (!this.titleMode && !this.logoMode) { this.filmInT = 0; if (RACK.on) this.rackT = 0 } }; return f })()
   private foundWait = 0
   private filmOwed: string | null = null
   private filmSceneWas = ''
@@ -2578,6 +2578,7 @@ export class Experience {
     env.needsUpdate = true
 
     this.sky = new MoodController(this.scene)
+    if (this.secretsFound.has('E02')) this.sky.setRevealed() // (the window shaken on an earlier visit: the two hidden ornaments already down)
     this.sky.onClink = (s, pan, i) => this.sound.farClink(s, pan, i)
     // (sound may start only once the visitor has done something)
     for (const ev of ['pointerdown', 'keydown', 'touchstart'] as const) addEventListener(ev, () => this.sound.unlock(), { passive: true, capture: true })
@@ -4090,6 +4091,7 @@ export class Experience {
     // (a film's reveal: the swirl waits until the ink has wholly opened, so it turns the whole picture once — not inside the ink's hole first)
     if (this.cfg.scene !== this.swirlSceneWas && !this.filmTitle.revealingNow) { if (this.cfg.scene === 'wonka' && !this.rehearsing && !this.preloading) this.swirlIn.start(); this.swirlSceneWas = this.cfg.scene }
     { const c = this.globeCircle(); this.swirlIn.update(dt, c ? { x: c.x / innerWidth, y: c.y / innerHeight } : null) }
+    WONKA_BAR_HOLD.held = (this.filmTitle.showing && this.filmTitle.glassLeft > WONKA_BAR.early) || this.filmTitle.revealingNow || this.changing || this.wonkaT >= 0 || (this.filmOwed === 'wonka' && (!this.filmTitle.found.has('wonka') || FILM_TITLE.always)) // (Wonka's bar waits for the title to go: its WONKA would cross it)
     this.shockwave.update(dt)
     this.trainDust.update(this.trainDustK, dt, this.camera)
     this.crookedClock(dt)

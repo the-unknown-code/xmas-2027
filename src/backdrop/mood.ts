@@ -627,6 +627,8 @@ export class MoodController {
   private loopVel = new Array<number>(BALLS).fill(0)
   private loopBase = new Array<number>(BALLS).fill(0)
   private loopHeld = -1
+  /** brought down on an earlier visit (its secret found): the two ornaments hang in their places from the start */
+  setRevealed() { if (this.ornRevealed) return; this.ornRevealed = true; this.placeBalls() }
   /** the two hidden ornaments fall to their places (a shake of the window up and down); says whether any were hidden */
   dropHidden() {
     let any = false

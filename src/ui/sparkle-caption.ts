@@ -22,7 +22,7 @@ export type CaptionLook = { hold: number; dust: number; size: number; speed?: nu
  * lines and for every hint. `look` is read at each showing (so sliders change it live); `onShow` plays its sound.
  */
 export class SparkleCaption {
-  private root: HTMLDivElement
+  protected root: HTMLDivElement
   private line: HTMLDivElement
   private canvas: HTMLCanvasElement
   private g: CanvasRenderingContext2D
@@ -244,6 +244,10 @@ const CSS = `
 .wonka-cue.is-on .wonka-cue__line { opacity: 1; }
 .wonka-cue__above { display: flex; justify-content: center; gap: 5px; margin-bottom: .45em; } /* (the rounds, over the line: as the lesson's strip) */
 .wonka-cue__above i { width: 16px; height: 11px; border: 1px solid rgba(232,232,232,.55); border-radius: 1px; } .wonka-cue__above i.is-done { background: #e8e8e8; }
+/* (Willy Wonka's lines: gold, in the lesson's own letters — as every other line at the foot) */
+.wonka-cue--gold .wonka-cue__line { font: italic 400 calc(var(--cl-size, 32px) * var(--size, 1)) / 1.2 Didot, 'Bodoni 72', 'Bodoni Moda', Georgia, serif; letter-spacing: .01em; color: inherit; text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 18px rgba(0,0,0,.75); }
+.wonka-cue--gold .wonka-cue__curve path { fill: currentColor; filter: drop-shadow(0 1px 4px rgba(0,0,0,.7)); }
+.wonka-cue--gold .wonka-cue__above i { border-color: currentColor; } .wonka-cue--gold .wonka-cue__above i.is-done { background: currentColor; }
 .wonka-cue__ch { display: inline-block; opacity: 0; transform: translate3d(0, 0.4em, 0); will-change: opacity, transform; backface-visibility: hidden; }
 .wonka-cue.is-on .wonka-cue__ch { animation: wonka-cue-in 0.6s cubic-bezier(.22,.8,.3,1) forwards; }
 .wonka-cue.is-out .wonka-cue__line { opacity: 0; transform: translate3d(0, -0.3em, 0); }
