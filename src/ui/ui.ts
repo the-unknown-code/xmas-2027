@@ -84,11 +84,9 @@ export class UI {
     // the few controls that always show: sound, 3-D, about (tiny snow globes in the mark's shape)
     // top left, small: the name of the thing
     { // (letter by letter, slowly, as the icons come in: each its own span, --l its place)
-      const boot = document.getElementById('boot-mark') // (already in the page since it opened: index.html)
-      const m = boot ?? h('div', { class: 'top-mark' }), line = h('span', {})
-      if (boot) { boot.removeAttribute('style'); boot.textContent = '' } // (from here the stylesheet places it, as before)
+      const m = h('div', { class: 'top-mark' }), line = h('span', {})
       ;[...'Snowreel — An Unknown Christmas Experiment'].forEach((c, i) => { const s = h('i', {}, c); s.style.setProperty('--l', String(i)); line.append(s) })
-      m.append(line); if (!boot) document.body.append(m); riseWhenShown(m, 0, 5)
+      m.append(line); document.body.append(m); riseWhenShown(m, 0, 5)
     }
     new FoundCounter(() => ({ films: FOUND_FILMS.filter((f) => this.xp.filmsFound.has(f)).length, secrets: this.xp.secretsFound.size, points: this.xp.score }))
     const shareCard = new ShareCard({

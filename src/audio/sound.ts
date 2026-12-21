@@ -16,20 +16,12 @@ import { GlobeMoveSound } from './globe-move'
 // it so the loop points land inside the sound whatever the decoder does with the file's start) and a
 // glass bauble dropped and bouncing (sfx/bauble-hits.wav: its impacts cut apart — start, length, peak).
 const WIND_URL = new URL('../assets/audio/wind.m4a', import.meta.url).href
-// Music for Oz: "Wizard of Oz selection", Arthur Pryor's Band (Victor 2772, recorded 28 April 1904) —
-// Paul Tietjens' music for the 1902 stage show, not the film. Public domain. Cleaned (rumble and hiss
-// taken down, the crackle kept), trimmed, and made into a seamless loop: its last 2.5 s are already
-// blended into its opening, so it loops from the first sound to LOOP_LEN later.
-// …or an original waltz made for it (music box, harp, soft strings: tools/oz-original-compose.py
-// renders it), 32 bars, looping exactly.
 /** every track is brought to the same loudness (MUSIC_LUFS) from its own, measured (EBU R128 integrated, LUFS) — so the
  *  music layer's volume means the same for every film; `gain` is then a deliberate trim on top (1 = as loud as the rest) */
 export const MUSIC_LUFS = -18
 const TRACKS = {
   // a slow, yearning ballad in the manner of a 1930s film musical (tools/oz-ballad-compose.py): its own tune
   ballad: { url: new URL('../assets/audio/oz-ballad.m4a', import.meta.url).href, len: (32 * 4 * 60) / 66, lufs: -16.9, gain: 1, bpm: 66, bar: 4 },
-  original: { url: new URL('../assets/audio/oz-original.m4a', import.meta.url).href, len: (32 * 3 * 60) / 84, lufs: -16.5, gain: 1, bpm: 84, bar: 3 },
-  '1904': { url: new URL('../assets/audio/oz-theme.m4a', import.meta.url).href, len: 154.5, lufs: -17.1, gain: 1, bpm: 0, bar: 4 }, // (a recording: no beat clock)
   // for Méliès' moon: a brass quintet (two trumpets, horn, trombone, tuba), as in a modern score for the
   // silent film — a sly mysterioso in D minor and a galop for the flight (tools/voyage-compose.py), 32 bars, looping exactly
   voyage: { url: new URL('../assets/audio/voyage.m4a', import.meta.url).href, len: (32 * 4 * 60) / 112, lufs: -16.7, gain: 1, bpm: 112, bar: 4 },
@@ -128,8 +120,10 @@ export class Sound {
   /** Santa's voice (every recorded line) on or off — remembered in this browser */
   voiceOn = (() => { try { return localStorage.getItem('snowreel-voice') !== 'off' } catch { return true } })()
   setVoice(on: boolean) { this.voiceOn = on; try { localStorage.setItem('snowreel-voice', on ? 'on' : 'off') } catch { /* */ } if (!on) this.stopHintVoice() }
+  /** the visitor has said (with sound, or in silence): till then no music is fetched — the click that answers starts the engine a moment before its answer lands */
+  private chosen = false
   setEnabled(on: boolean) {
-    this.on = on
+    this.on = on; this.chosen = true
     try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* private mode */ }
     if (on) this.unlock()
     if (this.ctx) this.applyMix() // (every layer: the music and the voice no longer pass the master)
@@ -145,6 +139,7 @@ export class Sound {
       try { this.build() } catch { return }
     }
     if (this.ctx!.state === 'suspended' && !document.hidden) void this.ctx!.resume()
+    if (this.laterWaiting) this.fetchLater() // (the films' music, held back until the sound started: fetched now)
     if (!LITE) this.elasticBufs() // (the rubber band's recordings load now, ready for the first pull; a phone has no ornaments to pull)
     // Safari only: its audio decoding is slow and partly holds the page up, so every film's music is decoded now,
     // one piece after another while the first scene plays — not at the moment its film comes
@@ -315,7 +310,7 @@ export class Sound {
         return { buf: b, peak }
       })
     } catch { /* (then the made glass plays on) */ }
-    if (!LITE) void this.loadMusic(this.musicTrack) // (a phone: the wind and the glass only)
+    if (!LITE && this.on) void this.loadMusic(this.musicTrack) // (a phone: the wind and the glass only; in silence — the click that chose it started the sound engine — not fetched)
   }
 
   /** only the piece in use is downloaded (the others only if chosen in the debug panel) */
@@ -329,7 +324,16 @@ export class Sound {
   laterMusic(ks: MusicTrack[]) {
     if (LITE) return
     this.laterTracks = ks
-    setTimeout(() => { void (async () => { for (const k of ks) { this.prefetchMusic([k]); await this.musicBytes.get(k) } })() }, Sound.MUSIC_LATER.after * 1000)
+    setTimeout(() => this.fetchLater(), Sound.MUSIC_LATER.after * 1000)
+  }
+  /** the films' music fetched in the background — only once the sound has started (with it on, after a click): before that nothing is heard, and a film's
+   *  piece is fetched when its film comes, if the sound is turned on by then (a page in silence downloads ~4 MB less) */
+  private laterWaiting = false
+  private fetchLater() {
+    if (!this.on || !this.ctx || !this.chosen) { this.laterWaiting = true; return } // (no sound yet: not chosen, or not started by a click)
+    this.laterWaiting = false
+    const ks = this.laterTracks
+    void (async () => { for (const k of ks) { this.prefetchMusic([k]); await this.musicBytes.get(k) } })()
   }
   prefetchMusic(ks: MusicTrack[]) {
     if (LITE) return // (a phone: no music)
@@ -337,7 +341,7 @@ export class Sound {
   }
   private async loadMusic(k: MusicTrack) {
     if (LITE) return
-    if (this.musicBufs[k] || this.loading.has(k) || !this.ctx) return
+    if (this.musicBufs[k] || this.loading.has(k) || !this.ctx || !this.on || !this.chosen) return // (in silence: not fetched — when it is wanted with the sound on, it is asked for again)
     this.loading.add(k)
     try {
       // (not fetched yet — a film opened before the background fetch got to it: fetched now, at once, and its bytes kept)

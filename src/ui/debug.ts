@@ -336,7 +336,6 @@ export function initDebug(xp: Experience, visible = true) {
     fmx.add(G, 'cues', 0, 2, 0.01).name('mix: cues (Wonka chord and voice)').onChange(apply)
     fsn.add(m, 'music', 0, 1.5, 0.01).name('Music layer: volume (the films\' songs)').listen() // (renamed: lower for everyone, saved values dropped)
     fsn.add(m, 'pullDuck', 0, 1, 0.01).name('Music layer: while an ornament is pulled, drops to').listen()
-    fsn.add(snd, 'ozTrack', { 'ballad (1930s film style)': 'ballad', 'music-box waltz': 'original', '1904 recording': '1904' }).name('Oz music: which piece')
     const room = fsn.addFolder('Room')
     room.add(m, 'muffle', 0, 1, 0.01).name('muffled (far off)').onChange(apply)
     room.add(m, 'room', 0, 1, 0.01).name('room echo').onChange(apply)
