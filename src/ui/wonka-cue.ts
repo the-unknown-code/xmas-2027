@@ -13,8 +13,15 @@ const VOICES = import.meta.glob('../assets/audio/voice/round-*.mp3', { eager: tr
 export const voiceUrl = (round: number) => VOICES[`../assets/audio/voice/round-${round}.mp3`]
 
 import { SparkleCaption } from './sparkle-caption'
+import { HOUR_MENU } from './hour-menu'
+import { CLOCK_LEGEND } from './clock-legend'
 
-/** the Willy Wonka lines: the sparkle caption with the Wonka look */
+/** the Willy Wonka lines: the sparkle caption, in gold and in the lesson's letters (as every other line at the foot) */
 export class WonkaCue extends SparkleCaption {
-  constructor(onShow?: () => void) { super(WONKA_CUE, onShow) }
+  constructor(onShow?: () => void) { super(WONKA_CUE, onShow); this.root.classList.add('wonka-cue--gold') }
+  show(text: string, rounds: [number, number] | null = null) {
+    this.root.style.color = '#' + HOUR_MENU.gold.value.getHexString()
+    this.root.style.setProperty('--cl-size', `${CLOCK_LEGEND.size}px`)
+    super.show(/^[“"]/.test(text) ? text : `“${text}”`, rounds) // (the film's own words: in quotes)
+  }
 }

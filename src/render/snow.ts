@@ -76,6 +76,8 @@ export class Snow {
    *  and how fast they go round (units a second) */
   readonly candyFloat = uniform(1)
   readonly candySwirl = uniform(0.22)
+  /** the lowest the sweets go round (× the globe's radius, from its middle; they reach up 1.3 radii above that) */
+  readonly candyLow = uniform(-0.55)
   readonly beamAt = uniform(new THREE.Vector3())
   readonly beamDir = uniform(new THREE.Vector3(1, 0, 0))
   readonly beamCos = uniform(0.98)
@@ -269,7 +271,7 @@ export class Snow {
         const sw = this.candy.mul(step(hash(id.add(907)), this.candyShare)).mul(this.candyFloat)
         const rxz = max(vec2(p.x, p.z).length(), 0.05)
         const ring = hash(id.add(77)).mul(0.5).add(0.3).mul(R)
-        const lvl = hash(id.add(78)).mul(1.15).sub(0.3).mul(R)
+        const lvl = hash(id.add(78)).mul(1.3).add(this.candyLow).mul(R)
         const tang = vec3(p.z.negate(), 0, p.x).div(rxz).mul(this.candySwirl.mul(hash(id.add(79)).mul(0.6).add(0.7)))
         const radial = vec3(p.x, 0, p.z).div(rxz).mul(ring.sub(rxz).mul(0.8))
         const vert = lvl.sub(p.y).mul(0.6).add(sin(time.mul(0.7).add(id)).mul(0.04))

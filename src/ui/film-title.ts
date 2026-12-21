@@ -36,7 +36,7 @@ export const REVEAL = { titleOut: 0.6, flare: 1.4, flareSize: 1, flareAt: 1.1, f
  *  written over (s) · hold: then held (s) · mistOut: the mist dries over (s) · mist: its opacity (0 … 1) · mistW /
  *  mistH: the misted patch (half-angles, × 1.5 rad) · clear: how clean the letters wipe it (0 … 1) · centre: how much
  *  thicker the middle is (0 even … 1) · patchy: how blotchy (0 even … 1) */
-export const GLASS_TITLE = { wide: 0.8, up: 0.05, mistIn: 0.6, write: 1.6, hold: 2.6, mistOut: 2.6, mist: 0.85, mistW: 0.95, mistH: 0.75, clear: 0.9, centre: 0.7, patchy: 0.5, year: 1.7 }
+export const GLASS_TITLE = { wide: 0.8, up: 0.05, mistIn: 0.6, write: 1.6, hold: 2.6, mistOut: 2.6, mist: 0.85, mistW: 0.95, mistH: 0.75, clear: 0.9, ink: 0.7, centre: 0.7, patchy: 0.5, year: 1.7 }
 
 /** the year each film came out (shown small, under its title, in style 'reveal') */
 /** the flare's strength, as a uniform the shader reads */
@@ -101,6 +101,8 @@ export class FilmTitle {
   /** style 'glass': where the globe is on the page (its middle and radius, page px), to write in it */
   globeAt?: () => { x: number; y: number; r: number } | null
   private glassT = -1
+  /** style 'glass': seconds left before its mist has wholly dried away (Infinity when no such title is up) */
+  get glassLeft() { const G = GLASS_TITLE; return this.glassT < 0 ? Infinity : G.mistIn + G.write + G.hold + G.mistOut - this.glassT }
   /** style 'glass': each frame, how far the breath has spread, dried and the title is written (0 … 1 each) — drawn on
    *  the globe's glass (glass-mist.ts), with the lettering's picture and its width / height */
   onGlass?: (form: number, dry: number, write: number, tex: THREE.Texture, aspect: number) => void

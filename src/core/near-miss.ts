@@ -6,10 +6,11 @@
  *  gustOver: how long that gust takes to die away (s) · inside: how much of it whirls the snow in the globe too (× the gust) ·
  *  chimeGlow: Wonka's chimes — each right note's ornament lit and kept lit, all out at a wrong one (how bright) ·
  *  crack1, crack2: scratching the glass — a hairline crack ticks on at this share of the way to the break, and again ·
+ *  crackSize: how far those hairline cracks reach (×) ·
  *  tink: how loud its little sound · sparks: 88 — spun close to it, sparks crackle over the glass (how much) from
  *  `sparksFrom` mph · windowJolt: the window shaken not quite enough — the picture jolts (× the landing shake) ·
  *  frameTip: …and the dark frame tips, as if it almost went over (degrees) */
-export const NEAR_MISS = { on: true, knockShake: 0.5, knockWhistle: 0.3, spinGust: 0.8, gustOver: 2.2, inside: 0.6, chimeGlow: 1.2, crack1: 0.5, crack2: 0.75, tink: 0.15, sparks: 1, sparksFrom: 60, windowJolt: 0.6, frameTip: 1.2 }
+export const NEAR_MISS = { on: true, knockShake: 0.5, knockWhistle: 0.3, spinGust: 0.8, gustOver: 2.2, inside: 0.6, chimeGlow: 1.2, crack1: 0.5, crack2: 0.75, crackSize: 1.8, tink: 0.15, sparks: 1, sparksFrom: 60, windowJolt: 0.6, frameTip: 1.2 }
 
 export class NearMiss {
   /** the near-tornado's gust now (0 … 1): added to the wind outside */

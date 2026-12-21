@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { acos, atan, clamp, float, length, texture, uniform, vec2 } from 'three/tsl'
+import { NEAR_MISS } from '../core/near-miss'
 
 /** fine scratches the pointer leaves on the glass as it passes over it (the mouse, no button held): they stay where
  *  they were made, on the glass, until the scene changes. How far the pointer travels over the glass between two
@@ -108,7 +109,7 @@ export class GlassScratches {
   crack(at: THREE.Vector3, big: number) {
     const r = at.length()
     const cx = (Math.atan2(at.z, at.x) / (Math.PI * 2) + 0.5) * W, cy = (Math.acos(THREE.MathUtils.clamp(at.y / r, -1, 1)) / Math.PI) * H
-    const g = this.g, arms = 4 + big, reach = (0.07 + 0.05 * big) * (H / Math.PI)
+    const g = this.g, arms = 4 + big, reach = (0.07 + 0.05 * big) * (H / Math.PI) * NEAR_MISS.crackSize
     g.save(); g.globalCompositeOperation = 'lighten'; g.lineCap = 'round'
     for (const wrap of [0, -W, W]) {
       for (let i = 0; i < arms; i++) {

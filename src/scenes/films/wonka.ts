@@ -146,7 +146,9 @@ function wonkaFall() {
 }
 
 /** debug: the Wonka bar */
-export const WONKA_BAR = { size: 1 }
+export const WONKA_BAR = { size: 1, grow: 0.8, early: 0.5 }
+/** (set by the experience each frame: true while the film's title is up — the bar waits, so its WONKA does not cross the title) */
+export const WONKA_BAR_HOLD = { held: false }
 
 /**
  * A Wonka bar, opened as in the picture given for it: the wrapper (the picture given for it, in greys)
@@ -309,11 +311,14 @@ export function wonkaBar() {
   // floating, tipped toward us, turning slowly to and fro
   bar.position.set(0, 0.08, 0)
   const t0 = performance.now()
+  let k = 0, last = t0
   ;(first.children[0] as THREE.Mesh).onBeforeRender = () => {
-    const t = (performance.now() - t0) / 1000
+    const now = performance.now(), t = (now - t0) / 1000
+    // (it comes in, grown from nothing, once the title has gone; hidden again while one is up)
+    k = Math.min(1, Math.max(0, k + (WONKA_BAR_HOLD.held ? -1 : 1) * Math.min(0.1, (now - last) / 1000) / Math.max(0.05, WONKA_BAR.grow))); last = now
     bar.rotation.set(-0.25 + Math.sin(t * 0.37) * 0.1, -0.25 + Math.sin(t * 0.43) * 0.4, Math.sin(t * 0.29) * 0.06)
     bar.position.y = 0.08 + Math.sin(t * 0.6) * 0.04
-    bar.scale.setScalar(WONKA_BAR.size)
+    bar.scale.setScalar(WONKA_BAR.size * Math.max(1e-3, 1 - Math.pow(1 - k, 3)))
   }
   return bar
 }
