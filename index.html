@@ -42,10 +42,12 @@
     <meta name="twitter:image" content="%VITE_SITE_URL%/og-image.jpg" />
     <meta name="twitter:image:alt" content="A snow globe with a dark pine forest inside, snow falling around it, and the words SNOWREEL, An Unknown Christmas Experience." />
   </head>
-  <body>
+  <body style="margin:0;background:#050507">
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P97KL4LW" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0;background:#050507;color:#f4efe6;font:14px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-align:center">SNOWREEL needs JavaScript to run.<br/>Please turn it on and reload.</p></noscript>
     <canvas id="webgl" aria-label="Snow globe. Drag or press S to shake."></canvas>
+    <!-- (the name, in the page itself: painted the moment the page opens, before any script — browsers and Lighthouse count it as the first paint; the preloader then covers it, and ui.ts takes it over) -->
+    <div class="top-mark" id="boot-mark" style="position:fixed;left:18px;top:23px;z-index:70;pointer-events:none;color:#ececec;opacity:.7;font:400 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase">Snowreel — An Unknown Christmas Experiment</div>
     <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

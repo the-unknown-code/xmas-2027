@@ -13,6 +13,7 @@ export const LITE_TEXT = {
 /** the phone's page over the real globe: the scene opens and the words say where the rest is */
 export function startLite(xp: Experience) {
   CLOCK_LEGEND.hint = false // (no hints: there is nothing to find here)
+  document.getElementById('boot-mark')?.remove() // (the page's own name, there for the first paint: a phone has its words under the globe)
   const css = document.createElement('style')
   css.textContent = `
     .lite-txt{position:fixed;left:0;right:0;bottom:max(6vh,calc(env(safe-area-inset-bottom) + 24px));z-index:50;text-align:center;color:#d8d8d8;
