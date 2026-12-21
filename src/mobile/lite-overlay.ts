@@ -1,6 +1,7 @@
 import type { Experience } from '../core/experience'
 import { CLOCK_LEGEND } from '../ui/clock-legend'
 import { LITE_HINTS } from '../core/lite'
+import { HOUR_MENU } from '../ui/hour-menu'
 
 /** the words over the phone's globe */
 export const LITE_TEXT = {
@@ -19,7 +20,8 @@ export function startLite(xp: Experience) {
       text-shadow:0 1px 8px rgba(0,0,0,.7)}
     .lite-title{color:#f2f2ee;font:400 clamp(34px,11vw,52px)/1 Didot,'Bodoni 72','Playfair Display',Georgia,serif;letter-spacing:.16em;margin:0 0 -2px .16em} /* (as the desktop's opening title) */
     .lite-line{font-family:var(--sf-font-mono,'Fragment Mono'),ui-monospace,monospace;letter-spacing:.38em;font-size:10px} /* (as its subtitle) */
-    .lite-more{color:#9a9a9a;margin-top:12px;font-size:11px}
+    .lite-floor{position:fixed;left:0;right:0;bottom:0;height:34vh;z-index:49;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,0),#000 45%)} /* (black under the floor's edge, where the sky showed through below it) */
+    .lite-more{color:#${HOUR_MENU.gold.value.getHexString()};margin-top:12px;font-size:11px} /* (gold, as every word that matters on the desktop: the rest is there) */
     .wait-cursor{display:none!important} #webgl{cursor:auto!important} /* (no pointer icons on a phone) */
     *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent} /* (nothing selected or called up by a long press) */
     #webgl{touch-action:none}
@@ -33,7 +35,8 @@ export function startLite(xp: Experience) {
   // the scene opens at once, with the words; the globe is shaken by touching the glass (the phone's own motion is not read)
   const txt = document.createElement('div'); txt.className = 'lite-txt'
   txt.innerHTML = `<div class="lite-title">${LITE_TEXT.title}</div><div class="lite-line">${lines(LITE_TEXT.line)}</div><div class="lite-more">${lines(LITE_TEXT.more)}</div>`
-  document.body.append(txt)
+  const floor = document.createElement('div'); floor.className = 'lite-floor'
+  document.body.append(floor, txt)
   xp.playIntro()
   // a long press: no magnifier, no selection, no menu — on the canvas, nothing but the globe's own handling
   const stop = (e: Event) => e.preventDefault()

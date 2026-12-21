@@ -133,6 +133,9 @@ export class Sound {
     try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* private mode */ }
     if (on) this.unlock()
     if (this.ctx) this.applyMix() // (every layer: the music and the voice no longer pass the master)
+    // (off: once faded, the whole sound engine is paused — nothing at all can be heard, whatever is playing or starts;
+    //  turned on again, unlock() wakes it)
+    if (!on && this.ctx) { const ctx = this.ctx; setTimeout(() => { if (!this.on && ctx.state === 'running') void ctx.suspend() }, 250) }
   }
 
   /** browsers allow sound only after the visitor has done something: call this from a click or a key */

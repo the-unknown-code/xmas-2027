@@ -211,9 +211,9 @@ export class Post {
     this.renderer = renderer
     const scenePass = pass(scene, camera)
     // (beside the colour, the collection's pieces write their gold: everything else writes none, covering what it hides)
-    scenePass.setMRT(mrt({ output, gold: vec4(0, 0, 0, 1) }))
-    scenePass.getTexture('gold').type = THREE.UnsignedByteType
-    const goldTex: any = scenePass.getTextureNode('gold')
+    // (a phone: no collection, so no second picture of its gold written beside the colour — a whole target less each frame)
+    if (!LITE) { scenePass.setMRT(mrt({ output, gold: vec4(0, 0, 0, 1) })); scenePass.getTexture('gold').type = THREE.UnsignedByteType }
+    const goldTex: any = LITE ? null : scenePass.getTextureNode('gold')
     const color: any = scenePass.getTextureNode('output')
     this.bare = color // (?nopost: the scene alone, no effects)
 
@@ -261,7 +261,7 @@ export class Post {
       // (worked out only while a wave is out: the noise in its fingers costs every pixel otherwise)
       const waveBehind = Fn(() => {
         const v = float(0).toVar()
-        If(this.waveR.greaterThan(0.0001), () => {
+        if (!LITE) If(this.waveR.greaterThan(0.0001), () => {
           // How far the wave has to travel to reach what this pixel shows. Inside the glass it is the
           // distance from the middle of the globe on screen (0 at the middle, 1 at the rim). Outside it
           // is the real distance in space from the globe to the thing drawn there, read from the depth
@@ -344,14 +344,14 @@ export class Post {
         })
         // (the tornado's camera: the picture smeared along the way the shaking camera moved this frame, and rushing in
         //  toward the globe — 8 reads along the way; only while the tornado is up: render/twist-cam.ts)
-        If(TU.dir.length().add(TU.rush).greaterThan(0.00005), () => {
+        if (!LITE) If(TU.dir.length().add(TU.rush).greaterThan(0.00005), () => {
           let acc: any = vec3(0)
           for (let i = 0; i < few; i++) { const f = turnBy.add(i + 0.5).div(few).sub(0.5); acc = acc.add(sample(screenUV.add(TU.dir.mul(f)).add(screenUV.sub(TU.at).mul(TU.rush.mul(f))))) }
           out.assign(acc.mul(1 / few))
         })
         // (Wonka's world coming in: the picture spun round the globe, unwinding to rest; a little closer at first —
         //  render/swirl-in.ts. Only in its first moment)
-        If(SI.k.greaterThan(0.001), () => {
+        if (!LITE) If(SI.k.greaterThan(0.001), () => {
           const A = vec2(asp, 1)
           const p0 = screenUV.sub(SI.at).mul(A).mul(float(1).sub(SI.zoom))
           const r = p0.length()
@@ -363,7 +363,7 @@ export class Post {
         })
         // (the menu opening: a shockwave out from the globe — the ring shoves the picture outward and smears it along
         //  the way it runs, the whole picture blurred toward the globe at first — render/shockwave.ts. Only while it runs)
-        If(SH.k.greaterThan(0.001), () => {
+        if (!LITE) If(SH.k.greaterThan(0.001), () => {
           const A = vec2(asp, 1)
           const p = screenUV.sub(SH.at).mul(A)
           const r = max(p.length(), 0.0001)
@@ -378,7 +378,7 @@ export class Post {
         })
         // (the dream's edge, the NeverEnding Story only: toward the frame the picture melts — it wavers in slow
         //  rings, goes soft, and a pale haze breathes in it, as if remembered rather than seen)
-        If(this.dreamEdge.greaterThan(0.001), () => {
+        if (!LITE) If(this.dreamEdge.greaterThan(0.001), () => {
           const p = screenUV.sub(0.5).mul(vec2(asp, 1))
           const rr = p.length()
           const edge = smoothstep(DREAM_EDGE.from, DREAM_EDGE.from.add(0.45), rr).mul(this.dreamEdge)
@@ -397,7 +397,7 @@ export class Post {
         //  crossing waves (bent by a slow noise, so no lump is round) rise past a level; it is there only by its own
         //  chance, and only for a while — it appears, then shrinks away. Each lump's surface leans by the waves' slope,
         //  and that lean sends the eye off to another part of the picture: the world seen through a bead of water.)
-        If(this.lensRain.greaterThan(0.001), () => {
+        if (!LITE) If(this.lensRain.greaterThan(0.001), () => {
           const R = this.lensRainLook
           const P = screenUV.mul(vec2(asp, 1)) // (square units: the picture's height = 1)
           // the glass: the picture behind it out of focus
@@ -464,7 +464,7 @@ export class Post {
       // (both are skipped outright while there are no eyes to draw — which is nearly always)
       const lure = Fn(() => {
         const v = float(0).toVar()
-        If(this.eyeAt.z.greaterThan(0.001), () => {
+        if (!LITE) If(this.eyeAt.z.greaterThan(0.001), () => {
           v.assign(pair(this.eyeAt.xy, sized(this.eyeNear), float(1), this.eyeNear).mul(this.eyeAt.z))
         })
         return v
@@ -484,7 +484,7 @@ export class Post {
       }
       const crowd = Fn(() => {
         const v = float(0).toVar()
-        If(this.eyesMany.greaterThan(0.001), () => {
+        if (!LITE) If(this.eyesMany.greaterThan(0.001), () => {
           v.assign(eyesAt(0.12, 1).add(eyesAt(0.07, 2)).add(eyesAt(0.042, 3)).mul(this.eyesMany))
         })
         return v
@@ -520,7 +520,7 @@ export class Post {
       const litK = lit // (the strong colours kept through the grey grade: worked out only while some are)
       const satHere = Fn(() => {
         const satHere = float(this.saturation).toVar()
-        If(this.keepColour.greaterThan(0.0005), () => {
+        if (!LITE) If(this.keepColour.greaterThan(0.0005), () => {
             const chroma = max(litK.r, max(litK.g, litK.b)).sub(min(litK.r, min(litK.g, litK.b))).div(max(litK.r, max(litK.g, litK.b)).max(0.001))
             // (only the colour asked for, `keepTint`: the emeralds' green and not the yellow bricks, the ticket's gold…)
             const hueOf = (c: any) => c.sub(vec3(lum(c))).normalize()
@@ -678,7 +678,7 @@ export class Post {
       return { plain, inked }
     }
 
-    this.flat = build((at) => color.sample(at).rgb, true, scenePass.getViewZNode(), goldTex.sample(screenUV))
+    this.flat = build((at) => color.sample(at).rgb, true, scenePass.getViewZNode(), LITE ? vec4(0, 0, 0, 1) : goldTex.sample(screenUV))
     // Red/cyan 3-D: the scene is drawn twice, from two eyes a little apart, so every piece of snow,
     // every trunk inside the glass and the ground all get their own true depth. The left eye's
     // picture goes to the red channel and the right eye's to green and blue. (Only drawn while it

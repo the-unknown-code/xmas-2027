@@ -380,7 +380,7 @@ export class Globe {
     // upside-down and shrinks it. Where nothing solid inside the globe is in the way, swap the
     // straight-through backdrop for that refracted one.
     let seen: any = behind
-    if (backdropAt && !LITE) { // (a phone: the backdrop not bent a second time through the liquid — seen as the rest is)
+    if (backdropAt) { // (a phone too: without it the ball reads as an empty shell — one more read of the backdrop, cheap)
       // toward the rim the glass is given more bending power than water alone has, so whatever
       // stands near the edge is drawn round with the curve of the ball
       const graze = float(1).sub(N.dot(V.negate()).max(0))
