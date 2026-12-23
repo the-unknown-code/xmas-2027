@@ -2297,6 +2297,7 @@ export function initDebug(xp: Experience, visible = true) {
       fl.add(CLOCK_LEGEND, 'fade', 0.1, 2, 0.05).name('fade (s)')
       fl.add(CLOCK_LEGEND, 'opacity', 0.1, 1, 0.01).name('opacity')
       fl.add(CLOCK_LEGEND, 'size', 9, 48, 0.5).name('words: size (px)')
+      fl.add(CLOCK_LEGEND, 'menuSize', 9, 48, 0.5).name('words: size inside the open menu (px)')
       fl.add(CLOCK_LEGEND, 'serif').name('words: elegant serif, italic (off: mono capitals)')
       fl.add(CLOCK_LEGEND, 'lineH', 0.7, 2.5, 0.01).name('words: line height (× their size)')
       fl.add(CLOCK_LEGEND, 'up', -60, 300, 1).name('words: up from where they sit (px)')

@@ -10,6 +10,8 @@ export const CLOCK_LEGEND = {
   on: true, text: 'Hidden in this scene/Click a gold hand to know more', after: 0.6, fade: 0.6, opacity: 0.95,
   /** the words' size (px), and whether they are set in the house serif, italic (off: small mono capitals) */
   size: 32, serif: true,
+  /** …and their size while the clock menu is open (px): the key there smaller than the riddles outside it */
+  menuSize: 24,
   /** line height (× the size), and how far up from where they sit (px; − down) */
   lineH: 0.92, up: 24,
   /** now and then, outside the clock, the riddle of something still hidden here: first after (s, from a scene's coming), then every (s), up for (s) */
@@ -59,7 +61,7 @@ export class ClockLegend {
     if (scene !== this.scene) { this.scene = scene; this.since = 0; this.nextAt = L.hintFirst; this.hintT = -1; this.asked = false; this.last = ''; this.prev = ''; this.bag = []; this.once.clear() } // (a new scene: a fresh pool)
     this.since += dt
     if (!L.on) return this.show(false)
-    if (menu) { this.hintT = -1; this.asked = false; this.closedFor = 0; this.t = this.t < 0 ? 0 : this.t + dt; return this.show(this.t > L.after, L.text) }
+    if (menu) { this.hintT = -1; this.asked = false; this.closedFor = 0; this.t = this.t < 0 ? 0 : this.t + dt; return this.show(this.t > L.after, L.text, L.menuSize) }
     this.t = -1
     this.closedFor += dt
     // (the riddle: never with the clock open (it has its own key), nor over another line there — the film-exit line, a
@@ -135,8 +137,10 @@ export class ClockLegend {
 
 
 
-  private show(on: boolean, text = '') {
+  private sizePx = ''
+  private show(on: boolean, text = '', px = CLOCK_LEGEND.size) {
     const was = this.el.classList.contains('is-on')
+    if (on && this.sizePx !== `${px}px`) { this.sizePx = `${px}px`; this.el.style.setProperty('--cl-size', this.sizePx) } // (the menu's key smaller than the riddles)
     if (on && text !== this.words) {
       this.words = text
       this.label.replaceChildren(...text.split(/[/|]/).map((t) => Object.assign(document.createElement('span'), { textContent: t.trim() }))) // (| or / = new line)
@@ -144,7 +148,7 @@ export class ClockLegend {
     if (on === was) return
     if (on) {
       const L = CLOCK_LEGEND
-      this.el.style.setProperty('--f', `${L.fade}s`); this.el.style.setProperty('--o', String(L.opacity)); this.el.style.setProperty('--cl-size', `${L.size}px`); this.el.classList.toggle('clock-legend--serif', L.serif); this.el.style.setProperty('--cl-lh', String(L.lineH)); this.el.style.setProperty('--cl-up', `${L.up}px`)
+      this.el.style.setProperty('--f', `${L.fade}s`); this.el.style.setProperty('--o', String(L.opacity)); this.el.classList.toggle('clock-legend--serif', L.serif); this.el.style.setProperty('--cl-lh', String(L.lineH)); this.el.style.setProperty('--cl-up', `${L.up}px`)
       this.el.style.color = '#' + HOUR_MENU.gold.value.getHexString()
       // (the captions kept above it while it is up)
       const r = this.el.getBoundingClientRect()

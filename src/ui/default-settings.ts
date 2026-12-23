@@ -3151,6 +3151,7 @@ export const DEFAULT_SETTINGS: any = {
               "fade (s)": 0.6,
               "opacity": 0.95,
               "words: size (px)": 32,
+              "words: size inside the open menu (px)": 24,
               "words: elegant serif, italic (off: mono capitals)": true,
               "words: line height (× their size)": 0.92,
               "words: up from where they sit (px)": 24,
